@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FormationTrainComponent } from './formation-train.component';
 
-const cars = (n: number, livery: string | null = '10000-ynb') =>
+const cars = (n: number, livery: string | null = 'sotetsu-10000-ynb') =>
     Array.from({ length: n }, (_, i) => ({
         vehicleNumber: `${10701 + i}`,
         livery,
@@ -49,9 +49,9 @@ describe('FormationTrainComponent', () => {
 
     it('livery が null の車両だけ灰色になる', () => {
         const mixed = [
-            { vehicleNumber: '1', livery: '10000-ynb' },
+            { vehicleNumber: '1', livery: 'sotetsu-10000-ynb' },
             { vehicleNumber: '2', livery: null },
-            { vehicleNumber: '3', livery: '10000-ynb' },
+            { vehicleNumber: '3', livery: 'sotetsu-10000-ynb' },
         ];
         const fixture = create({ cars: mixed });
         const fills = items(fixture).map((e) =>
@@ -62,8 +62,8 @@ describe('FormationTrainComponent', () => {
 
     it('同じ編成でも車両ごとに塗装を替えて描く', () => {
         const mixed = [
-            { vehicleNumber: '1', livery: '10000-ynb' },
-            { vehicleNumber: '2', livery: '10000-group' },
+            { vehicleNumber: '1', livery: 'sotetsu-10000-ynb' },
+            { vehicleNumber: '2', livery: 'sotetsu-10000-group' },
         ];
         const fixture = create({ cars: mixed });
         const fills = items(fixture).map((e) =>

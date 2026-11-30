@@ -394,7 +394,7 @@ describe('RecordsFormationComponent', () => {
                                     {
                                         modifiedOn: null,
                                         kind: 'livery',
-                                        value: '10000-ynb',
+                                        value: 'sotetsu-10000-ynb',
                                         description: null,
                                     },
                                 ],

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormationPeriod } from '../../utils/formation-periods.util';
 import { RecordsFormationInfoComponent } from './records-formation-info.component';
 
-const cars = (numbers: string[], livery: string | null = '7000') =>
+const cars = (numbers: string[], livery: string | null = 'sotetsu-7000') =>
     numbers.map((vehicleNumber) => ({ vehicleNumber, livery })) as never;
 
 const P_OLD: FormationPeriod = {
@@ -139,7 +139,11 @@ describe('RecordsFormationInfoComponent', () => {
         }
         modifications['7710'] = [
             ...modifications['7710'],
-            record({ modifiedOn: '2021-06-01', kind: 'livery', value: '7000' }),
+            record({
+                modifiedOn: '2021-06-01',
+                kind: 'livery',
+                value: 'sotetsu-7000',
+            }),
         ];
         const fixture = create({
             periods: [P_NEW],
