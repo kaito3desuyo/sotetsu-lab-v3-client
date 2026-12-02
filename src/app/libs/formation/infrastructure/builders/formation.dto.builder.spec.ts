@@ -33,6 +33,7 @@ describe('FormationDtoBuilder', () => {
             vehicleFormations: [
                 {
                     carNumber: 2,
+                    vehicleId: 'v-1',
                     vehicle: {
                         vehicleNumber: '7710',
                         modifications: [
@@ -49,13 +50,14 @@ describe('FormationDtoBuilder', () => {
                         ],
                     },
                 },
-                { carNumber: 1 },
+                { carNumber: 1, vehicleId: 'v-2' },
             ],
         } as FormationModel);
 
         expect(dto.vehicleFormations).toEqual([
             {
                 carNumber: 2,
+                vehicleId: 'v-1',
                 vehicle: {
                     vehicleNumber: '7710',
                     modifications: [
@@ -68,7 +70,7 @@ describe('FormationDtoBuilder', () => {
                     ],
                 },
             },
-            { carNumber: 1, vehicle: undefined },
+            { carNumber: 1, vehicleId: 'v-2', vehicle: undefined },
         ]);
     });
 
@@ -78,6 +80,7 @@ describe('FormationDtoBuilder', () => {
             vehicleFormations: [
                 {
                     carNumber: 1,
+                    vehicleId: 'v-9',
                     vehicle: {
                         vehicleNumber: '9701',
                         modifications: [

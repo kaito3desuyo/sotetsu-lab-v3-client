@@ -28,6 +28,7 @@ const cars = (
 ): VehicleFormationDto[] =>
     numbers.map((vehicleNumber, i) => ({
         carNumber: i + 1,
+        vehicleId: `v-${vehicleNumber}`,
         vehicle: { vehicleNumber, modifications },
     }));
 

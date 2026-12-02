@@ -10,9 +10,11 @@ import {
 
 const buildVehicleFormation = ({
     carNumber,
+    vehicleId,
     vehicle,
 }: VehicleFormationModel): VehicleFormationDto => ({
     carNumber,
+    vehicleId,
     vehicle: vehicle && {
         vehicleNumber: vehicle.vehicleNumber,
         modifications: vehicle.modifications?.map(
