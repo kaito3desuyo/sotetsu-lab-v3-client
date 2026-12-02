@@ -148,6 +148,16 @@ describe('OperationQuery', () => {
         controller.verify();
     });
 
+    it("'formation' では時刻表系も現在位置も捨てない", () => {
+        const { query, controller, invalidator } = setup();
+        loadAll(query, controller);
+
+        invalidator.invalidate('formation');
+        loadAll(query, controller);
+
+        controller.verify();
+    });
+
     it("現在位置は目撃の窓（requestCache('sighting')）で取り、列車情報を書いても reload にしない", () => {
         const { query, controller, invalidator } = setup();
         invalidator.invalidate('timetable');
