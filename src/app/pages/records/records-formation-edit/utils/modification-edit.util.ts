@@ -67,6 +67,10 @@ export const toEditCars = (row: FormationDetailsDto): EditCar[] =>
                 : [],
         );
 
+/**
+ * 組成の全車両の記録を、画面で直す行にする。
+ * 同じ車両の全く同じ記録（日付・種類・値・説明が同じ）は 1 行にまとまり、保存しても 1 件になる。
+ */
 export const toEditRows = (row: FormationDetailsDto): EditRow[] => {
     const modifications: Record<string, ModificationRecord[]> = {};
     for (const vf of row.vehicleFormations ?? []) {

@@ -45,6 +45,12 @@ const livery = (modifiedOn: string | null, value: string) => ({
     description: null,
 });
 
+const omitKey = (row: EditRow): Omit<EditRow, 'key'> => {
+    const copy: Partial<EditRow> = { ...row };
+    delete copy.key;
+    return copy as Omit<EditRow, 'key'>;
+};
+
 describe('selectPeriodRow', () => {
     const rows = [
         formation('a', null, '2010-12-31'),
@@ -125,7 +131,7 @@ describe('toEditRows', () => {
         ]);
         const rows = toEditRows(row);
         expect(rows).toHaveLength(2);
-        expect(rows.map(({ key: _k, ...r }) => r)).toEqual([
+        expect(rows.map(omitKey)).toEqual([
             {
                 modifiedOn: '2021-01-01',
                 kind: 'equipment',
@@ -152,6 +158,40 @@ describe('toEditRows', () => {
         expect(rows).toHaveLength(1);
         expect(rows[0].value).toBe('10000-ynb');
         expect(rows[0].vehicles).toEqual(['10701']);
+    });
+    it('同じ車両の同じ記録は 1 件にまとまり、保存でも 1 件になる', () => {
+        const row = formation('a', null, null, [
+            car(1, '10701', [
+                livery('2020-01-01', 'sotetsu-10000-group'),
+                livery('2020-01-01', 'sotetsu-10000-group'),
+            ]),
+            car(2, '10702'),
+        ]);
+        const rows = toEditRows(row);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].vehicles).toEqual(['10701']);
+        expect(expandToRecords(rows, toEditCars(row))).toHaveLength(1);
+    });
+    it('vehicle の無い号車があっても、実在する全車に記録があれば all で、実在する車だけに広がる', () => {
+        const row = formation('a', null, null, [
+            car(1, '10701', [livery('2020-01-01', 'sotetsu-10000-group')]),
+            car(2, null),
+            car(3, '10703', [livery('2020-01-01', 'sotetsu-10000-group')]),
+        ]);
+        const rows = toEditRows(row);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].vehicles).toBe('all');
+        expect(
+            expandToRecords(rows, toEditCars(row)).map((r) => r.vehicleId),
+        ).toEqual(['id-1', 'id-3']);
+    });
+    it('1 両の行でも all になり 1 件に広がる', () => {
+        const row = formation('a', null, null, [
+            car(1, '10701', [livery(null, 'sotetsu-10000-group')]),
+        ]);
+        const rows = toEditRows(row);
+        expect(rows[0].vehicles).toBe('all');
+        expect(expandToRecords(rows, toEditCars(row))).toHaveLength(1);
     });
 });
 
