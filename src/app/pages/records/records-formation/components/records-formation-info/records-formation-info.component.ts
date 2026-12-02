@@ -5,16 +5,16 @@ import {
     input,
 } from '@angular/core';
 import { FormationTrainComponent } from '../formation-train/formation-train.component';
-import {
-    formatPeriodRange,
-    toModificationRow,
-} from '../../utils/formation-display.util';
+import { formatPeriodRange } from '../../utils/formation-display.util';
 import {
     buildModificationHistory,
+    toModificationRow,
+    VehicleModifications,
+} from '../../../shared/modification-history.util';
+import {
     changedCars,
     FormationPeriod,
     periodAt,
-    VehicleModifications,
 } from '../../utils/formation-periods.util';
 
 /**
@@ -53,7 +53,7 @@ export class RecordsFormationInfoComponent {
     protected readonly modificationRows = computed(() => {
         const current = this.current();
         return current
-            ? buildModificationHistory(current, this.modifications()).map(
+            ? buildModificationHistory(current.cars, this.modifications()).map(
                   toModificationRow,
               )
             : [];

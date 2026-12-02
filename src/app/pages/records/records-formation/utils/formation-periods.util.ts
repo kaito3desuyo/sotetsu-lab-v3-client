@@ -1,18 +1,9 @@
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
-import { Livery, toLivery } from '../constants/livery';
-
-/** 車両の改造の記録 1 件（api の `vehicle.modifications[]` から使う項目）。 */
-export interface ModificationRecord {
-    modifiedOn: string | null;
-    kind: string;
-    value: string | null;
-    description: string | null;
-}
-
-/** 車両番号ごとの改造の記録（`modifiedOn` の古い順で null が先）。`buildModificationHistory` の第 2 引数。 */
-export type VehicleModifications = Readonly<
-    Record<string, readonly ModificationRecord[]>
->;
+import { Livery, toLivery } from '../../shared/livery';
+import {
+    ModificationRecord,
+    VehicleModifications,
+} from '../../shared/modification-history.util';
 
 export interface FormationCar {
     vehicleNumber: string;
@@ -26,14 +17,6 @@ export interface FormationPeriod {
     vehicleType: string;
     agencyName: string | null;
     cars: FormationCar[];
-}
-
-export interface ModificationEntry {
-    modifiedOn: string | null;
-    kind: string;
-    value: string | null;
-    description: string | null;
-    vehicles: string[] | 'all';
 }
 
 const LIVERY_KIND = 'livery';
@@ -158,51 +141,4 @@ export const changedCars = (
     return new Set(
         current.cars.map((c) => c.vehicleNumber).filter((n) => !before.has(n)),
     );
-};
-
-/**
- * その組成の車両の記録を新しい順に（日付の無い記録は最後）。
- * 同じ日・種類・値・説明の記録が組成の全車両にあれば `vehicles` は 'all'。
- */
-export const buildModificationHistory = (
-    period: FormationPeriod,
-    modifications: VehicleModifications,
-): ModificationEntry[] => {
-    const groups = new Map<
-        string,
-        { record: ModificationRecord; vehicles: string[] }
-    >();
-    for (const car of period.cars) {
-        for (const m of modifications[car.vehicleNumber] ?? []) {
-            const key = JSON.stringify([
-                m.modifiedOn,
-                m.kind,
-                m.value,
-                m.description,
-            ]);
-            const group = groups.get(key);
-            if (!group) {
-                groups.set(key, { record: m, vehicles: [car.vehicleNumber] });
-            } else if (!group.vehicles.includes(car.vehicleNumber)) {
-                group.vehicles.push(car.vehicleNumber);
-            }
-        }
-    }
-    return [...groups.values()]
-        .map(({ record, vehicles }) => ({
-            modifiedOn: record.modifiedOn,
-            kind: record.kind,
-            value: record.value,
-            description: record.description,
-            vehicles:
-                vehicles.length === period.cars.length
-                    ? ('all' as const)
-                    : vehicles,
-        }))
-        .sort((a, b) => {
-            if (a.modifiedOn === b.modifiedOn) return 0;
-            if (a.modifiedOn === null) return 1;
-            if (b.modifiedOn === null) return -1;
-            return a.modifiedOn < b.modifiedOn ? 1 : -1;
-        });
 };
