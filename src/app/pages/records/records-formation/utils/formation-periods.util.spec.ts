@@ -74,24 +74,26 @@ const rows7710 = (): FormationDetailsDto[] => [
 describe('formation-periods.util', () => {
     describe('liveryAt', () => {
         it('日付の無い記録だけなら、その値', () => {
-            expect(liveryAt([livery('7000', null)], '2019-01-01')).toBe('7000');
+            expect(liveryAt([livery('sotetsu-7000', null)], '2019-01-01')).toBe(
+                'sotetsu-7000',
+            );
         });
 
         it('後の日付の記録は、その日以後だけ使う', () => {
             const m = [
-                livery('8000-red', null),
-                livery('8000-ynb', '2020-03-01'),
+                livery('sotetsu-8000-red', null),
+                livery('sotetsu-8000-ynb', '2020-03-01'),
             ];
-            expect(liveryAt(m, '2020-02-29')).toBe('8000-red');
-            expect(liveryAt(m, '2020-03-01')).toBe('8000-ynb');
+            expect(liveryAt(m, '2020-02-29')).toBe('sotetsu-8000-red');
+            expect(liveryAt(m, '2020-03-01')).toBe('sotetsu-8000-ynb');
         });
 
         it('並びが逆でも最新を選ぶ', () => {
             const m = [
-                livery('8000-ynb', '2020-03-01'),
-                livery('8000-red', null),
+                livery('sotetsu-8000-ynb', '2020-03-01'),
+                livery('sotetsu-8000-red', null),
             ];
-            expect(liveryAt(m, '2021-01-01')).toBe('8000-ynb');
+            expect(liveryAt(m, '2021-01-01')).toBe('sotetsu-8000-ynb');
         });
 
         it('livery 以外の種類は見ない', () => {
@@ -99,7 +101,7 @@ describe('formation-periods.util', () => {
                 {
                     modifiedOn: null,
                     kind: 'renewal',
-                    value: '7000',
+                    value: 'sotetsu-7000',
                     description: null,
                 },
             ];
@@ -109,7 +111,7 @@ describe('formation-periods.util', () => {
         it('記録が無い・まだ始まっていない・表に無い値は null', () => {
             expect(liveryAt(undefined, '2021-01-01')).toBeNull();
             expect(
-                liveryAt([livery('7000', '2022-01-01')], '2021-01-01'),
+                liveryAt([livery('sotetsu-7000', '2022-01-01')], '2021-01-01'),
             ).toBeNull();
             expect(
                 liveryAt([livery('unknown', null)], '2021-01-01'),
@@ -158,8 +160,8 @@ describe('formation-periods.util', () => {
 
         it('塗装は期間の最後の日の時点、続く期間は今日の時点', () => {
             const m = [
-                livery('8000-red', null),
-                livery('8000-ynb', '2020-03-01'),
+                livery('sotetsu-8000-red', null),
+                livery('sotetsu-8000-ynb', '2020-03-01'),
             ];
             const periods = buildFormationPeriods(
                 [
@@ -169,21 +171,21 @@ describe('formation-periods.util', () => {
                 '1',
                 '2026-11-20',
             );
-            expect(periods[0].cars[0].livery).toBe('8000-ynb');
-            expect(periods[1].cars[0].livery).toBe('8000-red');
+            expect(periods[0].cars[0].livery).toBe('sotetsu-8000-ynb');
+            expect(periods[1].cars[0].livery).toBe('sotetsu-8000-red');
         });
 
         it('期間の途中で塗り替えても、期間の絵は最後の日の塗装', () => {
             const m = [
-                livery('8000-red', null),
-                livery('8000-group', '2020-01-10'),
+                livery('sotetsu-8000-red', null),
+                livery('sotetsu-8000-group', '2020-01-10'),
             ];
             const [period] = buildFormationPeriods(
                 [row('1', '2019-01-01', '2020-06-30', cars(['A'], m))],
                 '1',
                 '2026-11-20',
             );
-            expect(period.cars[0].livery).toBe('8000-group');
+            expect(period.cars[0].livery).toBe('sotetsu-8000-group');
         });
 
         it('記録の無い車両の塗装は null', () => {
@@ -315,21 +317,24 @@ describe('formation-periods.util', () => {
 
         it('1 両だけの塗り替えはその車両番号を持ち、新しい順で日付なしは最後', () => {
             const history = buildModificationHistory(period(['A', 'B']), {
-                A: [livery('8000-red', null), livery('8000-ynb', '2022-05-01')],
-                B: [livery('8000-red', null)],
+                A: [
+                    livery('sotetsu-8000-red', null),
+                    livery('sotetsu-8000-ynb', '2022-05-01'),
+                ],
+                B: [livery('sotetsu-8000-red', null)],
             });
             expect(history).toEqual([
                 {
                     modifiedOn: '2022-05-01',
                     kind: 'livery',
-                    value: '8000-ynb',
+                    value: 'sotetsu-8000-ynb',
                     description: null,
                     vehicles: ['A'],
                 },
                 {
                     modifiedOn: null,
                     kind: 'livery',
-                    value: '8000-red',
+                    value: 'sotetsu-8000-red',
                     description: null,
                     vehicles: 'all',
                 },
@@ -346,7 +351,7 @@ describe('formation-periods.util', () => {
             const history = buildModificationHistory(period(['A', 'B']), {
                 A: [a, { ...a, description: 'SIV' }],
                 B: [a],
-                Z: [livery('7000', null)],
+                Z: [livery('sotetsu-7000', null)],
             });
             expect(history.map((h) => [h.description, h.vehicles])).toEqual([
                 ['VVVF', 'all'],
@@ -361,7 +366,7 @@ describe('formation-periods.util', () => {
 
     describe('collectVehicleModifications', () => {
         it('その番号の車両ごとに記録を集める', () => {
-            const m = [livery('7000', null)];
+            const m = [livery('sotetsu-7000', null)];
             const result = collectVehicleModifications(
                 [
                     row('1', null, null, cars(['A'], m)),

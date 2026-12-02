@@ -20,13 +20,13 @@ describe('buildCarArt', () => {
     });
 
     it('窓と扉は描かない（帯と台車以外の図形が無い）', () => {
-        const art = buildCarArt('10000-group', null);
+        const art = buildCarArt('sotetsu-10000-group', null);
         expect(art.clipped).toHaveLength(2);
         expect(art.bogies).toHaveLength(2);
     });
 
     it('帯は軒 0・裾 1 の割合で、車体の高さ 36（軒 y=4）に置く（10000 の青 0〜0.15）', () => {
-        const art = buildCarArt('10000-group', null);
+        const art = buildCarArt('sotetsu-10000-group', null);
         expect(art.clipped[0]).toMatchObject({
             type: 'rect',
             x: 0,
@@ -51,29 +51,29 @@ describe('buildCarArt', () => {
 
     it('YNB・12000・13000・20000・21000 は帯が無い', () => {
         for (const livery of [
-            '8000-ynb',
-            '9000-ynb',
-            '10000-ynb',
-            '12000',
-            '13000',
-            '20000',
-            '21000',
+            'sotetsu-8000-ynb',
+            'sotetsu-9000-ynb',
+            'sotetsu-10000-ynb',
+            'sotetsu-12000',
+            'sotetsu-13000',
+            'sotetsu-20000',
+            'sotetsu-21000',
         ] as const) {
             expect(buildCarArt(livery, null).clipped).toEqual([]);
         }
     });
 
     it('9000 旧塗装の S 帯は右端の先頭車だけにある', () => {
-        const right = buildCarArt('9000-red', 'right');
-        const left = buildCarArt('9000-red', 'left');
-        const middle = buildCarArt('9000-red', null);
+        const right = buildCarArt('sotetsu-9000-red', 'right');
+        const left = buildCarArt('sotetsu-9000-red', 'left');
+        const middle = buildCarArt('sotetsu-9000-red', null);
         expect(right.clipped.filter((s) => s.type === 'path')).toHaveLength(1);
         expect(left.clipped.filter((s) => s.type === 'path')).toHaveLength(0);
         expect(middle.clipped).toHaveLength(2);
     });
 
     it('新7000 旧塗装には斜めの飾り（白の縁とオレンジ）がある', () => {
-        const art = buildCarArt('new7000-red', null);
+        const art = buildCarArt('sotetsu-new7000-red', null);
         expect(art.clipped.filter((s) => s.type === 'path')).toHaveLength(2);
     });
 
@@ -89,16 +89,16 @@ describe('buildCarArt', () => {
     });
 
     it('10000 は先頭の端に縦の青がある', () => {
-        const left = buildCarArt('10000-group', 'left');
+        const left = buildCarArt('sotetsu-10000-group', 'left');
         expect(left.clipped).toHaveLength(3);
     });
 
     it('先頭の形は向きの側の端だけが変わる（12000 を右先頭にすると左端は箱のまま）', () => {
-        expect(buildCarArt('12000', 'right').bodyPath).not.toBe(
-            buildCarArt('12000', null).bodyPath,
+        expect(buildCarArt('sotetsu-12000', 'right').bodyPath).not.toBe(
+            buildCarArt('sotetsu-12000', null).bodyPath,
         );
-        expect(buildCarArt('12000', null).bodyPath).toBe(
-            buildCarArt('12000', null).bodyPath,
+        expect(buildCarArt('sotetsu-12000', null).bodyPath).toBe(
+            buildCarArt('sotetsu-12000', null).bodyPath,
         );
     });
 });

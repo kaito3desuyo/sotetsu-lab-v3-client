@@ -1,30 +1,31 @@
 /**
  * 車両の改造の記録（種類 `livery`）の値。形式と塗装の組ごとに 1 つ。
+ * 頭に会社の名前を付ける（相鉄は `sotetsu-`、東急は `tokyu-`、JR は `jr-`）。
  * 値の一覧は docs/superpowers/specs/2026-11-19-records-formation-design.md の「外観（形式と塗装）」の表。
  * 色・帯・模様・先頭の形の描き方も、この下に持つ（手本は .context/mock-deformed.js。値はそのまま写してある）。
  */
 export const LIVERIES = [
-    '7000',
-    'new7000-red',
-    'new7000-group',
-    '8000-red',
-    '8000-group',
-    '8000-ynb',
-    '9000-red',
-    '9000-group',
-    '9000-ynb',
-    '10000-group',
-    '10000-ynb',
-    '11000',
-    '12000',
-    '13000',
-    '20000',
-    '21000',
+    'sotetsu-7000',
+    'sotetsu-new7000-red',
+    'sotetsu-new7000-group',
+    'sotetsu-8000-red',
+    'sotetsu-8000-group',
+    'sotetsu-8000-ynb',
+    'sotetsu-9000-red',
+    'sotetsu-9000-group',
+    'sotetsu-9000-ynb',
+    'sotetsu-10000-group',
+    'sotetsu-10000-ynb',
+    'sotetsu-11000',
+    'sotetsu-12000',
+    'sotetsu-13000',
+    'sotetsu-20000',
+    'sotetsu-21000',
     'tokyu-3000',
     'tokyu-3020',
     'tokyu-5050',
     'tokyu-5080',
-    'e233-7000',
+    'jr-e233-7000',
 ] as const;
 
 export type Livery = (typeof LIVERIES)[number];
@@ -175,7 +176,7 @@ export const END_SHAPE: NoseShape = {
 };
 
 export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
-    '7000': {
+    'sotetsu-7000': {
         body: '#c3c8ce',
         roof: '#9aa0a6',
         bands: [
@@ -184,7 +185,7 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         ],
         nose: 'flat',
     },
-    'new7000-red': {
+    'sotetsu-new7000-red': {
         body: SILVER,
         roof: '#9aa0a6',
         bands: [
@@ -195,7 +196,7 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         nose: 'flat',
         slash: true,
     },
-    'new7000-group': {
+    'sotetsu-new7000-group': {
         body: SILVER,
         roof: '#9aa0a6',
         bands: [
@@ -204,7 +205,7 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         ],
         nose: 'flat',
     },
-    '8000-red': {
+    'sotetsu-8000-red': {
         body: SILVER,
         roof: '#a9afb5',
         bands: [
@@ -215,7 +216,7 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         ],
         nose: 'slope',
     },
-    '8000-group': {
+    'sotetsu-8000-group': {
         body: WHITE,
         roof: '#a9afb5',
         bands: [
@@ -224,8 +225,13 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         ],
         nose: 'slope',
     },
-    '8000-ynb': { body: NAVY, roof: '#8a9099', bands: [], nose: 'slope' },
-    '9000-red': {
+    'sotetsu-8000-ynb': {
+        body: NAVY,
+        roof: '#8a9099',
+        bands: [],
+        nose: 'slope',
+    },
+    'sotetsu-9000-red': {
         body: SILVER,
         roof: '#a9afb5',
         bands: [
@@ -235,7 +241,7 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         nose: 'slope',
         sBand: true,
     },
-    '9000-group': {
+    'sotetsu-9000-group': {
         body: WHITE,
         roof: '#a9afb5',
         bands: [
@@ -244,8 +250,13 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         ],
         nose: 'slope',
     },
-    '9000-ynb': { body: NAVY, roof: '#8a9099', bands: [], nose: 'slope' },
-    '10000-group': {
+    'sotetsu-9000-ynb': {
+        body: NAVY,
+        roof: '#8a9099',
+        bands: [],
+        nose: 'slope',
+    },
+    'sotetsu-10000-group': {
         body: SILVER,
         roof: '#9ea4ab',
         bands: [
@@ -255,8 +266,13 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         nose: 'round',
         frontBand: BLUE,
     },
-    '10000-ynb': { body: NAVY, roof: '#8a9099', bands: [], nose: 'round' },
-    '11000': {
+    'sotetsu-10000-ynb': {
+        body: NAVY,
+        roof: '#8a9099',
+        bands: [],
+        nose: 'round',
+    },
+    'sotetsu-11000': {
         body: SILVER,
         roof: '#9ea4ab',
         bands: [
@@ -266,10 +282,10 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         nose: 'round',
         frontBand: BLUE,
     },
-    '12000': { body: NAVY, roof: '#c9cdd2', bands: [], nose: 'n12000' },
-    '13000': { body: NAVY, roof: '#c9cdd2', bands: [], nose: 'n13000' },
-    '20000': { body: NAVY, roof: '#8e949c', bands: [], nose: 'n20000' },
-    '21000': { body: NAVY, roof: '#8e949c', bands: [], nose: 'n20000' },
+    'sotetsu-12000': { body: NAVY, roof: '#c9cdd2', bands: [], nose: 'n12000' },
+    'sotetsu-13000': { body: NAVY, roof: '#c9cdd2', bands: [], nose: 'n13000' },
+    'sotetsu-20000': { body: NAVY, roof: '#8e949c', bands: [], nose: 'n20000' },
+    'sotetsu-21000': { body: NAVY, roof: '#8e949c', bands: [], nose: 'n20000' },
     'tokyu-3000': {
         body: SILVER,
         roof: '#a9afb5',
@@ -307,7 +323,7 @@ export const LIVERY_ART: Readonly<Record<Livery, LiveryArt>> = {
         ],
         nose: 'slope',
     },
-    'e233-7000': {
+    'jr-e233-7000': {
         body: SILVER,
         roof: '#a9afb5',
         bands: [[0.52, 0.71, '#00a06a']],
@@ -328,25 +344,25 @@ export const BOGIE_COLOR = '#3b3f46';
 
 /** 画面に出す塗装の名前（spec の「外観」の表の外観の名前） */
 export const LIVERY_LABELS: Readonly<Record<Livery, string>> = {
-    '7000': '7000',
-    'new7000-red': '新7000 の旧塗装',
-    'new7000-group': '新7000 のグループカラー',
-    '8000-red': '8000 の旧塗装',
-    '8000-group': '8000 のグループカラー',
-    '8000-ynb': '8000 の YNB',
-    '9000-red': '9000 の旧塗装',
-    '9000-group': '9000 のグループカラー',
-    '9000-ynb': '9000 の YNB',
-    '10000-group': '10000 のグループカラー',
-    '10000-ynb': '10000 の YNB',
-    '11000': '11000',
-    '12000': '12000',
-    '13000': '13000',
-    '20000': '20000',
-    '21000': '21000',
+    'sotetsu-7000': '7000',
+    'sotetsu-new7000-red': '新7000 の旧塗装',
+    'sotetsu-new7000-group': '新7000 のグループカラー',
+    'sotetsu-8000-red': '8000 の旧塗装',
+    'sotetsu-8000-group': '8000 のグループカラー',
+    'sotetsu-8000-ynb': '8000 の YNB',
+    'sotetsu-9000-red': '9000 の旧塗装',
+    'sotetsu-9000-group': '9000 のグループカラー',
+    'sotetsu-9000-ynb': '9000 の YNB',
+    'sotetsu-10000-group': '10000 のグループカラー',
+    'sotetsu-10000-ynb': '10000 の YNB',
+    'sotetsu-11000': '11000',
+    'sotetsu-12000': '12000',
+    'sotetsu-13000': '13000',
+    'sotetsu-20000': '20000',
+    'sotetsu-21000': '21000',
     'tokyu-3000': '東急 3000',
     'tokyu-3020': '東急 3020',
     'tokyu-5050': '東急 5050',
     'tokyu-5080': '東急 5080',
-    'e233-7000': 'JR E233-7000',
+    'jr-e233-7000': 'JR E233-7000',
 };

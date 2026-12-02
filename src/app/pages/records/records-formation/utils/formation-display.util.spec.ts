@@ -35,7 +35,7 @@ describe('formation-display.util', () => {
             toModificationRow({
                 modifiedOn: '2024-03-01',
                 kind: 'livery',
-                value: '10000-ynb',
+                value: 'sotetsu-10000-ynb',
                 description: '月までしか分からない',
                 vehicles: 'all',
             }),
@@ -52,7 +52,7 @@ describe('formation-display.util', () => {
             toModificationRow({
                 modifiedOn: null,
                 kind: 'livery',
-                value: '7000',
+                value: 'sotetsu-7000',
                 description: null,
                 vehicles: ['7710', '7125'],
             }),
