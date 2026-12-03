@@ -399,23 +399,19 @@ function build(
             // 2. 最初の目撃より前は previous をさかのぼる
             const { startIdx, prefix } = lead(firstOpId, anchor, new Set());
             path.push(...prefix);
-            const walkFrom = path.length;
             walk(path, firstOpId, startIdx);
-            // 出庫から始まる区切りに目撃が入ったら、出庫から目撃の列車の手前までは推し量りの列車
-            if (
-                own.length > 0 &&
-                startIdx > 0 &&
-                startIdx === segmentRangeOf(list, anchor).start
-            ) {
+            // 出庫のあとの区切りに目撃が入ったら、目撃の列車の手前までは推し量りの列車
+            // （previous で入った別の運用の列車も含む）
+            if (own.length > 0 && segmentRangeOf(list, anchor).start > 0) {
                 const anchorTol = list[anchor].tripOperationListId;
-                for (const e of path.slice(walkFrom)) {
+                for (const e of path) {
                     if (
-                        e.type !== 'trip' ||
+                        e.type === 'trip' &&
                         e.trip.tripOperationListId === anchorTol
                     ) {
                         break;
                     }
-                    e.estimated = true;
+                    if (e.type === 'trip') e.estimated = true;
                 }
             }
             if (own.length > 0) {
@@ -450,8 +446,6 @@ function build(
             at < 0 &&
             list &&
             last?.type === 'trip' &&
-            last.operationId === opId &&
-            last.trip.trip?.depotIn &&
             isStoppedAtDepot(last)
         ) {
             const ni = indexContaining(list, sec);
@@ -462,24 +456,43 @@ function build(
                         e.type === 'trip' ? [e.trip.tripOperationListId] : [],
                     ),
                 );
+                const lifted = lead(opId, ni, new Set());
+                // 入る区切りの最初の列車が、止まった入庫の次の列車（出庫）なら、続きとして出す。
+                // 同じ運用なら運番変更で入る場合も続ける。つながりのない運用は差し替えにする
+                const chainFirst =
+                    lifted.prefix.find((e): e is TripEntry => e.type === 'trip')
+                        ?.trip ?? list[lifted.startIdx];
+                const lastList = tripsOf(last.operationId) ?? [];
+                const afterLast =
+                    lastList[
+                        lastList.findIndex(
+                            (t) =>
+                                t.tripOperationListId ===
+                                last.trip.tripOperationListId,
+                        ) + 1
+                    ];
+                const continues =
+                    last.operationId === opId ||
+                    chainFirst.tripOperationListId ===
+                        afterLast?.tripOperationListId;
                 if (
+                    continues &&
                     start >= 0 &&
                     !placed.has(list[start].tripOperationListId)
                 ) {
                     const from = path.length;
-                    const lifted = lead(opId, ni, new Set());
                     path.push(...lifted.prefix);
-                    const walkFrom = path.length;
                     walk(path, opId, lifted.startIdx);
+                    // 出庫から目撃の列車の手前までは、走ったと分かっていない
                     const target = list[ni].tripOperationListId;
-                    for (const e of path.slice(walkFrom)) {
+                    for (const e of path.slice(from)) {
                         if (
-                            e.type !== 'trip' ||
+                            e.type === 'trip' &&
                             e.trip.tripOperationListId === target
                         ) {
                             break;
                         }
-                        e.estimated = true;
+                        if (e.type === 'trip') e.estimated = true;
                     }
                     lastKnown = pathIndexContaining(path, sec);
                     if (lastKnown < 0) lastKnown = path.length - 1;

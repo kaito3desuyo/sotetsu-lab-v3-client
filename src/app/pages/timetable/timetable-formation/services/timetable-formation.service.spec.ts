@@ -41,6 +41,10 @@ describe('Service: TimetableFormation', () => {
         findOneTimeCrossSectionByFormationNumber: jest.fn(),
     };
 
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
     beforeEach(() => {
         jest.resetAllMocks();
         calendarService.findOneBySpecificDate.mockReturnValue(
@@ -141,10 +145,13 @@ describe('Service: TimetableFormation', () => {
                     },
                 }),
         );
+        jest.spyOn(Date, 'now').mockReturnValue(
+            Date.parse('2026-11-11T10:30:00+09:00'),
+        );
         await run('2026-11-11', 'today');
         expect(store.firstOperationId()).toBe('op-now');
-        // 今日は今の時刻（2026-11-11 の JST 0 時からの秒。実行時刻は 2026-11-11 より後なので正の値）
-        expect(typeof store.firstOperationAtSeconds()).toBe('number');
+        // 今日は今の時刻（2026-11-11 の JST 0 時からの秒。10:30 → 37800）
+        expect(store.firstOperationAtSeconds()).toBe(10 * 3600 + 30 * 60);
         expect(store.tomorrowOperationId()).toBe('op-tomorrow');
         expect(store.tomorrowOperationNumber()).toBe('56');
         expect(store.canSelectTomorrow()).toBe(true);

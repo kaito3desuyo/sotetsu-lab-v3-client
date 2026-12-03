@@ -1052,4 +1052,115 @@ describe('buildFormationDay 途中入出庫', () => {
         );
         expect(tripIds(rows)).toEqual(['x', 'd', 'e']);
     });
+    it('入庫のあと、運番変更で入った別の運用の目撃は、差し替えにせず出庫から続ける', () => {
+        // A = [a1 出庫, a2 入庫] [a3 出庫, a4]。a4 の next が運用 C の c5。目撃は a1 と c5
+        const a1 = tol('a1', 'opA', '07:03', '07:10', { depotOut: true });
+        const a2 = tol('a2', 'opA', '07:15', '10:11', { depotIn: true });
+        const a3 = tol('a3', 'opA', '17:43', '17:48', { depotOut: true });
+        const a4 = tol('a4', 'opA', '17:50', '18:16');
+        const c5 = tol('c5', 'opC', '18:20', '19:00');
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: {
+                    opA: op('opA', 'A', [a1, a2, a3, a4]),
+                    opC: op('opC', 'C', [c5]),
+                },
+                links: link(a4, c5, 'A', 'C'),
+                sightings: [
+                    sighting('s1', 'f20101', 'opA', '07:05'),
+                    sighting('s2', 'f20101', 'opC', '18:30'),
+                ],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['a1', 'a2', 'a3', 'a4', 'c5']);
+        expect(rows.some((r) => r.kind === 'swap')).toBe(false);
+        expect(rows.some((r) => r.kind === 'transfer')).toBe(true);
+        expect(tripRow(rows, 'a3').estimated).toBe(true);
+        expect(tripRow(rows, 'c5').estimated).toBe(false);
+    });
+
+    it('入庫のあと、つながりのない別の運用で目撃したら、差し替えの行を出す', () => {
+        const x1 = tol('x1', 'opX', '18:20', '19:00');
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: {
+                    op69: TRIPS_69,
+                    opX: op('opX', 'X', [x1]),
+                },
+                sightings: [
+                    sighting('s1', 'f20101', 'op69', '08:00'),
+                    sighting('s2', 'f20101', 'opX', '18:30'),
+                ],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['a', 'b', 'x1']);
+        expect(rows.some((r) => r.kind === 'swap')).toBe(true);
+    });
+
+    it('区切りの始まりより前の previous はたどらない', () => {
+        // 区切り 1 の a に、別の運用 op58 の p1 からの運番変更がある。目撃は区切り 2 の d
+        const p1 = tol('p1', 'op58', '06:00', '06:50');
+        const a = TRIPS_69.trips[0];
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: {
+                    op69: TRIPS_69,
+                    op58: op('op58', '58', [p1]),
+                },
+                links: link(p1, a, '58', '69'),
+                sightings: [sighting('s1', 'f20101', 'op69', '18:00')],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['c', 'd', 'e']);
+        expect(rows.some((r) => r.kind === 'transfer')).toBe(false);
+    });
+
+    it('出庫のあとの区切りで、区切りの途中から previous で入った目撃は、手前をすべて推定にする', () => {
+        const x = tol('x', 'op58', '17:00', '17:40');
+        const d = TRIPS_69.trips[3];
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: {
+                    op69: TRIPS_69,
+                    op58: op('op58', '58', [x]),
+                },
+                links: link(x, d, '58', '69'),
+                sightings: [sighting('s1', 'f20101', 'op69', '18:20')],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['x', 'd', 'e']);
+        expect(tripRow(rows, 'x').estimated).toBe(true);
+        expect(tripRow(rows, 'd').estimated).toBe(true);
+        expect(tripRow(rows, 'e').estimated).toBe(false);
+    });
+
+    describe('firstOperationAtSeconds', () => {
+        const at = (hm: string): number => {
+            const [h, m] = hm.split(':').map(Number);
+            return h * 3600 + m * 60;
+        };
+        const idsAt = (hm: string): string[] =>
+            tripIds(
+                buildFormationDay(
+                    dayInput({
+                        tripsByOperationId: { op69: TRIPS_3 },
+                        firstOperationId: 'op69',
+                        firstOperationAtSeconds: at(hm),
+                    }),
+                ),
+            );
+
+        it('入出庫の間（12:00）なら、そのあとの区切りを出す', () => {
+            expect(idsAt('12:00')).toEqual(['e', 'f']);
+            expect(idsAt('09:00')).toEqual(['c', 'd']);
+        });
+
+        it('最後の列車より後なら、最後の区切りを出す', () => {
+            expect(idsAt('20:00')).toEqual(['e', 'f']);
+        });
+
+        it('朝（07:12）なら最初の区切りを出す', () => {
+            expect(idsAt('07:12')).toEqual(['a', 'b']);
+        });
+    });
 });
