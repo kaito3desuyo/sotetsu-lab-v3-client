@@ -1,0 +1,197 @@
+@if (isLoading() || saving()) {
+    <div
+        class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
+    >
+        <mat-progress-bar
+            aria-label="読み込み中"
+            color="accent"
+            mode="indeterminate"
+        ></mat-progress-bar>
+    </div>
+}
+
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    @switch (view()) {
+        @case ('error') {
+            <app-empty-state
+                icon="error_outline"
+                headingLevel="h2"
+                message="データの取得に失敗しました"
+                actionLabel="再読み込み"
+                (actionClick)="reload()"
+            ></app-empty-state>
+        }
+        @case ('notFound') {
+            <app-empty-state
+                icon="search_off"
+                headingLevel="h2"
+                message="指定された編成の記録が見つかりません"
+                data-testid="not-found"
+            ></app-empty-state>
+        }
+        @case ('content') {
+            <section
+                class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
+                data-testid="edit-card"
+            >
+                <div
+                    class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-4 tw-gap-y-2"
+                >
+                    <p
+                        class="tw-m-0 tw-flex tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-3"
+                        data-testid="edit-summary"
+                    >
+                        <span class="tw-text-xl tw-font-bold tw-tabular-nums">{{
+                            summaryNumber()
+                        }}</span>
+                        <span class="tw-text-sm tw-text-muted">{{
+                            summaryNote()
+                        }}</span>
+                    </p>
+                    <mat-form-field subscriptSizing="dynamic">
+                        <mat-label>期間</mat-label>
+                        <mat-select
+                            #periodSelect
+                            data-testid="period-select"
+                            [value]="selected()?.formationId"
+                            (selectionChange)="onPeriodChange($event.value)"
+                        >
+                            @for (
+                                period of periods();
+                                track period.formationId
+                            ) {
+                                <mat-option [value]="period.formationId">{{
+                                    period.label
+                                }}</mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+
+                @if (displayRows().length === 0) {
+                    <p
+                        class="tw-m-0 tw-text-sm tw-text-muted"
+                        data-testid="no-records"
+                    >
+                        改造の記録はありません
+                    </p>
+                } @else {
+                    <ul
+                        class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-2 tw-p-0"
+                    >
+                        @for (item of displayRows(); track item.row.key) {
+                            <li
+                                class="tw-flex tw-flex-col tw-gap-1 tw-text-sm md:tw-flex-row md:tw-items-center md:tw-gap-x-3"
+                                data-testid="edit-row"
+                            >
+                                <span
+                                    class="tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-0.5"
+                                >
+                                    <span class="tw-tabular-nums">{{
+                                        item.view.date
+                                    }}</span>
+                                    <span class="tw-font-medium">{{
+                                        item.view.kind
+                                    }}</span>
+                                    @if (item.view.content) {
+                                        <span>{{ item.view.content }}</span>
+                                    }
+                                </span>
+                                <span
+                                    class="tw-flex tw-items-center tw-justify-between md:tw-flex-1 md:tw-gap-x-3"
+                                >
+                                    <span class="tw-text-xs tw-text-muted"
+                                        >対象：{{ item.view.target }}</span
+                                    >
+                                    <span class="tw-ml-auto tw-flex tw-gap-1">
+                                        <button
+                                            mat-button
+                                            type="button"
+                                            data-testid="edit-button"
+                                            [disabled]="saving()"
+                                            [attr.aria-label]="
+                                                item.view.date +
+                                                ' の' +
+                                                item.view.kind +
+                                                'の記録を編集'
+                                            "
+                                            (click)="openEdit(item.row.key)"
+                                        >
+                                            編集
+                                        </button>
+                                        <button
+                                            mat-button
+                                            type="button"
+                                            data-testid="delete-button"
+                                            [disabled]="saving()"
+                                            [attr.aria-label]="
+                                                item.view.date +
+                                                ' の' +
+                                                item.view.kind +
+                                                'の記録を削除'
+                                            "
+                                            (click)="remove(item.row.key)"
+                                        >
+                                            削除
+                                        </button>
+                                    </span>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (form(); as current) {
+                    @switch (current.mode) {
+                        @case ('add') {
+                            <app-modification-row-form
+                                [cars]="cars()"
+                                [vehicleType]="selected()?.vehicleType ?? ''"
+                                [disabled]="saving()"
+                                (confirmed)="applyForm($event)"
+                                (cancelled)="closeForm()"
+                            ></app-modification-row-form>
+                        }
+                        @case ('edit') {
+                            @if (editingRow(); as row) {
+                                <app-modification-row-form
+                                    [row]="row"
+                                    [cars]="cars()"
+                                    [vehicleType]="
+                                        selected()?.vehicleType ?? ''
+                                    "
+                                    [disabled]="saving()"
+                                    (confirmed)="applyForm($event)"
+                                    (cancelled)="closeForm()"
+                                ></app-modification-row-form>
+                            }
+                        }
+                    }
+                } @else {
+                    <div>
+                        <app-button
+                            variant="secondary"
+                            data-testid="add-button"
+                            [fullWidth]="false"
+                            [disabled]="saving()"
+                            (buttonClick)="openAdd()"
+                            >記録を追加</app-button
+                        >
+                    </div>
+                }
+
+                <div class="tw-flex tw-justify-end">
+                    <app-button
+                        data-testid="save-button"
+                        [fullWidth]="false"
+                        [disabled]="!canSave()"
+                        (buttonClick)="save()"
+                        >保存</app-button
+                    >
+                </div>
+            </section>
+        }
+    }
+</main>

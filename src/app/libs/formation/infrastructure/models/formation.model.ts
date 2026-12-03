@@ -14,6 +14,7 @@ export interface VehicleModificationModel {
 
 export interface VehicleFormationModel {
     carNumber: number;
+    vehicleId: string;
     vehicle?: {
         vehicleNumber: string;
         modifications?: VehicleModificationModel[];

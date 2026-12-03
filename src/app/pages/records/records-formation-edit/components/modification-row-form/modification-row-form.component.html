@@ -1,0 +1,114 @@
+<div
+    class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-border tw-border-solid tw-border-rule tw-p-4"
+    data-testid="modification-form"
+>
+    <div class="tw-grid tw-gap-4 md:tw-grid-cols-2">
+        <mat-form-field subscriptSizing="dynamic">
+            <mat-label>日付</mat-label>
+            <input
+                matInput
+                type="date"
+                data-testid="form-date"
+                [disabled]="disabled()"
+                [value]="modifiedOn() ?? ''"
+                (input)="onDate($event)"
+            />
+            <mat-hint>空欄の場合は新製時として扱います</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field subscriptSizing="dynamic">
+            <mat-label>種類</mat-label>
+            <mat-select
+                data-testid="form-kind"
+                [disabled]="disabled()"
+                [value]="kind()"
+                (selectionChange)="onKind($event.value)"
+            >
+                @for (option of kindOptions; track option[0]) {
+                    <mat-option [value]="option[0]">{{ option[1] }}</mat-option>
+                }
+            </mat-select>
+        </mat-form-field>
+
+        @if (isLivery()) {
+            <mat-form-field subscriptSizing="dynamic">
+                <mat-label>塗装</mat-label>
+                <mat-select
+                    data-testid="form-value"
+                    [disabled]="disabled()"
+                    [value]="value()"
+                    (selectionChange)="onValue($event.value)"
+                >
+                    @for (option of liveryOptions(); track option.value) {
+                        <mat-option [value]="option.value">{{
+                            option.label
+                        }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+        }
+
+        <mat-form-field subscriptSizing="dynamic">
+            <mat-label>説明</mat-label>
+            <input
+                matInput
+                type="text"
+                autocomplete="off"
+                maxlength="500"
+                data-testid="form-description"
+                [disabled]="disabled()"
+                [value]="description()"
+                (input)="onDescription($event)"
+            />
+        </mat-form-field>
+    </div>
+
+    <fieldset class="tw-m-0 tw-flex tw-flex-col tw-gap-1 tw-border-0 tw-p-0">
+        <legend class="tw-p-0 tw-text-sm tw-font-medium">対象</legend>
+        <mat-checkbox
+            data-testid="form-all"
+            [disabled]="disabled()"
+            [checked]="allSelected()"
+            (change)="onAll($event.checked)"
+            >全車</mat-checkbox
+        >
+        @if (!allSelected()) {
+            <div class="tw-flex tw-flex-wrap tw-gap-x-4">
+                @for (car of cars(); track car.vehicleId) {
+                    <mat-checkbox
+                        data-testid="form-car"
+                        [disabled]="disabled()"
+                        [checked]="isChecked(car.vehicleNumber)"
+                        (change)="onCar(car.vehicleNumber, $event.checked)"
+                        >{{ car.vehicleNumber }}</mat-checkbox
+                    >
+                }
+            </div>
+        }
+        @if (noneSelected()) {
+            <p
+                class="tw-m-0 tw-text-xs tw-text-red-800"
+                role="alert"
+                data-testid="form-no-target"
+            >
+                対象の車両を選択してください
+            </p>
+        }
+    </fieldset>
+
+    <div class="tw-flex tw-justify-end tw-gap-2">
+        <app-button
+            variant="secondary"
+            [fullWidth]="false"
+            [disabled]="disabled()"
+            (buttonClick)="cancelled.emit()"
+            >キャンセル</app-button
+        >
+        <app-button
+            [fullWidth]="false"
+            [disabled]="!canConfirm()"
+            (buttonClick)="confirm()"
+            >反映</app-button
+        >
+    </div>
+</div>

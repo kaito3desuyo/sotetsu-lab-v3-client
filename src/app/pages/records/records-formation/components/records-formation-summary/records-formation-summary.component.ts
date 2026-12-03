@@ -11,7 +11,7 @@ import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sig
 import { formatSightingClock } from 'src/app/pages/timetable/timetable-formation/utils/formation-display.util';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
-import { formatSlashDate } from '../../utils/formation-display.util';
+import { formatSlashDate } from '../../../shared/modification-history.util';
 import { FormationPeriod } from '../../utils/formation-periods.util';
 
 /**

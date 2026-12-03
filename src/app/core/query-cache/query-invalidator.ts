@@ -2,7 +2,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { DestroyRef, inject, Injectable, PLATFORM_ID } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 
-export type QueryInvalidationTag = 'timetable' | 'sighting';
+export type QueryInvalidationTag = 'timetable' | 'sighting' | 'formation';
 
 /**
  * 書いた後、その tag の GET を `cache: 'reload'` で取る長さ。
@@ -10,23 +10,27 @@ export type QueryInvalidationTag = 'timetable' | 'sighting';
  * （sotetsu-lab-v3-api の docs/superpowers/specs/2026-10-07-browser-private-cache-design.md）。
  * - timetable: CACHE_CONTROL.TIMETABLE（`private, max-age=3600`）。改正では calendarId ごと URL が変わるので、1 時間でよい（docs/adr/0002 の追記）
  * - sighting: CACHE_CONTROL.REALTIME（`no-store`）なのでブラウザに残らず、窓は要らない
+ * - formation: CACHE_CONTROL.MASTER（`private, max-age=3600`）。編成の改造の記録を書いた後、編成番号の GET を 1 時間は読み直す
  */
 export const RELOAD_WINDOW_MS: Record<QueryInvalidationTag, number> = {
     timetable: 3_600_000,
     sighting: 0,
+    formation: 3_600_000,
 };
 
 /** 書いた時刻を置く localStorage のキー。読み込み直しても、別のタブでも窓を引き継ぎ、別のタブに知らせるために使う。 */
 export const WRITTEN_AT_KEYS: Readonly<Record<QueryInvalidationTag, string>> = {
     timetable: 'sotetsu-lab:timetable-written-at',
     sighting: 'sotetsu-lab:sighting-written-at',
+    formation: 'sotetsu-lab:formation-written-at',
 };
 
 const TAGS = Object.keys(WRITTEN_AT_KEYS) as QueryInvalidationTag[];
 
 /**
  * 書き込みが成功したことを query クラスに知らせ、関係する画面内キャッシュを捨てさせる。
- * 'timetable' は列車情報、'sighting' は目撃の書き込み。マスタはアプリから書かないので tag が無い。
+ * 'timetable' は列車情報、'sighting' は目撃の書き込み、'formation' は編成の改造の記録の書き込み。
+ * 編成の改造の記録以外のマスタはアプリから書かないので tag が無い。
  */
 @Injectable({ providedIn: 'root' })
 export class QueryInvalidator {

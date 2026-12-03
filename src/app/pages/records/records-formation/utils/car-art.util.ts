@@ -11,7 +11,7 @@ import {
     SKY,
     SLASH_ORANGE,
     WHITE_BODY,
-} from '../constants/livery';
+} from '../../shared/livery';
 
 /** 先頭の向き。左端が先頭なら 'left'、右端なら 'right'、中間車は null。 */
 export type CarCab = 'left' | 'right' | null;

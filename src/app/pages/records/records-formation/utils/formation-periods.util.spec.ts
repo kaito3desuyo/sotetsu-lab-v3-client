@@ -3,14 +3,13 @@ import {
     VehicleFormationDto,
 } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import {
-    ModificationRecord,
     buildFormationPeriods,
-    buildModificationHistory,
     changedCars,
     collectVehicleModifications,
     liveryAt,
     periodAt,
 } from './formation-periods.util';
+import { ModificationRecord } from '../../shared/modification-history.util';
 
 const livery = (
     value: string | null,
@@ -28,6 +27,7 @@ const cars = (
 ): VehicleFormationDto[] =>
     numbers.map((vehicleNumber, i) => ({
         carNumber: i + 1,
+        vehicleId: `v-${vehicleNumber}`,
         vehicle: { vehicleNumber, modifications },
     }));
 
@@ -290,77 +290,6 @@ describe('formation-periods.util', () => {
             );
             expect(periodAt(only, '2019-12-31')).toBeNull();
             expect(periodAt([], '2019-12-31')).toBeNull();
-        });
-    });
-
-    describe('buildModificationHistory', () => {
-        const period = (n: string[]) =>
-            buildFormationPeriods(
-                [row('1', null, null, cars(n))],
-                '1',
-                '2026-11-20',
-            )[0];
-
-        it('全車両が同じ日にリニューアルなら 1 行で all', () => {
-            const renewal: ModificationRecord = {
-                modifiedOn: '2021-04-01',
-                kind: 'renewal',
-                value: null,
-                description: '内装更新',
-            };
-            const history = buildModificationHistory(period(['A', 'B']), {
-                A: [renewal],
-                B: [renewal],
-            });
-            expect(history).toEqual([{ ...renewal, vehicles: 'all' }]);
-        });
-
-        it('1 両だけの塗り替えはその車両番号を持ち、新しい順で日付なしは最後', () => {
-            const history = buildModificationHistory(period(['A', 'B']), {
-                A: [
-                    livery('sotetsu-8000-red', null),
-                    livery('sotetsu-8000-ynb', '2022-05-01'),
-                ],
-                B: [livery('sotetsu-8000-red', null)],
-            });
-            expect(history).toEqual([
-                {
-                    modifiedOn: '2022-05-01',
-                    kind: 'livery',
-                    value: 'sotetsu-8000-ynb',
-                    description: null,
-                    vehicles: ['A'],
-                },
-                {
-                    modifiedOn: null,
-                    kind: 'livery',
-                    value: 'sotetsu-8000-red',
-                    description: null,
-                    vehicles: 'all',
-                },
-            ]);
-        });
-
-        it('日付が同じでも説明が違えば別の行、組成に無い車両の記録は出さない', () => {
-            const a: ModificationRecord = {
-                modifiedOn: '2021-04-01',
-                kind: 'equipment',
-                value: null,
-                description: 'VVVF',
-            };
-            const history = buildModificationHistory(period(['A', 'B']), {
-                A: [a, { ...a, description: 'SIV' }],
-                B: [a],
-                Z: [livery('sotetsu-7000', null)],
-            });
-            expect(history.map((h) => [h.description, h.vehicles])).toEqual([
-                ['VVVF', 'all'],
-                ['SIV', ['A']],
-            ]);
-        });
-
-        it('記録が無ければ空', () => {
-            expect(buildModificationHistory(period(['A']), {})).toEqual([]);
         });
     });
 

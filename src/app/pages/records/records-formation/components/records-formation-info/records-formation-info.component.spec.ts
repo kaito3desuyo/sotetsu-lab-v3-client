@@ -1,4 +1,7 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { UserState } from 'src/app/global-states/user.state';
 import { FormationPeriod } from '../../utils/formation-periods.util';
 import { RecordsFormationInfoComponent } from './records-formation-info.component';
 
@@ -166,5 +169,108 @@ describe('RecordsFormationInfoComponent', () => {
         expect(
             q(fixture, '[data-testid="info-modifications"]'),
         ).toHaveTextContent('改造の経歴');
+    });
+
+    describe('改造の記録を編集するリンク', () => {
+        const LINK = '[data-testid="modification-edit-link"]';
+        function createAs(
+            isManager: boolean | (() => boolean),
+            periods = [P_NEW],
+        ) {
+            TestBed.configureTestingModule({
+                imports: [RecordsFormationInfoComponent],
+                providers: [
+                    provideRouter([]),
+                    {
+                        provide: UserState,
+                        useValue: {
+                            isManager:
+                                typeof isManager === 'function'
+                                    ? isManager
+                                    : () => isManager,
+                        },
+                    },
+                ],
+            });
+            const fixture = TestBed.createComponent(
+                RecordsFormationInfoComponent,
+            );
+            fixture.componentRef.setInput('periods', periods);
+            fixture.componentRef.setInput('referenceDate', '2019-10-14');
+            fixture.componentRef.setInput('formationNumber', '10701');
+            return fixture;
+        }
+
+        it('MANAGER でも、作った直後（描画の前）は canEdit が false で、描画の後に true になりリンクが出る', () => {
+            const fixture = createAs(true, [{ ...P_NEW, formationId: 'f-1' }]);
+            const canEdit = (
+                fixture.componentInstance as unknown as {
+                    canEdit: () => boolean;
+                }
+            ).canEdit;
+            expect(canEdit()).toBe(false);
+            expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
+            fixture.detectChanges();
+            expect(canEdit()).toBe(true);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).not.toBeNull();
+        });
+
+        it('今の期間に formationId が無ければ、formation_id を付けずに編成番号だけを指す', () => {
+            const fixture = createAs(true, [P_NEW]);
+            fixture.detectChanges();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toHaveAttribute(
+                'href',
+                '/records/formation/edit;formation_number=10701',
+            );
+        });
+
+        it('今の期間が無い（組成が決まらない）ときも、MANAGER には編成番号だけのリンクを出す', () => {
+            const fixture = createAs(true, [P_NEW]);
+            fixture.componentRef.setInput('referenceDate', '2000-01-01');
+            fixture.detectChanges();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toHaveAttribute(
+                'href',
+                '/records/formation/edit;formation_number=10701',
+            );
+        });
+
+        it('MANAGER には後から出る。改造の経歴が 0 行でも出て、行き先は編成と期間', () => {
+            const fixture = createAs(true, [{ ...P_NEW, formationId: 'f-1' }]);
+            fixture.detectChanges();
+            const a = fixture.nativeElement.querySelector(
+                LINK,
+            ) as HTMLAnchorElement;
+            expect(a).not.toBeNull();
+            expect(a).toHaveTextContent(/改造の記録を編集/);
+            expect(a).toHaveAttribute(
+                'href',
+                '/records/formation/edit;formation_number=10701;formation_id=f-1',
+            );
+        });
+
+        it('描画の後にロールが変わると、リンクが出たり消えたりする', () => {
+            const manager = signal(false);
+            const fixture = createAs(() => manager());
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
+
+            manager.set(true);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).not.toBeNull();
+
+            manager.set(false);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
+        });
+
+        it('editor・未ログイン（MANAGER でない）には出ない', () => {
+            const fixture = createAs(false);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
+            expect(fixture.nativeElement).not.toHaveTextContent('改造の経歴');
+        });
     });
 });

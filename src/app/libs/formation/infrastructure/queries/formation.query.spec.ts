@@ -4,6 +4,7 @@ import {
     provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { environment } from 'src/environments/environment';
 import { FormationQuery } from './formation.query';
 
@@ -20,6 +21,7 @@ describe('FormationQuery', () => {
         return {
             query: TestBed.inject(FormationQuery),
             controller: TestBed.inject(HttpTestingController),
+            invalidator: TestBed.inject(QueryInvalidator),
         };
     };
 
@@ -135,6 +137,104 @@ describe('FormationQuery', () => {
                 .findManyByFormationNumber({ ...params, forceReload: true })
                 .subscribe();
             controller.expectOne(match).flush([]);
+        });
+
+        it("cache は requestCache('formation') で決め、'formation' が来たら同じ引数で取り直す", () => {
+            const { query, controller, invalidator } = setup();
+            const params = { formationNumber: '10701', include: 'agency' };
+
+            query.findManyByFormationNumber(params).subscribe();
+            const first = controller.expectOne(match);
+            expect(first.request.cache).toBe('default');
+            first.flush([]);
+
+            invalidator.invalidate('formation');
+            query.findManyByFormationNumber(params).subscribe();
+            const second = controller.expectOne(match);
+            expect(second.request.cache).toBe('reload');
+            second.flush([]);
+            controller.verify();
+        });
+
+        it("'timetable' では取り直さない", () => {
+            const { query, controller, invalidator } = setup();
+            const params = { formationNumber: '10701' };
+
+            query.findManyByFormationNumber(params).subscribe();
+            controller.expectOne(match).flush([]);
+
+            invalidator.invalidate('timetable');
+            query.findManyByFormationNumber(params).subscribe();
+            controller.verify();
+        });
+    });
+
+    describe('replaceModifications', () => {
+        it('PUT で records を送り、include つきの応答を DTO に組む', () => {
+            const { query, controller } = setup();
+            const records = [
+                {
+                    vehicleId: 'v-1',
+                    modifiedOn: '2026-11-01',
+                    kind: 'livery',
+                    value: '7000',
+                    description: null,
+                },
+            ];
+            let result: unknown;
+
+            query
+                .replaceModifications({ formationId: 'f-1', records })
+                .subscribe((r) => (result = r));
+            const req = controller.expectOne(
+                (r) => r.url === `${url}/f-1/modifications`,
+            );
+
+            expect(req.request.method).toBe('PUT');
+            expect(req.request.body).toEqual({ records });
+            req.flush({
+                id: 'f-1',
+                formationNumber: '10701',
+                vehicleFormations: [
+                    {
+                        carNumber: 1,
+                        vehicleId: 'v-1',
+                        vehicle: {
+                            vehicleNumber: '7701',
+                            modifications: [
+                                {
+                                    id: 'm-1',
+                                    vehicleId: 'v-1',
+                                    kind: 'livery',
+                                    value: '7000',
+                                },
+                            ],
+                        },
+                    },
+                ],
+            });
+
+            expect(result).toEqual({
+                formationId: 'f-1',
+                formationNumber: '10701',
+                vehicleFormations: [
+                    {
+                        carNumber: 1,
+                        vehicleId: 'v-1',
+                        vehicle: {
+                            vehicleNumber: '7701',
+                            modifications: [
+                                {
+                                    modifiedOn: null,
+                                    kind: 'livery',
+                                    value: '7000',
+                                    description: null,
+                                },
+                            ],
+                        },
+                    },
+                ],
+            });
         });
     });
 });

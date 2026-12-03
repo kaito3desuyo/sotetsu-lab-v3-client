@@ -148,6 +148,24 @@ describe('OperationQuery', () => {
         controller.verify();
     });
 
+    it("'formation' では時刻表系も現在位置も捨てない", () => {
+        const { query, controller, invalidator } = setup();
+        loadAll(query, controller);
+
+        invalidator.invalidate('formation');
+        query.findManyByCalendarId({ calendarId: 'cal-1' }).subscribe();
+        query.findManyWithTrips({ calendarId: 'cal-1' }).subscribe();
+        query.findOneWithTrips({ operationId: 'op-1' }).subscribe();
+        query
+            .findManyBySpecificPeriod({ from: '2026-10-07', to: '2026-10-07' })
+            .subscribe();
+        query
+            .findManyWithCurrentPosition({ operationIds: ['op-1'] })
+            .subscribe();
+
+        expect(controller.match(() => true)).toHaveLength(0);
+    });
+
     it("現在位置は目撃の窓（requestCache('sighting')）で取り、列車情報を書いても reload にしない", () => {
         const { query, controller, invalidator } = setup();
         invalidator.invalidate('timetable');

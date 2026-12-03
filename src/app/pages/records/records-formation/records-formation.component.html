@@ -70,6 +70,7 @@
                 }
                 @if (periods().length > 0) {
                     <app-records-formation-info
+                        [formationNumber]="number"
                         [periods]="periods()"
                         [modifications]="modifications()"
                         [referenceDate]="referenceDate()"

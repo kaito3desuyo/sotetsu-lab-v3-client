@@ -9,6 +9,7 @@ export interface VehicleModificationDto {
 
 export interface VehicleFormationDto {
     carNumber: number;
+    vehicleId: string;
     vehicle?: {
         vehicleNumber: string;
         modifications?: VehicleModificationDto[];

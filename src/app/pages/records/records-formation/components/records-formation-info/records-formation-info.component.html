@@ -43,31 +43,43 @@
         </div>
     }
 
-    @if (modificationRows().length > 0) {
+    @if (modificationRows().length > 0 || (canEdit() && editLink())) {
         <div
             class="tw-flex tw-flex-col tw-gap-2"
             data-testid="info-modifications"
         >
-            <h2 class="tw-m-0 tw-text-lg tw-font-bold">改造の経歴</h2>
-            <ul
-                class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-1.5 tw-p-0"
-            >
-                @for (row of modificationRows(); track $index) {
-                    <li
-                        class="tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-0.5 tw-text-sm"
-                        data-testid="modification-row"
+            <div class="tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-3">
+                <h2 class="tw-m-0 tw-text-lg tw-font-bold">改造の経歴</h2>
+                @if (canEdit()) {
+                    <a
+                        class="tw-ml-auto tw-text-sm tw-text-accent-ink tw-underline"
+                        data-testid="modification-edit-link"
+                        [routerLink]="editLink()"
+                        >改造の記録を編集</a
                     >
-                        <span class="tw-tabular-nums">{{ row.date }}</span>
-                        <span class="tw-font-medium">{{ row.kind }}</span>
-                        @if (row.content) {
-                            <span>{{ row.content }}</span>
-                        }
-                        <span class="tw-text-xs tw-text-muted">{{
-                            row.target
-                        }}</span>
-                    </li>
                 }
-            </ul>
+            </div>
+            @if (modificationRows().length > 0) {
+                <ul
+                    class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-1.5 tw-p-0"
+                >
+                    @for (row of modificationRows(); track $index) {
+                        <li
+                            class="tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-0.5 tw-text-sm"
+                            data-testid="modification-row"
+                        >
+                            <span class="tw-tabular-nums">{{ row.date }}</span>
+                            <span class="tw-font-medium">{{ row.kind }}</span>
+                            @if (row.content) {
+                                <span>{{ row.content }}</span>
+                            }
+                            <span class="tw-text-xs tw-text-muted">{{
+                                row.target
+                            }}</span>
+                        </li>
+                    }
+                </ul>
+            }
         </div>
     }
 </section>

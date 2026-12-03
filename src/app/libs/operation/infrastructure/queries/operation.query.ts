@@ -53,11 +53,13 @@ export class OperationQuery {
     constructor() {
         this.#invalidator.invalidated$
             .pipe(takeUntilDestroyed())
-            .subscribe((tag) =>
-                this.#cache.clear(
-                    tag === 'timetable' ? TIMETABLE_METHODS : SIGHTING_METHODS,
-                ),
-            );
+            .subscribe((tag) => {
+                if (tag === 'timetable') {
+                    this.#cache.clear(TIMETABLE_METHODS);
+                } else if (tag === 'sighting') {
+                    this.#cache.clear(SIGHTING_METHODS);
+                }
+            });
     }
 
     findManyByCalendarId(params: {

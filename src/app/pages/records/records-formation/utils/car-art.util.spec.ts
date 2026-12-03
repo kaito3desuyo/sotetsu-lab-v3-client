@@ -1,4 +1,4 @@
-import { LIVERIES } from '../constants/livery';
+import { LIVERIES } from '../../shared/livery';
 import { buildCarArt } from './car-art.util';
 
 describe('buildCarArt', () => {
