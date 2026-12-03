@@ -8,6 +8,7 @@ import {
     OperationDayInput,
     OperationDayRow,
 } from './operation-day.util';
+import { trips59 } from './operation-day.fixtures';
 
 const BASE_DATE = '2026-11-16';
 const OP = 'op63';
@@ -282,6 +283,7 @@ describe('buildOperationDay', () => {
             const [h, m] = hm.split(':').map(Number);
             return h * 3600 + m * 60;
         };
+        // 写しの置き場所は carriedRunStartSeconds だけで決まる（sightingTime の '05:30' は関係ない）
         const copy = (id: string, formationId: string, runStart: string) =>
             sighting(id, formationId, '05:30', {
                 carriedFromSightingId: `orig-${id}`,
@@ -545,18 +547,7 @@ describe('buildOperationDay', () => {
     });
     describe('途中入出庫', () => {
         // 59運の形: 入庫（a）→ 出庫（b）で 2 つの区切りに分かれる
-        const TRIPS_59: OperationTripsDto = {
-            operation: {
-                operationId: OP,
-                operationNumber: '59',
-            } as OperationDetailsDto,
-            trips: [
-                tol('a', '09:00', '11:31', { depotOut: true, depotIn: true }),
-                tol('b', '16:15', '16:18', { depotOut: true }),
-                tol('c', '16:23', '17:03'),
-                tol('d', '17:17', '17:52', { depotIn: true }),
-            ],
-        };
+        const TRIPS_59 = trips59(OP);
         const NUMBERS = {
             f20104: '20104',
             f20102: '20102',
@@ -566,6 +557,7 @@ describe('buildOperationDay', () => {
             const [h, m] = hm.split(':').map(Number);
             return h * 3600 + m * 60;
         };
+        // 写しの置き場所は carriedRunStartSeconds だけで決まる（sightingTime の '05:30' は関係ない）
         const copy = (id: string, formationId: string, runStart: string) =>
             sighting(id, formationId, '05:30', {
                 carriedFromSightingId: `orig-${id}`,

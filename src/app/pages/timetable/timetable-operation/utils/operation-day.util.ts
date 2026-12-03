@@ -139,7 +139,7 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
             }
           : blank;
 
-    // 目撃ごとに、その目撃の編成が走り始める列車の添字（含む列車、無ければ次の列車、最後より後なら最後）
+    // 目撃ごとに、その目撃の編成が走り始める列車の添字（tripIndexAt と同じ）
     const baseMs = Date.parse(`${input.baseDate}T00:00:00+09:00`);
     const startIndexOf = (s: OperationSightingDetailsDto): number => {
         const sec = (Date.parse(s.sightingTime) - baseMs) / 1000;
