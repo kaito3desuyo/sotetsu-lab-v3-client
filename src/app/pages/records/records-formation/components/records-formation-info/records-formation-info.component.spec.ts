@@ -192,9 +192,40 @@ describe('RecordsFormationInfoComponent', () => {
             return fixture;
         }
 
-        it('最初の描画（afterNextRender の前）には出さない', () => {
+        it('MANAGER でも、作った直後（描画の前）は canEdit が false で、描画の後に true になりリンクが出る', () => {
             const fixture = createAs(true, [{ ...P_NEW, formationId: 'f-1' }]);
+            const canEdit = (
+                fixture.componentInstance as unknown as {
+                    canEdit: () => boolean;
+                }
+            ).canEdit;
+            expect(canEdit()).toBe(false);
             expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
+            fixture.detectChanges();
+            expect(canEdit()).toBe(true);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).not.toBeNull();
+        });
+
+        it('今の期間に formationId が無ければ、formation_id を付けずに編成番号だけを指す', () => {
+            const fixture = createAs(true, [P_NEW]);
+            fixture.detectChanges();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toHaveAttribute(
+                'href',
+                '/records/formation/edit;formation_number=10701',
+            );
+        });
+
+        it('今の期間が無い（組成が決まらない）ときも、MANAGER には編成番号だけのリンクを出す', () => {
+            const fixture = createAs(true, [P_NEW]);
+            fixture.componentRef.setInput('referenceDate', '2000-01-01');
+            fixture.detectChanges();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toHaveAttribute(
+                'href',
+                '/records/formation/edit;formation_number=10701',
+            );
         });
 
         it('MANAGER には後から出る。改造の経歴が 0 行でも出て、行き先は編成と期間', () => {
