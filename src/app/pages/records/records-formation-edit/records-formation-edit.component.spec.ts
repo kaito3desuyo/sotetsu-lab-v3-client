@@ -134,7 +134,9 @@ describe('RecordsFormationEditComponent', () => {
         });
         expect(qa(fixture, '[data-testid="edit-row"]')).toHaveLength(2);
         expect(el(fixture)).toHaveTextContent(/新製時/);
-        expect(el(fixture)).toHaveTextContent(/10701（10000・相鉄）/);
+        expect(q(fixture, '[data-testid="edit-summary"]')).toHaveTextContent(
+            /10701\s*10000・相鉄/,
+        );
     });
 
     it.each([
@@ -188,6 +190,10 @@ describe('RecordsFormationEditComponent', () => {
         expect(store.dirty()).toBe(false);
         expect(qa(fixture, '[data-testid="edit-row"]')).toHaveLength(1);
         expect(formationApi.findManyByFormationNumber).toHaveBeenCalledTimes(1);
+        // 返り値に agency が無くても、会社名は残る
+        expect(q(fixture, '[data-testid="edit-summary"]')).toHaveTextContent(
+            /10701\s*10000・相鉄/,
+        );
     });
 
     it('保存の最中にもう一度押しても、2 回目は送らない', () => {

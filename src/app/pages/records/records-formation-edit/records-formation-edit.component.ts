@@ -114,11 +114,15 @@ export class RecordsFormationEditComponent {
               }))
             : [],
     );
-    protected readonly summary = computed(() => {
+    protected readonly summaryNumber = computed(
+        () => this.selected()?.formationNumber ?? '',
+    );
+    /** 形式と会社。「10000・相鉄」 */
+    protected readonly summaryNote = computed(() => {
         const row = this.selected();
         if (!row) return '';
         const agency = row.agency?.agencyName;
-        return `${row.formationNumber}（${row.vehicleType}${agency ? `・${agency}` : ''}）`;
+        return agency ? `${row.vehicleType}・${agency}` : row.vehicleType;
     });
 
     protected readonly displayRows = computed(() =>

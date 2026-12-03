@@ -112,16 +112,25 @@ export const RecordsFormationEditStore = signalStore(
             },
             /** 保存の返り値で、その行を置き換えて画面を描き直す */
             applySaved(saved: FormationDetailsDto): void {
-                const editRows = toEditRows(saved);
-                patchState(store, (s) => ({
-                    rows: s.rows.map((r) =>
-                        r.formationId === saved.formationId ? saved : r,
-                    ),
-                    rowsStale: true,
-                    selected: saved,
-                    editRows,
-                    initialRows: editRows,
-                }));
+                // 返り値は agency などを持たないので、取得済みの行に重ねる
+                patchState(store, (s) => {
+                    const merged = {
+                        ...(s.rows.find(
+                            (r) => r.formationId === saved.formationId,
+                        ) ?? {}),
+                        ...saved,
+                    };
+                    const editRows = toEditRows(merged);
+                    return {
+                        rows: s.rows.map((r) =>
+                            r.formationId === saved.formationId ? merged : r,
+                        ),
+                        rowsStale: true,
+                        selected: merged,
+                        editRows,
+                        initialRows: editRows,
+                    };
+                });
             },
             enableLoading(): void {
                 patchState(store, (s) => ({

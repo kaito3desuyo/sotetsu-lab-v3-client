@@ -40,10 +40,15 @@
                     class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-4 tw-gap-y-2"
                 >
                     <p
-                        class="tw-m-0 tw-text-lg tw-font-bold"
+                        class="tw-m-0 tw-flex tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-3"
                         data-testid="edit-summary"
                     >
-                        {{ summary() }}
+                        <span class="tw-text-xl tw-font-bold tw-tabular-nums">{{
+                            summaryNumber()
+                        }}</span>
+                        <span class="tw-text-sm tw-text-muted">{{
+                            summaryNote()
+                        }}</span>
                     </p>
                     <mat-form-field subscriptSizing="dynamic">
                         <mat-label>期間</mat-label>
@@ -78,52 +83,60 @@
                     >
                         @for (item of displayRows(); track item.row.key) {
                             <li
-                                class="tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-1 tw-text-sm"
+                                class="tw-flex tw-flex-col tw-gap-1 tw-text-sm md:tw-flex-row md:tw-items-center md:tw-gap-x-3"
                                 data-testid="edit-row"
                             >
-                                <span class="tw-tabular-nums">{{
-                                    item.view.date
-                                }}</span>
-                                <span class="tw-font-medium">{{
-                                    item.view.kind
-                                }}</span>
-                                @if (item.view.content) {
-                                    <span>{{ item.view.content }}</span>
-                                }
-                                <span class="tw-text-xs tw-text-muted"
-                                    >対象：{{ item.view.target }}</span
+                                <span
+                                    class="tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-0.5"
                                 >
-                                <span class="tw-ml-auto tw-flex tw-gap-1">
-                                    <button
-                                        mat-button
-                                        type="button"
-                                        data-testid="edit-button"
-                                        [disabled]="saving()"
-                                        [attr.aria-label]="
-                                            item.view.date +
-                                            ' の' +
-                                            item.view.kind +
-                                            'の記録を編集'
-                                        "
-                                        (click)="openEdit(item.row.key)"
+                                    <span class="tw-tabular-nums">{{
+                                        item.view.date
+                                    }}</span>
+                                    <span class="tw-font-medium">{{
+                                        item.view.kind
+                                    }}</span>
+                                    @if (item.view.content) {
+                                        <span>{{ item.view.content }}</span>
+                                    }
+                                </span>
+                                <span
+                                    class="tw-flex tw-items-center tw-justify-between md:tw-flex-1 md:tw-gap-x-3"
+                                >
+                                    <span class="tw-text-xs tw-text-muted"
+                                        >対象：{{ item.view.target }}</span
                                     >
-                                        編集
-                                    </button>
-                                    <button
-                                        mat-button
-                                        type="button"
-                                        data-testid="delete-button"
-                                        [disabled]="saving()"
-                                        [attr.aria-label]="
-                                            item.view.date +
-                                            ' の' +
-                                            item.view.kind +
-                                            'の記録を削除'
-                                        "
-                                        (click)="remove(item.row.key)"
-                                    >
-                                        削除
-                                    </button>
+                                    <span class="tw-ml-auto tw-flex tw-gap-1">
+                                        <button
+                                            mat-button
+                                            type="button"
+                                            data-testid="edit-button"
+                                            [disabled]="saving()"
+                                            [attr.aria-label]="
+                                                item.view.date +
+                                                ' の' +
+                                                item.view.kind +
+                                                'の記録を編集'
+                                            "
+                                            (click)="openEdit(item.row.key)"
+                                        >
+                                            編集
+                                        </button>
+                                        <button
+                                            mat-button
+                                            type="button"
+                                            data-testid="delete-button"
+                                            [disabled]="saving()"
+                                            [attr.aria-label]="
+                                                item.view.date +
+                                                ' の' +
+                                                item.view.kind +
+                                                'の記録を削除'
+                                            "
+                                            (click)="remove(item.row.key)"
+                                        >
+                                            削除
+                                        </button>
+                                    </span>
                                 </span>
                             </li>
                         }
