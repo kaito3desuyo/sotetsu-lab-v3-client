@@ -376,6 +376,7 @@ describe('TimetableFormationTripListComponent', () => {
         const t = text(fixture).replace(/\s+/g, '');
         expect(t).toContain('07:45の目撃により51Kに変更');
         expect(t).not.toContain('差し替え');
+        expect(t).not.toContain('（');
     });
 
     it('入出庫・運番変更・車両交換の帯を出す', () => {
