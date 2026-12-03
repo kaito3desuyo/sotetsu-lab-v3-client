@@ -218,10 +218,12 @@ export class RecordsFormationEditComponent {
     }
 
     protected openAdd(): void {
+        if (this.saving()) return;
         this.form.set({ mode: 'add' });
     }
 
     protected openEdit(key: string): void {
+        if (this.saving()) return;
         this.form.set({ mode: 'edit', key });
     }
 
@@ -230,6 +232,7 @@ export class RecordsFormationEditComponent {
     }
 
     protected remove(key: string): void {
+        if (this.saving()) return;
         this.#store.setEditRows(
             this.#store.editRows().filter((r) => r.key !== key),
         );
@@ -238,6 +241,7 @@ export class RecordsFormationEditComponent {
     }
 
     protected applyForm(draft: ModificationDraft): void {
+        if (this.saving()) return;
         const form = this.form();
         if (!form) return;
         const rows = this.#store.editRows();

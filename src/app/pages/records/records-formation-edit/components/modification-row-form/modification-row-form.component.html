@@ -9,8 +9,9 @@
                 matInput
                 type="date"
                 data-testid="form-date"
+                [disabled]="disabled()"
                 [value]="modifiedOn() ?? ''"
-                (input)="onDate($any($event.target).value)"
+                (input)="onDate($event)"
             />
             <mat-hint>空欄の場合は新製時として扱います</mat-hint>
         </mat-form-field>
@@ -19,6 +20,7 @@
             <mat-label>種類</mat-label>
             <mat-select
                 data-testid="form-kind"
+                [disabled]="disabled()"
                 [value]="kind()"
                 (selectionChange)="onKind($event.value)"
             >
@@ -33,6 +35,7 @@
                 <mat-label>塗装</mat-label>
                 <mat-select
                     data-testid="form-value"
+                    [disabled]="disabled()"
                     [value]="value()"
                     (selectionChange)="onValue($event.value)"
                 >
@@ -52,8 +55,9 @@
                 type="text"
                 autocomplete="off"
                 data-testid="form-description"
+                [disabled]="disabled()"
                 [value]="description()"
-                (input)="onDescription($any($event.target).value)"
+                (input)="onDescription($event)"
             />
         </mat-form-field>
     </div>
@@ -62,6 +66,7 @@
         <legend class="tw-p-0 tw-text-sm tw-font-medium">対象</legend>
         <mat-checkbox
             data-testid="form-all"
+            [disabled]="disabled()"
             [checked]="allSelected()"
             (change)="onAll($event.checked)"
             >全車</mat-checkbox
@@ -71,6 +76,7 @@
                 @for (car of cars(); track car.vehicleId) {
                     <mat-checkbox
                         data-testid="form-car"
+                        [disabled]="disabled()"
                         [checked]="isChecked(car.vehicleNumber)"
                         (change)="onCar(car.vehicleNumber, $event.checked)"
                         >{{ car.vehicleNumber }}</mat-checkbox
@@ -93,6 +99,7 @@
         <app-button
             variant="secondary"
             [fullWidth]="false"
+            [disabled]="disabled()"
             (buttonClick)="cancelled.emit()"
             >キャンセル</app-button
         >

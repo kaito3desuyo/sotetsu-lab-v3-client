@@ -102,8 +102,8 @@ describe('managerGuard', () => {
         );
     });
 
-    it.each(['manager'])('%s は通す', async (role) => {
-        const result = await run(role);
+    it('manager は通す', async () => {
+        const result = await run('manager');
 
         expect(result).toBe(true);
         expect(notificationOpen).not.toHaveBeenCalled();

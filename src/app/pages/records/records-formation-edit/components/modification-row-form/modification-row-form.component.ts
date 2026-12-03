@@ -39,6 +39,8 @@ export class ModificationRowFormComponent {
     readonly row = input<EditRow | null>(null);
     readonly cars = input.required<EditCar[]>();
     readonly vehicleType = input.required<string>();
+    /** 保存の最中は変えられない */
+    readonly disabled = input<boolean>(false);
 
     readonly confirmed = output<ModificationDraft>();
     readonly cancelled = output<void>();
@@ -88,6 +90,7 @@ export class ModificationRowFormComponent {
     );
     protected readonly canConfirm = computed(
         () =>
+            !this.disabled() &&
             !this.noneSelected() &&
             (!this.isLivery() || (this.#value() ?? '') !== ''),
     );
@@ -96,7 +99,8 @@ export class ModificationRowFormComponent {
         return this.#selected().has(vehicleNumber);
     }
 
-    protected onDate(value: string): void {
+    protected onDate(event: Event): void {
+        const value = (event.target as HTMLInputElement).value;
         this.#modifiedOn.set(value === '' ? null : value);
     }
 
@@ -108,8 +112,8 @@ export class ModificationRowFormComponent {
         this.#value.set(value);
     }
 
-    protected onDescription(value: string): void {
-        this.#description.set(value);
+    protected onDescription(event: Event): void {
+        this.#description.set((event.target as HTMLInputElement).value);
     }
 
     protected onAll(checked: boolean): void {

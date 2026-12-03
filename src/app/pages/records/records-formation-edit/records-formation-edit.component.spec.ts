@@ -208,6 +208,33 @@ describe('RecordsFormationEditComponent', () => {
         expect(store.saving()).toBe(false);
     });
 
+    it('保存の最中は、追加・編集・削除とフォームを操作できない', () => {
+        const { fixture, store } = setup({ replace: () => new Subject() });
+
+        qa(fixture, '[data-testid="edit-button"]')[0].click();
+        fixture.detectChanges();
+        deleteFirst(fixture);
+        saveButton(fixture).click();
+        fixture.detectChanges();
+
+        expect(store.saving()).toBe(true);
+        const disabled = (selector: string): boolean[] =>
+            qa(fixture, selector).map((b) => (b as HTMLButtonElement).disabled);
+        expect(disabled('[data-testid="edit-button"]')).toEqual([true]);
+        expect(disabled('[data-testid="delete-button"]')).toEqual([true]);
+        const form = q(fixture, '[data-testid="modification-form"]');
+        if (form) {
+            expect(
+                Array.from(form.querySelectorAll('app-button button')).every(
+                    (b) => (b as HTMLButtonElement).disabled,
+                ),
+            ).toBe(true);
+        }
+        const rowsBefore = store.editRows();
+        qa(fixture, '[data-testid="delete-button"]')[0].click();
+        expect(store.editRows()).toBe(rowsBefore);
+    });
+
     it.each([
         [422, '入力内容に誤りがあります。日付と種類を確認してください'],
         [403, '改造の記録を編集する権限がありません'],
