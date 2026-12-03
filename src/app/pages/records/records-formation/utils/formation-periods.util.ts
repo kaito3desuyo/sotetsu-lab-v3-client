@@ -12,6 +12,8 @@ export interface FormationCar {
 }
 
 export interface FormationPeriod {
+    /** 期間の行の id（改造の記録の編集ページで、どの期間を開くかに使う） */
+    formationId?: string;
     startDate: string | null;
     endDate: string | null;
     vehicleType: string;
@@ -103,6 +105,7 @@ export const buildFormationPeriods = (
                         : [],
                 );
             return {
+                formationId: row.formationId,
                 // 続く期間の終わりの日などは、api が NULL の項目ごと省いて返す（api の ADR-0010）
                 startDate: row.startDate ?? null,
                 endDate: row.endDate ?? null,

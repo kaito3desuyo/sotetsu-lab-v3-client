@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { UserState } from 'src/app/global-states/user.state';
 import { FormationPeriod } from '../../utils/formation-periods.util';
 import { RecordsFormationInfoComponent } from './records-formation-info.component';
 
@@ -166,5 +168,54 @@ describe('RecordsFormationInfoComponent', () => {
         expect(
             q(fixture, '[data-testid="info-modifications"]'),
         ).toHaveTextContent('改造の経歴');
+    });
+
+    describe('改造の記録を編集するリンク', () => {
+        const LINK = '[data-testid="modification-edit-link"]';
+        function createAs(isManager: boolean, periods = [P_NEW]) {
+            TestBed.configureTestingModule({
+                imports: [RecordsFormationInfoComponent],
+                providers: [
+                    provideRouter([]),
+                    {
+                        provide: UserState,
+                        useValue: { isManager: () => isManager },
+                    },
+                ],
+            });
+            const fixture = TestBed.createComponent(
+                RecordsFormationInfoComponent,
+            );
+            fixture.componentRef.setInput('periods', periods);
+            fixture.componentRef.setInput('referenceDate', '2019-10-14');
+            fixture.componentRef.setInput('formationNumber', '10701');
+            return fixture;
+        }
+
+        it('最初の描画（afterNextRender の前）には出さない', () => {
+            const fixture = createAs(true, [{ ...P_NEW, formationId: 'f-1' }]);
+            expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
+        });
+
+        it('MANAGER には後から出る。改造の経歴が 0 行でも出て、行き先は編成と期間', () => {
+            const fixture = createAs(true, [{ ...P_NEW, formationId: 'f-1' }]);
+            fixture.detectChanges();
+            const a = fixture.nativeElement.querySelector(
+                LINK,
+            ) as HTMLAnchorElement;
+            expect(a).not.toBeNull();
+            expect(a).toHaveTextContent(/改造の記録を編集/);
+            expect(a).toHaveAttribute(
+                'href',
+                '/records/formation/edit;formation_number=10701;formation_id=f-1',
+            );
+        });
+
+        it('editor・未ログイン（MANAGER でない）には出ない', () => {
+            const fixture = createAs(false);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
+            expect(fixture.nativeElement).not.toHaveTextContent('改造の経歴');
+        });
     });
 });
