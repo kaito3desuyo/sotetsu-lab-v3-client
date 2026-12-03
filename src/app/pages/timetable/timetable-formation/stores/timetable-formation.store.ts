@@ -40,6 +40,8 @@ type StoreProps = {
     links: OperationItineraryLinkDto[];
     /** 目撃が無いときの最初の運用（今日は time-cross-section、明日は明日 12:00 の問い合わせ） */
     firstOperationId: string | null;
+    /** firstOperationId を引いた検索の時刻（鉄道日の 0 時からの秒）。途中入出庫の区切りを選ぶ */
+    firstOperationAtSeconds: number | null;
     /** 明日の問い合わせで返った運用。null なら明日は選べない */
     tomorrowOperationId: string | null;
     /** 明日の見込みの運用番号（上の段の「56?」に出す） */
@@ -66,6 +68,7 @@ const initialState: StoreProps = {
     tripsByOperationId: {},
     links: [],
     firstOperationId: null,
+    firstOperationAtSeconds: null,
     tomorrowOperationId: null,
     tomorrowOperationNumber: null,
     currentPosition: null,
@@ -93,6 +96,7 @@ export const TimetableFormationStore = signalStore(
             tripsByOperationId,
             links,
             firstOperationId,
+            firstOperationAtSeconds,
             tomorrowOperationId,
             calendar,
             loaded,
@@ -108,6 +112,7 @@ export const TimetableFormationStore = signalStore(
                     baseDate: d,
                     sightings: sightings(),
                     firstOperationId: firstOperationId(),
+                    firstOperationAtSeconds: firstOperationAtSeconds(),
                     tripsByOperationId: tripsByOperationId(),
                     links: links(),
                     formationNumberById: formationNumberById(),
@@ -194,6 +199,7 @@ export const TimetableFormationStore = signalStore(
                     tripsByOperationId: {},
                     links: [],
                     firstOperationId: null,
+                    firstOperationAtSeconds: null,
                     tomorrowOperationId: null,
                     tomorrowOperationNumber: null,
                     currentPosition: null,
@@ -229,8 +235,14 @@ export const TimetableFormationStore = signalStore(
             setLinks(links: OperationItineraryLinkDto[]): void {
                 patchState(store, { links });
             },
-            setFirstOperationId(firstOperationId: string | null): void {
-                patchState(store, { firstOperationId });
+            setFirstOperationId(
+                firstOperationId: string | null,
+                firstOperationAtSeconds: number | null = null,
+            ): void {
+                patchState(store, {
+                    firstOperationId,
+                    firstOperationAtSeconds,
+                });
             },
             setTomorrowOperationId(tomorrowOperationId: string | null): void {
                 patchState(store, { tomorrowOperationId });

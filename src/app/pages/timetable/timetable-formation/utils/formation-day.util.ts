@@ -7,6 +7,10 @@ import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation
 import { TripOperationListDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-operation-list-details.dto';
 import { toServiceSeconds } from 'src/app/core/utils/railway-day';
 import {
+    isMidDepotBoundary,
+    segmentRangeOf,
+} from 'src/app/core/utils/mid-depot';
+import {
     formatClock,
     isInferredBasis,
     toZeroBasedDays,
@@ -45,6 +49,11 @@ export interface FormationDayInput {
     sightings: OperationSightingDetailsDto[];
     /** 目撃が無いときの time-cross-section の運用 */
     firstOperationId: string | null;
+    /**
+     * firstOperationId を引いた検索の時刻（今日は今、明日は 12:00。鉄道日の 0 時からの秒）。
+     * その時刻を含む区切りだけを出す。無ければ最初の区切り
+     */
+    firstOperationAtSeconds?: number | null;
     tripsByOperationId: Record<string, OperationTripsDto>;
     links: OperationItineraryLinkDto[];
     /** formationId → 編成番号。目撃の一覧は編成を付けて返さないので、不明の行の番号はここから引く */
@@ -182,17 +191,20 @@ function build(
     ): { startIdx: number; prefix: PathEntry[] } => {
         const list = tripsOf(operationId);
         if (!list) return { startIdx: 0, prefix: [] };
+        const anchor = Math.min(anchorIdx, list.length - 1);
+        // 途中入出庫の区切りの始まりより前は、同じ編成の走りではないので見ない
+        const segStart = Math.max(0, segmentRangeOf(list, anchor).start);
         let j = -1;
-        for (let i = Math.min(anchorIdx, list.length - 1); i >= 0; i--) {
+        for (let i = anchor; i >= segStart; i--) {
             if (previousByTol.has(list[i].tripOperationListId)) {
                 j = i;
                 break;
             }
         }
-        if (j < 0) return { startIdx: 0, prefix: [] };
+        if (j < 0) return { startIdx: segStart, prefix: [] };
         const entryTol = list[j].tripOperationListId;
         const prev = previousByTol.get(entryTol);
-        if (!prev) return { startIdx: 0, prefix: [] };
+        if (!prev) return { startIdx: segStart, prefix: [] };
         if (seen.has(entryTol)) return { startIdx: j, prefix: [] };
         seen.add(entryTol);
         const prevList = tripsOf(prev.operationId);
@@ -244,6 +256,13 @@ function build(
                 path.push(tripEntry(tol, opId));
                 next = nextByTol.get(tol.tripOperationListId);
                 if (next) break;
+                // 運番変更が無く、次が出庫の列車なら、ここまでで止める（途中入出庫の区切り）
+                if (
+                    i + 1 < list.length &&
+                    isMidDepotBoundary(tol, list[i + 1])
+                ) {
+                    return;
+                }
             }
             if (!next || visited.has(next.tripOperationListId)) return;
             const nextList = tripsOf(next.operationId);
@@ -343,6 +362,21 @@ function build(
                 );
             });
 
+    /** path の最後の列車が、運番変更を持たない途中入庫（次の出庫の列車との間で区切れる）か */
+    const isStoppedAtDepot = (e: TripEntry): boolean => {
+        if (nextByTol.has(e.trip.tripOperationListId)) return false;
+        const list = tripsOf(e.operationId);
+        if (!list) return false;
+        const i = list.findIndex(
+            (t) => t.tripOperationListId === e.trip.tripOperationListId,
+        );
+        return (
+            i >= 0 &&
+            i + 1 < list.length &&
+            isMidDepotBoundary(list[i], list[i + 1])
+        );
+    };
+
     const path: PathEntry[] = [];
     let lastKnown = -1;
 
@@ -352,17 +386,38 @@ function build(
     if (firstOpId) {
         const list = tripsOf(firstOpId);
         if (list) {
+            const atSec = input.firstOperationAtSeconds;
             const anchor =
                 own.length > 0
                     ? lastIfNone(
                           indexContaining(list, sightingSeconds(own[0])),
                           list.length,
                       )
-                    : 0;
+                    : atSec != null
+                      ? lastIfNone(indexContaining(list, atSec), list.length)
+                      : 0;
             // 2. 最初の目撃より前は previous をさかのぼる
             const { startIdx, prefix } = lead(firstOpId, anchor, new Set());
             path.push(...prefix);
+            const walkFrom = path.length;
             walk(path, firstOpId, startIdx);
+            // 出庫から始まる区切りに目撃が入ったら、出庫から目撃の列車の手前までは推し量りの列車
+            if (
+                own.length > 0 &&
+                startIdx > 0 &&
+                startIdx === segmentRangeOf(list, anchor).start
+            ) {
+                const anchorTol = list[anchor].tripOperationListId;
+                for (const e of path.slice(walkFrom)) {
+                    if (
+                        e.type !== 'trip' ||
+                        e.trip.tripOperationListId === anchorTol
+                    ) {
+                        break;
+                    }
+                    e.estimated = true;
+                }
+            }
             if (own.length > 0) {
                 const at = pathIndexContaining(path, sightingSeconds(own[0]));
                 // 目撃が最後の列車より後なら、最後の列車まで分かっている
@@ -388,6 +443,51 @@ function build(
             continue;
         }
         const list = tripsOf(opId);
+        // path が途中入庫で止まっていて、目撃がそのあとの区切りに入るなら、差し替えにせず、その区切りを続けて出す
+        const last = path[path.length - 1];
+        if (
+            !midEvictor &&
+            at < 0 &&
+            list &&
+            last?.type === 'trip' &&
+            last.operationId === opId &&
+            last.trip.trip?.depotIn &&
+            isStoppedAtDepot(last)
+        ) {
+            const ni = indexContaining(list, sec);
+            if (ni >= 0) {
+                const { start } = segmentRangeOf(list, ni);
+                const placed = new Set(
+                    path.flatMap((e) =>
+                        e.type === 'trip' ? [e.trip.tripOperationListId] : [],
+                    ),
+                );
+                if (
+                    start >= 0 &&
+                    !placed.has(list[start].tripOperationListId)
+                ) {
+                    const from = path.length;
+                    const lifted = lead(opId, ni, new Set());
+                    path.push(...lifted.prefix);
+                    const walkFrom = path.length;
+                    walk(path, opId, lifted.startIdx);
+                    const target = list[ni].tripOperationListId;
+                    for (const e of path.slice(walkFrom)) {
+                        if (
+                            e.type !== 'trip' ||
+                            e.trip.tripOperationListId === target
+                        ) {
+                            break;
+                        }
+                        e.estimated = true;
+                    }
+                    lastKnown = pathIndexContaining(path, sec);
+                    if (lastKnown < 0) lastKnown = path.length - 1;
+                    markCarriedOver(path, from, s);
+                    continue;
+                }
+            }
+        }
         let cut = at >= 0 ? at : path.length;
         if (midEvictor) {
             const evictAt = pathIndexContaining(

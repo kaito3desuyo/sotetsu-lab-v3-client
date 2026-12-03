@@ -423,7 +423,7 @@ describe('buildFormationDay', () => {
             tol('g2', 'op69', '18:40', '19:30', { depotIn: true }),
         ]);
 
-        it('入庫を挟む運用は、最後の入庫の列車までを推定で残して不明を入れる', () => {
+        it('入庫を挟む運用は、入庫で区切られ、出庫のあとの別の編成の目撃は不明にしない', () => {
             const rows = buildFormationDay(
                 input({
                     sightings: [
@@ -441,21 +441,12 @@ describe('buildFormationDay', () => {
                 'trip:e1',
                 'trip:e2?',
                 'depot:in',
-                'unknown:63',
                 'swap:69',
                 'trip:g1',
                 'trip:g2',
                 'depot:in',
             ]);
-            const u = rows.find((r) => r.kind === 'unknown');
-            expect(u).toEqual({
-                kind: 'unknown',
-                lastOperationNumber: '63',
-                evictedBy: {
-                    formationNumber: '10701',
-                    sightingTime: jst('14:21'),
-                },
-            });
+            expect(rows.some((r) => r.kind === 'unknown')).toBe(false);
         });
 
         it('入庫を挟まなければ、追い出した目撃の列車の手前で切る', () => {
@@ -498,7 +489,8 @@ describe('buildFormationDay', () => {
             );
             expect(rows.some((r) => r.kind === 'unknown')).toBe(false);
             expect(summarize(rows)).toContain('swap:69');
-            expect(summarize(rows)).toContain('trip:e3?');
+            // 入庫で区切られているので、出庫のあとの e3 は出さない
+            expect(summarize(rows)).not.toContain('trip:e3?');
         });
     });
 
@@ -653,10 +645,6 @@ describe('buildFormationDay', () => {
             'trip:e1',
             'trip:e2',
             'depot:in',
-            'depot:out',
-            'trip:e3',
-            'trip:e4',
-            'depot:in',
         ]);
         expect(rows[0]).toEqual({
             kind: 'depot',
@@ -664,7 +652,23 @@ describe('buildFormationDay', () => {
             stationId: 's-e1-start',
             time: '05:00',
         });
-        expect(rows[7]).toEqual({
+        // 日中の一時入庫で区切られるので、出庫のあとの区切りは検索の時刻で選ぶ
+        const later = buildFormationDay(
+            input({
+                firstOperationId: 'op16',
+                firstOperationAtSeconds: 14 * 3600 + 30 * 60,
+                tripsByOperationId: {
+                    op16: op('op16', '16K', [e1, e2, e3, e4]),
+                },
+            }),
+        );
+        expect(summarize(later)).toEqual([
+            'depot:out',
+            'trip:e3',
+            'trip:e4',
+            'depot:in',
+        ]);
+        expect(later[3]).toEqual({
             kind: 'depot',
             label: 'in',
             stationId: 's-e4-end',
@@ -938,5 +942,114 @@ describe('operationChain', () => {
         expect(operationChain([trip('12K', true)], 'sighting')).toEqual([
             { operationNumber: '12K', inferred: true },
         ]);
+    });
+});
+
+describe('buildFormationDay 途中入出庫', () => {
+    // 69ウの形: [a 出庫, b 入庫] [c 出庫, d, e]
+    const TRIPS_69 = op('op69', '69', [
+        tol('a', 'op69', '07:03', '07:10', { depotOut: true }),
+        tol('b', 'op69', '07:15', '10:11', { depotIn: true }),
+        tol('c', 'op69', '17:43', '17:48', { depotOut: true }),
+        tol('d', 'op69', '17:50', '18:16'),
+        tol('e', 'op69', '18:23', '19:03'),
+    ]);
+    // 区切りが 3 つ: [a 出庫, b 入庫] [c 出庫, d 入庫] [e 出庫, f 入庫]
+    const TRIPS_3 = op('op69', '69', [
+        tol('a', 'op69', '07:03', '07:10', { depotOut: true }),
+        tol('b', 'op69', '07:15', '08:11', { depotIn: true }),
+        tol('c', 'op69', '10:43', '10:48', { depotOut: true }),
+        tol('d', 'op69', '10:50', '11:16', { depotIn: true }),
+        tol('e', 'op69', '17:43', '17:48', { depotOut: true }),
+        tol('f', 'op69', '17:50', '18:16', { depotIn: true }),
+    ]);
+
+    const dayInput = (partial: Partial<FormationDayInput>) =>
+        input({ formationId: 'f20101', ...partial });
+    const tripIds = (rows: FormationDayRow[]): string[] =>
+        rows.flatMap((r) =>
+            r.kind === 'trip' ? [r.trip.tripOperationListId] : [],
+        );
+    const tripRow = (rows: FormationDayRow[], id: string) =>
+        rows.find(
+            (r) => r.kind === 'trip' && r.trip.tripOperationListId === id,
+        ) as Extract<FormationDayRow, { kind: 'trip' }>;
+
+    it('出庫のあとだけで目撃した編成は、出庫の行から始め、朝の列車を出さない（20101）', () => {
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: { op69: TRIPS_69 },
+                sightings: [sighting('s1', 'f20101', 'op69', '17:59')],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['c', 'd', 'e']);
+        expect(rows[0]).toMatchObject({ kind: 'depot', label: 'out' });
+        expect(tripRow(rows, 'c').estimated).toBe(true);
+    });
+
+    it('入庫の前に目撃した編成は、入庫の行で終わる', () => {
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: { op69: TRIPS_69 },
+                sightings: [sighting('s1', 'f20101', 'op69', '08:00')],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['a', 'b']);
+        expect(rows.at(-1)).toMatchObject({ kind: 'depot', label: 'in' });
+    });
+
+    it('同じ編成を入庫の前と出庫のあとで目撃したら、両方を出し、差し替えの行は出さない', () => {
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: { op69: TRIPS_69 },
+                sightings: [
+                    sighting('s1', 'f20101', 'op69', '08:00'),
+                    sighting('s2', 'f20101', 'op69', '18:30'),
+                ],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['a', 'b', 'c', 'd', 'e']);
+        expect(rows.some((r) => r.kind === 'swap')).toBe(false);
+        expect(tripRow(rows, 'd').estimated).toBe(true);
+    });
+
+    it('区切りが 3 つで、最初と最後でだけ目撃したら、間の区切りは出さない', () => {
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: { op69: TRIPS_3 },
+                sightings: [
+                    sighting('s1', 'f20101', 'op69', '07:05'),
+                    sighting('s2', 'f20101', 'op69', '18:00'),
+                ],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['a', 'b', 'e', 'f']);
+    });
+
+    it('目撃が無ければ、firstOperationAtSeconds を含む区切りだけを出す', () => {
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: { op69: TRIPS_69 },
+                sightings: [],
+                firstOperationId: 'op69',
+                firstOperationAtSeconds: 18 * 3600,
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['c', 'd', 'e']);
+    });
+
+    it('運番変更で入った区切りは、previous をたどるが、区切りの始まりより前へは行かない', () => {
+        // op58 の x（入庫でない）→ links で op69 の d へ。op69 は [a,b(入庫)][c(出庫),d,e]
+        const x = tol('x', 'op58', '17:00', '17:40');
+        const op58 = op('op58', '58', [x]);
+        const d = TRIPS_69.trips[3];
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: { op69: TRIPS_69, op58 },
+                sightings: [sighting('s1', 'f20101', 'op69', '18:00')],
+                links: link(x, d, '58', '69'),
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['x', 'd', 'e']);
     });
 });

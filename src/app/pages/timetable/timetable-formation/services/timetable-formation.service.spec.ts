@@ -124,6 +124,8 @@ describe('Service: TimetableFormation', () => {
             }),
         );
         expect(store.firstOperationId()).toBe('op-9');
+        // 明日は 12:00（鉄道日の 0 時からの秒）
+        expect(store.firstOperationAtSeconds()).toBe(12 * 3600);
         expect(sightingService.findManyBySpecificPeriod).not.toHaveBeenCalled();
     });
 
@@ -141,6 +143,8 @@ describe('Service: TimetableFormation', () => {
         );
         await run('2026-11-11', 'today');
         expect(store.firstOperationId()).toBe('op-now');
+        // 今日は今の時刻（2026-11-11 の JST 0 時からの秒。実行時刻は 2026-11-11 より後なので正の値）
+        expect(typeof store.firstOperationAtSeconds()).toBe('number');
         expect(store.tomorrowOperationId()).toBe('op-tomorrow');
         expect(store.tomorrowOperationNumber()).toBe('56');
         expect(store.canSelectTomorrow()).toBe(true);

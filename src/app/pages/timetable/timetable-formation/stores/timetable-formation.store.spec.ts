@@ -36,6 +36,21 @@ describe('Store: TimetableFormation', () => {
         });
     });
 
+    it('setFirstOperationId は検索の時刻も入れ、startDay で消える', () => {
+        store.setFirstOperationId('op', 12 * 3600);
+        expect(store.firstOperationId()).toBe('op');
+        expect(store.firstOperationAtSeconds()).toBe(12 * 3600);
+        store.setFirstOperationId('op');
+        expect(store.firstOperationAtSeconds()).toBeNull();
+        store.setFirstOperationId('op', 100);
+        store.startDay({
+            formationNumber: '1',
+            date: '2026-11-11',
+            dateKind: 'today',
+        });
+        expect(store.firstOperationAtSeconds()).toBeNull();
+    });
+
     it('取得前は notFound / noCalendar を立てない', () => {
         expect(store.notFound()).toBe(false);
         expect(store.noCalendar()).toBe(false);
