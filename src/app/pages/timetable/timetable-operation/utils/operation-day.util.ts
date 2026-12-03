@@ -114,11 +114,15 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
     // 持ち越し（枠の分からない写し）と time-cross-section の推し量りは、検索の時刻を含む区切りにだけ当てる
     // （検索の時刻が無ければ最初の区切り）
     const starts = new Set(segmentStarts(trips));
+    // 鉄道日の 0 時からの秒 sec を含む列車の添字（終わりが sec より後の最初の列車。無ければ最後）
+    const tripIndexAt = (sec: number): number => {
+        const i = trips.findIndex((t) => sec < endSeconds(t));
+        return i >= 0 ? i : trips.length - 1;
+    };
     const inferredAt = input.inferredAtSeconds;
     const inferTargetStart = ((): number => {
         if (inferredAt == null) return 0;
-        const i = trips.findIndex((t) => inferredAt < endSeconds(t));
-        const { start } = segmentRangeOf(trips, i >= 0 ? i : trips.length - 1);
+        const { start } = segmentRangeOf(trips, tripIndexAt(inferredAt));
         return start >= 0 ? start : 0;
     })();
     const inferredInitial: Current = lastCarried
@@ -139,8 +143,7 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
     const baseMs = Date.parse(`${input.baseDate}T00:00:00+09:00`);
     const startIndexOf = (s: OperationSightingDetailsDto): number => {
         const sec = (Date.parse(s.sightingTime) - baseMs) / 1000;
-        const i = trips.findIndex((t) => sec < endSeconds(t));
-        return i >= 0 ? i : trips.length - 1;
+        return tripIndexAt(sec);
     };
     const directAt = new Map<number, OperationSightingDetailsDto[]>();
     for (const s of direct) {
