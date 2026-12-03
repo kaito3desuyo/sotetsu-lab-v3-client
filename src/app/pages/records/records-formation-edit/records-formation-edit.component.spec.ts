@@ -211,7 +211,7 @@ describe('RecordsFormationEditComponent', () => {
     it('保存の最中は、追加・編集・削除とフォームを操作できない', () => {
         const { fixture, store } = setup({ replace: () => new Subject() });
 
-        qa(fixture, '[data-testid="edit-button"]')[0].click();
+        qa(fixture, '[data-testid="edit-button"]')[1].click();
         fixture.detectChanges();
         deleteFirst(fixture);
         saveButton(fixture).click();
@@ -223,13 +223,14 @@ describe('RecordsFormationEditComponent', () => {
         expect(disabled('[data-testid="edit-button"]')).toEqual([true]);
         expect(disabled('[data-testid="delete-button"]')).toEqual([true]);
         const form = q(fixture, '[data-testid="modification-form"]');
-        if (form) {
-            expect(
-                Array.from(form.querySelectorAll('app-button button')).every(
-                    (b) => (b as HTMLButtonElement).disabled,
-                ),
-            ).toBe(true);
-        }
+        expect(form).not.toBeNull();
+        const formButtons = Array.from(
+            form!.querySelectorAll('app-button button'),
+        );
+        expect(formButtons).toHaveLength(2);
+        expect(
+            formButtons.every((b) => (b as HTMLButtonElement).disabled),
+        ).toBe(true);
         const rowsBefore = store.editRows();
         qa(fixture, '[data-testid="delete-button"]')[0].click();
         expect(store.editRows()).toBe(rowsBefore);
