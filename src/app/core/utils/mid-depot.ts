@@ -27,11 +27,17 @@ export function segmentStarts(
     return starts;
 }
 
-/** index を含む区切りの最初と最後の添字（両端を含む）。 */
+/**
+ * index を含む区切りの最初と最後の添字（両端を含む）。
+ * index が範囲外（負・length 以上・空の並び）のときは { start: -1, end: -1 }。
+ */
 export function segmentRangeOf(
     sortedTrips: TripOperationListDetailsDto[],
     index: number,
 ): { start: number; end: number } {
+    if (index < 0 || index >= sortedTrips.length) {
+        return { start: -1, end: -1 };
+    }
     let start = index;
     while (
         start > 0 &&

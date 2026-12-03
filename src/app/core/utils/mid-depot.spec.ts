@@ -1,5 +1,5 @@
 import { TripOperationListDetailsDto } from '../../libs/trip/usecase/dtos/trip-operation-list-details.dto';
-import { segmentRangeOf, segmentStarts } from './mid-depot';
+import { isMidDepotBoundary, segmentRangeOf, segmentStarts } from './mid-depot';
 
 const trip = (id: string, depotIn = false, depotOut = false) =>
     ({
@@ -35,5 +35,35 @@ describe('mid-depot', () => {
     });
     it('空なら空', () => {
         expect(segmentStarts([])).toEqual([]);
+    });
+    it('区切りが無い列車の並びなら、全体が 1 つの区切り', () => {
+        const list = [trip('a'), trip('b'), trip('c')];
+        expect(segmentRangeOf(list, 1)).toEqual({
+            start: 0,
+            end: list.length - 1,
+        });
+    });
+    it('範囲外の添字は { start: -1, end: -1 }', () => {
+        const list = [trip('a'), trip('b')];
+        expect(segmentRangeOf([], 0)).toEqual({ start: -1, end: -1 });
+        expect(segmentRangeOf(list, -1)).toEqual({ start: -1, end: -1 });
+        expect(segmentRangeOf(list, list.length)).toEqual({
+            start: -1,
+            end: -1,
+        });
+    });
+    it('isMidDepotBoundary は（入庫, 出庫）のときだけ true', () => {
+        expect(
+            isMidDepotBoundary(trip('a', true), trip('b', false, true)),
+        ).toBe(true);
+        expect(isMidDepotBoundary(trip('a', true), trip('b'))).toBe(false);
+        expect(isMidDepotBoundary(trip('a'), trip('b', false, true))).toBe(
+            false,
+        );
+        const noTrip = {
+            tripOperationListId: 'x',
+        } as TripOperationListDetailsDto;
+        expect(isMidDepotBoundary(noTrip, trip('b', false, true))).toBe(false);
+        expect(isMidDepotBoundary(trip('a', true), noTrip)).toBe(false);
     });
 });
