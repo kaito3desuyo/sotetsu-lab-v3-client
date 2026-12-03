@@ -69,7 +69,10 @@ const isCarried = (s: OperationSightingDetailsDto): boolean =>
  * 運用の 1 日の列車の並びと、列車ごとに走った編成を組み立てる
  * （設計書「列車ごとの編成の決め方」）。
  * - 目撃した時刻を含む列車から、その目撃の編成が走ったとする。列車と列車の間なら次の列車から。
+ * - 途中入出庫の区切りごとに、編成は不明から数え直す。持ち越し・time-cross-section の推し量りは、
+ *   検索の時刻から選んだ区切り（車庫にいる間は入庫の前の区切り）にだけ当てる。
  * - 最初の目撃より前は、持ち越しの目撃 → time-cross-section の順で推し量る（inferred）。
+ *   出庫のあとの区切りでは、最初の目撃の列車より前も、その編成の推定として出庫の列車からさかのぼって出す。
  * - 続く 2 つの目撃で編成が違えば、後の編成が走る最初の列車の前に swap の行を入れる。
  * - 並べるのはこの運用の列車だけ。車両が別の運用へ移る列車のあとと、別の運用から戻ってくる列車の前に
  *   transfer の行を入れる（出庫・入庫の行より外側）。
@@ -119,10 +122,22 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
         const i = trips.findIndex((t) => sec < endSeconds(t));
         return i >= 0 ? i : trips.length - 1;
     };
+    // 検索の時刻に当てる列車の添字（api の pickAt と同じ）。出ている列車のうち最後に出たもの。
+    // 車庫にいる間は入庫の列車（入庫の前の区切り）、最初の列車より前なら最初の列車。目撃の tripIndexAt とは境目が違う
+    const tripIndexAtSearchTime = (sec: number): number => {
+        let idx = 0;
+        trips.forEach((t, i) => {
+            if (startSeconds(t) <= sec) idx = i;
+        });
+        return idx;
+    };
     const inferredAt = input.inferredAtSeconds;
     const inferTargetStart = ((): number => {
         if (inferredAt == null) return 0;
-        const { start } = segmentRangeOf(trips, tripIndexAt(inferredAt));
+        const { start } = segmentRangeOf(
+            trips,
+            tripIndexAtSearchTime(inferredAt),
+        );
         return start >= 0 ? start : 0;
     })();
     const inferredInitial: Current = lastCarried

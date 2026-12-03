@@ -627,6 +627,13 @@ describe('buildOperationDay', () => {
             expect(numbers(after)).toEqual([null, '20102', '20102', '20102']);
         });
 
+        it('入庫の列車の着く分ちょうどの目撃は、出庫のあとの区切りに付く', () => {
+            const rows = run({
+                sightings: [sighting('s1', 'f20102', '11:31')],
+            });
+            expect(numbers(rows)).toEqual([null, '20102', '20102', '20102']);
+        });
+
         it('写しの枠の始まりが区切りの始まりと一致すれば、その区切りの最初の列車から当てる', () => {
             const rows = run({
                 sightings: [copy('c1', 'f20102', '16:15')],
@@ -652,12 +659,25 @@ describe('buildOperationDay', () => {
             expect(numbers(rows)).toEqual([null, '20102', '20102', null, null]);
         });
 
-        it('検索の時刻が入出庫の間（車庫にいる時間）なら、出庫のあとの区切りに当てる', () => {
+        it('検索の時刻が入出庫の間（車庫にいる時間）なら、入庫の前の区切りに当てる', () => {
             const rows = run({
                 inferredFormationNumber: '20105',
                 inferredAtSeconds: sec('14:00'),
             });
-            expect(numbers(rows)).toEqual([null, '20105', '20105', '20105']);
+            expect(numbers(rows)).toEqual(['20105', null, null, null]);
+        });
+
+        it('検索の時刻が最後の列車より後なら最後の区切りに、最初の列車より前なら最初の区切りに当てる', () => {
+            const after = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('20:00'),
+            });
+            expect(numbers(after)).toEqual([null, '20105', '20105', '20105']);
+            const before = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('06:00'),
+            });
+            expect(numbers(before)).toEqual(['20105', null, null, null]);
         });
 
         it('inferredAtSeconds が無ければ、time-cross-section の推定は最初の区切りに当てる', () => {

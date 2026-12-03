@@ -187,9 +187,24 @@ function build(
         sightingTimes: [],
     });
 
-    /** 時刻 sec を含む（終わりが sec 以後の最初の）列車の添字。無ければ -1 */
+    /**
+     * 目撃の時刻 sec を結び付ける列車（終わりが sec より後の最初の列車）の添字。無ければ -1。
+     * 着いた分ちょうどの目撃は次の列車に付ける（api の pickForSighting・運用別時刻表と同じ）
+     */
     const indexContaining = (list: Sorted, sec: number): number =>
-        list.findIndex((t) => endSeconds(t) >= sec);
+        list.findIndex((t) => sec < endSeconds(t));
+
+    /**
+     * 検索の時刻 sec に当てる列車の添字（api の pickAt と同じ）。出ている列車のうち、最後に出たもの。
+     * 車庫にいる間は入庫の列車、最初の列車より前なら最初の列車になる
+     */
+    const indexAtSearchTime = (list: Sorted, sec: number): number => {
+        let idx = 0;
+        list.forEach((t, i) => {
+            if (startSeconds(t) <= sec) idx = i;
+        });
+        return idx;
+    };
 
     /**
      * operationId の anchorIdx 番目の列車に着いた編成が、その運用の中でどこから入ったかを、
@@ -244,7 +259,10 @@ function build(
         };
     };
 
-    /** operationId の startIdx 番目から、日の終わりまで運番変更をたどって path に足す */
+    /**
+     * operationId の startIdx 番目から、運番変更をたどって path に足す。
+     * 運番変更が無く次が出庫の列車なら、その入庫で止める（途中入出庫の区切り）
+     */
     const walk = (
         path: PathEntry[],
         operationId: string,
@@ -315,7 +333,7 @@ function build(
 
     /** path の中で、sec を含む列車の添字。無ければ -1 */
     const pathIndexContaining = (path: PathEntry[], sec: number): number =>
-        path.findIndex((e) => e.type === 'trip' && endSeconds(e.trip) >= sec);
+        path.findIndex((e) => e.type === 'trip' && sec < endSeconds(e.trip));
 
     const usable = (s: OperationSightingDetailsDto): boolean =>
         !s.invalidation &&
@@ -378,7 +396,8 @@ function build(
      * operationId の anchorIdx 番目の列車と同じ区切りで、sec 秒より前に目撃された別の編成のうち、一番新しい目撃。
      * 区切りは途中入出庫で分ける（出庫の前の別の編成は、入れ替わりの前触れでない）。
      * 運番変更（previous）で入る運用では、入った列車より前の区間も数えない（lead の startIdx を下限にする）。
-     * 入庫と出庫の間（入出庫の隙間）の目撃は、indexContaining により次の区切りの出庫の列車に数える。
+     * 入庫の列車の着く分ちょうど以後・出庫の前の目撃は、indexContaining により次の区切りの出庫の列車に数える。
+     * 前日からの引き継ぎ（sightedAsOperation・写し）は数えない。直接の目撃だけが差し替えの前の編成になる。
      * 同じ時刻の別の編成は、先とも後とも言えないので数えない
      */
     const latestOtherBefore = (
@@ -390,19 +409,21 @@ function build(
         if (!list) return undefined;
         const seg = segmentRangeOf(list, anchorIdx);
         if (seg.start < 0) return undefined;
+        const candidates = valid.filter(
+            (o) =>
+                o.formationId !== input.formationId &&
+                !o.sightedAsOperation &&
+                !o.carriedFromSightingId &&
+                effectiveOperationId(o) === operationId &&
+                sightingSeconds(o) < sec,
+        );
+        if (candidates.length === 0) return undefined;
         const lower = Math.max(
             seg.start,
             lead(operationId, anchorIdx, new Set()).startIdx,
         );
-        return valid
+        return candidates
             .filter((o) => {
-                if (
-                    o.formationId === input.formationId ||
-                    effectiveOperationId(o) !== operationId ||
-                    sightingSeconds(o) >= sec
-                ) {
-                    return false;
-                }
                 const k = indexContaining(list, sightingSeconds(o));
                 return k >= lower && k <= seg.end;
             })
@@ -445,7 +466,7 @@ function build(
                           list.length,
                       )
                     : atSec != null
-                      ? lastIfNone(indexContaining(list, atSec), list.length)
+                      ? indexAtSearchTime(list, atSec)
                       : 0;
             // 2. 最初の目撃より前は previous をさかのぼる。
             // ただし同じ区切りで先に別の編成が目撃されていれば、さかのぼらず「X から差し替え」の行から始める

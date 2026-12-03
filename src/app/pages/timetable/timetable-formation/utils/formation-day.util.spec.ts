@@ -988,6 +988,16 @@ describe('buildFormationDay 途中入出庫', () => {
         expect(tripRow(rows, 'c').estimated).toBe(true);
     });
 
+    it('入庫の列車の着く分ちょうどの目撃は、出庫のあとの区切りに付く（運用別時刻表と同じ）', () => {
+        const rows = buildFormationDay(
+            dayInput({
+                tripsByOperationId: { op69: TRIPS_69 },
+                sightings: [sighting('s1', 'f20101', 'op69', '10:11')],
+            }),
+        );
+        expect(tripIds(rows)).toEqual(['c', 'd', 'e']);
+    });
+
     it('入庫の前に目撃した編成は、入庫の行で終わる', () => {
         const rows = buildFormationDay(
             dayInput({
@@ -1165,6 +1175,28 @@ describe('buildFormationDay 途中入出庫', () => {
                 fromFormationNumber: '4114',
             });
             expect(tripIds(rows)).toEqual(['d', 'e']);
+        });
+
+        it('前日からの引き継ぎの目撃だけが先にあっても、差し替えの行は出さない', () => {
+            const carried = {
+                ...sighting('s1', 'f4114', 'op51K', '07:15'),
+                sightedAsOperation: {
+                    operationId: 'op51K',
+                    operationNumber: '51K',
+                },
+            };
+            const rows = buildFormationDay(
+                dayInput({
+                    tripsByOperationId: { op51K: TRIPS_51K },
+                    sightings: [
+                        carried,
+                        sighting('s2', 'f4112', 'op51K', '07:45'),
+                    ],
+                    formationId: 'f4112',
+                    formationNumberById: numbers,
+                }),
+            );
+            expect(rows.some((r) => r.kind === 'swap')).toBe(false);
         });
 
         it('先に目撃した側（4114）は今までどおり、追い出された所で不明になる', () => {
@@ -1412,9 +1444,13 @@ describe('buildFormationDay 途中入出庫', () => {
                 ),
             );
 
-        it('入出庫の間（12:00）なら、そのあとの区切りを出す', () => {
-            expect(idsAt('12:00')).toEqual(['e', 'f']);
-            expect(idsAt('09:00')).toEqual(['c', 'd']);
+        it('入出庫の間（車庫にいる時間）なら、入庫の前の区切りを出す', () => {
+            expect(idsAt('12:00')).toEqual(['c', 'd']);
+            expect(idsAt('09:00')).toEqual(['a', 'b']);
+        });
+
+        it('最初の列車より前なら、最初の区切りを出す', () => {
+            expect(idsAt('06:00')).toEqual(['a', 'b']);
         });
 
         it('最後の列車より後なら、最後の区切りを出す', () => {
