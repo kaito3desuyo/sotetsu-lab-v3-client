@@ -543,4 +543,81 @@ describe('buildOperationDay', () => {
             expect(rows.filter((r) => r.kind === 'transfer')).toHaveLength(2);
         });
     });
+    describe('途中入出庫', () => {
+        // 59運の形: 入庫（a）→ 出庫（b）で 2 つの区切りに分かれる
+        const TRIPS_59: OperationTripsDto = {
+            operation: {
+                operationId: OP,
+                operationNumber: '59',
+            } as OperationDetailsDto,
+            trips: [
+                tol('a', '09:00', '11:31', { depotOut: true, depotIn: true }),
+                tol('b', '16:15', '16:18', { depotOut: true }),
+                tol('c', '16:23', '17:03'),
+                tol('d', '17:17', '17:52', { depotIn: true }),
+            ],
+        };
+        const NUMBERS = {
+            f20104: '20104',
+            f20102: '20102',
+            f20103: '20103',
+        };
+        const run = (partial: Partial<OperationDayInput>) =>
+            buildOperationDay(
+                input({
+                    trips: TRIPS_59,
+                    formationNumberById: NUMBERS,
+                    ...partial,
+                }),
+            );
+        const numbers = (rows: OperationDayRow[]) =>
+            tripRows(rows).map((r) => r.formationNumber);
+        const sec = (hm: string): number => {
+            const [h, m] = hm.split(':').map(Number);
+            return h * 3600 + m * 60;
+        };
+
+        it('入庫の前の目撃は、出庫のあとの列車に出さない', () => {
+            const rows = run({
+                sightings: [sighting('s1', 'f20104', '09:30')],
+            });
+            expect(numbers(rows)).toEqual(['20104', null, null, null]);
+        });
+
+        it('出庫のあとに別の編成を目撃したら、差し替えの行は出さず、出庫の列車から推定で出す', () => {
+            const rows = run({
+                sightings: [
+                    sighting('s1', 'f20104', '09:30'),
+                    sighting('s2', 'f20102', '16:57'),
+                ],
+            });
+            expect(rows.some((r) => r.kind === 'swap')).toBe(false);
+            expect(numbers(rows)).toEqual(['20104', '20102', '20102', '20102']);
+            expect(tripRows(rows)[1].inferred).toBe(true);
+            expect(tripRows(rows)[2].inferred).toBe(false);
+        });
+
+        it('同じ区切りの中で編成が変われば、今までどおり差し替えの行を出す', () => {
+            const rows = run({
+                sightings: [
+                    sighting('s2', 'f20102', '16:30'),
+                    sighting('s3', 'f20103', '17:20'),
+                ],
+            });
+            expect(rows.filter((r) => r.kind === 'swap')).toHaveLength(1);
+        });
+
+        it('time-cross-section の推定は、検索の時刻を含む区切りにだけ当てる', () => {
+            const rows = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('17:00'),
+            });
+            expect(numbers(rows)).toEqual([null, '20105', '20105', '20105']);
+        });
+
+        it('inferredAtSeconds が無ければ、time-cross-section の推定は最初の区切りに当てる', () => {
+            const rows = run({ inferredFormationNumber: '20105' });
+            expect(numbers(rows)).toEqual(['20105', null, null, null]);
+        });
+    });
 });

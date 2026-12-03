@@ -35,6 +35,8 @@ type StoreProps = {
     formationNumberById: Record<string, string>;
     /** 今日で、この運用に今日の目撃が無いときの time-cross-section の編成番号 */
     inferredFormationNumber: string | null;
+    /** inferredFormationNumber を取った検索の時刻（鉄道日の 0 時からの秒）。途中入出庫の区切りを選ぶ */
+    inferredAtSeconds: number | null;
     currentPosition: OperationCurrentPositionDto | null;
     loaded: boolean;
     loadError: boolean;
@@ -52,6 +54,7 @@ const initialState: StoreProps = {
     sightings: [],
     formationNumberById: {},
     inferredFormationNumber: null,
+    inferredAtSeconds: null,
     currentPosition: null,
     loaded: false,
     loadError: false,
@@ -73,6 +76,7 @@ export const TimetableOperationStore = signalStore(
             sightings,
             formationNumberById,
             inferredFormationNumber,
+            inferredAtSeconds,
             loaded,
             loadError,
             loadingQueue,
@@ -100,6 +104,7 @@ export const TimetableOperationStore = signalStore(
                         sightings: sightings(),
                         formationNumberById: formationNumberById(),
                         inferredFormationNumber: inferredFormationNumber(),
+                        inferredAtSeconds: inferredAtSeconds(),
                         links: links(),
                     });
                 }),
@@ -156,6 +161,7 @@ export const TimetableOperationStore = signalStore(
                     sightings: [],
                     formationNumberById: {},
                     inferredFormationNumber: null,
+                    inferredAtSeconds: null,
                     currentPosition: null,
                     loaded: false,
                     loadError: false,
@@ -188,8 +194,14 @@ export const TimetableOperationStore = signalStore(
                     ),
                 });
             },
-            setInferredFormationNumber(n: string | null): void {
-                patchState(store, { inferredFormationNumber: n });
+            setInferredFormationNumber(
+                n: string | null,
+                atSeconds: number | null = null,
+            ): void {
+                patchState(store, {
+                    inferredFormationNumber: n,
+                    inferredAtSeconds: atSeconds,
+                });
             },
             setCurrentPosition(
                 currentPosition: OperationCurrentPositionDto | null,
