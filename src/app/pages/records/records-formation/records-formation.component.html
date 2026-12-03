@@ -76,10 +76,6 @@
                         [referenceDate]="referenceDate()"
                     ></app-records-formation-info>
                 }
-                <app-records-formation-group-days
-                    [month]="groupDays().month"
-                    [sightingsByDate]="groupDays().sightingsByDate"
-                ></app-records-formation-group-days>
                 <article class="tw-overflow-clip tw-rounded-card tw-bg-white">
                     <app-records-formation-calendar
                         [formationNumber]="number"
@@ -99,6 +95,11 @@
                         </p>
                     }
                 </article>
+                <!-- 目撃を取ってから差し込むので、カレンダーの下に置いて上の要素を動かさない -->
+                <app-records-formation-group-days
+                    [month]="groupDays().month"
+                    [sightingsByDate]="groupDays().sightingsByDate"
+                ></app-records-formation-group-days>
             }
         }
     }

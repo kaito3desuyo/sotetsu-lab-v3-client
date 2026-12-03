@@ -284,7 +284,7 @@ describe('RecordsFormationComponent', () => {
         expect(el(fixture)).not.toHaveTextContent('編成が見つかりません');
     });
 
-    it('目撃のある月は、充当された運用のカードをカレンダーの前に出す', () => {
+    it('目撃のある月は、充当された運用のカードをカレンダーの後に出す（後から差し込んでも上の要素を動かさない）', () => {
         const { fixture } = setup({
             params: { formation_number: '10701', month: '2026-11' },
             sightings: [sighting('a', '2026-11-05T01:00:00Z', '71')],
@@ -294,12 +294,12 @@ describe('RecordsFormationComponent', () => {
         expect(card).not.toBeNull();
         expect(card).toHaveTextContent('7群');
         expect(
-            card!.compareDocumentPosition(calendar!) &
+            calendar!.compareDocumentPosition(card!) &
                 Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
     });
 
-    it('月を移して読み込んでいる間は、前の月のカードを出し続ける（カレンダーを動かさない）', () => {
+    it('月を移して読み込んでいる間は、前の月のカードを出し続ける', () => {
         const next$ = new Subject<unknown[]>();
         const queue: Observable<unknown[]>[] = [
             of([sighting('a', '2026-10-05T01:00:00Z', '71')]),

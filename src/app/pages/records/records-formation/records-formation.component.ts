@@ -100,7 +100,7 @@ export class RecordsFormationComponent {
     );
     /**
      * 充当された運用のカードに渡す月と目撃。月を移して読み込んでいる間は、同じ編成の
-     * 前の月の中身を出し続ける。カードが消えると、下のカレンダーの月送りが上下に動くため。
+     * 前の月の中身を出し続ける。月を移すたびにカードが消えて現れる（ちらつく）のを避けるため。
      */
     protected readonly groupDays = linkedSignal<
         {
