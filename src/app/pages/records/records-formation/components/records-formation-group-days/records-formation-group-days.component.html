@@ -1,95 +1,82 @@
-@if (summary(); as summary) {
-    @if (summary.sightedDays > 0) {
-        <section
-            class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
-            data-testid="group-days"
-        >
-            <div class="tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-3">
-                <h2 class="tw-m-0 tw-text-lg tw-font-bold">充当された運用</h2>
-                <span
-                    class="tw-text-xs tw-text-muted"
-                    data-testid="group-days-month"
-                    >{{ monthLabel() }}</span
-                >
-            </div>
-            <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-3 tw-p-0">
-                @for (group of summary.groups; track group.groupName) {
-                    <li
-                        class="tw-flex tw-flex-col tw-gap-1"
-                        data-testid="group-row"
-                    >
-                        <div class="tw-flex tw-items-center tw-gap-3">
-                            <span
-                                class="tw-w-24 tw-shrink-0 tw-text-sm tw-font-bold"
-                                data-testid="group-name"
-                                >{{ group.groupName }}</span
-                            >
-                            <span
-                                class="tw-relative tw-h-2 tw-min-w-0 tw-flex-1 tw-overflow-hidden tw-rounded-full tw-bg-paper-2"
-                                aria-hidden="true"
-                            >
-                                <span
-                                    class="tw-absolute tw-inset-y-0 tw-left-0 tw-bg-primary-500"
-                                    data-testid="group-bar"
-                                    [style.width]="group.barWidth"
-                                ></span>
-                                @if (group.inferredDays > 0) {
-                                    <span
-                                        class="tw-absolute tw-inset-y-0 tw-bg-primary-200"
-                                        data-testid="group-bar-inferred"
-                                        [style.left]="
-                                            'calc(' +
-                                            group.barWidth +
-                                            ' - ' +
-                                            group.inferredWidth +
-                                            ')'
-                                        "
-                                        [style.width]="group.inferredWidth"
-                                    ></span>
-                                }
-                            </span>
-                            <span
-                                class="tw-shrink-0 tw-text-right tw-text-sm tw-tabular-nums"
-                            >
-                                <span>{{ group.days }}日</span>
-                                @if (group.inferredLabel) {
-                                    <span class="tw-text-xs tw-text-muted">{{
-                                        group.inferredLabel
-                                    }}</span>
-                                }
-                            </span>
-                        </div>
-                        @if (group.operations.length > 0) {
-                            <div
-                                class="tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-pl-[6.75rem] tw-text-xs tw-text-muted"
-                            >
-                                @for (
-                                    operation of group.operations;
-                                    track operation.operationNumber
-                                ) {
-                                    <span
-                                        class="tw-tabular-nums"
-                                        data-testid="operation-days"
-                                        ><span
-                                            class="tw-font-bold tw-text-ink"
-                                            >{{
-                                                operation.operationNumber
-                                            }}</span
-                                        >
-                                        {{ operation.days }}日</span
-                                    >
-                                }
-                            </div>
-                        }
-                    </li>
-                }
-            </ul>
-            <p
-                class="tw-m-0 tw-text-xs tw-text-muted"
-                data-testid="sighted-days"
+@if (summary().sightedDays > 0) {
+    <section
+        class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
+        data-testid="group-days"
+    >
+        <div class="tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-3">
+            <h2 class="tw-m-0 tw-text-lg tw-font-bold">充当された運用</h2>
+            <span
+                class="tw-text-xs tw-text-muted"
+                data-testid="group-days-month"
+                >{{ monthLabel() }}</span
             >
-                目撃情報のある日：{{ summary.sightedDays }}日
-            </p>
-        </section>
-    }
+        </div>
+        <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-3 tw-p-0">
+            @for (group of summary().groups; track group.groupName) {
+                <li
+                    class="tw-flex tw-flex-col tw-gap-1"
+                    data-testid="group-row"
+                >
+                    <div class="tw-flex tw-items-center tw-gap-3">
+                        <!-- 「G群（目黒線）」が 1 行に収まる幅。運番の行の左の余白（7rem＋gap）とそろえる -->
+                        <span
+                            class="tw-w-28 tw-shrink-0 tw-text-sm tw-font-bold"
+                            data-testid="group-name"
+                            >{{ group.groupName }}</span
+                        >
+                        <span
+                            class="tw-relative tw-h-2 tw-min-w-0 tw-flex-1 tw-overflow-hidden tw-rounded-full tw-bg-paper-2"
+                            aria-hidden="true"
+                        >
+                            <span
+                                class="tw-absolute tw-inset-y-0 tw-left-0 tw-bg-primary-500"
+                                data-testid="group-bar"
+                                [style.width]="group.barWidth"
+                            ></span>
+                            @if (group.inferredDays > 0) {
+                                <span
+                                    class="tw-absolute tw-inset-y-0 tw-bg-primary-200"
+                                    data-testid="group-bar-inferred"
+                                    [style.left]="group.inferredLeft"
+                                    [style.width]="group.inferredWidth"
+                                ></span>
+                            }
+                        </span>
+                        <span
+                            class="tw-shrink-0 tw-text-right tw-text-sm tw-tabular-nums"
+                        >
+                            <span>{{ group.days }}日</span>
+                            @if (group.inferredLabel) {
+                                <span class="tw-text-xs tw-text-muted">{{
+                                    group.inferredLabel
+                                }}</span>
+                            }
+                        </span>
+                    </div>
+                    @if (group.operations.length > 0) {
+                        <div
+                            class="tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-pl-[7.75rem] tw-text-xs tw-text-muted"
+                        >
+                            @for (
+                                operation of group.operations;
+                                track operation.operationNumber
+                            ) {
+                                <span
+                                    class="tw-tabular-nums"
+                                    data-testid="operation-days"
+                                    ><span class="tw-font-bold tw-text-ink">{{
+                                        operation.operationNumber
+                                    }}</span>
+                                    {{ operation.daysLabel }}</span
+                                >
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+        <p class="tw-m-0 tw-text-xs tw-text-muted" data-testid="sighted-days">
+            目撃情報のある日：{{ summary().sightedDays }}日
+        </p>
+    </section>
 }

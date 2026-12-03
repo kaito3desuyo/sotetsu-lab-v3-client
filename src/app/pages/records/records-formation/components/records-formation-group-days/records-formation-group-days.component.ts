@@ -10,6 +10,9 @@ import { buildGroupDays } from '../../utils/group-days.util';
 const percent = (part: number, whole: number): string =>
     `${(part / whole) * 100}%`;
 
+const inferredLabel = (days: number): string | null =>
+    days > 0 ? `（うち推定 ${days}日）` : null;
+
 /**
  * 月の目撃から、運用群・運番ごとに充当された日数を並べるカード。
  * 1 日に 2 つ以上の運用に入った日は全部に数えるので、割合は出さない。
@@ -41,10 +44,16 @@ export class RecordsFormationGroupDaysComponent {
                 ...group,
                 barWidth: percent(group.days, sightedDays),
                 inferredWidth: percent(group.inferredDays, sightedDays),
-                inferredLabel:
-                    group.inferredDays > 0
-                        ? `（うち推定 ${group.inferredDays}日）`
-                        : null,
+                // 推定の分は群の帯の右端に重ねる
+                inferredLeft: percent(
+                    group.days - group.inferredDays,
+                    sightedDays,
+                ),
+                inferredLabel: inferredLabel(group.inferredDays),
+                operations: group.operations.map((operation) => ({
+                    ...operation,
+                    daysLabel: `${operation.days}日${inferredLabel(operation.inferredDays) ?? ''}`,
+                })),
             })),
         };
     });

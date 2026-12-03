@@ -91,6 +91,15 @@ describe('RecordsFormationGroupDaysComponent', () => {
         expect(ops(rows[1])).toEqual([]);
     });
 
+    it('運番の推定の日も書き添える', () => {
+        const fixture = setup('2026-12', {
+            '2026-12-01': [sighting('71', true), sighting('72')],
+            '2026-12-02': [sighting('71')],
+        });
+        const ops = qa(fixture, '[data-testid="operation-days"]').map(text);
+        expect(ops).toEqual(['71 2日（うち推定 1日）', '72 1日']);
+    });
+
     it('横棒の長さは目撃のあった日数に対する割合で、推定の分は別の要素', () => {
         const fixture = setup('2026-12', {
             '2026-12-01': [sighting('71')],
@@ -103,6 +112,8 @@ describe('RecordsFormationGroupDaysComponent', () => {
             row.querySelector<HTMLElement>(`[data-testid="${id}"]`);
         expect(bar(seven, 'group-bar')).toHaveStyle({ width: '50%' });
         expect(bar(seven, 'group-bar-inferred')).toHaveStyle({ width: '25%' });
+        // 推定の分は群の帯の右端に重ねる
+        expect(bar(seven, 'group-bar-inferred')).toHaveStyle({ left: '25%' });
         expect(bar(eight, 'group-bar')).toHaveStyle({ width: '50%' });
         expect(bar(eight, 'group-bar-inferred')).toBeNull();
     });
