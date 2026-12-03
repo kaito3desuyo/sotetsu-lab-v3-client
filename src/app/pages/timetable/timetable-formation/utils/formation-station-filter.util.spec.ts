@@ -191,6 +191,7 @@ describe('filterByStation', () => {
             {
                 kind: 'swap',
                 sightingTime: '',
+                fromFormationNumber: null,
                 toOperationNumber: '2',
             },
             stopAtFutamata('b', '09:00:00'),

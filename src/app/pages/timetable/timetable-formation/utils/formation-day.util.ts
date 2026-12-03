@@ -34,7 +34,14 @@ export type FormationDayRow =
       }
     | { kind: 'depot'; label: 'out' | 'in'; stationId: string; time: string }
     | { kind: 'transfer'; from: string; to: string; stationId: string }
-    | { kind: 'swap'; sightingTime: string; toOperationNumber: string }
+    | {
+          kind: 'swap';
+          sightingTime: string;
+          /** 移った先の運用番号。null なら運用は変わらず、編成だけが入れ替わった（「X から差し替え」の行） */
+          toOperationNumber: string | null;
+          /** 移った先の区切りで、自分より前に目撃された別の編成のうち一番新しいものの編成番号 */
+          fromFormationNumber: string | null;
+      }
     | {
           kind: 'unknown';
           lastOperationNumber: string;
@@ -71,7 +78,12 @@ type TripEntry = {
 type PathEntry =
     | TripEntry
     | { type: 'transfer'; from: string; to: string; stationId: string }
-    | { type: 'swap'; sightingTime: string; toOperationNumber: string }
+    | {
+          type: 'swap';
+          sightingTime: string;
+          toOperationNumber: string | null;
+          fromFormationNumber: string | null;
+      }
     | {
           type: 'unknown';
           lastOperationNumber: string;
@@ -362,6 +374,38 @@ function build(
                 );
             });
 
+    /**
+     * operationId の anchorIdx 番目の列車と同じ区切りで、sec 秒より前に目撃された別の編成のうち、一番新しい目撃。
+     * 区切りは途中入出庫で分ける（出庫の前の別の編成は、入れ替わりの前触れでない）
+     */
+    const latestOtherBefore = (
+        operationId: string,
+        anchorIdx: number,
+        sec: number,
+    ): OperationSightingDetailsDto | undefined => {
+        const list = tripsOf(operationId);
+        if (!list) return undefined;
+        const seg = segmentRangeOf(list, anchorIdx);
+        if (seg.start < 0) return undefined;
+        return valid
+            .filter((o) => {
+                if (
+                    o.formationId === input.formationId ||
+                    effectiveOperationId(o) !== operationId ||
+                    sightingSeconds(o) >= sec
+                ) {
+                    return false;
+                }
+                const k = indexContaining(list, sightingSeconds(o));
+                return k >= seg.start && k <= seg.end;
+            })
+            .sort((a, b) => sightingSeconds(b) - sightingSeconds(a))[0];
+    };
+    const formationNumberOf = (o: OperationSightingDetailsDto): string | null =>
+        o.formation?.formationNumber ??
+        input.formationNumberById?.[o.formationId] ??
+        null;
+
     /** path の最後の列車が、運番変更を持たない途中入庫（次の出庫の列車との間で区切れる）か */
     const isStoppedAtDepot = (e: TripEntry): boolean => {
         if (nextByTol.has(e.trip.tripOperationListId)) return false;
@@ -396,10 +440,29 @@ function build(
                     : atSec != null
                       ? lastIfNone(indexContaining(list, atSec), list.length)
                       : 0;
-            // 2. 最初の目撃より前は previous をさかのぼる
-            const { startIdx, prefix } = lead(firstOpId, anchor, new Set());
-            path.push(...prefix);
-            walk(path, firstOpId, startIdx);
+            // 2. 最初の目撃より前は previous をさかのぼる。
+            // ただし同じ区切りで先に別の編成が目撃されていれば、さかのぼらず「X から差し替え」の行から始める
+            const firstPrior =
+                own.length > 0
+                    ? latestOtherBefore(
+                          firstOpId,
+                          anchor,
+                          sightingSeconds(own[0]),
+                      )
+                    : undefined;
+            if (firstPrior) {
+                path.push({
+                    type: 'swap',
+                    sightingTime: own[0].sightingTime,
+                    toOperationNumber: null,
+                    fromFormationNumber: formationNumberOf(firstPrior),
+                });
+                walk(path, firstOpId, anchor);
+            } else {
+                const { startIdx, prefix } = lead(firstOpId, anchor, new Set());
+                path.push(...prefix);
+                walk(path, firstOpId, startIdx);
+            }
             // 出庫のあとの区切りに目撃が入ったら、目撃の列車の手前までは推し量りの列車
             // （previous で入った別の運用の列車も含む）
             if (own.length > 0 && segmentRangeOf(list, anchor).start > 0) {
@@ -457,6 +520,8 @@ function build(
                     ),
                 );
                 const lifted = lead(opId, ni, new Set());
+                // 同じ区切りで先に別の編成が目撃されていれば、出庫へさかのぼらず「X から差し替え」の行から続ける
+                const prior = latestOtherBefore(opId, ni, sec);
                 // 入る区切りの最初の列車が、止まった入庫の次の列車（出庫）なら、続きとして出す。
                 // 同じ運用なら運番変更で入る場合も続ける。つながりのない運用は差し替えにする
                 const chainFirst =
@@ -481,8 +546,25 @@ function build(
                     !placed.has(list[start].tripOperationListId)
                 ) {
                     const from = path.length;
-                    path.push(...lifted.prefix);
-                    walk(path, opId, lifted.startIdx);
+                    if (prior) {
+                        path.push({
+                            type: 'swap',
+                            sightingTime: s.sightingTime,
+                            toOperationNumber: null,
+                            fromFormationNumber: formationNumberOf(prior),
+                        });
+                        walk(path, opId, ni);
+                    } else {
+                        // 運番変更で入る別の運用の列車は、止まった入庫より前の時刻のものを出さない（時刻順を保つ）
+                        const lastEnd = endSeconds(last.trip);
+                        const k = lifted.prefix.findIndex(
+                            (e) =>
+                                e.type === 'trip' &&
+                                startSeconds(e.trip) >= lastEnd,
+                        );
+                        path.push(...(k >= 0 ? lifted.prefix.slice(k) : []));
+                        walk(path, opId, lifted.startIdx);
+                    }
                     // 出庫から目撃の列車の手前までは、走ったと分かっていない
                     const target = list[ni].tripOperationListId;
                     for (const e of path.slice(from)) {
@@ -524,11 +606,18 @@ function build(
         path.length = cut;
         trimTrailingTransfers(path);
         if (midEvictor) path.push(unknownOf(midEvictor));
+        // 移った先の区切りで、自分より前に別の編成が目撃されていれば、その編成番号を添える
+        const swapIdx = list ? indexContaining(list, sec) : -1;
+        const priorSwap =
+            swapIdx >= 0 ? latestOtherBefore(opId, swapIdx, sec) : undefined;
         path.push({
             type: 'swap',
             sightingTime: s.sightingTime,
             toOperationNumber:
                 numberOf(opId) || s.sightedAsOperation?.operationNumber || '',
+            fromFormationNumber: priorSwap
+                ? formationNumberOf(priorSwap)
+                : null,
         });
         lastKnown = path.length - 1;
         if (list) {
@@ -594,6 +683,7 @@ function build(
                           kind: 'swap',
                           sightingTime: e.sightingTime,
                           toOperationNumber: e.toOperationNumber,
+                          fromFormationNumber: e.fromFormationNumber,
                       },
             );
             continue;

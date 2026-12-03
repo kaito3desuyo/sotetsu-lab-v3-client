@@ -146,16 +146,36 @@
                         }}
                         の目撃により</span
                     >
-                    <app-operation-number-tag
-                        [operationNumber]="row.toOperationNumber"
-                        [link]="
-                            operationTimetableLink(
-                                row.toOperationNumber,
-                                operationLinkAt()
-                            )
-                        "
-                    ></app-operation-number-tag>
-                    <span>に変更</span>
+                    @if (row.toOperationNumber === null) {
+                        <!-- 運用は変わらず、編成だけが入れ替わった行（運用別時刻表の「X に差し替え」を逆から見たもの） -->
+                        @if (row.fromFormationNumber) {
+                            <app-formation-number-link
+                                [formationNumber]="row.fromFormationNumber"
+                                [date]="date()"
+                            ></app-formation-number-link>
+                        }
+                        <span>から差し替え</span>
+                    } @else {
+                        <app-operation-number-tag
+                            [operationNumber]="row.toOperationNumber"
+                            [link]="
+                                operationTimetableLink(
+                                    row.toOperationNumber,
+                                    operationLinkAt()
+                                )
+                            "
+                        ></app-operation-number-tag>
+                        @if (row.fromFormationNumber) {
+                            <span>に差し替え（</span>
+                            <app-formation-number-link
+                                [formationNumber]="row.fromFormationNumber"
+                                [date]="date()"
+                            ></app-formation-number-link>
+                            <span>から）</span>
+                        } @else {
+                            <span>に変更</span>
+                        }
+                    }
                 </li>
             }
             @case ('unknown') {
