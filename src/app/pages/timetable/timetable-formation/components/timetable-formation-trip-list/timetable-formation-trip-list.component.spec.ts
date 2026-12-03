@@ -362,6 +362,15 @@ describe('TimetableFormationTripListComponent', () => {
         const t = text(fixture).replace(/\s+/g, '');
         expect(t).toContain('07:45の目撃により51Kに変更（4114と差し替え）');
         expect(t).not.toContain('4114から');
+        // 「（」と編成番号の間に flex の隙間を作らないよう、1 つの inline の要素にまとめる
+        const link = (fixture.nativeElement as HTMLElement).querySelector(
+            'a[href*="/timetable/formation"]',
+        ) as HTMLElement;
+        const wrap = link.closest('span') as HTMLElement;
+        expect(wrap.textContent?.replace(/\s+/g, '')).toBe(
+            'に変更（4114と差し替え）',
+        );
+        expect(wrap.querySelector('a')).toBe(link);
     });
 
     it('別の運用へ移る差し替えに前の編成が無ければ「51K に変更」だけ出す', () => {

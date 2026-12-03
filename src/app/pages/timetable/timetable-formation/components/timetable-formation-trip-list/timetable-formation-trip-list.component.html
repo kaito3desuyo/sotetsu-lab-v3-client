@@ -170,12 +170,13 @@
                             "
                         ></app-operation-number-tag>
                         @if (row.fromFormationNumber) {
-                            <span>に変更（</span>
-                            <app-formation-number-link
-                                [formationNumber]="row.fromFormationNumber"
-                                [date]="date()"
-                            ></app-formation-number-link>
-                            <span>と差し替え）</span>
+                            <span
+                                >に変更（<app-formation-number-link
+                                    [formationNumber]="row.fromFormationNumber"
+                                    [date]="date()"
+                                ></app-formation-number-link
+                                >と差し替え）</span
+                            >
                         } @else {
                             <span>に変更</span>
                         }
