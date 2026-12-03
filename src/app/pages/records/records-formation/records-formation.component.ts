@@ -6,6 +6,7 @@ import {
     PLATFORM_ID,
     computed,
     inject,
+    linkedSignal,
     signal,
     viewChild,
 } from '@angular/core';
@@ -19,8 +20,10 @@ import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-fa
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
+import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { RecordsFormationInfoComponent } from './components/records-formation-info/records-formation-info.component';
 import { RecordsFormationCalendarComponent } from './components/records-formation-calendar/records-formation-calendar.component';
+import { RecordsFormationGroupDaysComponent } from './components/records-formation-group-days/records-formation-group-days.component';
 import { RecordsFormationControlsComponent } from './components/records-formation-controls/records-formation-controls.component';
 import { RecordsFormationSummaryComponent } from './components/records-formation-summary/records-formation-summary.component';
 import { RecordsFormationService } from './services/records-formation.service';
@@ -50,8 +53,10 @@ import {
         EmptyStateComponent,
         RecordsFormationCalendarComponent,
         RecordsFormationControlsComponent,
+        RecordsFormationGroupDaysComponent,
         RecordsFormationInfoComponent,
         RecordsFormationSummaryComponent,
+        SkeletonBarComponent,
     ],
 })
 export class RecordsFormationComponent {
@@ -95,6 +100,40 @@ export class RecordsFormationComponent {
     protected readonly sightingsByDate = computed(() =>
         this.ready() ? this.#store.sightingsByDate() : {},
     );
+    /**
+     * 充当された運用のカードに渡す月と目撃。月を移して読み込んでいる間は、同じ編成の
+     * 前の月の中身を出し続ける。月を移すたびにカードが消えて現れる（ちらつく）のを避けるため。
+     */
+    protected readonly groupDays = linkedSignal<
+        {
+            formationNumber: string | null;
+            month: string;
+            ready: boolean;
+            sightingsByDate: ReturnType<typeof this.sightingsByDate>;
+        },
+        {
+            formationNumber: string | null;
+            month: string;
+            sightingsByDate: ReturnType<typeof this.sightingsByDate>;
+        }
+    >({
+        source: computed(() => ({
+            formationNumber: this.formationNumber(),
+            month: this.month(),
+            ready: this.ready(),
+            sightingsByDate: this.sightingsByDate(),
+        })),
+        computation: (source, previous) =>
+            !source.ready &&
+            previous &&
+            previous.value.formationNumber === source.formationNumber
+                ? previous.value
+                : {
+                      formationNumber: source.formationNumber,
+                      month: source.month,
+                      sightingsByDate: source.sightingsByDate,
+                  },
+    });
     protected readonly isMonthEmpty = computed(
         () =>
             this.ready() &&
@@ -117,6 +156,19 @@ export class RecordsFormationComponent {
             !this.#store.summaryError(),
     );
 
+    /**
+     * 要約と編成の期間が、いま見ている編成の分まで届いたか（失敗も届いたうちに入る）。
+     * 届くまでカレンダーを出さず骨組みを出す。先にカレンダーを出すと、上に要約と組成のカードが
+     * 後から入って、カレンダーが 300px ほど下へずれる。サーバーは取得しないので骨組みを描く
+     */
+    protected readonly topSettled = computed(() => {
+        const number = this.formationNumber();
+        return (
+            !!number &&
+            this.#store.summaryFormationNumber() === number &&
+            this.#store.formationRowsFor() === number
+        );
+    });
     /** 編成の期間（新しい順）。いま見ている編成のものだけ */
     protected readonly periods = computed(() => {
         const number = this.formationNumber();
