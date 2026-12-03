@@ -336,7 +336,21 @@ describe('TimetableFormationTripListComponent', () => {
         );
     });
 
-    it('別の運用へ移る差し替えに前の編成があれば「51K に差し替え（4114 から）」と出す', () => {
+    it('同じ運用の差し替えで前の編成が分からなければ「HH:mm の目撃により差し替え」と出す', () => {
+        const fixture = create([
+            {
+                kind: 'swap',
+                sightingTime: '2026-11-11T07:45:00+09:00',
+                toOperationNumber: null,
+                fromFormationNumber: null,
+            },
+        ]);
+        const t = text(fixture).replace(/\s+/g, '');
+        expect(t).toContain('07:45の目撃により差し替え');
+        expect(t).not.toContain('から差し替え');
+    });
+
+    it('別の運用へ移る差し替えに前の編成があれば「51K に変更（4114 と差し替え）」と出す', () => {
         const fixture = create([
             {
                 kind: 'swap',
@@ -345,9 +359,23 @@ describe('TimetableFormationTripListComponent', () => {
                 fromFormationNumber: '4114',
             },
         ]);
-        expect(text(fixture).replace(/\s+/g, '')).toContain(
-            '07:45の目撃により51Kに差し替え（4114から）',
-        );
+        const t = text(fixture).replace(/\s+/g, '');
+        expect(t).toContain('07:45の目撃により51Kに変更（4114と差し替え）');
+        expect(t).not.toContain('4114から');
+    });
+
+    it('別の運用へ移る差し替えに前の編成が無ければ「51K に変更」だけ出す', () => {
+        const fixture = create([
+            {
+                kind: 'swap',
+                sightingTime: '2026-11-11T07:45:00+09:00',
+                toOperationNumber: '51K',
+                fromFormationNumber: null,
+            },
+        ]);
+        const t = text(fixture).replace(/\s+/g, '');
+        expect(t).toContain('07:45の目撃により51Kに変更');
+        expect(t).not.toContain('差し替え');
     });
 
     it('入出庫・運番変更・車両交換の帯を出す', () => {
