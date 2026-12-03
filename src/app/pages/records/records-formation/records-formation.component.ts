@@ -20,6 +20,7 @@ import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-fa
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
+import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { RecordsFormationInfoComponent } from './components/records-formation-info/records-formation-info.component';
 import { RecordsFormationCalendarComponent } from './components/records-formation-calendar/records-formation-calendar.component';
 import { RecordsFormationGroupDaysComponent } from './components/records-formation-group-days/records-formation-group-days.component';
@@ -55,6 +56,7 @@ import {
         RecordsFormationGroupDaysComponent,
         RecordsFormationInfoComponent,
         RecordsFormationSummaryComponent,
+        SkeletonBarComponent,
     ],
 })
 export class RecordsFormationComponent {
@@ -154,6 +156,19 @@ export class RecordsFormationComponent {
             !this.#store.summaryError(),
     );
 
+    /**
+     * 要約と編成の期間が、いま見ている編成の分まで届いたか（失敗も届いたうちに入る）。
+     * 届くまでカレンダーを出さず骨組みを出す。先にカレンダーを出すと、上に要約と組成のカードが
+     * 後から入って、カレンダーが 300px ほど下へずれる。サーバーは取得しないので骨組みを描く
+     */
+    protected readonly topSettled = computed(() => {
+        const number = this.formationNumber();
+        return (
+            !!number &&
+            this.#store.summaryFormationNumber() === number &&
+            this.#store.formationRowsFor() === number
+        );
+    });
     /** 編成の期間（新しい順）。いま見ている編成のものだけ */
     protected readonly periods = computed(() => {
         const number = this.formationNumber();

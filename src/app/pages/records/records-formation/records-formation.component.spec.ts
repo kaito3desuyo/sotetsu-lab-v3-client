@@ -79,6 +79,10 @@ function setup(options: {
     formationRows?: unknown[];
     formationFails?: boolean;
     calendarDates?: unknown[];
+    /** 要約の取得を止めておくとき */
+    summary$?: Observable<unknown>;
+    /** 編成の期間の取得を止めておくとき */
+    formation$?: Observable<unknown[]>;
 }) {
     jest.useFakeTimers({
         now: options.now ?? at(11, 19),
@@ -89,17 +93,21 @@ function setup(options: {
         findManyBySpecificPeriod: jest.fn(
             options.findMany ?? (() => of(options.sightings ?? [])),
         ),
-        findOneTimeCrossSectionByFormationNumber: jest.fn(() =>
-            options.summaryFails
-                ? throwError(() => new Error('summary failed'))
-                : of({ latestSighting: null, expectedSighting: null }),
+        findOneTimeCrossSectionByFormationNumber: jest.fn(
+            () =>
+                options.summary$ ??
+                (options.summaryFails
+                    ? throwError(() => new Error('summary failed'))
+                    : of({ latestSighting: null, expectedSighting: null })),
         ),
     };
     const formationApi = {
-        findManyByFormationNumber: jest.fn(() =>
-            options.formationFails
-                ? throwError(() => new Error('422'))
-                : of(options.formationRows ?? []),
+        findManyByFormationNumber: jest.fn(
+            () =>
+                options.formation$ ??
+                (options.formationFails
+                    ? throwError(() => new Error('422'))
+                    : of(options.formationRows ?? [])),
         ),
     };
     const calendarApi = {
@@ -282,6 +290,52 @@ describe('RecordsFormationComponent', () => {
         );
         expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
         expect(el(fixture)).not.toHaveTextContent('編成が見つかりません');
+    });
+
+    it('要約と編成の期間が届くまでは、カレンダーを出さず骨組みを出す（後から上にカードが入ってカレンダーが動かないように）', () => {
+        const summary$ = new Subject<unknown>();
+        const formation$ = new Subject<unknown[]>();
+        const { fixture } = setup({
+            params: { formation_number: '10701', month: '2026-11' },
+            sightings: [sighting('a', '2026-11-05T01:00:00Z', '71')],
+            summary$,
+            formation$,
+        });
+        const skeleton = () => q(fixture, '[data-testid="records-skeleton"]');
+        const calendar = () => q(fixture, '[data-testid="records-calendar"]');
+        expect(skeleton()).toHaveAttribute('aria-label', '読み込み中');
+        expect(calendar()).toBeNull();
+
+        summary$.next({ latestSighting: null, expectedSighting: null });
+        summary$.complete();
+        fixture.detectChanges();
+        expect(skeleton()).not.toBeNull();
+        expect(calendar()).toBeNull();
+
+        formation$.next([]);
+        formation$.complete();
+        fixture.detectChanges();
+        expect(skeleton()).toBeNull();
+        expect(calendar()).not.toBeNull();
+    });
+
+    it('要約や編成の期間の取得に失敗しても、骨組みのままにせずカレンダーを出す', () => {
+        const { fixture } = setup({
+            params: { formation_number: '10701', month: '2026-11' },
+            summaryFails: true,
+            formationFails: true,
+        });
+        expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+    });
+
+    it('サーバーでは骨組みを描き、カレンダーは描かない', () => {
+        const { fixture } = setup({
+            params: { formation_number: '10701' },
+            server: true,
+        });
+        expect(q(fixture, '[data-testid="records-skeleton"]')).not.toBeNull();
+        expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
     });
 
     it('目撃のある月は、充当された運用のカードをカレンダーの後に出す（後から差し込んでも上の要素を動かさない）', () => {

@@ -46,60 +46,96 @@
         }
         @default {
             @if (formationNumber(); as number) {
-                @if (summaryError()) {
-                    <section
-                        class="tw-rounded-card tw-bg-white tw-p-4"
-                        data-testid="summary-error-card"
-                    >
-                        <p
-                            class="tw-m-0 tw-text-sm tw-text-muted"
-                            data-testid="summary-error"
+                @if (topSettled()) {
+                    @if (summaryError()) {
+                        <section
+                            class="tw-rounded-card tw-bg-white tw-p-4"
+                            data-testid="summary-error-card"
                         >
-                            最新の目撃を読み込めませんでした
-                        </p>
-                    </section>
-                }
-                @if (summaryReady()) {
-                    <app-records-formation-summary
-                        [formationNumber]="number"
-                        [summary]="summary()"
-                        [today]="today()"
-                        [month]="month()"
-                        [latestPeriod]="periods()[0] ?? null"
-                    ></app-records-formation-summary>
-                }
-                @if (periods().length > 0) {
-                    <app-records-formation-info
-                        [formationNumber]="number"
-                        [periods]="periods()"
-                        [modifications]="modifications()"
-                        [referenceDate]="referenceDate()"
-                    ></app-records-formation-info>
-                }
-                <article class="tw-overflow-clip tw-rounded-card tw-bg-white">
-                    <app-records-formation-calendar
-                        [formationNumber]="number"
-                        [month]="month()"
-                        [sightingsByDate]="sightingsByDate()"
-                        [today]="today()"
-                        [holidays]="holidays()"
-                        [canGoNext]="canGoNext()"
-                        (shift)="onShift($event)"
-                    ></app-records-formation-calendar>
-                    @if (isMonthEmpty()) {
-                        <p
-                            class="tw-m-0 tw-p-4 tw-text-sm tw-text-muted"
-                            data-testid="month-empty"
-                        >
-                            この月の目撃はありません
-                        </p>
+                            <p
+                                class="tw-m-0 tw-text-sm tw-text-muted"
+                                data-testid="summary-error"
+                            >
+                                最新の目撃を読み込めませんでした
+                            </p>
+                        </section>
                     }
-                </article>
-                <!-- 目撃を取ってから差し込むので、カレンダーの下に置いて上の要素を動かさない -->
-                <app-records-formation-group-days
-                    [month]="groupDays().month"
-                    [sightingsByDate]="groupDays().sightingsByDate"
-                ></app-records-formation-group-days>
+                    @if (summaryReady()) {
+                        <app-records-formation-summary
+                            [formationNumber]="number"
+                            [summary]="summary()"
+                            [today]="today()"
+                            [month]="month()"
+                            [latestPeriod]="periods()[0] ?? null"
+                        ></app-records-formation-summary>
+                    }
+                    @if (periods().length > 0) {
+                        <app-records-formation-info
+                            [formationNumber]="number"
+                            [periods]="periods()"
+                            [modifications]="modifications()"
+                            [referenceDate]="referenceDate()"
+                        ></app-records-formation-info>
+                    }
+                    <article
+                        class="tw-overflow-clip tw-rounded-card tw-bg-white"
+                    >
+                        <app-records-formation-calendar
+                            [formationNumber]="number"
+                            [month]="month()"
+                            [sightingsByDate]="sightingsByDate()"
+                            [today]="today()"
+                            [holidays]="holidays()"
+                            [canGoNext]="canGoNext()"
+                            (shift)="onShift($event)"
+                        ></app-records-formation-calendar>
+                        @if (isMonthEmpty()) {
+                            <p
+                                class="tw-m-0 tw-p-4 tw-text-sm tw-text-muted"
+                                data-testid="month-empty"
+                            >
+                                この月の目撃はありません
+                            </p>
+                        }
+                    </article>
+                    <!-- 目撃を取ってから差し込むので、カレンダーの下に置いて上の要素を動かさない -->
+                    <app-records-formation-group-days
+                        [month]="groupDays().month"
+                        [sightingsByDate]="groupDays().sightingsByDate"
+                    ></app-records-formation-group-days>
+                } @else {
+                    <div
+                        class="tw-flex tw-flex-col tw-gap-4"
+                        aria-label="読み込み中"
+                        data-testid="records-skeleton"
+                    >
+                        <section
+                            class="tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-bg-white tw-p-4"
+                        >
+                            <app-skeleton-bar
+                                class="tw-h-7 tw-w-24"
+                            ></app-skeleton-bar>
+                            <app-skeleton-bar
+                                class="tw-h-5 tw-w-56 tw-max-w-full"
+                            ></app-skeleton-bar>
+                        </section>
+                        <section
+                            class="tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-bg-white tw-p-4"
+                        >
+                            <app-skeleton-bar
+                                class="tw-h-6 tw-w-20"
+                            ></app-skeleton-bar>
+                            <app-skeleton-bar
+                                class="tw-h-24 tw-w-full"
+                            ></app-skeleton-bar>
+                        </section>
+                        <section class="tw-rounded-card tw-bg-white tw-p-4">
+                            <app-skeleton-bar
+                                class="tw-h-[30rem] tw-w-full"
+                            ></app-skeleton-bar>
+                        </section>
+                    </div>
+                }
             }
         }
     }
