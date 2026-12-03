@@ -136,8 +136,10 @@ export class RecordsFormationEditComponent {
         if (form?.mode !== 'edit') return null;
         return this.#store.editRows().find((r) => r.key === form.key) ?? null;
     });
+    protected readonly formComponent = viewChild(ModificationRowFormComponent);
+    /** フォームを開いている間は保存できない（反映していない入力を黙って捨てないため） */
     protected readonly canSave = computed(
-        () => this.#store.dirty() && !this.saving(),
+        () => this.#store.dirty() && !this.saving() && this.form() === null,
     );
 
     constructor() {
@@ -158,7 +160,10 @@ export class RecordsFormationEditComponent {
 
     /** 保存していない変更があるか（離れる前の確認が見る） */
     hasUnsavedChanges(): boolean {
-        return this.#store.dirty();
+        return (
+            this.#store.dirty() ||
+            (this.form() !== null && !!this.formComponent()?.isModified())
+        );
     }
 
     @HostListener('window:beforeunload', ['$event'])

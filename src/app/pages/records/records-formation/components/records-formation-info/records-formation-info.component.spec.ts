@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { UserState } from 'src/app/global-states/user.state';
@@ -172,14 +173,22 @@ describe('RecordsFormationInfoComponent', () => {
 
     describe('改造の記録を編集するリンク', () => {
         const LINK = '[data-testid="modification-edit-link"]';
-        function createAs(isManager: boolean, periods = [P_NEW]) {
+        function createAs(
+            isManager: boolean | (() => boolean),
+            periods = [P_NEW],
+        ) {
             TestBed.configureTestingModule({
                 imports: [RecordsFormationInfoComponent],
                 providers: [
                     provideRouter([]),
                     {
                         provide: UserState,
-                        useValue: { isManager: () => isManager },
+                        useValue: {
+                            isManager:
+                                typeof isManager === 'function'
+                                    ? isManager
+                                    : () => isManager,
+                        },
                     },
                 ],
             });
@@ -240,6 +249,21 @@ describe('RecordsFormationInfoComponent', () => {
                 'href',
                 '/records/formation/edit;formation_number=10701;formation_id=f-1',
             );
+        });
+
+        it('描画の後にロールが変わると、リンクが出たり消えたりする', () => {
+            const manager = signal(false);
+            const fixture = createAs(() => manager());
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
+
+            manager.set(true);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).not.toBeNull();
+
+            manager.set(false);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(LINK)).toBeNull();
         });
 
         it('editor・未ログイン（MANAGER でない）には出ない', () => {

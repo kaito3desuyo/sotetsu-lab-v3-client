@@ -82,4 +82,63 @@ describe('ModificationRowFormComponent', () => {
         );
         expect(buttons(fixture)[1].disabled).toBe(true);
     });
+
+    it('日付が年月日そろわない入力途中は反映できず、そろえると反映できる', () => {
+        const row: EditRow = {
+            key: 'r0',
+            modifiedOn: null,
+            kind: 'renewal',
+            value: null,
+            description: null,
+            vehicles: 'all',
+        };
+        const { fixture } = setup(row);
+        const date = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="form-date"]',
+        ) as HTMLInputElement;
+        let badInput = true;
+        Object.defineProperty(date, 'validity', {
+            configurable: true,
+            get: () => ({ badInput }),
+        });
+
+        date.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(buttons(fixture)[1].disabled).toBe(true);
+
+        badInput = false;
+        date.value = '2024-05-01';
+        date.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(buttons(fixture)[1].disabled).toBe(false);
+    });
+
+    it('説明は 500 字までしか入れられない（api の上限）', () => {
+        const { fixture } = setup();
+        const input = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="form-description"]',
+        ) as HTMLInputElement;
+
+        expect(input).toHaveAttribute('maxlength', '500');
+    });
+
+    it('開いた時点から入力が変わると isModified が true になる', () => {
+        const row: EditRow = {
+            key: 'r0',
+            modifiedOn: null,
+            kind: 'renewal',
+            value: null,
+            description: null,
+            vehicles: 'all',
+        };
+        const { fixture } = setup(row);
+        expect(fixture.componentInstance.isModified()).toBe(false);
+
+        const input = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="form-description"]',
+        ) as HTMLInputElement;
+        input.value = 'x';
+        input.dispatchEvent(new Event('input'));
+        expect(fixture.componentInstance.isModified()).toBe(true);
+    });
 });

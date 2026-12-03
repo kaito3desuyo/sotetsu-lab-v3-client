@@ -185,6 +185,27 @@ describe('toEditRows', () => {
             expandToRecords(rows, toEditCars(row)).map((r) => r.vehicleId),
         ).toEqual(['id-1', 'id-3']);
     });
+    it('同じ内容の行が 2 つあっても、同じ車両の同じ記録は 1 件にする', () => {
+        const row = formation('a', null, null, [
+            car(1, '10701'),
+            car(2, '10702'),
+        ]);
+        const cars = toEditCars(row);
+        const base = {
+            modifiedOn: '2024-01-01',
+            kind: 'renewal',
+            value: null,
+            description: '内装',
+        };
+        const records = expandToRecords(
+            [
+                { key: 'r0', ...base, vehicles: 'all' },
+                { key: 'r1', ...base, vehicles: ['10702'] },
+            ],
+            cars,
+        );
+        expect(records.map((r) => r.vehicleId)).toEqual(['id-1', 'id-2']);
+    });
     it('1 両の行でも all になり 1 件に広がる', () => {
         const row = formation('a', null, null, [
             car(1, '10701', [livery(null, 'sotetsu-10000-group')]),

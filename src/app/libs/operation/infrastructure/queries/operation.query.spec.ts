@@ -153,9 +153,17 @@ describe('OperationQuery', () => {
         loadAll(query, controller);
 
         invalidator.invalidate('formation');
-        loadAll(query, controller);
+        query.findManyByCalendarId({ calendarId: 'cal-1' }).subscribe();
+        query.findManyWithTrips({ calendarId: 'cal-1' }).subscribe();
+        query.findOneWithTrips({ operationId: 'op-1' }).subscribe();
+        query
+            .findManyBySpecificPeriod({ from: '2026-10-07', to: '2026-10-07' })
+            .subscribe();
+        query
+            .findManyWithCurrentPosition({ operationIds: ['op-1'] })
+            .subscribe();
 
-        controller.verify();
+        expect(controller.match(() => true)).toHaveLength(0);
     });
 
     it("現在位置は目撃の窓（requestCache('sighting')）で取り、列車情報を書いても reload にしない", () => {

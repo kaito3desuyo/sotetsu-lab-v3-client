@@ -88,23 +88,39 @@ export const toEditRows = (row: FormationDetailsDto): EditRow[] => {
 export const expandToRecords = (
     rows: EditRow[],
     cars: EditCar[],
-): ReplaceModificationRecordDto[] =>
-    rows.flatMap((row) => {
-        const targets =
-            row.vehicles === 'all'
-                ? cars
-                : row.vehicles.flatMap((n) => {
-                      const c = cars.find((x) => x.vehicleNumber === n);
-                      return c ? [c] : [];
-                  });
-        return targets.map((c) => ({
-            vehicleId: c.vehicleId,
-            modifiedOn: row.modifiedOn,
-            kind: row.kind,
-            value: row.value === '' ? null : row.value,
-            description: row.description === '' ? null : row.description,
-        }));
-    });
+): ReplaceModificationRecordDto[] => {
+    const seen = new Set<string>();
+    return rows
+        .flatMap((row) => {
+            const targets =
+                row.vehicles === 'all'
+                    ? cars
+                    : row.vehicles.flatMap((n) => {
+                          const c = cars.find((x) => x.vehicleNumber === n);
+                          return c ? [c] : [];
+                      });
+            return targets.map((c) => ({
+                vehicleId: c.vehicleId,
+                modifiedOn: row.modifiedOn,
+                kind: row.kind,
+                value: row.value === '' ? null : row.value,
+                description: row.description === '' ? null : row.description,
+            }));
+        })
+        .filter((r) => {
+            // 同じ車両に同じ記録を 2 件送らない
+            const key = JSON.stringify([
+                r.vehicleId,
+                r.modifiedOn,
+                r.kind,
+                r.value,
+                r.description,
+            ]);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+};
 
 /** 形式に合う塗装の値。会社名と頭の new を外した残りで比べる。合うものが無ければ全部。 */
 export const liveryCandidates = (vehicleType: string): string[] => {

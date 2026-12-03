@@ -167,6 +167,46 @@ describe('RecordsFormationEditComponent', () => {
         expect(saveButton(fixture).disabled).toBe(true);
     });
 
+    it('フォームを開いている間は保存できず、閉じると保存できる', () => {
+        const { fixture } = setup();
+
+        deleteFirst(fixture);
+        expect(saveButton(fixture).disabled).toBe(false);
+        (
+            q(fixture, '[data-testid="add-button"] button') as HTMLElement
+        ).click();
+        fixture.detectChanges();
+        expect(saveButton(fixture).disabled).toBe(true);
+
+        const cancel = el(fixture).querySelector(
+            '[data-testid="modification-form"] app-button button',
+        ) as HTMLElement;
+        cancel.click();
+        fixture.detectChanges();
+        expect(saveButton(fixture).disabled).toBe(false);
+    });
+
+    it('反映していない入力がフォームに残っていると、離れる前の確認の対象になる', () => {
+        const { fixture } = setup();
+        const component = fixture.componentInstance;
+        expect(component.hasUnsavedChanges()).toBe(false);
+
+        (
+            q(fixture, '[data-testid="add-button"] button') as HTMLElement
+        ).click();
+        fixture.detectChanges();
+        expect(component.hasUnsavedChanges()).toBe(false);
+
+        const input = q(
+            fixture,
+            '[data-testid="form-description"]',
+        ) as HTMLInputElement;
+        input.value = '途中';
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(component.hasUnsavedChanges()).toBe(true);
+    });
+
     it.each([
         // FormationDtoBuilder は agency が無くても agency: undefined のキーを出す
         ['agency: undefined のキーを持つ', { ...SAVED, agency: undefined }],
@@ -237,7 +277,8 @@ describe('RecordsFormationEditComponent', () => {
         qa(fixture, '[data-testid="edit-button"]')[1].click();
         fixture.detectChanges();
         deleteFirst(fixture);
-        saveButton(fixture).click();
+        // フォームを開いている間はボタンが押せないので、保存の最中の状態は直接作る
+        (fixture.componentInstance as unknown as { save(): void }).save();
         fixture.detectChanges();
 
         expect(store.saving()).toBe(true);

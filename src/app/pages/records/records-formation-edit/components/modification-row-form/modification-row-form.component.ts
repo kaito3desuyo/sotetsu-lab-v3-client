@@ -58,10 +58,18 @@ export class ModificationRowFormComponent {
     readonly #description = linkedSignal<string>(
         () => this.row()?.description ?? '',
     );
-    readonly #selected = linkedSignal<ReadonlySet<string>>(() => {
+    readonly #initialSelected = computed((): ReadonlySet<string> => {
         const row = this.row();
         const all = this.cars().map((c) => c.vehicleNumber);
         return new Set(!row || row.vehicles === 'all' ? all : row.vehicles);
+    });
+    readonly #selected = linkedSignal<ReadonlySet<string>>(() =>
+        this.#initialSelected(),
+    );
+    /** 日付が年月日そろわない入力途中か。row が変わったら戻る */
+    readonly #dateIncomplete = linkedSignal<boolean>(() => {
+        this.row();
+        return false;
     });
 
     protected readonly modifiedOn = this.#modifiedOn.asReadonly();
@@ -91,16 +99,36 @@ export class ModificationRowFormComponent {
     protected readonly canConfirm = computed(
         () =>
             !this.disabled() &&
+            !this.#dateIncomplete() &&
             !this.noneSelected() &&
             (!this.isLivery() || (this.#value() ?? '') !== ''),
     );
+
+    /** 開いた時点の値から、入力が変わっているか（親の離れる前の確認が見る） */
+    readonly isModified = computed(() => {
+        const row = this.row();
+        const initial = this.#initialSelected();
+        const selected = this.#selected();
+        return (
+            this.#dateIncomplete() ||
+            this.#modifiedOn() !== (row?.modifiedOn ?? null) ||
+            this.#kind() !== (row?.kind ?? 'livery') ||
+            this.#value() !== (row?.value ?? null) ||
+            this.#description() !== (row?.description ?? '') ||
+            selected.size !== initial.size ||
+            [...selected].some((n) => !initial.has(n))
+        );
+    });
 
     protected isChecked(vehicleNumber: string): boolean {
         return this.#selected().has(vehicleNumber);
     }
 
     protected onDate(event: Event): void {
-        const value = (event.target as HTMLInputElement).value;
+        const target = event.target as HTMLInputElement;
+        // 年月日がそろわないと value は '' になる。空欄（新製時）とは区別する
+        this.#dateIncomplete.set(target.validity.badInput);
+        const value = target.value;
         this.#modifiedOn.set(value === '' ? null : value);
     }
 

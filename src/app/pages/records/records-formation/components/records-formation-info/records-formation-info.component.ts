@@ -48,13 +48,15 @@ export class RecordsFormationInfoComponent {
     /**
      * 編集のリンクを出すか。サーバーでは利用者が分からないので、ハイドレーションの後に
      * ブラウザで決める（サーバーとブラウザの最初の DOM を同じにする）。
+     * その後はログイン・ログアウトに追随する。
      */
-    protected readonly canEdit = signal(false);
+    readonly #hydrated = signal(false);
+    protected readonly canEdit = computed(
+        () => this.#hydrated() && this.#userState.isManager(),
+    );
 
     constructor() {
-        afterNextRender(() => {
-            this.canEdit.set(this.#userState.isManager());
-        });
+        afterNextRender(() => this.#hydrated.set(true));
     }
 
     protected readonly current = computed(() =>
