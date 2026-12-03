@@ -56,8 +56,10 @@ const ROWS = [
     },
 ];
 
+/** 保存の返り値。PUT の返り値は agency を持たない */
+const { agency: _agency, ...ROW0_WITHOUT_AGENCY } = ROWS[0];
 const SAVED = {
-    ...ROWS[0],
+    ...ROW0_WITHOUT_AGENCY,
     vehicleFormations: [
         car(1, 'v1', '10701', [
             mod('2024-06-10', 'platform-door', null, '対応'),
@@ -165,36 +167,51 @@ describe('RecordsFormationEditComponent', () => {
         expect(saveButton(fixture).disabled).toBe(true);
     });
 
-    it('行を消して保存すると、expandToRecords の結果が渡り、返った行で描き直す', () => {
-        const { fixture, formationApi, open, store } = setup();
+    it.each([
+        // FormationDtoBuilder は agency が無くても agency: undefined のキーを出す
+        ['agency: undefined のキーを持つ', { ...SAVED, agency: undefined }],
+        ['agency のキーを持たない', SAVED],
+    ])(
+        '行を消して保存すると、expandToRecords の結果が渡り、返った行で描き直す（返り値が %s）',
+        (_n, saved) => {
+            const { fixture, formationApi, open, store } = setup({
+                replace: () => of(saved),
+            });
 
-        deleteFirst(fixture);
-        expect(store.dirty()).toBe(true);
-        saveButton(fixture).click();
-        fixture.detectChanges();
+            deleteFirst(fixture);
+            expect(store.dirty()).toBe(true);
+            saveButton(fixture).click();
+            fixture.detectChanges();
 
-        expect(formationApi.replaceModifications).toHaveBeenCalledTimes(1);
-        expect(formationApi.replaceModifications).toHaveBeenCalledWith({
-            formationId: 'f1',
-            records: [
-                ...['v1', 'v2'].map((vehicleId) => ({
-                    vehicleId,
-                    modifiedOn: null,
-                    kind: 'livery',
-                    value: 'sotetsu-10000-ynb',
-                    description: null,
-                })),
-            ],
-        });
-        expect(open).toHaveBeenCalledWith('改造の記録を保存しました', 'OK');
-        expect(store.dirty()).toBe(false);
-        expect(qa(fixture, '[data-testid="edit-row"]')).toHaveLength(1);
-        expect(formationApi.findManyByFormationNumber).toHaveBeenCalledTimes(1);
-        // 返り値に agency が無くても、会社名は残る
-        expect(q(fixture, '[data-testid="edit-summary"]')).toHaveTextContent(
-            /10701\s*10000・相鉄/,
-        );
-    });
+            expect(formationApi.replaceModifications).toHaveBeenCalledTimes(1);
+            expect(formationApi.replaceModifications).toHaveBeenCalledWith({
+                formationId: 'f1',
+                records: [
+                    ...['v1', 'v2'].map((vehicleId) => ({
+                        vehicleId,
+                        modifiedOn: null,
+                        kind: 'livery',
+                        value: 'sotetsu-10000-ynb',
+                        description: null,
+                    })),
+                ],
+            });
+            expect(open).toHaveBeenCalledWith('改造の記録を保存しました', 'OK');
+            expect(store.dirty()).toBe(false);
+            const rows = qa(fixture, '[data-testid="edit-row"]');
+            expect(rows).toHaveLength(1);
+            expect(rows[0]).toHaveTextContent(/2024\/6\/10/);
+            expect(rows[0]).toHaveTextContent(/ホームドア対応/);
+            expect(el(fixture)).not.toHaveTextContent(/新製時/);
+            expect(
+                formationApi.findManyByFormationNumber,
+            ).toHaveBeenCalledTimes(1);
+            // 返り値に agency が無くても、会社名は残る
+            expect(
+                q(fixture, '[data-testid="edit-summary"]'),
+            ).toHaveTextContent(/10701\s*10000・相鉄/);
+        },
+    );
 
     it('保存の最中にもう一度押しても、2 回目は送らない', () => {
         const pending = new Subject<unknown>();

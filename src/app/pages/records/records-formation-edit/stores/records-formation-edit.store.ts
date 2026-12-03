@@ -112,14 +112,18 @@ export const RecordsFormationEditStore = signalStore(
             },
             /** 保存の返り値で、その行を置き換えて画面を描き直す */
             applySaved(saved: FormationDetailsDto): void {
-                // 返り値は agency などを持たないので、取得済みの行に重ねる
+                // 保存で変わるのは車両と改造の記録だけ。返り値の agency は
+                // builder が undefined のキーで出すので、他は取得済みの行を使う
                 patchState(store, (s) => {
-                    const merged = {
-                        ...(s.rows.find(
-                            (r) => r.formationId === saved.formationId,
-                        ) ?? {}),
-                        ...saved,
-                    };
+                    const existing = s.rows.find(
+                        (r) => r.formationId === saved.formationId,
+                    );
+                    const merged = existing
+                        ? {
+                              ...existing,
+                              vehicleFormations: saved.vehicleFormations,
+                          }
+                        : saved;
                     const editRows = toEditRows(merged);
                     return {
                         rows: s.rows.map((r) =>
