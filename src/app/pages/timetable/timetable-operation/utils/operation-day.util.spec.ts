@@ -562,6 +562,19 @@ describe('buildOperationDay', () => {
             f20102: '20102',
             f20103: '20103',
         };
+        const sec = (hm: string): number => {
+            const [h, m] = hm.split(':').map(Number);
+            return h * 3600 + m * 60;
+        };
+        const copy = (id: string, formationId: string, runStart: string) =>
+            sighting(id, formationId, '05:30', {
+                carriedFromSightingId: `orig-${id}`,
+                sightedAsOperation: {
+                    operationId: 'op62',
+                    operationNumber: '62',
+                },
+                carriedRunStartSeconds: sec(runStart),
+            });
         const run = (partial: Partial<OperationDayInput>) =>
             buildOperationDay(
                 input({
@@ -572,10 +585,6 @@ describe('buildOperationDay', () => {
             );
         const numbers = (rows: OperationDayRow[]) =>
             tripRows(rows).map((r) => r.formationNumber);
-        const sec = (hm: string): number => {
-            const [h, m] = hm.split(':').map(Number);
-            return h * 3600 + m * 60;
-        };
 
         it('入庫の前の目撃は、出庫のあとの列車に出さない', () => {
             const rows = run({
@@ -611,6 +620,50 @@ describe('buildOperationDay', () => {
             const rows = run({
                 inferredFormationNumber: '20105',
                 inferredAtSeconds: sec('17:00'),
+            });
+            expect(numbers(rows)).toEqual([null, '20105', '20105', '20105']);
+        });
+
+        it('入庫の列車の中の目撃は前の区切りに、出庫の列車の始まりの目撃は後の区切りに付く', () => {
+            const before = run({
+                sightings: [sighting('s1', 'f20104', '11:30')],
+            });
+            expect(numbers(before)).toEqual(['20104', null, null, null]);
+            const after = run({
+                sightings: [sighting('s2', 'f20102', '16:15')],
+            });
+            expect(numbers(after)).toEqual([null, '20102', '20102', '20102']);
+        });
+
+        it('写しの枠の始まりが区切りの始まりと一致すれば、その区切りの最初の列車から当てる', () => {
+            const rows = run({
+                sightings: [copy('c1', 'f20102', '16:15')],
+            });
+            expect(numbers(rows)).toEqual([null, '20102', '20102', '20102']);
+            expect(tripRows(rows)[1].inferred).toBe(true);
+        });
+
+        it('写しの枠の始まりがどの区切りの始まりとも合わなければ、区切りの途中から当て、次の区切りで不明に戻す', () => {
+            const rows = run({
+                trips: {
+                    operation: TRIPS_59.operation,
+                    trips: [
+                        tol('p', '06:00', '06:40', { depotOut: true }),
+                        tol('q', '07:00', '07:40'),
+                        tol('r', '08:00', '08:40', { depotIn: true }),
+                        tol('s', '16:00', '16:40', { depotOut: true }),
+                        tol('u', '17:00', '17:40', { depotIn: true }),
+                    ],
+                },
+                sightings: [copy('c1', 'f20102', '07:00')],
+            });
+            expect(numbers(rows)).toEqual([null, '20102', '20102', null, null]);
+        });
+
+        it('検索の時刻が入出庫の間（車庫にいる時間）なら、出庫のあとの区切りに当てる', () => {
+            const rows = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('14:00'),
             });
             expect(numbers(rows)).toEqual([null, '20105', '20105', '20105']);
         });

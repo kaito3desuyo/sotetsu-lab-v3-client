@@ -105,6 +105,8 @@ describe('Service: TimetableOperation', () => {
         store = TestBed.inject(TimetableOperationStore);
     });
 
+    afterEach(() => jest.restoreAllMocks());
+
     const byDate = (
         viewKind: 'past' | 'today',
         operationNumber = '63',
@@ -179,7 +181,6 @@ describe('Service: TimetableOperation', () => {
         );
         await byDate('today');
         expect(store.inferredAtSeconds()).toBe(10.5 * 3600);
-        jest.restoreAllMocks();
     });
 
     it('今日でもこの運用に目撃があれば time-cross-section を呼ばない', async () => {
