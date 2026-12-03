@@ -1449,6 +1449,11 @@ describe('buildFormationDay 途中入出庫', () => {
             expect(idsAt('09:00')).toEqual(['a', 'b']);
         });
 
+        it('出庫の列車の発車の時刻ちょうどなら、出庫のあとの区切りを出す', () => {
+            expect(idsAt('10:43')).toEqual(['c', 'd']);
+            expect(idsAt('10:42')).toEqual(['a', 'b']);
+        });
+
         it('最初の列車より前なら、最初の区切りを出す', () => {
             expect(idsAt('06:00')).toEqual(['a', 'b']);
         });

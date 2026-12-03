@@ -667,6 +667,19 @@ describe('buildOperationDay', () => {
             expect(numbers(rows)).toEqual(['20105', null, null, null]);
         });
 
+        it('検索の時刻が出庫の列車の発車ちょうどなら、出庫のあとの区切りに当てる', () => {
+            const at = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('16:15'),
+            });
+            expect(numbers(at)).toEqual([null, '20105', '20105', '20105']);
+            const justBefore = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('16:14'),
+            });
+            expect(numbers(justBefore)).toEqual(['20105', null, null, null]);
+        });
+
         it('検索の時刻が最後の列車より後なら最後の区切りに、最初の列車より前なら最初の区切りに当てる', () => {
             const after = run({
                 inferredFormationNumber: '20105',
