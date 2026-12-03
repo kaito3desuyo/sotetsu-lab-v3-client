@@ -75,6 +75,11 @@ export const serverRoutes: ServerRoute[] = [
     { path: 'train-diagram', renderMode: RenderMode.Server, headers: LONG },
     { path: 'train-location', renderMode: RenderMode.Server, headers: LONG },
     { path: 'library/vehicle', renderMode: RenderMode.Server, headers: LONG },
+    {
+        path: 'records/formation/edit',
+        renderMode: RenderMode.Client,
+        headers: NO_STORE,
+    },
     { path: 'records/formation', renderMode: RenderMode.Server, headers: LONG },
     { path: 'privacy-policy', renderMode: RenderMode.Server, headers: LONG },
     { path: 'disclaimer', renderMode: RenderMode.Server, headers: LONG },

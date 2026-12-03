@@ -1,0 +1,295 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { PLATFORM_ID } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+    ActivatedRoute,
+    convertToParamMap,
+    provideRouter,
+    Router,
+} from '@angular/router';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { NotificationService } from 'src/app/core/services/notification.service';
+import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
+import { RecordsFormationEditComponent } from './records-formation-edit.component';
+import { RecordsFormationEditService } from './services/records-formation-edit.service';
+import { RecordsFormationEditStore } from './stores/records-formation-edit.store';
+
+const mod = (
+    modifiedOn: string | null,
+    kind: string,
+    value: string | null,
+    description: string | null = null,
+) => ({ modifiedOn, kind, value, description });
+
+const car = (
+    carNumber: number,
+    vehicleId: string,
+    vehicleNumber: string,
+    modifications: ReturnType<typeof mod>[],
+) => ({ carNumber, vehicleId, vehicle: { vehicleNumber, modifications } });
+
+const ROWS = [
+    {
+        formationId: 'f1',
+        formationNumber: '10701',
+        agencyId: 's',
+        agency: { agencyName: '相鉄' },
+        vehicleType: '10000',
+        startDate: '2020-01-01',
+        endDate: null,
+        vehicleFormations: [
+            car(1, 'v1', '10701', [
+                mod(null, 'livery', 'sotetsu-10000-ynb'),
+                mod('2024-06-10', 'platform-door', null, '対応'),
+            ]),
+            car(2, 'v2', '10702', [mod(null, 'livery', 'sotetsu-10000-ynb')]),
+        ],
+    },
+    {
+        formationId: 'f0',
+        formationNumber: '10701',
+        agencyId: 's',
+        vehicleType: '10000',
+        startDate: null,
+        endDate: '2019-12-31',
+        vehicleFormations: [car(1, 'v1', '10701', [])],
+    },
+];
+
+const SAVED = {
+    ...ROWS[0],
+    vehicleFormations: [
+        car(1, 'v1', '10701', [
+            mod('2024-06-10', 'platform-door', null, '対応'),
+        ]),
+        car(2, 'v2', '10702', []),
+    ],
+};
+
+function setup(
+    options: {
+        params?: Record<string, string>;
+        rows?: unknown[];
+        replace?: () => Observable<unknown>;
+    } = {},
+) {
+    const paramMap$ = new BehaviorSubject(
+        convertToParamMap(
+            options.params ?? { formation_number: '10701', formation_id: 'f1' },
+        ),
+    );
+    const open = jest.fn();
+    const formationApi = {
+        findManyByFormationNumber: jest.fn(() => of(options.rows ?? ROWS)),
+        replaceModifications: jest.fn(options.replace ?? (() => of(SAVED))),
+    };
+    TestBed.configureTestingModule({
+        imports: [RecordsFormationEditComponent],
+        providers: [
+            provideRouter([]),
+            { provide: ActivatedRoute, useValue: { paramMap: paramMap$ } },
+            { provide: FormationService, useValue: formationApi },
+            { provide: NotificationService, useValue: { open } },
+        ],
+    });
+    TestBed.overrideComponent(RecordsFormationEditComponent, {
+        add: { providers: [RecordsFormationEditService] },
+    });
+    const navigate = jest
+        .spyOn(TestBed.inject(Router), 'navigate')
+        .mockResolvedValue(true);
+    const fixture = TestBed.createComponent(RecordsFormationEditComponent);
+    fixture.detectChanges();
+    return {
+        fixture,
+        formationApi,
+        open,
+        navigate,
+        paramMap$,
+        store: TestBed.inject(RecordsFormationEditStore),
+    };
+}
+
+const el = (f: ComponentFixture<unknown>): HTMLElement => f.nativeElement;
+const q = (f: ComponentFixture<unknown>, selector: string) =>
+    el(f).querySelector<HTMLElement>(selector);
+const qa = (f: ComponentFixture<unknown>, selector: string) =>
+    Array.from(el(f).querySelectorAll<HTMLElement>(selector));
+const saveButton = (f: ComponentFixture<unknown>) =>
+    q(f, '[data-testid="save-button"] button') as HTMLButtonElement;
+
+/** 先頭の行（2024-06-10 のホームドア対応）を消す */
+const deleteFirst = (f: ComponentFixture<unknown>) => {
+    qa(f, '[data-testid="delete-button"]')[0].click();
+    f.detectChanges();
+};
+
+describe('RecordsFormationEditComponent', () => {
+    it('選んだ行の車両の記録を出す', () => {
+        const { fixture, formationApi } = setup();
+
+        expect(formationApi.findManyByFormationNumber).toHaveBeenCalledWith({
+            formationNumber: '10701',
+            include: 'vehicleFormations.vehicle.modifications,agency',
+        });
+        expect(qa(fixture, '[data-testid="edit-row"]')).toHaveLength(2);
+        expect(el(fixture)).toHaveTextContent(/新製時/);
+        expect(el(fixture)).toHaveTextContent(/10701（10000・相鉄）/);
+    });
+
+    it.each([
+        [
+            'formation_id が番号の行に無い',
+            { formation_number: '10701', formation_id: 'zzz' },
+            ROWS,
+        ],
+        ['番号の行が 0 件', { formation_number: '10701' }, []],
+    ])(
+        '%s ときは見つからない表示にし、保存ボタンを出さない',
+        (_n, params, rows) => {
+            const { fixture } = setup({ params, rows });
+
+            expect(q(fixture, '[data-testid="not-found"]')).not.toBeNull();
+            expect(el(fixture)).toHaveTextContent(
+                /指定された編成の記録が見つかりません/,
+            );
+            expect(q(fixture, '[data-testid="save-button"]')).toBeNull();
+        },
+    );
+
+    it('変更が無いうちは保存できない', () => {
+        const { fixture } = setup();
+
+        expect(saveButton(fixture).disabled).toBe(true);
+    });
+
+    it('行を消して保存すると、expandToRecords の結果が渡り、返った行で描き直す', () => {
+        const { fixture, formationApi, open, store } = setup();
+
+        deleteFirst(fixture);
+        expect(store.dirty()).toBe(true);
+        saveButton(fixture).click();
+        fixture.detectChanges();
+
+        expect(formationApi.replaceModifications).toHaveBeenCalledTimes(1);
+        expect(formationApi.replaceModifications).toHaveBeenCalledWith({
+            formationId: 'f1',
+            records: [
+                ...['v1', 'v2'].map((vehicleId) => ({
+                    vehicleId,
+                    modifiedOn: null,
+                    kind: 'livery',
+                    value: 'sotetsu-10000-ynb',
+                    description: null,
+                })),
+            ],
+        });
+        expect(open).toHaveBeenCalledWith('改造の記録を保存しました', 'OK');
+        expect(store.dirty()).toBe(false);
+        expect(qa(fixture, '[data-testid="edit-row"]')).toHaveLength(1);
+        expect(formationApi.findManyByFormationNumber).toHaveBeenCalledTimes(1);
+    });
+
+    it('保存の最中にもう一度押しても、2 回目は送らない', () => {
+        const pending = new Subject<unknown>();
+        const { fixture, formationApi, store } = setup({
+            replace: () => pending,
+        });
+
+        deleteFirst(fixture);
+        saveButton(fixture).click();
+        fixture.detectChanges();
+        expect(store.saving()).toBe(true);
+        (fixture.componentInstance as unknown as { save(): void }).save();
+
+        expect(formationApi.replaceModifications).toHaveBeenCalledTimes(1);
+        pending.next(SAVED);
+        pending.complete();
+        expect(store.saving()).toBe(false);
+    });
+
+    it.each([
+        [422, '入力内容に誤りがあります。日付と種類を確認してください'],
+        [403, '改造の記録を編集する権限がありません'],
+        [500, '保存できませんでした。通信状態を確認して、再度保存してください'],
+    ])('保存が %s なら文言を分けて通知し、変更は残す', (status, message) => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { fixture, open, store } = setup({
+            replace: () => throwError(() => new HttpErrorResponse({ status })),
+        });
+
+        deleteFirst(fixture);
+        saveButton(fixture).click();
+
+        expect(open).toHaveBeenCalledWith(message, 'OK');
+        expect(store.dirty()).toBe(true);
+        expect(store.editRows()).toHaveLength(1);
+        expect(store.saving()).toBe(false);
+    });
+
+    it('期間を切り替えると URL の formation_id が変わる', () => {
+        const { fixture, navigate } = setup();
+
+        (
+            fixture.componentInstance as unknown as {
+                onPeriodChange(id: string): void;
+            }
+        ).onPeriodChange('f0');
+
+        expect(navigate).toHaveBeenCalledWith([
+            'records',
+            'formation',
+            'edit',
+            { formation_number: '10701', formation_id: 'f0' },
+        ]);
+    });
+
+    it('記録を追加すると、新しい順の位置に入って保存の対象になる', () => {
+        const { fixture, store } = setup();
+
+        q(fixture, 'app-button button')!.click();
+        fixture.detectChanges();
+        expect(q(fixture, '[data-testid="modification-form"]')).not.toBeNull();
+        const kind = fixture.componentInstance as unknown as {
+            applyForm(d: unknown): void;
+        };
+        kind.applyForm({
+            modifiedOn: '2023-02-01',
+            kind: 'renewal',
+            value: null,
+            description: '車内',
+            vehicles: 'all',
+        });
+        fixture.detectChanges();
+
+        expect(store.editRows().map((r) => r.modifiedOn)).toEqual([
+            '2024-06-10',
+            '2023-02-01',
+            null,
+        ]);
+        expect(store.dirty()).toBe(true);
+    });
+
+    describe('beforeunload', () => {
+        it('変更があるときだけ preventDefault する', () => {
+            const { fixture } = setup();
+            const clean = new Event('beforeunload', { cancelable: true });
+            window.dispatchEvent(clean);
+            expect(clean.defaultPrevented).toBe(false);
+
+            deleteFirst(fixture);
+            const dirty = new Event('beforeunload', { cancelable: true });
+            window.dispatchEvent(dirty);
+            expect(dirty.defaultPrevented).toBe(true);
+        });
+    });
+
+    it('サーバーでは取得しない', () => {
+        TestBed.configureTestingModule({
+            providers: [{ provide: PLATFORM_ID, useValue: 'server' }],
+        });
+        const { formationApi } = setup();
+
+        expect(formationApi.findManyByFormationNumber).not.toHaveBeenCalled();
+    });
+});
