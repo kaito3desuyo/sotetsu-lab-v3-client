@@ -8,6 +8,7 @@ import {
     OperationDayInput,
     OperationDayRow,
 } from './operation-day.util';
+import { trips59 } from './operation-day.fixtures';
 
 const BASE_DATE = '2026-11-16';
 const OP = 'op63';
@@ -282,6 +283,7 @@ describe('buildOperationDay', () => {
             const [h, m] = hm.split(':').map(Number);
             return h * 3600 + m * 60;
         };
+        // 写しの置き場所は carriedRunStartSeconds だけで決まる（sightingTime の '05:30' は関係ない）
         const copy = (id: string, formationId: string, runStart: string) =>
             sighting(id, formationId, '05:30', {
                 carriedFromSightingId: `orig-${id}`,
@@ -541,6 +543,159 @@ describe('buildOperationDay', () => {
                 input({ baseDate: null, links: LINKS }),
             );
             expect(rows.filter((r) => r.kind === 'transfer')).toHaveLength(2);
+        });
+    });
+    describe('途中入出庫', () => {
+        // 59運の形: 入庫（a）→ 出庫（b）で 2 つの区切りに分かれる
+        const TRIPS_59 = trips59(OP);
+        const NUMBERS = {
+            f20104: '20104',
+            f20102: '20102',
+            f20103: '20103',
+        };
+        const sec = (hm: string): number => {
+            const [h, m] = hm.split(':').map(Number);
+            return h * 3600 + m * 60;
+        };
+        // 写しの置き場所は carriedRunStartSeconds だけで決まる（sightingTime の '05:30' は関係ない）
+        const copy = (id: string, formationId: string, runStart: string) =>
+            sighting(id, formationId, '05:30', {
+                carriedFromSightingId: `orig-${id}`,
+                sightedAsOperation: {
+                    operationId: 'op62',
+                    operationNumber: '62',
+                },
+                carriedRunStartSeconds: sec(runStart),
+            });
+        const run = (partial: Partial<OperationDayInput>) =>
+            buildOperationDay(
+                input({
+                    trips: TRIPS_59,
+                    formationNumberById: NUMBERS,
+                    ...partial,
+                }),
+            );
+        const numbers = (rows: OperationDayRow[]) =>
+            tripRows(rows).map((r) => r.formationNumber);
+
+        it('入庫の前の目撃は、出庫のあとの列車に出さない', () => {
+            const rows = run({
+                sightings: [sighting('s1', 'f20104', '09:30')],
+            });
+            expect(numbers(rows)).toEqual(['20104', null, null, null]);
+        });
+
+        it('出庫のあとに別の編成を目撃したら、差し替えの行は出さず、出庫の列車から推定で出す', () => {
+            const rows = run({
+                sightings: [
+                    sighting('s1', 'f20104', '09:30'),
+                    sighting('s2', 'f20102', '16:57'),
+                ],
+            });
+            expect(rows.some((r) => r.kind === 'swap')).toBe(false);
+            expect(numbers(rows)).toEqual(['20104', '20102', '20102', '20102']);
+            expect(tripRows(rows)[1].inferred).toBe(true);
+            expect(tripRows(rows)[2].inferred).toBe(false);
+        });
+
+        it('同じ区切りの中で編成が変われば、今までどおり差し替えの行を出す', () => {
+            const rows = run({
+                sightings: [
+                    sighting('s2', 'f20102', '16:30'),
+                    sighting('s3', 'f20103', '17:20'),
+                ],
+            });
+            expect(rows.filter((r) => r.kind === 'swap')).toHaveLength(1);
+        });
+
+        it('time-cross-section の推定は、検索の時刻を含む区切りにだけ当てる', () => {
+            const rows = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('17:00'),
+            });
+            expect(numbers(rows)).toEqual([null, '20105', '20105', '20105']);
+        });
+
+        it('入庫の列車の中の目撃は前の区切りに、出庫の列車の始まりの目撃は後の区切りに付く', () => {
+            const before = run({
+                sightings: [sighting('s1', 'f20104', '11:30')],
+            });
+            expect(numbers(before)).toEqual(['20104', null, null, null]);
+            const after = run({
+                sightings: [sighting('s2', 'f20102', '16:15')],
+            });
+            expect(numbers(after)).toEqual([null, '20102', '20102', '20102']);
+        });
+
+        it('入庫の列車の着く分ちょうどの目撃は、出庫のあとの区切りに付く', () => {
+            const rows = run({
+                sightings: [sighting('s1', 'f20102', '11:31')],
+            });
+            expect(numbers(rows)).toEqual([null, '20102', '20102', '20102']);
+        });
+
+        it('写しの枠の始まりが区切りの始まりと一致すれば、その区切りの最初の列車から当てる', () => {
+            const rows = run({
+                sightings: [copy('c1', 'f20102', '16:15')],
+            });
+            expect(numbers(rows)).toEqual([null, '20102', '20102', '20102']);
+            expect(tripRows(rows)[1].inferred).toBe(true);
+        });
+
+        it('写しの枠の始まりがどの区切りの始まりとも合わなければ、区切りの途中から当て、次の区切りで不明に戻す', () => {
+            const rows = run({
+                trips: {
+                    operation: TRIPS_59.operation,
+                    trips: [
+                        tol('p', '06:00', '06:40', { depotOut: true }),
+                        tol('q', '07:00', '07:40'),
+                        tol('r', '08:00', '08:40', { depotIn: true }),
+                        tol('s', '16:00', '16:40', { depotOut: true }),
+                        tol('u', '17:00', '17:40', { depotIn: true }),
+                    ],
+                },
+                sightings: [copy('c1', 'f20102', '07:00')],
+            });
+            expect(numbers(rows)).toEqual([null, '20102', '20102', null, null]);
+        });
+
+        it('検索の時刻が入出庫の間（車庫にいる時間）なら、入庫の前の区切りに当てる', () => {
+            const rows = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('14:00'),
+            });
+            expect(numbers(rows)).toEqual(['20105', null, null, null]);
+        });
+
+        it('検索の時刻が出庫の列車の発車ちょうどなら、出庫のあとの区切りに当てる', () => {
+            const at = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('16:15'),
+            });
+            expect(numbers(at)).toEqual([null, '20105', '20105', '20105']);
+            const justBefore = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('16:14'),
+            });
+            expect(numbers(justBefore)).toEqual(['20105', null, null, null]);
+        });
+
+        it('検索の時刻が最後の列車より後なら最後の区切りに、最初の列車より前なら最初の区切りに当てる', () => {
+            const after = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('20:00'),
+            });
+            expect(numbers(after)).toEqual([null, '20105', '20105', '20105']);
+            const before = run({
+                inferredFormationNumber: '20105',
+                inferredAtSeconds: sec('06:00'),
+            });
+            expect(numbers(before)).toEqual(['20105', null, null, null]);
+        });
+
+        it('inferredAtSeconds が無ければ、time-cross-section の推定は最初の区切りに当てる', () => {
+            const rows = run({ inferredFormationNumber: '20105' });
+            expect(numbers(rows)).toEqual(['20105', null, null, null]);
         });
     });
 });

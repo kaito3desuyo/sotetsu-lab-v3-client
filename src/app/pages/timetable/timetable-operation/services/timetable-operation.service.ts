@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { jstMidnightOf } from 'src/app/core/utils/railway-day';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
@@ -155,8 +156,16 @@ export class TimetableOperationService {
                                             : null,
                                     );
                                     this.#store.setLinks(links);
+                                    // 取った時刻（鉄道日の 0 時からの秒）も渡す。途中入出庫のどの区切りに当てるかに使う
                                     this.#store.setInferredFormationNumber(
                                         inferred,
+                                        inferred !== null && date
+                                            ? (Date.now() -
+                                                  jstMidnightOf(
+                                                      date,
+                                                  ).getTime()) /
+                                                  1000
+                                            : null,
                                     );
                                 }),
                             );

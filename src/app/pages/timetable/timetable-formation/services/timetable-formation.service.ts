@@ -14,6 +14,7 @@ import {
     FormationDateKind,
     TimetableFormationStore,
 } from '../stores/timetable-formation.store';
+import { jstMidnightOf } from 'src/app/core/utils/railway-day';
 import { missingOperationIds } from '../utils/formation-day.util';
 import { selectFormationOnDate } from '../utils/select-formation.util';
 
@@ -171,7 +172,19 @@ export class TimetableFormationService {
                 }).pipe(
                     switchMap(({ first, links, times }) => {
                         if (!latest()) return of(undefined);
-                        this.#store.setFirstOperationId(first.operationId);
+                        // 最初の運用を引いた検索の時刻（鉄道日の 0 時からの秒）。途中入出庫のどの区切りを出すかに使う
+                        this.#store.setFirstOperationId(
+                            first.operationId,
+                            !first.operationId
+                                ? null
+                                : dateKind === 'tomorrow'
+                                  ? 12 * 3600
+                                  : dateKind === 'today'
+                                    ? (Date.now() -
+                                          jstMidnightOf(date).getTime()) /
+                                      1000
+                                    : null,
+                        );
                         this.#store.setFirstBasis(
                             hasOwnSighting
                                 ? 'sighting'

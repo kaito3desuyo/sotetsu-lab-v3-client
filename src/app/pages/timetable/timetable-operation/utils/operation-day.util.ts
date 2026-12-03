@@ -1,3 +1,4 @@
+import { segmentRangeOf, segmentStarts } from 'src/app/core/utils/mid-depot';
 import { toServiceSeconds } from 'src/app/core/utils/railway-day';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
@@ -35,6 +36,8 @@ export interface OperationDayInput {
     formationNumberById: Record<string, string>;
     /** 今日で、この運用に今日の目撃が無いときの time-cross-section の編成番号。それ以外は null */
     inferredFormationNumber: string | null;
+    /** inferredFormationNumber を取ったときの検索の時刻（鉄道日の 0 時からの秒）。無ければ最初の区切りに当てる */
+    inferredAtSeconds?: number | null;
     /** そのダイヤの、運番が変わるつながり（区間ごと）。無ければ運番変更の行を出さない */
     links?: OperationItineraryLinkDto[];
 }
@@ -66,7 +69,10 @@ const isCarried = (s: OperationSightingDetailsDto): boolean =>
  * 運用の 1 日の列車の並びと、列車ごとに走った編成を組み立てる
  * （設計書「列車ごとの編成の決め方」）。
  * - 目撃した時刻を含む列車から、その目撃の編成が走ったとする。列車と列車の間なら次の列車から。
+ * - 途中入出庫の区切りごとに、編成は不明から数え直す。持ち越し・time-cross-section の推し量りは、
+ *   検索の時刻から選んだ区切り（車庫にいる間は入庫の前の区切り）にだけ当てる。
  * - 最初の目撃より前は、持ち越しの目撃 → time-cross-section の順で推し量る（inferred）。
+ *   出庫のあとの区切りでは、最初の目撃の列車より前も、その編成の推定として出庫の列車からさかのぼって出す。
  * - 続く 2 つの目撃で編成が違えば、後の編成が走る最初の列車の前に swap の行を入れる。
  * - 並べるのはこの運用の列車だけ。車両が別の運用へ移る列車のあとと、別の運用から戻ってくる列車の前に
  *   transfer の行を入れる（出庫・入庫の行より外側）。
@@ -100,11 +106,41 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
     const unplaced = carried.filter((s) => s.carriedRunStartSeconds == null);
     const unplacedAgree = new Set(unplaced.map((s) => s.formationId)).size <= 1;
     const lastCarried = unplacedAgree ? unplaced.at(-1) : undefined;
-    let current: {
+    type Current = {
         formationId: string | null;
         number: string | null;
         inferred: boolean;
-    } = lastCarried
+    };
+    const blank: Current = { formationId: null, number: null, inferred: false };
+    let current: Current = blank;
+
+    // 持ち越し（枠の分からない写し）と time-cross-section の推し量りは、検索の時刻を含む区切りにだけ当てる
+    // （検索の時刻が無ければ最初の区切り）
+    const starts = new Set(segmentStarts(trips));
+    // 鉄道日の 0 時からの秒 sec を含む列車の添字（終わりが sec より後の最初の列車。無ければ最後）
+    const tripIndexAt = (sec: number): number => {
+        const i = trips.findIndex((t) => sec < endSeconds(t));
+        return i >= 0 ? i : trips.length - 1;
+    };
+    // 検索の時刻に当てる列車の添字（api の pickAt と同じ）。出ている列車のうち最後に出たもの。
+    // 車庫にいる間は入庫の列車（入庫の前の区切り）、最初の列車より前なら最初の列車。目撃の tripIndexAt とは境目が違う
+    const tripIndexAtSearchTime = (sec: number): number => {
+        let idx = 0;
+        trips.forEach((t, i) => {
+            if (startSeconds(t) <= sec) idx = i;
+        });
+        return idx;
+    };
+    const inferredAt = input.inferredAtSeconds;
+    const inferTargetStart = ((): number => {
+        if (inferredAt == null) return 0;
+        const { start } = segmentRangeOf(
+            trips,
+            tripIndexAtSearchTime(inferredAt),
+        );
+        return start >= 0 ? start : 0;
+    })();
+    const inferredInitial: Current = lastCarried
         ? {
               formationId: lastCarried.formationId,
               number: numberOf(lastCarried.formationId),
@@ -116,14 +152,13 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
                 number: input.inferredFormationNumber,
                 inferred: true,
             }
-          : { formationId: null, number: null, inferred: false };
+          : blank;
 
-    // 目撃ごとに、その目撃の編成が走り始める列車の添字（含む列車、無ければ次の列車、最後より後なら最後）
+    // 目撃ごとに、その目撃の編成が走り始める列車の添字（tripIndexAt と同じ）
     const baseMs = Date.parse(`${input.baseDate}T00:00:00+09:00`);
     const startIndexOf = (s: OperationSightingDetailsDto): number => {
         const sec = (Date.parse(s.sightingTime) - baseMs) / 1000;
-        const i = trips.findIndex((t) => sec < endSeconds(t));
-        return i >= 0 ? i : trips.length - 1;
+        return tripIndexAt(sec);
     };
     const directAt = new Map<number, OperationSightingDetailsDto[]>();
     for (const s of direct) {
@@ -148,9 +183,34 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
             .map((l) => [l.tripOperationListId, l]),
     );
 
+    // 途中入出庫のあとの区切りごとに、最初の直接の目撃の編成。区切りの最初からその目撃の列車の手前まで、
+    // この編成の推定で出す。最初の区切りは今までどおり、目撃の列車から出す（入庫の前は出庫のあとの列車に広げない）
+    const leadOf = new Map<number, OperationSightingDetailsDto>();
+    for (const [i, list] of directAt) {
+        const { start } = segmentRangeOf(trips, i);
+        const prev = leadOf.get(start);
+        if (start > 0 && !prev) leadOf.set(start, list[0]);
+    }
+
     let lastDirectFormationId: string | null = null;
     const rows: OperationDayRow[] = [];
     trips.forEach((trip, i) => {
+        // 途中入出庫を越えたら、走った編成をいったん不明に戻す
+        if (starts.has(i)) {
+            lastDirectFormationId = null;
+            current = blank;
+            const lead = leadOf.get(i);
+            if (lead) {
+                current = {
+                    formationId: lead.formationId,
+                    number: numberOf(lead.formationId),
+                    inferred: true,
+                };
+            }
+            if (i === inferTargetStart && inferredInitial !== blank) {
+                current = inferredInitial;
+            }
+        }
         // 写しは推し量りなので swap に数えない。同じ列車に直接の目撃があれば、下でそちらに替わる
         const copy = copyAt.get(i);
         if (copy) {

@@ -105,6 +105,8 @@ describe('Service: TimetableOperation', () => {
         store = TestBed.inject(TimetableOperationStore);
     });
 
+    afterEach(() => jest.restoreAllMocks());
+
     const byDate = (
         viewKind: 'past' | 'today',
         operationNumber = '63',
@@ -172,6 +174,15 @@ describe('Service: TimetableOperation', () => {
         );
     });
 
+    it('time-cross-section を取った時刻を、鉄道日の 0 時からの秒で inferredAtSeconds に入れる', async () => {
+        // 2026-11-16 10:30 JST
+        jest.spyOn(Date, 'now').mockReturnValue(
+            Date.parse('2026-11-16T10:30:00+09:00'),
+        );
+        await byDate('today');
+        expect(store.inferredAtSeconds()).toBe(10.5 * 3600);
+    });
+
     it('今日でもこの運用に目撃があれば time-cross-section を呼ばない', async () => {
         sightingService.findManyBySpecificPeriod.mockReturnValue(
             of([sighting('f1')]),
@@ -198,6 +209,7 @@ describe('Service: TimetableOperation', () => {
             sightingService.findOneTimeCrossSectionByOperationNumber,
         ).not.toHaveBeenCalled();
         expect(store.inferredFormationNumber()).toBeNull();
+        expect(store.inferredAtSeconds()).toBeNull();
     });
 
     it('ダイヤの形: calendarId のダイヤで引き、目撃を取らない', async () => {
