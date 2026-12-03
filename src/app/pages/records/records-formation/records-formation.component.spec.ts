@@ -299,6 +299,50 @@ describe('RecordsFormationComponent', () => {
         ).toBeTruthy();
     });
 
+    it('月を移して読み込んでいる間は、前の月のカードを出し続ける（カレンダーを動かさない）', () => {
+        const next$ = new Subject<unknown[]>();
+        const queue: Observable<unknown[]>[] = [
+            of([sighting('a', '2026-10-05T01:00:00Z', '71')]),
+            next$,
+        ];
+        const { fixture, paramMap$ } = setup({
+            params: { formation_number: '10701', month: '2026-10' },
+            findMany: () => queue.shift()!,
+        });
+        paramMap$.next(
+            convertToParamMap({ formation_number: '10701', month: '2026-11' }),
+        );
+        fixture.detectChanges();
+        const card = q(fixture, '[data-testid="group-days"]');
+        expect(card).toHaveTextContent('2026年10月');
+        expect(card).toHaveTextContent('7群');
+
+        next$.next([sighting('b', '2026-11-05T01:00:00Z', '81')]);
+        next$.complete();
+        fixture.detectChanges();
+        const updated = q(fixture, '[data-testid="group-days"]');
+        expect(updated).toHaveTextContent('2026年11月');
+        expect(updated).toHaveTextContent('8群');
+        expect(updated).not.toHaveTextContent('7群');
+    });
+
+    it('別の編成へ移ったときは、前の編成のカードを出さない', () => {
+        const next$ = new Subject<unknown[]>();
+        const queue: Observable<unknown[]>[] = [
+            of([sighting('a', '2026-11-05T01:00:00Z', '71')]),
+            next$,
+        ];
+        const { fixture, paramMap$ } = setup({
+            params: { formation_number: '10701', month: '2026-11' },
+            findMany: () => queue.shift()!,
+        });
+        paramMap$.next(
+            convertToParamMap({ formation_number: '10702', month: '2026-11' }),
+        );
+        fixture.detectChanges();
+        expect(q(fixture, '[data-testid="group-days"]')).toBeNull();
+    });
+
     it('目撃の無い月は、充当された運用のカードを出さない', () => {
         const { fixture } = setup({
             params: { formation_number: '10701', month: '2026-11' },

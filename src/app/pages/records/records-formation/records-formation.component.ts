@@ -6,6 +6,7 @@ import {
     PLATFORM_ID,
     computed,
     inject,
+    linkedSignal,
     signal,
     viewChild,
 } from '@angular/core';
@@ -97,6 +98,40 @@ export class RecordsFormationComponent {
     protected readonly sightingsByDate = computed(() =>
         this.ready() ? this.#store.sightingsByDate() : {},
     );
+    /**
+     * 充当された運用のカードに渡す月と目撃。月を移して読み込んでいる間は、同じ編成の
+     * 前の月の中身を出し続ける。カードが消えると、下のカレンダーの月送りが上下に動くため。
+     */
+    protected readonly groupDays = linkedSignal<
+        {
+            formationNumber: string | null;
+            month: string;
+            ready: boolean;
+            sightingsByDate: ReturnType<typeof this.sightingsByDate>;
+        },
+        {
+            formationNumber: string | null;
+            month: string;
+            sightingsByDate: ReturnType<typeof this.sightingsByDate>;
+        }
+    >({
+        source: computed(() => ({
+            formationNumber: this.formationNumber(),
+            month: this.month(),
+            ready: this.ready(),
+            sightingsByDate: this.sightingsByDate(),
+        })),
+        computation: (source, previous) =>
+            !source.ready &&
+            previous &&
+            previous.value.formationNumber === source.formationNumber
+                ? previous.value
+                : {
+                      formationNumber: source.formationNumber,
+                      month: source.month,
+                      sightingsByDate: source.sightingsByDate,
+                  },
+    });
     protected readonly isMonthEmpty = computed(
         () =>
             this.ready() &&

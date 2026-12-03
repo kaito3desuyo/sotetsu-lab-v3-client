@@ -77,8 +77,8 @@
                     ></app-records-formation-info>
                 }
                 <app-records-formation-group-days
-                    [month]="month()"
-                    [sightingsByDate]="sightingsByDate()"
+                    [month]="groupDays().month"
+                    [sightingsByDate]="groupDays().sightingsByDate"
                 ></app-records-formation-group-days>
                 <article class="tw-overflow-clip tw-rounded-card tw-bg-white">
                     <app-records-formation-calendar
