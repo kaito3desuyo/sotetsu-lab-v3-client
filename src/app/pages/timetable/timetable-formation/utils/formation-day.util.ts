@@ -376,7 +376,10 @@ function build(
 
     /**
      * operationId の anchorIdx 番目の列車と同じ区切りで、sec 秒より前に目撃された別の編成のうち、一番新しい目撃。
-     * 区切りは途中入出庫で分ける（出庫の前の別の編成は、入れ替わりの前触れでない）
+     * 区切りは途中入出庫で分ける（出庫の前の別の編成は、入れ替わりの前触れでない）。
+     * 運番変更（previous）で入る運用では、入った列車より前の区間も数えない（lead の startIdx を下限にする）。
+     * 入庫と出庫の間（入出庫の隙間）の目撃は、indexContaining により次の区切りの出庫の列車に数える。
+     * 同じ時刻の別の編成は、先とも後とも言えないので数えない
      */
     const latestOtherBefore = (
         operationId: string,
@@ -387,6 +390,10 @@ function build(
         if (!list) return undefined;
         const seg = segmentRangeOf(list, anchorIdx);
         if (seg.start < 0) return undefined;
+        const lower = Math.max(
+            seg.start,
+            lead(operationId, anchorIdx, new Set()).startIdx,
+        );
         return valid
             .filter((o) => {
                 if (
@@ -397,7 +404,7 @@ function build(
                     return false;
                 }
                 const k = indexContaining(list, sightingSeconds(o));
-                return k >= seg.start && k <= seg.end;
+                return k >= lower && k <= seg.end;
             })
             .sort((a, b) => sightingSeconds(b) - sightingSeconds(a))[0];
     };
@@ -610,11 +617,19 @@ function build(
         const swapIdx = list ? indexContaining(list, sec) : -1;
         const priorSwap =
             swapIdx >= 0 ? latestOtherBefore(opId, swapIdx, sec) : undefined;
+        // 追い出されたあと同じ運用で目撃し直したときは、運用は変わらない（「X から差し替え」）
+        const lastTripEntry = [...path]
+            .reverse()
+            .find((e): e is TripEntry => e.type === 'trip');
         path.push({
             type: 'swap',
             sightingTime: s.sightingTime,
             toOperationNumber:
-                numberOf(opId) || s.sightedAsOperation?.operationNumber || '',
+                lastTripEntry?.operationId === opId
+                    ? null
+                    : numberOf(opId) ||
+                      s.sightedAsOperation?.operationNumber ||
+                      '',
             fromFormationNumber: priorSwap
                 ? formationNumberOf(priorSwap)
                 : null,

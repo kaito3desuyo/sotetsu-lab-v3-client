@@ -1228,6 +1228,94 @@ describe('buildFormationDay 途中入出庫', () => {
             });
         });
 
+        it('運番変更で入る前の区間に別の編成の目撃があっても、差し替えにしない（12K）', () => {
+            const m1 = tol('m1', 'op12K', '07:00', '07:50');
+            const m2 = tol('m2', 'op12K', '08:00', '08:50');
+            const m3 = tol('m3', 'op12K', '13:00', '13:50');
+            const k1 = tol('k1', 'op16K', '12:00', '12:50');
+            const rows = buildFormationDay(
+                dayInput({
+                    formationId: 'f10701',
+                    tripsByOperationId: {
+                        op12K: op('op12K', '12K', [m1, m2, m3]),
+                        op16K: op('op16K', '16K', [k1]),
+                    },
+                    links: link(k1, m3, '16K', '12K'),
+                    sightings: [
+                        sighting('s0', 'f9999', 'op12K', '07:30'),
+                        sighting('s1', 'f10701', 'op12K', '13:20'),
+                    ],
+                    formationNumberById: { f9999: '9999' },
+                }),
+            );
+            expect(tripIds(rows)).toEqual(['k1', 'm3']);
+            expect(rows.some((r) => r.kind === 'swap')).toBe(false);
+        });
+
+        it('運番変更で入る前の区間の別の編成を、運用を移る差し替えの行に添えない', () => {
+            const n1 = tol('n1', 'op11K', '07:30', '08:30');
+            const m1 = tol('m1', 'op12K', '07:00', '07:50');
+            const m3 = tol('m3', 'op12K', '13:00', '13:50');
+            const k1 = tol('k1', 'op16K', '12:00', '12:50');
+            const rows = buildFormationDay(
+                dayInput({
+                    formationId: 'f10701',
+                    tripsByOperationId: {
+                        op11K: op('op11K', '11K', [n1]),
+                        op12K: op('op12K', '12K', [m1, m3]),
+                        op16K: op('op16K', '16K', [k1]),
+                    },
+                    links: link(k1, m3, '16K', '12K'),
+                    sightings: [
+                        sighting('s1', 'f10701', 'op11K', '08:00'),
+                        sighting('s0', 'f9999', 'op12K', '07:30'),
+                        sighting('s2', 'f10701', 'op12K', '13:20'),
+                    ],
+                    formationNumberById: { f9999: '9999' },
+                }),
+            );
+            expect(rows.find((r) => r.kind === 'swap')).toMatchObject({
+                toOperationNumber: '12K',
+                fromFormationNumber: null,
+            });
+        });
+
+        it('同じ時刻に別の編成が目撃されていても、差し替えにしない', () => {
+            const rows = buildFormationDay(
+                dayInput({
+                    tripsByOperationId: { op51K: TRIPS_51K },
+                    sightings: [
+                        sighting('s1', 'f4114', 'op51K', '07:45'),
+                        sighting('s2', 'f4112', 'op51K', '07:45'),
+                    ],
+                    formationId: 'f4112',
+                    formationNumberById: numbers,
+                }),
+            );
+            expect(rows.some((r) => r.kind === 'swap')).toBe(false);
+        });
+
+        it('追い出されたあとに同じ運用で目撃し直したら、運用は変えず「X から差し替え」にする', () => {
+            const rows = buildFormationDay(
+                dayInput({
+                    tripsByOperationId: { op51K: TRIPS_51K },
+                    sightings: [
+                        sighting('s1', 'f4112', 'op51K', '06:50'),
+                        sighting('s2', 'f4114', 'op51K', '07:20'),
+                        sighting('s3', 'f4112', 'op51K', '08:30'),
+                    ],
+                    formationId: 'f4112',
+                    formationNumberById: numbers,
+                }),
+            );
+            expect(rows.find((r) => r.kind === 'swap')).toEqual({
+                kind: 'swap',
+                sightingTime: jst('08:30'),
+                toOperationNumber: null,
+                fromFormationNumber: '4114',
+            });
+        });
+
         it('別の運用へ移った先に前の編成がなければ fromFormationNumber は null', () => {
             const n1 = tol('n1', 'op11K', '07:30', '08:30');
             const m3 = tol('m3', 'op12K', '13:10', '13:50');
