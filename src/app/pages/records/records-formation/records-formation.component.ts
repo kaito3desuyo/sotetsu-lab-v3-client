@@ -21,6 +21,7 @@ import { ControlBandComponent } from 'src/app/shared/control-band/control-band.c
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { RecordsFormationInfoComponent } from './components/records-formation-info/records-formation-info.component';
 import { RecordsFormationCalendarComponent } from './components/records-formation-calendar/records-formation-calendar.component';
+import { RecordsFormationGroupDaysComponent } from './components/records-formation-group-days/records-formation-group-days.component';
 import { RecordsFormationControlsComponent } from './components/records-formation-controls/records-formation-controls.component';
 import { RecordsFormationSummaryComponent } from './components/records-formation-summary/records-formation-summary.component';
 import { RecordsFormationService } from './services/records-formation.service';
@@ -50,6 +51,7 @@ import {
         EmptyStateComponent,
         RecordsFormationCalendarComponent,
         RecordsFormationControlsComponent,
+        RecordsFormationGroupDaysComponent,
         RecordsFormationInfoComponent,
         RecordsFormationSummaryComponent,
     ],

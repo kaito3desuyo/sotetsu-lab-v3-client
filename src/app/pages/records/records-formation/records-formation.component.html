@@ -76,6 +76,10 @@
                         [referenceDate]="referenceDate()"
                     ></app-records-formation-info>
                 }
+                <app-records-formation-group-days
+                    [month]="month()"
+                    [sightingsByDate]="sightingsByDate()"
+                ></app-records-formation-group-days>
                 <article class="tw-overflow-clip tw-rounded-card tw-bg-white">
                     <app-records-formation-calendar
                         [formationNumber]="number"

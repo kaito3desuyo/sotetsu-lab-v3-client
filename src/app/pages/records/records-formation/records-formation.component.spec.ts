@@ -284,6 +284,28 @@ describe('RecordsFormationComponent', () => {
         expect(el(fixture)).not.toHaveTextContent('編成が見つかりません');
     });
 
+    it('目撃のある月は、充当された運用のカードをカレンダーの前に出す', () => {
+        const { fixture } = setup({
+            params: { formation_number: '10701', month: '2026-11' },
+            sightings: [sighting('a', '2026-11-05T01:00:00Z', '71')],
+        });
+        const card = q(fixture, '[data-testid="group-days"]');
+        const calendar = q(fixture, '[data-testid="records-calendar"]');
+        expect(card).not.toBeNull();
+        expect(card).toHaveTextContent('7群');
+        expect(
+            card!.compareDocumentPosition(calendar!) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
+    it('目撃の無い月は、充当された運用のカードを出さない', () => {
+        const { fixture } = setup({
+            params: { formation_number: '10701', month: '2026-11' },
+        });
+        expect(q(fixture, '[data-testid="group-days"]')).toBeNull();
+    });
+
     it('編成の一覧が空でも、番号があれば取得する', () => {
         const { api } = setup({
             params: { formation_number: '10701' },
