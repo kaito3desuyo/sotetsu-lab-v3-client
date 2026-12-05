@@ -266,7 +266,8 @@ function build(
     /**
      * operationId の depotIdx 番目（入庫の列車）のあと、次の区切りへ推定で続けてよいか。
      * 次の区切りに直接の目撃（編成は問わない）が無く、この編成の直接の目撃が、
-     * 入庫の列車の終わりから次の区切りの最後の列車の終わりまでの間に別の運用で無いときだけ続ける
+     * 入庫の列車の終わりから次の区切りの最後の列車の終わりまでの間に別の運用で無いときだけ続ける。
+     * 区切りは opId の列車の並びで取るので、次の区切りの中で運番変更がある日は、api（行程を単位に数える）と答えが分かれうる
      */
     const canContinuePastDepot = (opId: string, depotIdx: number): boolean => {
         const list = tripsOf(opId);
@@ -295,7 +296,7 @@ function build(
 
     /**
      * operationId の startIdx 番目から、運番変更をたどって path に足す。
-     * 運番変更が無く次が出庫の列車なら、その入庫で止める（途中入出庫の区切り）
+     * 運番変更が無く次が出庫の列車なら、次の区切りに直接の目撃が無いかぎり出庫の列車から推定で続け、あれば（`canContinuePastDepot`）その入庫で止める（途中入出庫の区切り）
      */
     const walk = (
         path: PathEntry[],
