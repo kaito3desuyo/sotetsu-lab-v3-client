@@ -259,6 +259,40 @@ function build(
         };
     };
 
+    /** 前日からの引き継ぎ・写しでない、直接の目撃か */
+    const isDirect = (s: OperationSightingDetailsDto): boolean =>
+        !s.sightedAsOperation && !s.carriedFromSightingId;
+
+    /**
+     * operationId の depotIdx 番目（入庫の列車）のあと、次の区切りへ推定で続けてよいか。
+     * 次の区切りに直接の目撃（編成は問わない）が無く、この編成の直接の目撃が、
+     * 入庫の列車の終わりから次の区切りの最後の列車の終わりまでの間に別の運用で無いときだけ続ける
+     */
+    const canContinuePastDepot = (opId: string, depotIdx: number): boolean => {
+        const list = tripsOf(opId);
+        if (!list) return false;
+        const seg = segmentRangeOf(list, depotIdx + 1);
+        if (seg.start < 0) return false;
+        const direct = valid.filter(isDirect);
+        const inNext = direct.some((o) => {
+            if (effectiveOperationId(o) !== opId) return false;
+            const k = indexContaining(list, sightingSeconds(o));
+            return k >= seg.start && k <= seg.end;
+        });
+        if (inNext) return false;
+        const from = endSeconds(list[depotIdx]);
+        const to = endSeconds(list[seg.end]);
+        return !direct.some((o) => {
+            const sec = sightingSeconds(o);
+            return (
+                o.formationId === input.formationId &&
+                effectiveOperationId(o) !== opId &&
+                sec >= from &&
+                sec < to
+            );
+        });
+    };
+
     /**
      * operationId の startIdx 番目から、運番変更をたどって path に足す。
      * 運番変更が無く次が出庫の列車なら、その入庫で止める（途中入出庫の区切り）
@@ -275,6 +309,8 @@ function build(
         );
         let opId = operationId;
         let idx = startIdx;
+        // 出庫のあとへ続けたら、それ以後の列車は推定
+        let inferred = false;
         for (;;) {
             const list = tripsOf(opId);
             if (!list) return;
@@ -283,15 +319,18 @@ function build(
                 const tol = list[i];
                 if (visited.has(tol.tripOperationListId)) return;
                 visited.add(tol.tripOperationListId);
-                path.push(tripEntry(tol, opId));
+                const entry = tripEntry(tol, opId);
+                if (inferred) entry.estimated = true;
+                path.push(entry);
                 next = nextByTol.get(tol.tripOperationListId);
                 if (next) break;
-                // 運番変更が無く、次が出庫の列車なら、ここまでで止める（途中入出庫の区切り）
+                // 運番変更が無く、次が出庫の列車なら、次の区切りに直接の目撃が無いときだけ続け、あるならここで止める
                 if (
                     i + 1 < list.length &&
                     isMidDepotBoundary(tol, list[i + 1])
                 ) {
-                    return;
+                    if (!canContinuePastDepot(opId, i)) return;
+                    inferred = true;
                 }
             }
             if (!next || visited.has(next.tripOperationListId)) return;
