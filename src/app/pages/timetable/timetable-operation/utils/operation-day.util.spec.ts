@@ -696,7 +696,6 @@ describe('buildOperationDay', () => {
         it('inferredAtSeconds が無ければ、time-cross-section の推定は最初の区切りに当てる', () => {
             const rows = run({ inferredFormationNumber: '20105' });
             expect(numbers(rows)).toEqual(['20105', null, null, null]);
-            expect(numbers(rows)).toEqual(['20105', null, null, null]);
         });
 
         describe('出庫のあとに目撃が無いとき（api が入庫の前の編成を続ける）', () => {
@@ -771,14 +770,16 @@ describe('buildOperationDay', () => {
                         ],
                     },
                     sightings: [
-                        sighting('s1', 'f20104', '06:10'),
+                        sighting('s1', 'f20104', '07:10'),
+                        carriedCopy('s1#59', 'f20104', '06:00'),
                         carriedCopy('s1#59#2', 'f20104', '10:00'),
                         carriedCopy('s1#59#3', 'f20104', '14:00'),
                     ],
                 });
                 expect(numbers(rows)).toEqual(Array(6).fill('20104'));
+                // A は写し（始まりの p）と直接の目撃（q）、B・C は写しだけ
                 expect(tripRows(rows).map((r) => r.inferred)).toEqual([
-                    false,
+                    true,
                     false,
                     true,
                     true,
