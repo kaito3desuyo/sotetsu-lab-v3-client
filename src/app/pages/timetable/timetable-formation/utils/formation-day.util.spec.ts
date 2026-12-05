@@ -1266,6 +1266,41 @@ describe('buildFormationDay 途中入出庫', () => {
             expect(est(rows)).toEqual(['c', 'd', 'e']);
         });
 
+        it('続ける区切りの最後の列車の着いた分ちょうどにこの編成が別の運用で目撃されていれば、続けない', () => {
+            const x1 = tol('x1', 'opX', '18:30', '19:30');
+            const rows = buildFormationDay(
+                dayInput({
+                    tripsByOperationId: {
+                        op69: TRIPS_69,
+                        opX: op('opX', 'X', [x1]),
+                    },
+                    sightings: [
+                        sighting('s1', 'f20101', 'op69', '08:00'),
+                        sighting('s2', 'f20101', 'opX', '19:03'),
+                    ],
+                }),
+            );
+            expect(tripIds(rows)).toEqual(['a', 'b', 'x1']);
+        });
+
+        it('次の区切りに別の編成の写し（元の目撃が一覧に無い）しか無ければ、最後まで推定で続け、不明にしない', () => {
+            const rows = buildFormationDay(
+                dayInput({
+                    tripsByOperationId: { op69: TRIPS_69 },
+                    sightings: [
+                        sighting('s1', 'f20101', 'op69', '08:00'),
+                        sighting('s2', 'f99', 'op69', '18:00', {
+                            carriedFromSightingId: 'orig',
+                            sightedAsOperation: { operationNumber: '69' },
+                        } as Partial<OperationSightingDetailsDto>),
+                    ],
+                }),
+            );
+            expect(tripIds(rows)).toEqual(['a', 'b', 'c', 'd', 'e']);
+            expect(est(rows)).toEqual(['c', 'd', 'e']);
+            expect(rows.some((r) => r.kind === 'unknown')).toBe(false);
+        });
+
         it('車庫にいる時間の別の編成の目撃は次の区切りの目撃なので、続けない', () => {
             const rows = buildFormationDay(
                 dayInput({

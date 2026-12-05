@@ -289,7 +289,7 @@ function build(
                 o.formationId === input.formationId &&
                 effectiveOperationId(o) !== opId &&
                 sec >= from &&
-                sec < to
+                sec <= to
             );
         });
     };
@@ -416,7 +416,9 @@ function build(
         valid
             .filter((s) => {
                 const sec = sightingSeconds(s);
+                // 写し・引き継ぎは実際に見た目撃ではないので、追い出しに数えない（api と同じ）
                 return (
+                    isDirect(s) &&
                     s.formationId !== input.formationId &&
                     sec > fromSec &&
                     sec < toSec
