@@ -153,6 +153,14 @@ function summarize(rows: FormationDayRow[]): string[] {
     });
 }
 
+/** summarize の「?」を、過ぎた扱い（estimated）でなく「?」の印（inferred）で付けたもの */
+function summarizeInferred(rows: FormationDayRow[]): string[] {
+    return summarize(rows).map((text, i) => {
+        const r = rows[i];
+        return r.kind === 'trip' && r.inferred ? `${text}?` : text;
+    });
+}
+
 describe('buildFormationDay', () => {
     const a1 = tol('a1', 'op16', '08:00', '09:00');
     const a2 = tol('a2', 'op16', '09:30', '10:30');
@@ -640,11 +648,11 @@ describe('buildFormationDay', () => {
                 },
             }),
         );
-        // 出庫のあとの区切りに目撃が無いので、推定で続ける
-        expect(summarize(rows)).toEqual([
+        // 目撃が無いのですべて「?」。出庫のあとの区切りは推定で続ける
+        expect(summarizeInferred(rows)).toEqual([
             'depot:out',
-            'trip:e1',
-            'trip:e2',
+            'trip:e1?',
+            'trip:e2?',
             'depot:in',
             'depot:out',
             'trip:e3?',
@@ -910,11 +918,12 @@ describe('basisAt', () => {
 });
 
 describe('operationChain', () => {
-    const trip = (operationNumber: string, carriedOver = false) =>
+    const trip = (operationNumber: string, inferred = false) =>
         ({
             kind: 'trip',
-            carriedOver,
+            carriedOver: false,
             estimated: false,
+            inferred,
             operationId: `o-${operationNumber}`,
             operationNumber,
             trip: {},
@@ -928,26 +937,37 @@ describe('operationChain', () => {
 
     it('その日にたどった運用を時刻順に、続く重複を除いて並べる', () => {
         expect(
-            operationChain(
-                [trip('16K'), trip('16K'), transfer, trip('15K'), trip('15K')],
-                'sighting',
-            ),
+            operationChain([
+                trip('16K'),
+                trip('16K'),
+                transfer,
+                trip('15K'),
+                trip('15K'),
+            ]),
         ).toEqual([
             { operationNumber: '16K', inferred: false },
             { operationNumber: '15K', inferred: false },
         ]);
     });
 
-    it('推測で決めた運用には inferred を付ける', () => {
+    it('その運用の列車の行がすべて inferred なら「?」を付ける（行の札と同じ）', () => {
         expect(
-            operationChain([trip('16K'), transfer, trip('15K')], 'circulated'),
+            operationChain([
+                trip('16K', true),
+                trip('16K', true),
+                transfer,
+                trip('15K', true),
+            ]),
         ).toEqual([
             { operationNumber: '16K', inferred: true },
-            { operationNumber: '15K', inferred: false },
+            { operationNumber: '15K', inferred: true },
         ]);
-        expect(operationChain([trip('12K', true)], 'sighting')).toEqual([
-            { operationNumber: '12K', inferred: true },
-        ]);
+    });
+
+    it('1 行でも inferred でない列車があれば「?」を付けない', () => {
+        expect(
+            operationChain([trip('70K', true), trip('70K'), trip('70K', true)]),
+        ).toEqual([{ operationNumber: '70K', inferred: false }]);
     });
 });
 
@@ -1040,8 +1060,8 @@ describe('buildFormationDay 途中入出庫', () => {
         );
         expect(tripIds(rows)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
         expect(rows.some((r) => r.kind === 'swap')).toBe(false);
-        expect(tripRow(rows, 'c').estimated).toBe(true);
-        expect(tripRow(rows, 'f').estimated).toBe(false);
+        expect(tripRow(rows, 'c').inferred).toBe(true);
+        expect(tripRow(rows, 'f').inferred).toBe(false);
     });
 
     it('目撃が無ければ、firstOperationAtSeconds を含む区切りだけを出す', () => {
@@ -1093,8 +1113,8 @@ describe('buildFormationDay 途中入出庫', () => {
         expect(tripIds(rows)).toEqual(['a1', 'a2', 'a3', 'a4', 'c5']);
         expect(rows.some((r) => r.kind === 'swap')).toBe(false);
         expect(rows.some((r) => r.kind === 'transfer')).toBe(true);
-        expect(tripRow(rows, 'a3').estimated).toBe(true);
-        expect(tripRow(rows, 'c5').estimated).toBe(false);
+        expect(tripRow(rows, 'a3').inferred).toBe(true);
+        expect(tripRow(rows, 'c5').inferred).toBe(false);
     });
 
     it('入庫のあと、つながりのない別の運用で目撃したら、差し替えの行を出す', () => {
@@ -1155,7 +1175,7 @@ describe('buildFormationDay 途中入出庫', () => {
     describe('出庫のあとに目撃が無い', () => {
         const est = (rows: FormationDayRow[]): string[] =>
             rows.flatMap((r) =>
-                r.kind === 'trip' && r.estimated
+                r.kind === 'trip' && r.inferred
                     ? [r.trip.tripOperationListId]
                     : [],
             );
@@ -1167,9 +1187,9 @@ describe('buildFormationDay 途中入出庫', () => {
                     sightings: [sighting('s1', 'f20101', 'op69', '08:00')],
                 }),
             );
-            expect(summarize(rows)).toEqual([
+            expect(summarizeInferred(rows)).toEqual([
                 'depot:out',
-                'trip:a',
+                'trip:a?',
                 'trip:b',
                 'depot:in',
                 'depot:out',
@@ -1245,7 +1265,7 @@ describe('buildFormationDay 途中入出庫', () => {
                 }),
             );
             expect(tripIds(rows)).toEqual(['a', 'b', 'c', 'd', 'e']);
-            expect(est(rows)).toEqual(['c', 'd', 'e']);
+            expect(est(rows)).toEqual(['a', 'b', 'c', 'd', 'e']);
         });
 
         it('次の区切りに前の日からの写し（carriedFromSightingId 付き）しか無ければ続ける', () => {
@@ -1263,7 +1283,7 @@ describe('buildFormationDay 途中入出庫', () => {
                 }),
             );
             expect(tripIds(rows)).toEqual(['a', 'b', 'c', 'd', 'e']);
-            expect(est(rows)).toEqual(['c', 'd', 'e']);
+            expect(est(rows)).toEqual(['a', 'c', 'd', 'e']);
         });
 
         it('続ける区切りの最後の列車の着いた分ちょうどにこの編成が別の運用で目撃されていれば、続けない', () => {
@@ -1297,7 +1317,7 @@ describe('buildFormationDay 途中入出庫', () => {
                 }),
             );
             expect(tripIds(rows)).toEqual(['a', 'b', 'c', 'd', 'e']);
-            expect(est(rows)).toEqual(['c', 'd', 'e']);
+            expect(est(rows)).toEqual(['a', 'c', 'd', 'e']);
             expect(rows.some((r) => r.kind === 'unknown')).toBe(false);
         });
 
@@ -1671,5 +1691,510 @@ describe('buildFormationDay 途中入出庫', () => {
         it('朝（07:12）なら最初の区切りから出す', () => {
             expect(idsAt('07:12')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
         });
+    });
+});
+
+describe('buildFormationDay 「?」の印（inferred）', () => {
+    const inferredOf = (rows: FormationDayRow[]): string[] =>
+        rows.flatMap((r) =>
+            r.kind === 'trip'
+                ? [`${r.trip.tripOperationListId}${r.inferred ? '?' : ''}`]
+                : [],
+        );
+    const a1 = tol('a1', 'op16', '08:00', '09:00');
+    const a2 = tol('a2', 'op16', '09:30', '10:30');
+    const b1 = tol('b1', 'op15', '11:00', '12:00');
+    const b2 = tol('b2', 'op15', '12:30', '13:30');
+    const trips = {
+        op16: op('op16', '16K', [a1, a2]),
+        op15: op('op15', '15K', [b1, b2]),
+    };
+
+    it('目撃より前の列車は「?」、目撃の列車から先は「?」なし', () => {
+        const x1 = tol('x1', 'op70', '06:00', '07:00');
+        const x2 = tol('x2', 'op70', '07:10', '08:00');
+        const x3 = tol('x3', 'op70', '08:00', '09:00');
+        const x4 = tol('x4', 'op70', '09:10', '10:00');
+        const rows = buildFormationDay(
+            input({
+                sightings: [sighting('s1', 'f1', 'op70', '08:01')],
+                tripsByOperationId: {
+                    op70: op('op70', '70', [x1, x2, x3, x4]),
+                },
+            }),
+        );
+        expect(inferredOf(rows)).toEqual(['x1?', 'x2?', 'x3', 'x4']);
+    });
+
+    it('運番変更の先は「?」', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [sighting('s1', 'f1', 'op16', '08:30')],
+                tripsByOperationId: trips,
+                links: link(a2, b1, '16K', '15K'),
+            }),
+        );
+        expect(inferredOf(rows)).toEqual(['a1', 'a2', 'b1?', 'b2?']);
+    });
+
+    it('運番変更の先で目撃し直せば、その列車から「?」が消える', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op16', '08:30'),
+                    sighting('s2', 'f1', 'op15', '12:40'),
+                ],
+                tripsByOperationId: trips,
+                links: link(a2, b1, '16K', '15K'),
+            }),
+        );
+        expect(inferredOf(rows)).toEqual(['a1', 'a2', 'b1?', 'b2']);
+    });
+
+    it('目撃が無い日は、すべて「?」で estimated は付けない', () => {
+        const rows = buildFormationDay(
+            input({
+                firstOperationId: 'op16',
+                tripsByOperationId: trips,
+                links: link(a2, b1, '16K', '15K'),
+            }),
+        );
+        expect(inferredOf(rows)).toEqual(['a1?', 'a2?', 'b1?', 'b2?']);
+        expect(
+            rows.every((r) => r.kind !== 'trip' || r.estimated === false),
+        ).toBe(true);
+    });
+
+    it('引き継ぎだけなら全部「?」、同じ運用の後の列車に直接の目撃が付けば、その列車から「?」なし', () => {
+        const carried = {
+            sightedAsOperation: { operationId: 'op16', operationNumber: '16K' },
+        } as Partial<OperationSightingDetailsDto>;
+        const only = buildFormationDay(
+            input({
+                sightings: [sighting('s1', 'f1', 'op16', '08:30', carried)],
+                tripsByOperationId: trips,
+            }),
+        );
+        expect(inferredOf(only)).toEqual(['a1?', 'a2?']);
+        const direct = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op16', '08:30', carried),
+                    sighting('s2', 'f1', 'op16', '10:00'),
+                ],
+                tripsByOperationId: trips,
+            }),
+        );
+        expect(inferredOf(direct)).toEqual(['a1?', 'a2']);
+    });
+
+    it('差し替えの直後の列車は目撃の列車なので「?」なし', () => {
+        const c1 = tol('c1', 'op59', '14:00', '15:00');
+        const c2 = tol('c2', 'op59', '15:30', '16:30');
+        const op55 = op('op55', '55', [
+            tol('d1', 'op55', '08:00', '09:00'),
+            tol('d2', 'op55', '15:10', '16:10'),
+            tol('d3', 'op55', '16:40', '17:40'),
+        ]);
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op55', '08:30'),
+                    sighting('s2', 'f1', 'op59', '15:40'),
+                ],
+                tripsByOperationId: {
+                    op55,
+                    op59: op('op59', '59', [
+                        c1,
+                        c2,
+                        tol('c3', 'op59', '17:00', '18:00'),
+                    ]),
+                },
+            }),
+        );
+        expect(summarize(rows)).toEqual([
+            'trip:d1',
+            'swap:59',
+            'trip:c2',
+            'trip:c3',
+        ]);
+        expect(inferredOf(rows)).toEqual(['d1', 'c2', 'c3']);
+    });
+
+    it('出庫のあとへ推定で続けた列車は inferred で、estimated にはしない', () => {
+        const a = tol('a', 'op69', '07:03', '07:10', { depotOut: true });
+        const b = tol('b', 'op69', '07:15', '10:11', { depotIn: true });
+        const c = tol('c', 'op69', '17:43', '17:48', { depotOut: true });
+        const d = tol('d', 'op69', '17:50', '18:16');
+        const rows = buildFormationDay(
+            input({
+                sightings: [sighting('s1', 'f1', 'op69', '08:00')],
+                tripsByOperationId: { op69: op('op69', '69', [a, b, c, d]) },
+            }),
+        );
+        expect(inferredOf(rows)).toEqual(['a?', 'b', 'c?', 'd?']);
+        expect(
+            rows.every((r) => r.kind !== 'trip' || r.estimated === false),
+        ).toBe(true);
+    });
+});
+
+describe('buildFormationDay 出庫のあとへ続ける判定（車両の行程で数える）', () => {
+    const p1 = tol('p1', 'op48', '17:10', '17:36');
+    const p2 = tol('p2', 'op48', '17:38', '18:40', { depotIn: true });
+    const p3 = tol('p3', 'op48', '19:46', '20:49', { depotOut: true });
+    const p4 = tol('p4', 'op48', '20:50', '21:56');
+    const q1 = tol('q1', 'op47', '22:00', '22:40');
+    const q2 = tol('q2', 'op47', '22:50', '23:30');
+    const trips = {
+        op48: op('op48', '48K', [p1, p2, p3, p4]),
+        op47: op('op47', '47K', [q1, q2]),
+    };
+    const links = link(p4, q1, '48K', '47K');
+    /** 「?」は inferred だけで付ける（estimated は見ない） */
+    const tag = (rows: FormationDayRow[]): string[] =>
+        rows.map((r, i) =>
+            r.kind === 'trip'
+                ? `trip:${r.trip.tripOperationListId}${r.inferred ? '?' : ''}`
+                : summarize(rows)[i],
+        );
+
+    it('出庫の列車から運番変更の先に別の編成の直接の目撃があれば、続けない', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op48', '17:20'),
+                    sighting('s2', 'f2', 'op47', '23:00'),
+                ],
+                tripsByOperationId: trips,
+                links,
+            }),
+        );
+        expect(tag(rows)).toEqual(['trip:p1', 'trip:p2', 'depot:in']);
+    });
+
+    it('目撃が運用の列車の並びの外にあれば、行程の中に目撃が無いので続ける', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op48', '17:20'),
+                    sighting('s2', 'f2', 'op48', '23:00'),
+                ],
+                tripsByOperationId: trips,
+                links,
+            }),
+        );
+        expect(tag(rows)).toEqual([
+            'trip:p1',
+            'trip:p2',
+            'depot:in',
+            'depot:out',
+            'trip:p3?',
+            'trip:p4?',
+            'transfer:48K>47K',
+            'trip:q1?',
+            'trip:q2?',
+        ]);
+    });
+
+    it('この編成が行程の先の別の運用で目撃されていれば、入庫で止めて目撃から続ける', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op48', '17:20'),
+                    sighting('s2', 'f1', 'op47', '23:00'),
+                ],
+                tripsByOperationId: trips,
+                links,
+            }),
+        );
+        expect(tag(rows)).toEqual([
+            'trip:p1',
+            'trip:p2',
+            'depot:in',
+            'depot:out',
+            'trip:p3?',
+            'trip:p4?',
+            'transfer:48K>47K',
+            'trip:q1?',
+            'trip:q2',
+        ]);
+    });
+});
+
+describe('buildFormationDay 引き継ぎで入った区間で別の編成が先に目撃された', () => {
+    const carried = {
+        sightedAsOperation: { operationNumber: '70K' },
+    } as Partial<OperationSightingDetailsDto>;
+    const x1 = tol('x1', 'op70', '06:00', '07:00');
+    const x2 = tol('x2', 'op70', '07:10', '08:00');
+    const x3 = tol('x3', 'op70', '08:00', '09:00');
+    const x4 = tol('x4', 'op70', '09:10', '10:00');
+    const op70 = op('op70', '70K', [x1, x2, x3, x4]);
+
+    it('自分の直接の目撃が無ければ、区間ごと不明にする', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op70', '04:30', carried),
+                    sighting('s2', 'f2', 'op70', '08:01'),
+                ],
+                tripsByOperationId: { op70 },
+            }),
+        );
+        expect(summarize(rows)).toEqual(['unknown:70K']);
+        expect(operationChain(rows)).toEqual([]);
+    });
+
+    it('自分の直接の目撃が先にあれば、今までどおり目撃の手前まで出して不明にする', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op70', '04:30', carried),
+                    sighting('s3', 'f1', 'op70', '06:30'),
+                    sighting('s2', 'f2', 'op70', '08:01'),
+                ],
+                tripsByOperationId: { op70 },
+            }),
+        );
+        expect(summarize(rows)).toEqual(['trip:x1', 'trip:x2', 'unknown:70K']);
+    });
+
+    it('区間の手前に別の区間があれば、手前は残して運番変更で入った区間から先を不明にする', () => {
+        const a1 = tol('a1', 'op16', '05:00', '05:50');
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op16', '04:30', carried),
+                    sighting('s2', 'f2', 'op70', '08:01'),
+                ],
+                tripsByOperationId: {
+                    op16: op('op16', '16K', [a1]),
+                    op70,
+                },
+                links: link(a1, x1, '16K', '70K'),
+            }),
+        );
+        expect(summarizeInferred(rows)).toEqual([
+            'trip:a1?',
+            'transfer:16K>70K',
+            'unknown:70K',
+        ]);
+    });
+});
+
+describe('buildFormationDay 最終レビューの指摘', () => {
+    const inferredOf = (rows: FormationDayRow[]): string[] =>
+        rows.flatMap((r) =>
+            r.kind === 'trip'
+                ? [`${r.trip.tripOperationListId}${r.inferred ? '?' : ''}`]
+                : [],
+        );
+    const x1 = tol('x1', 'op70', '06:00', '07:00');
+    const x2 = tol('x2', 'op70', '07:10', '08:00');
+    const x3 = tol('x3', 'op70', '08:00', '09:00');
+    const x4 = tol('x4', 'op70', '09:10', '10:00');
+    const op70 = op('op70', '70K', [x1, x2, x3, x4]);
+
+    describe('追い出した目撃と自分の直接の目撃が同じ列車にある', () => {
+        it('最後の目撃のあとの追い出し: 手前の列車は区間ごと消さない', () => {
+            const rows = buildFormationDay(
+                input({
+                    sightings: [
+                        sighting('s1', 'f1', 'op70', '08:10'),
+                        sighting('s2', 'f2', 'op70', '08:20'),
+                    ],
+                    tripsByOperationId: { op70 },
+                }),
+            );
+            expect(summarizeInferred(rows)).toEqual([
+                'trip:x1?',
+                'trip:x2?',
+                'unknown:70K',
+            ]);
+        });
+
+        it('目撃と目撃の間の追い出し: 手前の列車を区間ごと消さない', () => {
+            const rows = buildFormationDay(
+                input({
+                    sightings: [
+                        sighting('s1', 'f1', 'op70', '08:10'),
+                        sighting('s2', 'f2', 'op70', '08:20'),
+                        sighting('s3', 'f1', 'op70', '09:30'),
+                    ],
+                    tripsByOperationId: { op70 },
+                }),
+            );
+            expect(summarizeInferred(rows)).toEqual([
+                'trip:x1?',
+                'trip:x2?',
+                'trip:x3',
+                'unknown:70K',
+                'swap:null',
+                'trip:x4',
+            ]);
+        });
+    });
+
+    it('途中入庫で止まったあと別の運用の行程を前に足すと、その列車に「?」が付く', () => {
+        const a1 = tol('a1', 'opA', '06:00', '06:30', { depotOut: true });
+        const a2 = tol('a2', 'opA', '06:40', '07:30', { depotIn: true });
+        const a3 = tol('a3', 'opA', '16:00', '16:30', { depotOut: true });
+        const a3x = tol('a3x', 'opA', '16:40', '17:20');
+        const a4 = tol('a4', 'opA', '18:00', '19:00');
+        const b1 = tol('b1', 'opB', '17:00', '17:30', { depotOut: true });
+        const b2 = tol('b2', 'opB', '17:35', '17:50');
+        const c1 = tol('c1', 'opC', '17:30', '19:30');
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'opA', '06:20'),
+                    sighting('s2', 'f1', 'opA', '18:30'),
+                ],
+                tripsByOperationId: {
+                    opA: op('opA', 'A', [a1, a2, a3, a3x, a4]),
+                    opB: op('opB', 'B', [b1, b2]),
+                    opC: op('opC', 'C', [c1]),
+                },
+                links: [...link(a3x, c1, 'A', 'C'), ...link(b2, a4, 'B', 'A')],
+            }),
+        );
+        expect(inferredOf(rows)).toEqual(['a1', 'a2', 'b1?', 'b2?', 'a4']);
+    });
+
+    it('運番変更の前の運用で別の編成が直接目撃されていれば、そこへさかのぼらない', () => {
+        const a1 = tol('a1', 'op16', '08:00', '09:00');
+        const a2 = tol('a2', 'op16', '09:30', '10:30');
+        const b1 = tol('b1', 'op15', '11:00', '12:00');
+        const b2 = tol('b2', 'op15', '12:30', '13:30');
+        const rows = buildFormationDay(
+            input({
+                formationId: 'f2',
+                sightings: [
+                    sighting('s1', 'f1', 'op16', '08:30'),
+                    sighting('s2', 'f2', 'op15', '12:40'),
+                ],
+                tripsByOperationId: {
+                    op16: op('op16', '16K', [a1, a2]),
+                    op15: op('op15', '15K', [b1, b2]),
+                },
+                links: link(a2, b1, '16K', '15K'),
+            }),
+        );
+        expect(summarize(rows)).toEqual(['trip:b1', 'trip:b2']);
+        expect(inferredOf(rows)).toEqual(['b1?', 'b2']);
+    });
+
+    describe('差し替えの直後の列車は「?」なし', () => {
+        it('追い出されたあと同じ運用で目撃し直した「X から差し替え」', () => {
+            const rows = buildFormationDay(
+                input({
+                    sightings: [
+                        sighting('s1', 'f1', 'op70', '06:30'),
+                        sighting('s2', 'f2', 'op70', '07:30'),
+                        sighting('s3', 'f1', 'op70', '09:30'),
+                    ],
+                    tripsByOperationId: { op70 },
+                }),
+            );
+            expect(summarize(rows)).toEqual([
+                'trip:x1',
+                'unknown:70K',
+                'swap:null',
+                'trip:x4',
+            ]);
+            expect(inferredOf(rows)).toEqual(['x1', 'x4']);
+        });
+
+        it('最初の目撃より前に別の編成が目撃されていた firstPrior の形', () => {
+            const rows = buildFormationDay(
+                input({
+                    sightings: [
+                        sighting('s1', 'f2', 'op70', '06:30'),
+                        sighting('s2', 'f1', 'op70', '08:30'),
+                    ],
+                    tripsByOperationId: { op70 },
+                }),
+            );
+            expect(summarize(rows)).toEqual([
+                'swap:null',
+                'trip:x3',
+                'trip:x4',
+            ]);
+            expect(inferredOf(rows)).toEqual(['x3', 'x4']);
+        });
+    });
+
+    it('区間ごと切った結果、末尾が差し替えの行になったら、それも外す', () => {
+        const carried = {
+            sightedAsOperation: { operationNumber: '59' },
+        } as Partial<OperationSightingDetailsDto>;
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op55', '08:30'),
+                    sighting('s2', 'f1', 'op59', '15:40', carried),
+                    sighting('s3', 'f2', 'op59', '16:40'),
+                ],
+                tripsByOperationId: {
+                    op55: op('op55', '55', [
+                        tol('d1', 'op55', '08:00', '09:00'),
+                        tol('d2', 'op55', '15:10', '16:10'),
+                        tol('d3', 'op55', '16:40', '17:40'),
+                    ]),
+                    op59: op('op59', '59', [
+                        tol('c1', 'op59', '14:00', '15:00'),
+                        tol('c2', 'op59', '15:30', '16:30'),
+                        tol('c3', 'op59', '17:00', '18:00'),
+                    ]),
+                },
+            }),
+        );
+        expect(summarize(rows)).toEqual(['trip:d1', 'unknown:59']);
+    });
+});
+
+describe('operationChain と行の札の「?」', () => {
+    const a1 = tol('a1', 'op16', '08:00', '09:00');
+    const a2 = tol('a2', 'op16', '09:30', '10:30');
+    const b1 = tol('b1', 'op15', '11:00', '12:00');
+    const b2 = tol('b2', 'op15', '12:30', '13:30');
+    const trips = {
+        op16: op('op16', '16K', [a1, a2]),
+        op15: op('op15', '15K', [b1, b2]),
+    };
+
+    it('運番変更の先の運用は、目撃し直すまで「?」', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [sighting('s1', 'f1', 'op16', '08:30')],
+                tripsByOperationId: trips,
+                links: link(a2, b1, '16K', '15K'),
+            }),
+        );
+        expect(operationChain(rows)).toEqual([
+            { operationNumber: '16K', inferred: false },
+            { operationNumber: '15K', inferred: true },
+        ]);
+    });
+
+    it('引き継ぎで入って後で直接目撃した日は、上の段も「?」なし', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op16', '08:30', {
+                        sightedAsOperation: {
+                            operationId: 'op16',
+                            operationNumber: '16K',
+                        },
+                    }),
+                    sighting('s2', 'f1', 'op16', '10:00'),
+                ],
+                tripsByOperationId: trips,
+            }),
+        );
+        expect(operationChain(rows)).toEqual([
+            { operationNumber: '16K', inferred: false },
+        ]);
     });
 });

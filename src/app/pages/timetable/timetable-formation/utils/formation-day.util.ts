@@ -10,11 +10,7 @@ import {
     isMidDepotBoundary,
     segmentRangeOf,
 } from 'src/app/core/utils/mid-depot';
-import {
-    formatClock,
-    isInferredBasis,
-    toZeroBasedDays,
-} from './formation-display.util';
+import { formatClock, toZeroBasedDays } from './formation-display.util';
 
 /** 運用を何で決めたか（画面で出し分けるときの材料） */
 export type FormationDayBasis =
@@ -26,7 +22,10 @@ export type FormationDayRow =
           trip: TripOperationListDetailsDto;
           operationId: string;
           operationNumber: string;
+          /** 過ぎた扱い（薄く出し、走行中にしない）の印。「?」は inferred */
           estimated: boolean;
+          /** 直接の目撃に裏付けられない列車。運用番号の札に「?」を付ける */
+          inferred: boolean;
           /** 同日引き継ぎの目撃で運用が決まった列車 */
           carriedOver: boolean;
           /** この列車で見た、この編成の目撃の時刻（ISO・時刻順）。列車の行に「目撃 HH:mm」と出す */
@@ -72,6 +71,10 @@ type TripEntry = {
     trip: TripOperationListDetailsDto;
     operationId: string;
     estimated: boolean;
+    /** 直接の目撃に裏付けられない列車（「?」を付ける） */
+    inferred: boolean;
+    /** この編成の直接の目撃が付いた列車 */
+    direct: boolean;
     carriedOver: boolean;
     sightingTimes: string[];
 };
@@ -183,6 +186,8 @@ function build(
         trip,
         operationId,
         estimated: false,
+        inferred: false,
+        direct: false,
         carriedOver: false,
         sightingTimes: [],
     });
@@ -242,6 +247,19 @@ function build(
             : -1;
         if (!prevList || pi < 0) return { startIdx: j, prefix: [] };
         const sub = lead(prev.operationId, pi, seen);
+        // さかのぼる先の運用で、別の編成が直接目撃された列車があれば、そこへは入らない（その列車は別の編成のもの）
+        const otherSighted = valid.some((o) => {
+            if (
+                !isDirect(o) ||
+                o.formationId === input.formationId ||
+                effectiveOperationId(o) !== prev.operationId
+            ) {
+                return false;
+            }
+            const k = indexContaining(prevList, sightingSeconds(o));
+            return k >= sub.startIdx && k <= pi;
+        });
+        if (otherSighted) return { startIdx: j, prefix: [] };
         return {
             startIdx: j,
             prefix: [
@@ -265,31 +283,63 @@ function build(
 
     /**
      * operationId の depotIdx 番目（入庫の列車）のあと、次の区切りへ推定で続けてよいか。
-     * 次の区切りに直接の目撃（編成は問わない）が無く、この編成の直接の目撃が、
-     * 入庫の列車の終わりから次の区切りの最後の列車の終わりまでの間に別の運用で無いときだけ続ける。
-     * 区切りは opId の列車の並びで取るので、次の区切りの中で運番変更がある日は、api（行程を単位に数える）と答えが分かれうる
+     * 次の区切りは、出庫の列車から運番変更をたどった車両の行程（途中入出庫の区切りか運用の最後まで）で数える（api と同じ）。
+     * 行程に直接の目撃（編成は問わない）が無く、この編成の直接の目撃が、
+     * 入庫の列車の終わりから行程の最後の列車の終わりまでの間に行程の外で無いときだけ続ける
      */
     const canContinuePastDepot = (opId: string, depotIdx: number): boolean => {
         const list = tripsOf(opId);
         if (!list) return false;
         const seg = segmentRangeOf(list, depotIdx + 1);
         if (seg.start < 0) return false;
+        const tolIds = new Set<string>();
+        let lastEnd = endSeconds(list[depotIdx + 1]);
+        let curList: Sorted | null = list;
+        let curIdx = depotIdx + 1;
+        while (curList && curIdx < curList.length) {
+            const t = curList[curIdx];
+            if (tolIds.has(t.tripOperationListId)) break;
+            tolIds.add(t.tripOperationListId);
+            lastEnd = endSeconds(t);
+            const nx = nextByTol.get(t.tripOperationListId);
+            if (nx) {
+                const nl = tripsOf(nx.operationId);
+                const ni = nl
+                    ? nl.findIndex(
+                          (x) =>
+                              x.tripOperationListId === nx.tripOperationListId,
+                      )
+                    : -1;
+                if (!nl || ni < 0) break;
+                curList = nl;
+                curIdx = ni;
+                continue;
+            }
+            if (
+                curIdx + 1 >= curList.length ||
+                isMidDepotBoundary(t, curList[curIdx + 1])
+            ) {
+                break;
+            }
+            curIdx++;
+        }
+        const inItinerary = (o: OperationSightingDetailsDto): boolean => {
+            const oid = effectiveOperationId(o);
+            const l = oid === null ? null : tripsOf(oid);
+            if (!l) return false;
+            const k = indexContaining(l, sightingSeconds(o));
+            return k >= 0 && tolIds.has(l[k].tripOperationListId);
+        };
         const direct = valid.filter(isDirect);
-        const inNext = direct.some((o) => {
-            if (effectiveOperationId(o) !== opId) return false;
-            const k = indexContaining(list, sightingSeconds(o));
-            return k >= seg.start && k <= seg.end;
-        });
-        if (inNext) return false;
+        if (direct.some((o) => inItinerary(o))) return false;
         const from = endSeconds(list[depotIdx]);
-        const to = endSeconds(list[seg.end]);
         return !direct.some((o) => {
             const sec = sightingSeconds(o);
             return (
                 o.formationId === input.formationId &&
-                effectiveOperationId(o) !== opId &&
                 sec >= from &&
-                sec <= to
+                sec <= lastEnd &&
+                !inItinerary(o)
             );
         });
     };
@@ -310,8 +360,6 @@ function build(
         );
         let opId = operationId;
         let idx = startIdx;
-        // 出庫のあとへ続けたら、それ以後の列車は推定
-        let inferred = false;
         for (;;) {
             const list = tripsOf(opId);
             if (!list) return;
@@ -321,7 +369,6 @@ function build(
                 if (visited.has(tol.tripOperationListId)) return;
                 visited.add(tol.tripOperationListId);
                 const entry = tripEntry(tol, opId);
-                if (inferred) entry.estimated = true;
                 path.push(entry);
                 next = nextByTol.get(tol.tripOperationListId);
                 if (next) break;
@@ -331,7 +378,6 @@ function build(
                     isMidDepotBoundary(tol, list[i + 1])
                 ) {
                     if (!canContinuePastDepot(opId, i)) return;
-                    inferred = true;
                 }
             }
             if (!next || visited.has(next.tripOperationListId)) return;
@@ -367,6 +413,13 @@ function build(
     /** path の末尾に残った運番変更の帯（行き先の列車を切り落としたあとのもの）を外す */
     const trimTrailingTransfers = (path: PathEntry[]): void => {
         while (path.length > 0 && path[path.length - 1].type === 'transfer') {
+            path.pop();
+        }
+    };
+
+    /** 区間ごと切った結果、path の末尾に残った差し替えの行（切った区間への差し替え）を外す */
+    const trimTrailingSwap = (path: PathEntry[]): void => {
+        if (path.length > 0 && path[path.length - 1].type === 'swap') {
             path.pop();
         }
     };
@@ -475,6 +528,53 @@ function build(
         o.formation?.formationNumber ??
         input.formationNumberById?.[o.formationId] ??
         null;
+
+    /**
+     * path の at 番目の列車がある区間の始まり。区間は、運番変更・差し替え・不明の行と、途中入出庫の区切りで分かれる
+     * （運番変更で車両が入ってきた列車が、その区間の始まり）
+     */
+    const sectionStartOf = (path: PathEntry[], at: number): number => {
+        let i = at;
+        while (i > 0) {
+            const prev = path[i - 1];
+            if (prev.type !== 'trip') break;
+            const cur = path[i];
+            if (
+                cur.type === 'trip' &&
+                (prev.operationId !== cur.operationId ||
+                    isMidDepotBoundary(prev.trip, cur.trip))
+            ) {
+                break;
+            }
+            i--;
+        }
+        return i;
+    };
+
+    /**
+     * path の from 番目から to 番目までに、この編成の直接の目撃が当たる列車があるか（limitSec 秒より前の目撃だけ見る）。
+     * to 番目は追い出した目撃の列車で、自分の目撃が追い出しより前に同じ列車にあれば数える。
+     * 追い出しの処理の時点では TripEntry.direct がまだ決まっていないので、その場で調べる
+     */
+    const hasOwnDirectIn = (
+        path: PathEntry[],
+        from: number,
+        to: number,
+        limitSec: number,
+    ): boolean =>
+        own.some((s) => {
+            if (!isDirect(s)) return false;
+            const sec = sightingSeconds(s);
+            if (sec >= limitSec) return false;
+            const k = pathIndexContaining(path, sec);
+            const e = k >= 0 ? path[k] : null;
+            return (
+                k >= from &&
+                k <= to &&
+                e?.type === 'trip' &&
+                e.operationId === effectiveOperationId(s)
+            );
+        });
 
     /** path の最後の列車が、運番変更を持たない途中入庫（次の出庫の列車との間で区切れる）か */
     const isStoppedAtDepot = (e: TripEntry): boolean => {
@@ -654,6 +754,7 @@ function build(
             }
         }
         let cut = at >= 0 ? at : path.length;
+        let sectionCut = false;
         if (midEvictor) {
             const evictAt = pathIndexContaining(
                 path,
@@ -668,13 +769,29 @@ function build(
                     break;
                 }
             }
+            // 引き継ぎで入った区間で、自分の直接の目撃より先に別の編成が目撃されたら、区間の始まりから先を出さない
+            const start = sectionStartOf(path, evictAt);
+            if (
+                start < cut &&
+                !hasOwnDirectIn(
+                    path,
+                    start,
+                    evictAt,
+                    sightingSeconds(midEvictor),
+                )
+            ) {
+                cut = start;
+                sectionCut = true;
+            }
         }
         for (let i = lastKnown + 1; i < cut; i++) {
             const e = path[i];
             if (e.type === 'trip') e.estimated = true;
         }
         path.length = cut;
-        trimTrailingTransfers(path);
+        // 区間の始まりで切ったときの運番変更の帯は、不明になる区間へ入る帯なので残す。差し替えの行は、区間ごと切ったので外す
+        if (!sectionCut) trimTrailingTransfers(path);
+        else trimTrailingSwap(path);
         if (midEvictor) path.push(unknownOf(midEvictor));
         // 移った先の区切りで、自分より前に別の編成が目撃されていれば、その編成番号を添える
         const swapIdx = list ? indexContaining(list, sec) : -1;
@@ -715,8 +832,14 @@ function build(
         const evictor = findEvictor(path, sightingSeconds(lastOwn), Infinity);
         if (evictor) {
             const at = pathIndexContaining(path, sightingSeconds(evictor));
-            path.length = at;
-            trimTrailingTransfers(path);
+            // 引き継ぎで入った区間で、自分の直接の目撃より先に別の編成が目撃されたら、区間の始まりから先を出さない
+            const start = sectionStartOf(path, at);
+            const wholeSection =
+                start < at &&
+                !hasOwnDirectIn(path, start, at, sightingSeconds(evictor));
+            path.length = wholeSection ? start : at;
+            if (!wholeSection) trimTrailingTransfers(path);
+            else trimTrailingSwap(path);
             const u = unknownOf(evictor);
             unknown = {
                 kind: 'unknown',
@@ -734,7 +857,30 @@ function build(
             e.sightingTimes.push(s.sightingTime);
             // 自分の目撃がある列車は、この編成が走ったと分かっている
             e.estimated = false;
+            if (isDirect(s)) e.direct = true;
         }
+    }
+
+    // 「?」を付ける列車を決める。直接の目撃がある列車から、同じ運用で続く間だけ「?」なし。
+    // 運番変更・差し替え・不明の行と、途中入出庫の区切り、間に運番変更の行が無いまま運用が変わるところで「?」ありに戻る
+    let known = false;
+    let prevTrip: TripEntry | null = null;
+    for (const e of path) {
+        if (e.type !== 'trip') {
+            known = false;
+            prevTrip = null;
+            continue;
+        }
+        if (
+            prevTrip &&
+            (prevTrip.operationId !== e.operationId ||
+                isMidDepotBoundary(prevTrip.trip, e.trip))
+        ) {
+            known = false;
+        }
+        if (e.direct) known = true;
+        e.inferred = !known;
+        prevTrip = e;
     }
 
     // 5. 入出庫を depot の行にする
@@ -784,6 +930,7 @@ function build(
             operationId: e.operationId,
             operationNumber: numberOf(e.operationId),
             estimated: e.estimated,
+            inferred: e.inferred,
             carriedOver: e.carriedOver,
             sightingTimes: e.sightingTimes,
         });
@@ -838,28 +985,29 @@ export function basisAt(
 /** 上の段に並べる、その日にたどった運用の 1 つ */
 export interface FormationOperationChainItem {
     operationNumber: string;
-    /** 推測（順送り・同日引き継ぎ）で決めた運用か。番号に「?」を付ける */
+    /** その運用の列車がすべて直接の目撃に裏付けられないか。番号に「?」を付ける */
     inferred: boolean;
 }
 
 /**
  * その日にたどった運用の番号を時刻順に並べる（「16K → 15K」）。同じ運用の列車が続く間は 1 つにまとめる。
- * 推測かどうかは、その運用の最初の列車を basisAt で決めた決め手で見る
+ * 推測かどうかは、その運用が続く間の列車の行がすべて inferred のときだけ「?」（行の札と同じ決め方）
  */
 export function operationChain(
     rows: FormationDayRow[],
-    firstBasis: FormationDayBasis,
 ): FormationOperationChainItem[] {
     const chain: FormationOperationChainItem[] = [];
-    rows.forEach((r, i) => {
-        if (r.kind !== 'trip' || !r.operationNumber) return;
-        if (chain[chain.length - 1]?.operationNumber === r.operationNumber) {
-            return;
+    for (const r of rows) {
+        if (r.kind !== 'trip' || !r.operationNumber) continue;
+        const last = chain[chain.length - 1];
+        if (last?.operationNumber === r.operationNumber) {
+            last.inferred = last.inferred && r.inferred;
+            continue;
         }
         chain.push({
             operationNumber: r.operationNumber,
-            inferred: isInferredBasis(basisAt(rows, i, firstBasis)),
+            inferred: r.inferred,
         });
-    });
+    }
     return chain;
 }
