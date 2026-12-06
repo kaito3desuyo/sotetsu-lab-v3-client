@@ -129,7 +129,7 @@ describe('buildOperationDay', () => {
             input({ sightings: [sighting('s1', 'f1', '07:20')] }),
         );
         expect(formations(rows)).toEqual([
-            [null, false],
+            ['8708', true],
             ['8708', false],
             ['8708', false],
         ]);
@@ -144,8 +144,8 @@ describe('buildOperationDay', () => {
             input({ sightings: [sighting('s1', 'f1', '07:50')] }),
         );
         expect(formations(rows)).toEqual([
-            [null, false],
-            [null, false],
+            ['8708', true],
+            ['8708', true],
             ['8708', false],
         ]);
         expect(tripRows(rows)[2].sightingTimes).toEqual([
@@ -208,7 +208,7 @@ describe('buildOperationDay', () => {
         ]);
     });
 
-    it('持ち越しの目撃は、最初の列車からの推し量りにし、swap に数えない', () => {
+    it('持ち越しの目撃は swap に数えない。同じ区間に直接の目撃があれば、目撃の編成を最初の列車からさかのぼって出す', () => {
         const carried = sighting('c1', 'f1', '05:00', {
             sightingTime: '2026-11-15T22:00:00+09:00',
             sightedAsOperation: { operationId: 'op62', operationNumber: '62' },
@@ -220,7 +220,7 @@ describe('buildOperationDay', () => {
             }),
         );
         expect(formations(rows)).toEqual([
-            ['8708', true],
+            ['10701', true],
             ['10701', false],
             ['10701', false],
         ]);
@@ -338,7 +338,7 @@ describe('buildOperationDay', () => {
                 }),
             );
             expect(formations(rows)).toEqual([
-                [null, false],
+                ['8708', true],
                 ['8708', false],
                 ['8708', false],
             ]);
@@ -543,6 +543,213 @@ describe('buildOperationDay', () => {
                 input({ baseDate: null, links: LINKS }),
             );
             expect(rows.filter((r) => r.kind === 'transfer')).toHaveLength(2);
+        });
+    });
+    describe('目撃より前と運番変更の出入り（編成別時刻表と同じ決まり）', () => {
+        /** 運番変更のつながり。previous は入ってきた元、next は出ていく先の運用番号 */
+        const L = (
+            id: string,
+            o: { previous?: string; next?: string },
+        ): OperationItineraryLinkDto => ({
+            tripOperationListId: id,
+            tripId: `trip-${id}`,
+            operationId: OP,
+            previous: o.previous
+                ? {
+                      tripOperationListId: `from-${id}`,
+                      tripId: `trip-from-${id}`,
+                      operationId: 'op-other',
+                      operationNumber: o.previous,
+                      stationId: 'st-in',
+                      rule: 2,
+                  }
+                : null,
+            next: o.next
+                ? {
+                      tripOperationListId: `to-${id}`,
+                      tripId: `trip-to-${id}`,
+                      operationId: 'op-other',
+                      operationNumber: o.next,
+                      stationId: 'st-out',
+                      rule: 2,
+                  }
+                : null,
+        });
+        const FIVE: OperationTripsDto = {
+            ...TRIPS,
+            trips: [
+                tol('t1', '06:00', '06:40', { depotOut: true }),
+                tol('t2', '07:00', '07:40'),
+                tol('t3', '08:00', '08:40'),
+                tol('t4', '09:00', '09:40'),
+                tol('t5', '10:00', '10:40', { depotIn: true }),
+            ],
+        };
+        const withFive = (partial: Partial<OperationDayInput>) =>
+            buildOperationDay(input({ trips: FIVE, ...partial }));
+        const sec = (hm: string): number => {
+            const [h, m] = hm.split(':').map(Number);
+            return h * 3600 + m * 60;
+        };
+
+        it('最初の区切りで、目撃より前の列車は目撃の編成を「?」付きで出す', () => {
+            const rows = withFive({
+                sightings: [sighting('s1', 'f1', '08:10')],
+            });
+            expect(formations(rows)).toEqual([
+                ['8708', true],
+                ['8708', true],
+                ['8708', false],
+                ['8708', false],
+                ['8708', false],
+            ]);
+        });
+
+        it('前日からの引き継ぎがあっても、同じ区間に当日の直接の目撃があれば、目撃の編成でさかのぼる', () => {
+            const carried = sighting('c1', 'f2', '05:00', {
+                sightingTime: '2026-11-15T22:00:00+09:00',
+                sightedAsOperation: {
+                    operationId: 'op62',
+                    operationNumber: '62',
+                },
+            });
+            const rows = withFive({
+                sightings: [carried, sighting('s1', 'f1', '08:10')],
+            });
+            expect(formations(rows)).toEqual([
+                ['8708', true],
+                ['8708', true],
+                ['8708', false],
+                ['8708', false],
+                ['8708', false],
+            ]);
+        });
+
+        it('区間に直接の目撃が無ければ、今までどおり引き継ぎと time-cross-section を使う', () => {
+            const carried = sighting('c1', 'f2', '05:00', {
+                sightingTime: '2026-11-15T22:00:00+09:00',
+                sightedAsOperation: {
+                    operationId: 'op62',
+                    operationNumber: '62',
+                },
+            });
+            expect(
+                formations(withFive({ sightings: [carried] })).map((f) => f[0]),
+            ).toEqual(['10701', '10701', '10701', '10701', '10701']);
+            expect(
+                formations(withFive({ inferredFormationNumber: '8713' })).map(
+                    (f) => f[0],
+                ),
+            ).toEqual(['8713', '8713', '8713', '8713', '8713']);
+        });
+
+        it('運番変更で入ってきた列車より前は空のまま、その列車から目撃の列車の手前までは「?」付き', () => {
+            const rows = withFive({
+                links: [L('t2', { previous: '16K' })],
+                sightings: [sighting('s1', 'f1', '09:10')],
+            });
+            expect(formations(rows)).toEqual([
+                [null, false],
+                ['8708', true],
+                ['8708', true],
+                ['8708', false],
+                ['8708', false],
+            ]);
+        });
+
+        it('目撃の列車自身が運番変更で入ってきた列車なら、それより前は空', () => {
+            const rows = withFive({
+                links: [L('t4', { previous: '16K' })],
+                sightings: [sighting('s1', 'f1', '09:10')],
+            });
+            expect(formations(rows)).toEqual([
+                [null, false],
+                [null, false],
+                [null, false],
+                ['8708', false],
+                ['8708', false],
+            ]);
+        });
+
+        it('出庫のあとの区切りでも、運番変更で入ってきた列車より前は空', () => {
+            const rows = withFive({
+                trips: {
+                    ...TRIPS,
+                    trips: [
+                        tol('p', '06:00', '06:40', { depotOut: true }),
+                        tol('q', '07:00', '07:40', { depotIn: true }),
+                        tol('r', '16:00', '16:40', { depotOut: true }),
+                        tol('s', '17:00', '17:40'),
+                        tol('u', '18:00', '18:40', { depotIn: true }),
+                    ],
+                },
+                links: [L('s', { previous: '16K' })],
+                sightings: [sighting('s1', 'f1', '18:10')],
+            });
+            expect(formations(rows)).toEqual([
+                [null, false],
+                [null, false],
+                [null, false],
+                ['8708', true],
+                ['8708', false],
+            ]);
+        });
+
+        it('運番変更で出ていったあとは、出ていった編成を出さない（写しも無ければ空）', () => {
+            const rows = withFive({
+                trips: {
+                    ...TRIPS,
+                    trips: [
+                        tol('t1', '06:00', '06:40', { depotOut: true }),
+                        tol('t2', '07:00', '07:40'),
+                        tol('t3', '12:00', '12:40'),
+                        tol('t4', '13:00', '13:40', { depotIn: true }),
+                    ],
+                },
+                links: [L('t2', { next: '30K' }), L('t4', { previous: '30K' })],
+                sightings: [sighting('s1', 'f1', '06:10')],
+            });
+            expect(formations(rows)).toEqual([
+                ['8708', false],
+                ['8708', false],
+                [null, false],
+                [null, false],
+            ]);
+        });
+
+        it('運番変更で入ってきた列車には、引き継ぎの推し量りを広げず、写しが当たればその編成を「?」付きで出す', () => {
+            const carried = sighting('c1', 'f2', '05:00', {
+                sightingTime: '2026-11-15T22:00:00+09:00',
+                sightedAsOperation: {
+                    operationId: 'op62',
+                    operationNumber: '62',
+                },
+            });
+            const links = [L('t3', { previous: '16K' })];
+            const plain = withFive({ links, sightings: [carried] });
+            expect(formations(plain)).toEqual([
+                ['10701', true],
+                ['10701', true],
+                [null, false],
+                [null, false],
+                [null, false],
+            ]);
+            const copy = sighting('c2', 'f1', '05:30', {
+                carriedFromSightingId: 'orig',
+                sightedAsOperation: {
+                    operationId: 'op62',
+                    operationNumber: '62',
+                },
+                carriedRunStartSeconds: sec('08:00'),
+            });
+            const withCopy = withFive({ links, sightings: [carried, copy] });
+            expect(formations(withCopy)).toEqual([
+                ['10701', true],
+                ['10701', true],
+                ['8708', true],
+                ['8708', true],
+                ['8708', true],
+            ]);
         });
     });
     describe('途中入出庫', () => {

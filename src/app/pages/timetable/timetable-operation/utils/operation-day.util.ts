@@ -183,13 +183,30 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
             .map((l) => [l.tripOperationListId, l]),
     );
 
-    // 途中入出庫のあとの区切りごとに、最初の直接の目撃の編成。区切りの最初からその目撃の列車の手前まで、
-    // この編成の推定で出す。最初の区切りは今までどおり、目撃の列車から出す（入庫の前は出庫のあとの列車に広げない）
+    // 区間（区切りの始まり、または運番変更で車両が入ってきた列車から、車両が出ていく列車か区切りの終わりまで）ごとに、
+    // 最初の直接の目撃の編成。区間の始まりから目撃の列車の手前まで、この編成の推定で出す。
+    // 当てる始まりは、目撃の列車の手前でいちばん近い「運番変更で入ってきた列車」（無ければ区切りの始まり）。
+    // 目撃の列車自身が入ってきた列車なら当てない。途中に車両が出ていく列車があれば、その先は別の区間なので当てない。
+    // キーは当て始める列車の添字
     const leadOf = new Map<number, OperationSightingDetailsDto>();
-    for (const [i, list] of directAt) {
-        const { start } = segmentRangeOf(trips, i);
-        const prev = leadOf.get(start);
-        if (start > 0 && !prev) leadOf.set(start, list[0]);
+    for (const i of [...directAt.keys()].sort((a, b) => a - b)) {
+        if (linkOf.get(trips[i].tripOperationListId)?.previous) continue;
+        const { start: segStart } = segmentRangeOf(trips, i);
+        let from = segStart;
+        for (let k = i - 1; k >= segStart; k--) {
+            const l = linkOf.get(trips[k].tripOperationListId);
+            if (l?.next) {
+                from = i;
+                break;
+            }
+            if (l?.previous) {
+                from = k;
+                break;
+            }
+        }
+        if (from === i) continue;
+        const lead = directAt.get(i)?.[0];
+        if (lead && !leadOf.has(from)) leadOf.set(from, lead);
     }
 
     let lastDirectFormationId: string | null = null;
@@ -198,18 +215,22 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
         // 途中入出庫を越えたら、走った編成をいったん不明に戻す
         if (starts.has(i)) {
             lastDirectFormationId = null;
+            current =
+                i === inferTargetStart && inferredInitial !== blank
+                    ? inferredInitial
+                    : blank;
+        } else if (linkOf.get(trip.tripOperationListId)?.previous) {
+            // 運番変更で車両が入ってきた。前の列車の編成とは別の車両なので、ここから決め直す
             current = blank;
-            const lead = leadOf.get(i);
-            if (lead) {
-                current = {
-                    formationId: lead.formationId,
-                    number: numberOf(lead.formationId),
-                    inferred: true,
-                };
-            }
-            if (i === inferTargetStart && inferredInitial !== blank) {
-                current = inferredInitial;
-            }
+        }
+        // 目撃より前は、区間の最初の直接の目撃の編成を推定で出す（持ち越し・time-cross-section より先）
+        const lead = leadOf.get(i);
+        if (lead) {
+            current = {
+                formationId: lead.formationId,
+                number: numberOf(lead.formationId),
+                inferred: true,
+            };
         }
         // 写しは推し量りなので swap に数えない。同じ列車に直接の目撃があれば、下でそちらに替わる
         const copy = copyAt.get(i);
@@ -282,6 +303,9 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
                 to: link.next.operationNumber,
                 stationId: link.next.stationId,
             });
+            // 車両が出ていった。次に運番変更で入ってくるまで、この編成は出さない
+            current = blank;
+            lastDirectFormationId = null;
         }
     });
     return rows;
