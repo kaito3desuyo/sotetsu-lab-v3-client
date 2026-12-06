@@ -193,6 +193,14 @@ describe('TimetableFormationTripListComponent', () => {
         ).not.toBe('BUTTON');
     });
 
+    it('矢羽根のボタンは Material の mat-icon-button', () => {
+        const fixture = create([trip()], ['future']);
+        const el = fixture.nativeElement as HTMLElement;
+        expect(
+            el.querySelector('[data-testid="trip-toggle"]')?.classList,
+        ).toContain('mat-mdc-icon-button');
+    });
+
     it('矢羽根のボタンに「列車 番号 の各駅の時刻」の名前を付け、開くと aria-expanded が true になる', () => {
         const fixture = create([trip()], ['future']);
         const el = fixture.nativeElement as HTMLElement;
