@@ -512,6 +512,52 @@ function build(
         input.formationNumberById?.[o.formationId] ??
         null;
 
+    /**
+     * path の at 番目の列車がある区間の始まり。区間は、運番変更・差し替え・不明の行と、途中入出庫の区切りで分かれる
+     * （運番変更で車両が入ってきた列車が、その区間の始まり）
+     */
+    const sectionStartOf = (path: PathEntry[], at: number): number => {
+        let i = at;
+        while (i > 0) {
+            const prev = path[i - 1];
+            if (prev.type !== 'trip') break;
+            const cur = path[i];
+            if (
+                cur.type === 'trip' &&
+                prev.operationId === cur.operationId &&
+                isMidDepotBoundary(prev.trip, cur.trip)
+            ) {
+                break;
+            }
+            i--;
+        }
+        return i;
+    };
+
+    /**
+     * path の from 番目から to 番目の手前までに、この編成の直接の目撃が当たる列車があるか（limitSec 秒より前の目撃だけ見る）。
+     * 追い出しの処理の時点では TripEntry.direct がまだ決まっていないので、その場で調べる
+     */
+    const hasOwnDirectIn = (
+        path: PathEntry[],
+        from: number,
+        to: number,
+        limitSec: number,
+    ): boolean =>
+        own.some((s) => {
+            if (!isDirect(s)) return false;
+            const sec = sightingSeconds(s);
+            if (sec >= limitSec) return false;
+            const k = pathIndexContaining(path, sec);
+            const e = k >= 0 ? path[k] : null;
+            return (
+                k >= from &&
+                k < to &&
+                e?.type === 'trip' &&
+                e.operationId === effectiveOperationId(s)
+            );
+        });
+
     /** path の最後の列車が、運番変更を持たない途中入庫（次の出庫の列車との間で区切れる）か */
     const isStoppedAtDepot = (e: TripEntry): boolean => {
         if (nextByTol.has(e.trip.tripOperationListId)) return false;
@@ -690,6 +736,7 @@ function build(
             }
         }
         let cut = at >= 0 ? at : path.length;
+        let sectionCut = false;
         if (midEvictor) {
             const evictAt = pathIndexContaining(
                 path,
@@ -704,13 +751,20 @@ function build(
                     break;
                 }
             }
+            // 引き継ぎで入った区間で、自分の直接の目撃より先に別の編成が目撃されたら、区間の始まりから先を出さない
+            const start = sectionStartOf(path, evictAt);
+            if (start < cut && !hasOwnDirectIn(path, start, evictAt, sec)) {
+                cut = start;
+                sectionCut = true;
+            }
         }
         for (let i = lastKnown + 1; i < cut; i++) {
             const e = path[i];
             if (e.type === 'trip') e.estimated = true;
         }
         path.length = cut;
-        trimTrailingTransfers(path);
+        // 区間の始まりで切ったときの運番変更の帯は、不明になる区間へ入る帯なので残す
+        if (!sectionCut) trimTrailingTransfers(path);
         if (midEvictor) path.push(unknownOf(midEvictor));
         // 移った先の区切りで、自分より前に別の編成が目撃されていれば、その編成番号を添える
         const swapIdx = list ? indexContaining(list, sec) : -1;
@@ -751,8 +805,12 @@ function build(
         const evictor = findEvictor(path, sightingSeconds(lastOwn), Infinity);
         if (evictor) {
             const at = pathIndexContaining(path, sightingSeconds(evictor));
-            path.length = at;
-            trimTrailingTransfers(path);
+            // 引き継ぎで入った区間で、自分の直接の目撃より先に別の編成が目撃されたら、区間の始まりから先を出さない
+            const start = sectionStartOf(path, at);
+            const wholeSection =
+                start < at && !hasOwnDirectIn(path, start, at, Infinity);
+            path.length = wholeSection ? start : at;
+            if (!wholeSection) trimTrailingTransfers(path);
             const u = unknownOf(evictor);
             unknown = {
                 kind: 'unknown',

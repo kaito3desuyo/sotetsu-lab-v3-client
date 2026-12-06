@@ -1909,3 +1909,64 @@ describe('buildFormationDay 出庫のあとへ続ける判定（車両の行程�
         ]);
     });
 });
+
+describe('buildFormationDay 引き継ぎで入った区間で別の編成が先に目撃された', () => {
+    const carried = {
+        sightedAsOperation: { operationNumber: '70K' },
+    } as Partial<OperationSightingDetailsDto>;
+    const x1 = tol('x1', 'op70', '06:00', '07:00');
+    const x2 = tol('x2', 'op70', '07:10', '08:00');
+    const x3 = tol('x3', 'op70', '08:00', '09:00');
+    const x4 = tol('x4', 'op70', '09:10', '10:00');
+    const op70 = op('op70', '70K', [x1, x2, x3, x4]);
+
+    it('自分の直接の目撃が無ければ、区間ごと不明にする', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op70', '04:30', carried),
+                    sighting('s2', 'f2', 'op70', '08:01'),
+                ],
+                tripsByOperationId: { op70 },
+            }),
+        );
+        expect(summarize(rows)).toEqual(['unknown:70K']);
+        expect(operationChain(rows, 'carried-over')).toEqual([]);
+    });
+
+    it('自分の直接の目撃が先にあれば、今までどおり目撃の手前まで出して不明にする', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op70', '04:30', carried),
+                    sighting('s3', 'f1', 'op70', '06:30'),
+                    sighting('s2', 'f2', 'op70', '08:01'),
+                ],
+                tripsByOperationId: { op70 },
+            }),
+        );
+        expect(summarize(rows)).toEqual(['trip:x1', 'trip:x2', 'unknown:70K']);
+    });
+
+    it('区間の手前に別の区間があれば、手前は残して運番変更で入った区間から先を不明にする', () => {
+        const a1 = tol('a1', 'op16', '05:00', '05:50');
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op16', '04:30', carried),
+                    sighting('s2', 'f2', 'op70', '08:01'),
+                ],
+                tripsByOperationId: {
+                    op16: op('op16', '16K', [a1]),
+                    op70,
+                },
+                links: link(a1, x1, '16K', '70K'),
+            }),
+        );
+        expect(summarizeInferred(rows)).toEqual([
+            'trip:a1?',
+            'transfer:16K>70K',
+            'unknown:70K',
+        ]);
+    });
+});
