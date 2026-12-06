@@ -42,6 +42,7 @@ function row(id: string, times: TimeDetailsDto[]): FormationDayRow {
         operationId: 'op',
         operationNumber: '1',
         estimated: false,
+        inferred: false,
         carriedOver: false,
         sightingTimes: [],
     };

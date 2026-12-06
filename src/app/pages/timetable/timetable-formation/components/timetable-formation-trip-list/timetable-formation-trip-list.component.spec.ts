@@ -45,6 +45,7 @@ const trip = (over: Partial<Extract<FormationDayRow, { kind: 'trip' }>> = {}) =>
         operationId: 'op',
         operationNumber: '55',
         estimated: false,
+        inferred: false,
         carriedOver: false,
         sightingTimes: [],
         ...over,
@@ -230,13 +231,21 @@ describe('TimetableFormationTripListComponent', () => {
     });
 
     it('同日引き継ぎの列車は運用番号に「?」を付けて出す', () => {
-        const fixture = create([trip({ carriedOver: true })], ['future']);
+        const fixture = create(
+            [trip({ carriedOver: true, inferred: true })],
+            ['future'],
+        );
         expect(text(fixture)).toContain('55?');
     });
 
-    it('推定の列車も運用番号に「?」を付けて出す', () => {
-        const fixture = create([trip({ estimated: true })], ['future']);
+    it('目撃に裏付けられない列車（inferred）も運用番号に「?」を付けて出す', () => {
+        const fixture = create([trip({ inferred: true })], ['future']);
         expect(text(fixture)).toContain('55?');
+    });
+
+    it('過ぎた扱い（estimated）だけで inferred でなければ「?」を付けない', () => {
+        const fixture = create([trip({ estimated: true })], ['future']);
+        expect(text(fixture)).not.toContain('55?');
     });
 
     it('推定でない列車は運用番号を「?」なしで出す', () => {

@@ -27,6 +27,8 @@ export type FormationDayRow =
           operationId: string;
           operationNumber: string;
           estimated: boolean;
+          /** 直接の目撃に裏付けられない列車。運用番号の札に「?」を付ける */
+          inferred: boolean;
           /** 同日引き継ぎの目撃で運用が決まった列車 */
           carriedOver: boolean;
           /** この列車で見た、この編成の目撃の時刻（ISO・時刻順）。列車の行に「目撃 HH:mm」と出す */
@@ -72,6 +74,10 @@ type TripEntry = {
     trip: TripOperationListDetailsDto;
     operationId: string;
     estimated: boolean;
+    /** 直接の目撃に裏付けられない列車（「?」を付ける） */
+    inferred: boolean;
+    /** この編成の直接の目撃が付いた列車 */
+    direct: boolean;
     carriedOver: boolean;
     sightingTimes: string[];
 };
@@ -183,6 +189,8 @@ function build(
         trip,
         operationId,
         estimated: false,
+        inferred: false,
+        direct: false,
         carriedOver: false,
         sightingTimes: [],
     });
@@ -310,8 +318,6 @@ function build(
         );
         let opId = operationId;
         let idx = startIdx;
-        // 出庫のあとへ続けたら、それ以後の列車は推定
-        let inferred = false;
         for (;;) {
             const list = tripsOf(opId);
             if (!list) return;
@@ -321,7 +327,6 @@ function build(
                 if (visited.has(tol.tripOperationListId)) return;
                 visited.add(tol.tripOperationListId);
                 const entry = tripEntry(tol, opId);
-                if (inferred) entry.estimated = true;
                 path.push(entry);
                 next = nextByTol.get(tol.tripOperationListId);
                 if (next) break;
@@ -331,7 +336,6 @@ function build(
                     isMidDepotBoundary(tol, list[i + 1])
                 ) {
                     if (!canContinuePastDepot(opId, i)) return;
-                    inferred = true;
                 }
             }
             if (!next || visited.has(next.tripOperationListId)) return;
@@ -734,7 +738,30 @@ function build(
             e.sightingTimes.push(s.sightingTime);
             // 自分の目撃がある列車は、この編成が走ったと分かっている
             e.estimated = false;
+            if (isDirect(s)) e.direct = true;
         }
+    }
+
+    // 「?」を付ける列車を決める。直接の目撃がある列車から、同じ運用で続く間だけ「?」なし。
+    // 運番変更・差し替え・不明の行と、途中入出庫の区切りで「?」ありに戻る
+    let known = false;
+    let prevTrip: TripEntry | null = null;
+    for (const e of path) {
+        if (e.type !== 'trip') {
+            known = false;
+            prevTrip = null;
+            continue;
+        }
+        if (
+            prevTrip &&
+            prevTrip.operationId === e.operationId &&
+            isMidDepotBoundary(prevTrip.trip, e.trip)
+        ) {
+            known = false;
+        }
+        if (e.direct) known = true;
+        e.inferred = !known;
+        prevTrip = e;
     }
 
     // 5. 入出庫を depot の行にする
@@ -784,6 +811,7 @@ function build(
             operationId: e.operationId,
             operationNumber: numberOf(e.operationId),
             estimated: e.estimated,
+            inferred: e.inferred,
             carriedOver: e.carriedOver,
             sightingTimes: e.sightingTimes,
         });
