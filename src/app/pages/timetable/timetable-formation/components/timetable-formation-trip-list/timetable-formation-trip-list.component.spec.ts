@@ -88,7 +88,9 @@ describe('TimetableFormationTripListComponent', () => {
         const el = (f: ComponentFixture<unknown>) =>
             f.nativeElement as HTMLElement;
         const click = (f: ComponentFixture<unknown>) => {
-            el(f).querySelector<HTMLButtonElement>('li button')?.click();
+            el(f)
+                .querySelector<HTMLButtonElement>('li > div > button')
+                ?.click();
             f.detectChanges();
         };
 
@@ -130,7 +132,7 @@ describe('TimetableFormationTripListComponent', () => {
     it('取り直しで行がずれても、開いた列車は開いたまま', () => {
         const fixture = create([trip()], ['future']);
         const el = fixture.nativeElement as HTMLElement;
-        el.querySelector<HTMLButtonElement>('li button')?.click();
+        el.querySelector<HTMLButtonElement>('li > div > button')?.click();
         fixture.detectChanges();
         // 前に別の列車が増える
         const other = trip();
@@ -145,7 +147,7 @@ describe('TimetableFormationTripListComponent', () => {
         fixture.componentRef.setInput('states', ['future', 'future']);
         fixture.detectChanges();
         const buttons = el.querySelectorAll<HTMLButtonElement>(
-            'li button[aria-expanded]',
+            'li > div > button[aria-expanded]',
         );
         expect(buttons[0]).toHaveAttribute('aria-expanded', 'false');
         expect(buttons[1]).toHaveAttribute('aria-expanded', 'true');
@@ -182,7 +184,7 @@ describe('TimetableFormationTripListComponent', () => {
         const fixture = create([trip()], ['future']);
         const el = fixture.nativeElement as HTMLElement;
         expect(el.querySelector('[data-testid="trip-times"]')).toBeNull();
-        el.querySelector<HTMLButtonElement>('li button')?.click();
+        el.querySelector<HTMLButtonElement>('li > div > button')?.click();
         fixture.detectChanges();
         const times = el.querySelector('[data-testid="trip-times"]');
         expect(times?.textContent).toContain('07:07');
@@ -192,6 +194,19 @@ describe('TimetableFormationTripListComponent', () => {
     it('同日引き継ぎの列車は運用番号に「?」を付けて出す', () => {
         const fixture = create([trip({ carriedOver: true })], ['future']);
         expect(text(fixture)).toContain('55?');
+    });
+
+    it('推定の列車も運用番号に「?」を付けて出す', () => {
+        const fixture = create([trip({ estimated: true })], ['future']);
+        expect(text(fixture)).toContain('55?');
+    });
+
+    it('推定でない列車は運用番号を「?」なしで出す', () => {
+        const fixture = create([trip()], ['future']);
+        const tag = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-operation-number-tag',
+        );
+        expect(tag?.textContent?.trim()).toBe('55');
     });
 
     it('unknown の行の文言と投稿への導線', () => {

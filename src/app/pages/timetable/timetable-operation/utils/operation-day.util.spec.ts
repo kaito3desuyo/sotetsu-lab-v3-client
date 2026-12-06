@@ -697,5 +697,96 @@ describe('buildOperationDay', () => {
             const rows = run({ inferredFormationNumber: '20105' });
             expect(numbers(rows)).toEqual(['20105', null, null, null]);
         });
+
+        describe('出庫のあとに目撃が無いとき（api が入庫の前の編成を続ける）', () => {
+            // api の写し: A の目撃 s1 を出庫のあとの区切りにも写す（id は s1#59 / s1#59#2）。元の目撃の時刻のまま
+            const carriedCopy = (
+                id: string,
+                formationId: string,
+                runStart: string,
+            ) =>
+                sighting(id, formationId, '09:30', {
+                    carriedFromSightingId: 's1',
+                    sightedAsOperation: {
+                        operationId: OP,
+                        operationNumber: '59',
+                    },
+                    carriedRunStartSeconds: sec(runStart),
+                });
+
+            it('過去の日: 出庫のあとの区切りの始まりの写しがあれば、その区切りの列車は推定で出る', () => {
+                const rows = run({
+                    sightings: [
+                        sighting('s1', 'f20104', '09:30'),
+                        carriedCopy('s1#59#2', 'f20104', '16:15'),
+                    ],
+                });
+                expect(numbers(rows)).toEqual([
+                    '20104',
+                    '20104',
+                    '20104',
+                    '20104',
+                ]);
+                expect(tripRows(rows).map((r) => r.inferred)).toEqual([
+                    false,
+                    true,
+                    true,
+                    true,
+                ]);
+                expect(rows.some((r) => r.kind === 'swap')).toBe(false);
+            });
+
+            it('今日: 検索の時刻が出庫のあとの区切りにあり、推定の編成が入庫の前の編成なら、その区切りは推定で出る。入庫の前は直接の目撃のまま', () => {
+                const rows = run({
+                    sightings: [sighting('s1', 'f20104', '09:30')],
+                    inferredFormationNumber: '20104',
+                    inferredAtSeconds: sec('17:00'),
+                });
+                expect(numbers(rows)).toEqual([
+                    '20104',
+                    '20104',
+                    '20104',
+                    '20104',
+                ]);
+                expect(tripRows(rows).map((r) => r.inferred)).toEqual([
+                    false,
+                    true,
+                    true,
+                    true,
+                ]);
+            });
+
+            it('区切りが 3 つで、真ん中と最後の区切りに写しがあれば、両方とも推定で出る', () => {
+                const rows = run({
+                    trips: {
+                        operation: TRIPS_59.operation,
+                        trips: [
+                            tol('p', '06:00', '06:40', { depotOut: true }),
+                            tol('q', '07:00', '07:40', { depotIn: true }),
+                            tol('r', '10:00', '10:40', { depotOut: true }),
+                            tol('s', '11:00', '11:40', { depotIn: true }),
+                            tol('u', '14:00', '14:40', { depotOut: true }),
+                            tol('v', '15:00', '15:40', { depotIn: true }),
+                        ],
+                    },
+                    sightings: [
+                        sighting('s1', 'f20104', '07:10'),
+                        carriedCopy('s1#59', 'f20104', '06:00'),
+                        carriedCopy('s1#59#2', 'f20104', '10:00'),
+                        carriedCopy('s1#59#3', 'f20104', '14:00'),
+                    ],
+                });
+                expect(numbers(rows)).toEqual(Array(6).fill('20104'));
+                // A は写し（始まりの p）と直接の目撃（q）、B・C は写しだけ
+                expect(tripRows(rows).map((r) => r.inferred)).toEqual([
+                    true,
+                    false,
+                    true,
+                    true,
+                    true,
+                    true,
+                ]);
+            });
+        });
     });
 });

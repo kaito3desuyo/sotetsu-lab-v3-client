@@ -20,8 +20,9 @@
                     <div
                         class="tw-col-span-full tw-grid tw-grid-cols-subgrid tw-items-center tw-px-3 tw-py-2"
                     >
+                        <!-- 狭い画面は種別と列車番号を 2 段に積む。1 列目が細くなり、運用番号の札を足しても「羽沢横浜国大」が 1 行に収まる（360px で確かめた） -->
                         <app-trip-label
-                            class="tw-col-start-1 tw-font-bold"
+                            class="tw-col-start-1 tw-font-bold max-xl:tw-flex-col max-xl:tw-items-start max-xl:tw-gap-0.5"
                             chipSize="sm"
                             [tripClassName]="
                                 row.trip.trip?.tripClass?.tripClassName
@@ -38,7 +39,7 @@
                             [attr.aria-expanded]="isOpen(row)"
                             (click)="toggle(row)"
                         >
-                            <!-- 狭い画面は 1 段目に発・着の駅名、2 段目にそれぞれの時刻。矢印と印は 2 段の真ん中に置く。広い画面は横 1 列に並べる -->
+                            <!-- 狭い画面は 1 段目に発・着の駅名、2 段目にそれぞれの時刻。矢印は 2 段の真ん中に置く。広い画面は横 1 列に並べる -->
                             <span class="tw-col-start-1 tw-row-start-1">{{
                                 name(row.trip.startStationId)
                             }}</span>
@@ -57,8 +58,9 @@
                                 class="tw-col-start-3 tw-row-start-2 tw-tabular-nums"
                                 >{{ endClock(row) }}</span
                             >
+                            <!-- 走行中と目撃の時刻。狭い画面は時刻の下の 3 段目に置く。駅名の横に置くと、運用番号の札と並んで駅名が折り返す -->
                             <span
-                                class="tw-col-start-4 tw-row-span-2 tw-row-start-1 tw-flex tw-flex-col tw-items-end tw-text-xs tw-font-bold xl:tw-ml-auto xl:tw-flex-row xl:tw-gap-2"
+                                class="tw-col-span-3 tw-col-start-1 tw-row-start-3 tw-flex tw-flex-row tw-gap-2 tw-text-xs tw-font-bold xl:tw-ml-auto"
                             >
                                 @if (states()[i] === 'running') {
                                     <span data-testid="running-label"
@@ -72,19 +74,18 @@
                                 }
                             </span>
                         </button>
-                        @if (row.carriedOver) {
-                            <app-operation-number-tag
-                                class="tw-col-start-3"
-                                [operationNumber]="row.operationNumber"
-                                [inferred]="true"
-                                [link]="
-                                    operationTimetableLink(
-                                        row.operationNumber,
-                                        operationLinkAt()
-                                    )
-                                "
-                            ></app-operation-number-tag>
-                        }
+                        <!-- どの列車にも運用番号を出す。同日引き継ぎと、目撃の無い所を推定で埋めた列車（途中入出庫のあとを含む）は「?」を付ける -->
+                        <app-operation-number-tag
+                            class="tw-col-start-3"
+                            [operationNumber]="row.operationNumber"
+                            [inferred]="row.carriedOver || row.estimated"
+                            [link]="
+                                operationTimetableLink(
+                                    row.operationNumber,
+                                    operationLinkAt()
+                                )
+                            "
+                        ></app-operation-number-tag>
                         <mat-icon
                             class="tw-col-start-4 tw-text-muted"
                             aria-hidden="true"
