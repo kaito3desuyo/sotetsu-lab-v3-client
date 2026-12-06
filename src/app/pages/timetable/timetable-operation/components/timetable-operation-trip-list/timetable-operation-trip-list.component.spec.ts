@@ -174,7 +174,7 @@ describe('TimetableOperationTripListComponent', () => {
     it('狭い画面は行を押すと行の中に各駅の時刻を開く', () => {
         const f = create([trip('t1')]);
         el(f)
-            .querySelector<HTMLButtonElement>('button[aria-expanded]')!
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')!
             .click();
         f.detectChanges();
         expect(
@@ -183,13 +183,32 @@ describe('TimetableOperationTripListComponent', () => {
         expect(el(f).querySelector('[data-testid="trip-detail"]')).toBeNull();
     });
 
+    it('駅名と時刻を押しても開かない（開くのは右の矢羽根だけ）', () => {
+        const f = create([trip('t1')]);
+        el(f)
+            .querySelector<HTMLElement>('[data-testid="trip-stations"]')!
+            .click();
+        f.detectChanges();
+        expect(el(f).querySelector('[data-testid="trip-times"]')).toBeNull();
+        expect(
+            el(f).querySelector('[data-testid="trip-stations"]')!.tagName,
+        ).not.toBe('BUTTON');
+    });
+
+    it('矢羽根のボタンに「列車 番号 の各駅の時刻」の名前を付ける', () => {
+        const f = create([trip('t1')]);
+        expect(
+            el(f).querySelector('[data-testid="trip-toggle"]'),
+        ).toHaveAttribute('aria-label', '列車 7711 の各駅の時刻');
+    });
+
     it('広い画面は押した列車の各駅の時刻を右のカードに出す', () => {
         const f = create([trip('t1')], true);
         const detail = () =>
             el(f).querySelector('[data-testid="trip-detail"]')!;
         expect(detail()).toHaveTextContent(/列車を選択すると/);
         el(f)
-            .querySelector<HTMLButtonElement>('button[aria-expanded]')!
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')!
             .click();
         f.detectChanges();
         expect(

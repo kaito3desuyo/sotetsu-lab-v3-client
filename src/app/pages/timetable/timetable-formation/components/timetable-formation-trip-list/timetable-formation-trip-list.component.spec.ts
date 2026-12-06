@@ -89,7 +89,7 @@ describe('TimetableFormationTripListComponent', () => {
             f.nativeElement as HTMLElement;
         const click = (f: ComponentFixture<unknown>) => {
             el(f)
-                .querySelector<HTMLButtonElement>('li > div > button')
+                .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')
                 ?.click();
             f.detectChanges();
         };
@@ -132,7 +132,9 @@ describe('TimetableFormationTripListComponent', () => {
     it('取り直しで行がずれても、開いた列車は開いたまま', () => {
         const fixture = create([trip()], ['future']);
         const el = fixture.nativeElement as HTMLElement;
-        el.querySelector<HTMLButtonElement>('li > div > button')?.click();
+        el.querySelector<HTMLButtonElement>(
+            '[data-testid="trip-toggle"]',
+        )?.click();
         fixture.detectChanges();
         // 前に別の列車が増える
         const other = trip();
@@ -147,7 +149,7 @@ describe('TimetableFormationTripListComponent', () => {
         fixture.componentRef.setInput('states', ['future', 'future']);
         fixture.detectChanges();
         const buttons = el.querySelectorAll<HTMLButtonElement>(
-            'li > div > button[aria-expanded]',
+            '[data-testid="trip-toggle"]',
         );
         expect(buttons[0]).toHaveAttribute('aria-expanded', 'false');
         expect(buttons[1]).toHaveAttribute('aria-expanded', 'true');
@@ -163,7 +165,7 @@ describe('TimetableFormationTripListComponent', () => {
         expect(rows[0].classList).not.toContain('tw-opacity-50');
         expect(rows[1].classList).not.toContain('tw-text-muted');
         expect(
-            rows[0].querySelector('button[aria-expanded]')?.classList,
+            rows[0].querySelector('[data-testid="trip-stations"]')?.classList,
         ).not.toContain('tw-text-ink');
     });
 
@@ -180,11 +182,39 @@ describe('TimetableFormationTripListComponent', () => {
         expect(text(fixture)).toContain('目撃 07:10');
     });
 
+    it('駅名と時刻を押しても開かない（開くのは右の矢羽根だけ）', () => {
+        const fixture = create([trip()], ['future']);
+        const el = fixture.nativeElement as HTMLElement;
+        el.querySelector<HTMLElement>('[data-testid="trip-stations"]')?.click();
+        fixture.detectChanges();
+        expect(el.querySelector('[data-testid="trip-times"]')).toBeNull();
+        expect(
+            el.querySelector('[data-testid="trip-stations"]')?.tagName,
+        ).not.toBe('BUTTON');
+    });
+
+    it('矢羽根のボタンに「列車 番号 の各駅の時刻」の名前を付け、開くと aria-expanded が true になる', () => {
+        const fixture = create([trip()], ['future']);
+        const el = fixture.nativeElement as HTMLElement;
+        const toggle = () =>
+            el.querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')!;
+        expect(toggle()).toHaveAttribute(
+            'aria-label',
+            '列車 2515 の各駅の時刻',
+        );
+        expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+        toggle().click();
+        fixture.detectChanges();
+        expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    });
+
     it('行を押すと各駅の時刻が開き、通過は「通過」と出る', () => {
         const fixture = create([trip()], ['future']);
         const el = fixture.nativeElement as HTMLElement;
         expect(el.querySelector('[data-testid="trip-times"]')).toBeNull();
-        el.querySelector<HTMLButtonElement>('li > div > button')?.click();
+        el.querySelector<HTMLButtonElement>(
+            '[data-testid="trip-toggle"]',
+        )?.click();
         fixture.detectChanges();
         const times = el.querySelector('[data-testid="trip-times"]');
         expect(times?.textContent).toContain('07:07');

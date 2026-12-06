@@ -32,11 +32,9 @@
                             [tripNumber]="row.trip.trip?.tripNumber"
                             [link]="link(row)"
                         ></app-trip-label>
-                        <button
-                            type="button"
-                            class="tw-col-start-2 tw-grid tw-min-w-0 tw-cursor-pointer tw-grid-cols-[auto_auto_auto_1fr] tw-items-center tw-gap-x-1.5 tw-border-0 tw-p-0 tw-text-left tw-text-[13px] tw-leading-snug [background-color:transparent] [color:inherit] [font-family:inherit] xl:tw-flex xl:tw-flex-row xl:tw-gap-x-1 xl:tw-text-sm"
-                            [attr.aria-expanded]="isOpen(row)"
-                            (click)="toggle(row)"
+                        <div
+                            data-testid="trip-stations"
+                            class="tw-col-start-2 tw-grid tw-min-w-0 tw-grid-cols-[auto_auto_auto_1fr] tw-items-center tw-gap-x-1.5 tw-text-[13px] tw-leading-snug xl:tw-flex xl:tw-flex-row xl:tw-gap-x-1 xl:tw-text-sm"
                         >
                             <!-- 狭い画面は 1 段目に発・着の駅名、2 段目にそれぞれの時刻。矢印と印は 2 段の真ん中に置く。広い画面は横 1 列に並べる -->
                             <span class="tw-col-start-1 tw-row-start-1">{{
@@ -71,7 +69,7 @@
                                     >
                                 }
                             </span>
-                        </button>
+                        </div>
                         <span
                             class="tw-col-start-3 tw-text-sm tw-tabular-nums"
                             data-testid="trip-formation"
@@ -85,17 +83,23 @@
                                 >{{ row.inferred ? '?' : '' }}
                             }
                         </span>
-                        <mat-icon
-                            class="tw-col-start-4 tw-text-muted"
-                            aria-hidden="true"
-                            >{{
+                        <!-- 開くのは右の矢羽根だけ。見た目は 24px のまま、押せる範囲を 40px 四方に広げる（列の幅は変えない） -->
+                        <button
+                            type="button"
+                            data-testid="trip-toggle"
+                            class="tw-col-start-4 -tw-m-2 tw-flex tw-cursor-pointer tw-items-center tw-justify-center tw-rounded-full tw-border-0 tw-p-2 tw-text-muted [background-color:transparent]"
+                            [attr.aria-label]="toggleLabel(row)"
+                            [attr.aria-expanded]="isOpen(row)"
+                            (click)="toggle(row)"
+                        >
+                            <mat-icon aria-hidden="true">{{
                                 wide()
                                     ? 'chevron_right'
                                     : isExpanded(row)
                                       ? 'expand_less'
                                       : 'expand_more'
-                            }}</mat-icon
-                        >
+                            }}</mat-icon>
+                        </button>
                     </div>
                     @if (!wide() && isExpanded(row)) {
                         <ng-container
