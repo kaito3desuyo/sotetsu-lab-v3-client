@@ -195,6 +195,13 @@ describe('TimetableOperationTripListComponent', () => {
         ).not.toBe('BUTTON');
     });
 
+    it('矢羽根のボタンは Material の mat-icon-button', () => {
+        const f = create([trip('t1')]);
+        expect(
+            el(f).querySelector('[data-testid="trip-toggle"]')?.classList,
+        ).toContain('mat-mdc-icon-button');
+    });
+
     it('矢羽根のボタンに「列車 番号 の各駅の時刻」の名前を付ける', () => {
         const f = create([trip('t1')]);
         expect(

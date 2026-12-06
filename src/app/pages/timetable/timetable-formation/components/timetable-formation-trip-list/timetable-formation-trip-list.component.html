@@ -84,11 +84,12 @@
                                 )
                             "
                         ></app-operation-number-tag>
-                        <!-- 開くのは右の矢羽根だけ。見た目は 24px のまま、押せる範囲を 40px 四方に広げる（列の幅は変えない） -->
+                        <!-- 開くのは右の矢羽根だけ。mat-icon-button を 40px 四方に縮め、-m-2 で列の幅は矢羽根の 24px のままにする（全線時刻表の 36px のボタンと同じやり方） -->
                         <button
                             type="button"
+                            mat-icon-button
                             data-testid="trip-toggle"
-                            class="tw-col-start-4 -tw-m-2 tw-flex tw-cursor-pointer tw-items-center tw-justify-center tw-rounded-full tw-border-0 tw-p-2 tw-text-muted [background-color:transparent]"
+                            class="tw-col-start-4 -tw-m-2 !tw-h-10 !tw-w-10 !tw-p-2 tw-text-muted"
                             [attr.aria-label]="toggleLabel(row)"
                             [attr.aria-expanded]="isOpen(row)"
                             (click)="toggle(row)"

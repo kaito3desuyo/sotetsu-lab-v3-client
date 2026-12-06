@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
@@ -40,9 +41,11 @@ const WIDE_QUERY = '(min-width: 1280px)';
 @Component({
     selector: 'app-timetable-formation-trip-list',
     templateUrl: './timetable-formation-trip-list.component.html',
+    styleUrl: './timetable-formation-trip-list.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         FormationNumberLinkComponent,
+        MatButtonModule,
         MatIconModule,
         NgTemplateOutlet,
         OperationNumberTagComponent,
