@@ -188,9 +188,7 @@ export class TimetableFormationComponent {
     });
     /** その日にたどった運用（「16K → 15K」）。いまの運用が不明なら出さない */
     protected readonly operationChain = computed(() =>
-        this.currentBasis() === 'unknown'
-            ? []
-            : operationChain(this.rows(), this.#store.firstBasis()),
+        this.currentBasis() === 'unknown' ? [] : operationChain(this.rows()),
     );
     protected readonly currentBasisLabel = computed(() =>
         this.rows().length > 0
@@ -254,7 +252,7 @@ export class TimetableFormationComponent {
             : this.today(),
     );
 
-    /** 走っている列車の運用（推定の列車は見ない）。いまの位置を問い合わせる相手 */
+    /** 走っている列車の運用（過ぎた扱い（estimated）の列車は見ない）。いまの位置を問い合わせる相手 */
     readonly #runningOperationId = computed(() => {
         const row = this.rows()[this.progress().runningIndex];
         return row?.kind === 'trip' && !row.estimated ? row.operationId : null;
