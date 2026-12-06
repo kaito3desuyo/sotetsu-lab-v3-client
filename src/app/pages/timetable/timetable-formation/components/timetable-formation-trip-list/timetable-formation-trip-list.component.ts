@@ -19,6 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { TripLabelComponent } from 'src/app/shared/trip-label/trip-label.component';
+import { toAccessibleNumber } from 'src/app/shared/accessible-number.util';
 import { FormationDayRow } from '../../utils/formation-day.util';
 import {
     formatClock,
@@ -120,6 +121,12 @@ export class TimetableFormationTripListComponent {
             .pipe(map((s) => s.matches)),
         { initialValue: false },
     );
+
+    /** 右の矢羽根のボタンの読み上げの名前。開いているかは aria-expanded で伝える */
+    protected toggleLabel(row: TripRow): string {
+        const number = toAccessibleNumber('列車', row.trip.trip?.tripNumber);
+        return number ? `${number} の各駅の時刻` : '各駅の時刻';
+    }
 
     /** 狭い画面は行の中で開き閉じし、広い画面は右のカードに出す列車を替える（同じ列車ならカードを空ける） */
     protected toggle(row: TripRow): void {
