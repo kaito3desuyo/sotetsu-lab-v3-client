@@ -189,6 +189,8 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
     // 目撃の列車自身が入ってきた列車なら当てない。途中に車両が出ていく列車があれば、その先は別の区間なので当てない。
     // キーは当て始める列車の添字
     const leadOf = new Map<number, OperationSightingDetailsDto>();
+    // さかのぼって当てる範囲（当て始める列車から目撃の列車の手前まで）の添字。この範囲では写しを使わない
+    const leadRange = new Set<number>();
     for (const i of [...directAt.keys()].sort((a, b) => a - b)) {
         if (linkOf.get(trips[i].tripOperationListId)?.previous) continue;
         const { start: segStart } = segmentRangeOf(trips, i);
@@ -206,7 +208,10 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
         }
         if (from === i) continue;
         const lead = directAt.get(i)?.[0];
-        if (lead && !leadOf.has(from)) leadOf.set(from, lead);
+        if (lead && !leadOf.has(from)) {
+            leadOf.set(from, lead);
+            for (let k = from; k < i; k++) leadRange.add(k);
+        }
     }
 
     let lastDirectFormationId: string | null = null;
@@ -233,7 +238,8 @@ export function buildOperationDay(input: OperationDayInput): OperationDayRow[] {
             };
         }
         // 写しは推し量りなので swap に数えない。同じ列車に直接の目撃があれば、下でそちらに替わる
-        const copy = copyAt.get(i);
+        // さかのぼる範囲では、同じ区間の直接の目撃の編成（lead）を写しより先にする
+        const copy = leadRange.has(i) ? undefined : copyAt.get(i);
         if (copy) {
             current = {
                 formationId: copy.formationId,

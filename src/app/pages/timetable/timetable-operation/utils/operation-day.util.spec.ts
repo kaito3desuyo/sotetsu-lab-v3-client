@@ -751,6 +751,42 @@ describe('buildOperationDay', () => {
                 ['8708', true],
             ]);
         });
+        it('さかのぼる範囲の写しは使わない（同じ区間の直接の目撃が勝つ）。範囲の外の写しは今までどおり', () => {
+            const copy = (id: string, hm: string) =>
+                sighting(id, 'f1', '05:30', {
+                    carriedFromSightingId: `orig-${id}`,
+                    sightedAsOperation: {
+                        operationId: 'op62',
+                        operationNumber: '62',
+                    },
+                    carriedRunStartSeconds: sec(hm),
+                });
+            const links = [L('t2', { previous: '16K' })];
+            // 写しは運番変更で入ってきた t2 に当たるが、t4 の直接の目撃（10701）が t2・t3 をさかのぼる
+            const rows = withFive({
+                links,
+                sightings: [copy('c2', '07:00'), sighting('s1', 'f2', '09:10')],
+            });
+            expect(formations(rows)).toEqual([
+                [null, false],
+                ['10701', true],
+                ['10701', true],
+                ['10701', false],
+                ['10701', false],
+            ]);
+            // さかのぼる範囲の外（t5 に当たる写し）は、直接の目撃のあとでも今までどおり出す
+            const outside = withFive({
+                links,
+                sightings: [copy('c3', '10:00'), sighting('s1', 'f2', '09:10')],
+            });
+            expect(formations(outside)).toEqual([
+                [null, false],
+                ['10701', true],
+                ['10701', true],
+                ['10701', false],
+                ['8708', true],
+            ]);
+        });
     });
     describe('途中入出庫', () => {
         // 59運の形: 入庫（a）→ 出庫（b）で 2 つの区切りに分かれる
