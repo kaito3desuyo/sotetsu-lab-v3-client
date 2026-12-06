@@ -72,7 +72,8 @@
                                 }
                             </span>
                         </button>
-                        @if (row.carriedOver) {
+                        <!-- 同日引き継ぎと、目撃の無い所を推定で埋めた列車（途中入出庫のあとを含む）に「?」付きの運用番号を出す -->
+                        @if (row.carriedOver || row.estimated) {
                             <app-operation-number-tag
                                 class="tw-col-start-3"
                                 [operationNumber]="row.operationNumber"

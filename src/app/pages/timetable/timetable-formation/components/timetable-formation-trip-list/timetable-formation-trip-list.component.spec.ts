@@ -194,6 +194,20 @@ describe('TimetableFormationTripListComponent', () => {
         expect(text(fixture)).toContain('55?');
     });
 
+    it('推定の列車も運用番号に「?」を付けて出す', () => {
+        const fixture = create([trip({ estimated: true })], ['future']);
+        expect(text(fixture)).toContain('55?');
+    });
+
+    it('推定でない列車には運用番号を出さない', () => {
+        const fixture = create([trip()], ['future']);
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-operation-number-tag',
+            ),
+        ).toBeNull();
+    });
+
     it('unknown の行の文言と投稿への導線', () => {
         const fixture = create([
             {
