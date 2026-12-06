@@ -1826,3 +1826,86 @@ describe('buildFormationDay 「?」の印（inferred）', () => {
         ).toBe(true);
     });
 });
+
+describe('buildFormationDay 出庫のあとへ続ける判定（車両の行程で数える）', () => {
+    const p1 = tol('p1', 'op48', '17:10', '17:36');
+    const p2 = tol('p2', 'op48', '17:38', '18:40', { depotIn: true });
+    const p3 = tol('p3', 'op48', '19:46', '20:49', { depotOut: true });
+    const p4 = tol('p4', 'op48', '20:50', '21:56');
+    const q1 = tol('q1', 'op47', '22:00', '22:40');
+    const q2 = tol('q2', 'op47', '22:50', '23:30');
+    const trips = {
+        op48: op('op48', '48K', [p1, p2, p3, p4]),
+        op47: op('op47', '47K', [q1, q2]),
+    };
+    const links = link(p4, q1, '48K', '47K');
+    /** 「?」は inferred だけで付ける（estimated は見ない） */
+    const tag = (rows: FormationDayRow[]): string[] =>
+        rows.map((r, i) =>
+            r.kind === 'trip'
+                ? `trip:${r.trip.tripOperationListId}${r.inferred ? '?' : ''}`
+                : summarize(rows)[i],
+        );
+
+    it('出庫の列車から運番変更の先に別の編成の直接の目撃があれば、続けない', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op48', '17:20'),
+                    sighting('s2', 'f2', 'op47', '23:00'),
+                ],
+                tripsByOperationId: trips,
+                links,
+            }),
+        );
+        expect(tag(rows)).toEqual(['trip:p1', 'trip:p2', 'depot:in']);
+    });
+
+    it('目撃が運用の列車の並びの外にあれば、行程の中に目撃が無いので続ける', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op48', '17:20'),
+                    sighting('s2', 'f2', 'op48', '23:00'),
+                ],
+                tripsByOperationId: trips,
+                links,
+            }),
+        );
+        expect(tag(rows)).toEqual([
+            'trip:p1',
+            'trip:p2',
+            'depot:in',
+            'depot:out',
+            'trip:p3?',
+            'trip:p4?',
+            'transfer:48K>47K',
+            'trip:q1?',
+            'trip:q2?',
+        ]);
+    });
+
+    it('この編成が行程の先の別の運用で目撃されていれば、入庫で止めて目撃から続ける', () => {
+        const rows = buildFormationDay(
+            input({
+                sightings: [
+                    sighting('s1', 'f1', 'op48', '17:20'),
+                    sighting('s2', 'f1', 'op47', '23:00'),
+                ],
+                tripsByOperationId: trips,
+                links,
+            }),
+        );
+        expect(tag(rows)).toEqual([
+            'trip:p1',
+            'trip:p2',
+            'depot:in',
+            'depot:out',
+            'trip:p3?',
+            'trip:p4?',
+            'transfer:48K>47K',
+            'trip:q1?',
+            'trip:q2',
+        ]);
+    });
+});

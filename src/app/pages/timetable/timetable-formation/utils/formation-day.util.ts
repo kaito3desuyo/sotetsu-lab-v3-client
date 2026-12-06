@@ -273,31 +273,63 @@ function build(
 
     /**
      * operationId の depotIdx 番目（入庫の列車）のあと、次の区切りへ推定で続けてよいか。
-     * 次の区切りに直接の目撃（編成は問わない）が無く、この編成の直接の目撃が、
-     * 入庫の列車の終わりから次の区切りの最後の列車の終わりまでの間に別の運用で無いときだけ続ける。
-     * 区切りは opId の列車の並びで取るので、次の区切りの中で運番変更がある日は、api（行程を単位に数える）と答えが分かれうる
+     * 次の区切りは、出庫の列車から運番変更をたどった車両の行程（途中入出庫の区切りか運用の最後まで）で数える（api と同じ）。
+     * 行程に直接の目撃（編成は問わない）が無く、この編成の直接の目撃が、
+     * 入庫の列車の終わりから行程の最後の列車の終わりまでの間に行程の外で無いときだけ続ける
      */
     const canContinuePastDepot = (opId: string, depotIdx: number): boolean => {
         const list = tripsOf(opId);
         if (!list) return false;
         const seg = segmentRangeOf(list, depotIdx + 1);
         if (seg.start < 0) return false;
+        const tolIds = new Set<string>();
+        let lastEnd = endSeconds(list[depotIdx + 1]);
+        let curList: Sorted | null = list;
+        let curIdx = depotIdx + 1;
+        while (curList && curIdx < curList.length) {
+            const t = curList[curIdx];
+            if (tolIds.has(t.tripOperationListId)) break;
+            tolIds.add(t.tripOperationListId);
+            lastEnd = endSeconds(t);
+            const nx = nextByTol.get(t.tripOperationListId);
+            if (nx) {
+                const nl = tripsOf(nx.operationId);
+                const ni = nl
+                    ? nl.findIndex(
+                          (x) =>
+                              x.tripOperationListId === nx.tripOperationListId,
+                      )
+                    : -1;
+                if (!nl || ni < 0) break;
+                curList = nl;
+                curIdx = ni;
+                continue;
+            }
+            if (
+                curIdx + 1 >= curList.length ||
+                isMidDepotBoundary(t, curList[curIdx + 1])
+            ) {
+                break;
+            }
+            curIdx++;
+        }
+        const inItinerary = (o: OperationSightingDetailsDto): boolean => {
+            const oid = effectiveOperationId(o);
+            const l = oid === null ? null : tripsOf(oid);
+            if (!l) return false;
+            const k = indexContaining(l, sightingSeconds(o));
+            return k >= 0 && tolIds.has(l[k].tripOperationListId);
+        };
         const direct = valid.filter(isDirect);
-        const inNext = direct.some((o) => {
-            if (effectiveOperationId(o) !== opId) return false;
-            const k = indexContaining(list, sightingSeconds(o));
-            return k >= seg.start && k <= seg.end;
-        });
-        if (inNext) return false;
+        if (direct.some((o) => inItinerary(o))) return false;
         const from = endSeconds(list[depotIdx]);
-        const to = endSeconds(list[seg.end]);
         return !direct.some((o) => {
             const sec = sightingSeconds(o);
             return (
                 o.formationId === input.formationId &&
-                effectiveOperationId(o) !== opId &&
                 sec >= from &&
-                sec <= to
+                sec <= lastEnd &&
+                !inItinerary(o)
             );
         });
     };
