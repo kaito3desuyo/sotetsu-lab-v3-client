@@ -109,6 +109,18 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
         );
     });
 
+    it('施行済みのダイヤでも、編集できる人は列車を削除できる', () => {
+        // calendar の startDate は 2026-03-14（施行済み）
+        fixture.componentRef.setInput('canEdit', true);
+        fixture.detectChanges();
+
+        const button = (fixture.nativeElement as HTMLElement).querySelector(
+            'button[aria-label="列車 101 を削除する"]',
+        ) as HTMLButtonElement;
+        expect(button).not.toBeNull();
+        expect(button.disabled).toBe(false);
+    });
+
     it('既定では編集操作を出さない', () => {
         fixture.detectChanges();
 
@@ -134,41 +146,5 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
             'thead app-operation-number-tag',
         );
         expect(tag).toHaveClass('!tw-text-[13px]');
-    });
-});
-
-describe('TimetableAllLineTableComponent の isFeatureDate', () => {
-    let fixture: ComponentFixture<TimetableAllLineTableComponent>;
-
-    beforeEach(async () => {
-        jest.useFakeTimers();
-        await TestBed.configureTestingModule({
-            imports: [TimetableAllLineTableComponent],
-            providers: [provideRouter([]), provideNoopAnimations()],
-        })
-            .overrideComponent(TimetableAllLineTableComponent, {
-                set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
-            })
-            .compileComponents();
-
-        fixture = TestBed.createComponent(TimetableAllLineTableComponent);
-        fixture.componentRef.setInput('calendar', {
-            calendarId: 'c1',
-            startDate: '2026-11-14',
-        });
-    });
-
-    afterEach(() => {
-        jest.useRealTimers();
-    });
-
-    it('改正日の日本時間 0 時より前は false', () => {
-        jest.setSystemTime(new Date('2026-11-13T14:59:00Z'));
-        expect(fixture.componentInstance.isFeatureDate()).toBe(false);
-    });
-
-    it('改正日の日本時間 0 時を過ぎたら true', () => {
-        jest.setSystemTime(new Date('2026-11-13T15:01:00Z'));
-        expect(fixture.componentInstance.isFeatureDate()).toBe(true);
     });
 });
