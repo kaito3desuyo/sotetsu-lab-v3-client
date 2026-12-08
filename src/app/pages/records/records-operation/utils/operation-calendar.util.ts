@@ -61,7 +61,8 @@ export function operationMonthBounds(
 ): { min: string; max: string } {
     const min = calendar.startDate.slice(0, 7);
     const end = calendar.endDate?.slice(0, 7);
-    return { min, max: end && end < currentMonth ? end : currentMonth };
+    const max = end && end < currentMonth ? end : currentMonth;
+    return { min: min > max ? max : min, max };
 }
 
 /** URL の月。'YYYY-MM' の形で範囲の中ならそれ、それ以外は max。 */
@@ -99,6 +100,18 @@ export function formatCalendarLabel(calendar: CalendarDetailsDto): string {
     return `${start}改正 ${calendar.calendarName}`;
 }
 
+function isRegularCalendar(calendar: CalendarDetailsDto): boolean {
+    return [
+        calendar.sunday,
+        calendar.monday,
+        calendar.tuesday,
+        calendar.wednesday,
+        calendar.thursday,
+        calendar.friday,
+        calendar.saturday,
+    ].some(Boolean);
+}
+
 function choiceRank(calendar: CalendarDetailsDto): number {
     if (calendar.monday) return 0;
     if (calendar.saturday) return 1;
@@ -114,25 +127,29 @@ export function buildCalendarChoices(
     today: string,
     selectedId: string | null,
 ): CalendarDetailsDto[] {
-    const startDates = [
-        ...new Set(
-            calendars
-                .filter((c) => c.startDate <= today)
-                .map((c) => c.startDate),
-        ),
-    ]
+    const started = calendars.filter((c) => c.startDate <= today);
+    const regular = started.filter(isRegularCalendar);
+    const startDates = [...new Set(regular.map((c) => c.startDate))]
         .sort()
         .reverse()
         .slice(0, 2);
-    const choices = startDates.flatMap((startDate) =>
-        calendars
-            .filter((c) => c.startDate === startDate)
-            .sort(
-                (a, b) =>
-                    choiceRank(a) - choiceRank(b) ||
-                    a.calendarName.localeCompare(b.calendarName, 'ja'),
-            ),
-    );
+    const byName = (a: CalendarDetailsDto, b: CalendarDetailsDto): number =>
+        choiceRank(a) - choiceRank(b) ||
+        a.calendarName.localeCompare(b.calendarName, 'ja');
+    const choices = startDates.flatMap((startDate) => {
+        const group = regular.filter((c) => c.startDate === startDate);
+        const ends = group
+            .map((c) => c.endDate)
+            .filter((d): d is string => !!d);
+        const end = ends.length > 0 ? ends.sort().reverse()[0] : null;
+        const specials = started.filter(
+            (c) =>
+                !isRegularCalendar(c) &&
+                c.startDate >= startDate &&
+                (!end || c.startDate <= end),
+        );
+        return [...group.sort(byName), ...specials.sort(byName)];
+    });
     const selected = calendars.find((c) => c.calendarId === selectedId);
     if (selected && !choices.includes(selected)) choices.push(selected);
     return choices;

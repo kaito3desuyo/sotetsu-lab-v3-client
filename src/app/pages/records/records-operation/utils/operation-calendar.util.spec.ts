@@ -90,6 +90,17 @@ describe('operation-calendar.util', () => {
             max: '2026-03',
         });
     });
+    it('施行が今の月より先のダイヤは min を max にそろえる', () => {
+        const future = {
+            ...weekday,
+            calendarId: 'w27',
+            startDate: '2027-03-13',
+        } as CalendarDetailsDto;
+        expect(operationMonthBounds(future, '2026-12')).toEqual({
+            min: '2026-12',
+            max: '2026-12',
+        });
+    });
     it.each([
         ['2026-05', '2026-05'],
         ['2026-02', '2026-12'],
@@ -133,5 +144,25 @@ describe('operation-calendar.util', () => {
                 (c) => c.calendarId,
             ),
         ).toEqual(['w26', 'h26', 'w25', 'h25', 'w24']);
+    });
+    it('改正の途中に始まる臨時ダイヤは、その改正の平日・土休日の後ろに並ぶ', () => {
+        const oldHoliday = {
+            ...holiday,
+            calendarId: 'h25',
+            startDate: '2025-03-15',
+            endDate: '2026-03-13',
+        } as CalendarDetailsDto;
+        const s26 = {
+            ...special,
+            calendarId: 's26',
+            startDate: '2026-06-01',
+            endDate: '2026-06-30',
+        } as CalendarDetailsDto;
+        const all = [s26, holiday, oldHoliday, weekday, oldWeekday, special];
+        expect(
+            buildCalendarChoices(all, '2026-12-08', null).map(
+                (c) => c.calendarId,
+            ),
+        ).toEqual(['w26', 'h26', 's26', 'w25', 'h25']);
     });
 });
