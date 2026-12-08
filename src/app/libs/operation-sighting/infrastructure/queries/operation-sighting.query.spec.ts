@@ -177,6 +177,55 @@ describe('OperationSightingQuery', () => {
         req.flush([]);
     });
 
+    it('operationNumber を渡すとクエリに付ける', () => {
+        const { query, controller } = setup();
+        query
+            .findManyBySpecificPeriod({
+                from: '2026-10-07',
+                to: '2026-10-07',
+                operationNumber: '58K',
+            })
+            .subscribe();
+
+        const [req] = controller.match(() => true);
+
+        expect(req.request.params.get('operationNumber')).toBe('58K');
+        req.flush([]);
+    });
+
+    it('operationNumber が違えば別のキャッシュになる', () => {
+        const { query, controller } = setup();
+        for (const operationNumber of ['58K', '60K']) {
+            query
+                .findManyBySpecificPeriod({
+                    from: '2026-10-07',
+                    to: '2026-10-07',
+                    operationNumber,
+                })
+                .subscribe();
+        }
+
+        const reqs = controller.match(() => true);
+
+        expect(reqs).toHaveLength(2);
+        expect(
+            reqs.map((r) => r.request.params.get('operationNumber')),
+        ).toEqual(['58K', '60K']);
+        reqs.forEach((r) => r.flush([]));
+    });
+
+    it('operationNumber を省けばクエリに付かない', () => {
+        const { query, controller } = setup();
+        query
+            .findManyBySpecificPeriod({ from: '2026-10-07', to: '2026-10-07' })
+            .subscribe();
+
+        const [req] = controller.match(() => true);
+
+        expect(req.request.params.has('operationNumber')).toBe(false);
+        req.flush([]);
+    });
+
     it('運番まとめは運用・編成の項目を絞って取り、include は付けない', () => {
         const { query, controller } = setup();
         query

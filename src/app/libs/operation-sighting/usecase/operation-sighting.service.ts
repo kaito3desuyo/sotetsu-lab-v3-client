@@ -33,6 +33,7 @@ export class OperationSightingService {
         includeInvalidated?: boolean;
         includeCarriedOver?: boolean;
         formationNumber?: string;
+        operationNumber?: string;
         forceReload?: boolean;
     }): Observable<OperationSightingDetailsDto[]> {
         return this.#operationSightingQuery.findManyBySpecificPeriod(params);

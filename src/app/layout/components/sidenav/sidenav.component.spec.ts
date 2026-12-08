@@ -83,6 +83,14 @@ describe('SidenavComponent', () => {
         expect(link?.textContent).toContain('編成の記録');
     });
 
+    it('ナビに「運用の記録」があり /records/operation へ飛ぶ', () => {
+        fixture.detectChanges();
+        const link = (fixture.nativeElement as HTMLElement).querySelector(
+            'a[href="/records/operation"]',
+        );
+        expect(link?.textContent).toContain('運用の記録');
+    });
+
     describe('投稿管理のリンク', () => {
         function linkTexts(): string {
             fixture.detectChanges();

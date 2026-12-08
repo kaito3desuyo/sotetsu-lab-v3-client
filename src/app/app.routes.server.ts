@@ -81,6 +81,7 @@ export const serverRoutes: ServerRoute[] = [
         headers: NO_STORE,
     },
     { path: 'records/formation', renderMode: RenderMode.Server, headers: LONG },
+    { path: 'records/operation', renderMode: RenderMode.Server, headers: LONG },
     { path: 'privacy-policy', renderMode: RenderMode.Server, headers: LONG },
     { path: 'disclaimer', renderMode: RenderMode.Server, headers: LONG },
     { path: 'guide', renderMode: RenderMode.Server, headers: LONG },

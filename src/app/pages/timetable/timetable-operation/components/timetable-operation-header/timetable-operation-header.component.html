@@ -2,23 +2,40 @@
     class="tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-bg-white tw-p-4"
     data-testid="operation-header"
 >
-    <p class="tw-m-0 tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-3">
+    <p
+        class="tw-m-0 tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-1"
+    >
         <app-operation-number-tag
             class="!tw-text-base"
             [operationNumber]="operationNumber()"
         ></app-operation-number-tag>
         <span class="tw-text-sm tw-text-muted">{{ calendarLabel() }}</span>
-        @if (operationId(); as id) {
-            <a
-                class="tw-ml-auto tw-text-sm tw-text-accent-ink tw-underline"
-                data-testid="route-diagram-link"
-                [routerLink]="[
-                    '/operation',
-                    'route-diagram',
-                    { operation_id: id },
-                ]"
-                >運用行路図で見る</a
+        @if (operationId() || recordsLink()) {
+            <span
+                data-testid="header-links"
+                class="tw-ml-auto tw-flex tw-flex-row tw-flex-wrap tw-justify-end tw-gap-x-3 tw-gap-y-1"
             >
+                @if (operationId(); as id) {
+                    <a
+                        class="tw-text-sm tw-text-accent-ink tw-underline"
+                        data-testid="route-diagram-link"
+                        [routerLink]="[
+                            '/operation',
+                            'route-diagram',
+                            { operation_id: id },
+                        ]"
+                        >運用行路図で見る</a
+                    >
+                }
+                @if (recordsLink(); as link) {
+                    <a
+                        class="tw-text-sm tw-text-accent-ink tw-underline"
+                        data-testid="records-link"
+                        [routerLink]="link"
+                        >この運用の記録</a
+                    >
+                }
+            </span>
         }
     </p>
 

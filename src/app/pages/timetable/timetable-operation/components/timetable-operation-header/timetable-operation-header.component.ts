@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    input,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { OperationCurrentPositionDto } from 'src/app/libs/operation/usecase/dtos/operation-current-position.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
@@ -45,4 +50,19 @@ export class TimetableOperationHeaderComponent {
     readonly positionStations = input<StationDetailsDto[]>([]);
     readonly positionTripClasses = input<TripClassDetailsDto[]>([]);
     readonly calendarId = input<string | undefined>(undefined);
+
+    /** その運用の記録（月ごとのカレンダー）へのリンク。見ている日があればその月で開く */
+    protected readonly recordsLink = computed(() => {
+        const number = this.operationNumber();
+        if (!number) return null;
+        const month = this.date()?.slice(0, 7);
+        return [
+            '/records',
+            'operation',
+            {
+                operation_number: number,
+                ...(month ? { month } : {}),
+            },
+        ];
+    });
 }
