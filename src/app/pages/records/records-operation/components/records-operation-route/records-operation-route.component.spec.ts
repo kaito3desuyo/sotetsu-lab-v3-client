@@ -23,7 +23,7 @@ const trip = (
     trip: { depotOut, depotIn },
 });
 
-function create(trips: unknown[]) {
+function create(trips: unknown[], calendarId: string | null = null) {
     TestBed.configureTestingModule({
         imports: [RecordsOperationRouteComponent],
         providers: [provideRouter([])],
@@ -32,6 +32,7 @@ function create(trips: unknown[]) {
     fixture.componentRef.setInput('operationNumber', '70');
     fixture.componentRef.setInput('trips', { operation: {}, trips });
     fixture.componentRef.setInput('stations', stations);
+    fixture.componentRef.setInput('calendarId', calendarId);
     fixture.detectChanges();
     return fixture;
 }
@@ -60,6 +61,14 @@ describe('RecordsOperationRouteComponent', () => {
         expect(fixture.nativeElement.querySelector('a')).toHaveAttribute(
             'href',
             '/timetable/operation;operation_number=70',
+        );
+    });
+
+    it('ダイヤが分かるときは、そのダイヤの運用別時刻表へリンクする', () => {
+        const fixture = create([trip('a', '06:00:00', 's1', 's2')], 'c9');
+        expect(fixture.nativeElement.querySelector('a')).toHaveAttribute(
+            'href',
+            '/timetable/operation;operation_number=70;calendar_id=c9',
         );
     });
 

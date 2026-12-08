@@ -108,4 +108,14 @@ describe('RecordsOperationSummaryComponent', () => {
         expect(text(fixture)).toContain('最新の目撃を読み込めませんでした');
         expect(text(fixture)).not.toContain('今日の目撃はまだありません');
     });
+
+    it('目撃も今日の欄も無いときの運用別時刻表リンクは、ダイヤが分かればそのダイヤへ向ける', () => {
+        const fixture = create({ calendarId: 'c9' });
+        expect(
+            fixture.nativeElement.querySelector('[data-testid="summary-link"]'),
+        ).toHaveAttribute(
+            'href',
+            '/timetable/operation;operation_number=70;calendar_id=c9',
+        );
+    });
 });

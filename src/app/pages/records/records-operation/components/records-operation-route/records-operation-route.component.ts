@@ -24,11 +24,16 @@ export class RecordsOperationRouteComponent {
     readonly operationNumber = input.required<string>();
     readonly trips = input.required<OperationTripsDto>();
     readonly stations = input<readonly StationDetailsDto[]>([]);
+    /** 見ているダイヤ。運用別時刻表は今日のダイヤに置き換えるので、ダイヤを添えて開く */
+    readonly calendarId = input<string | null>(null);
 
     protected readonly timetableLink = computed(() => [
         '/timetable',
         'operation',
-        { operation_number: this.operationNumber() },
+        {
+            operation_number: this.operationNumber(),
+            ...(this.calendarId() ? { calendar_id: this.calendarId() } : {}),
+        },
     ]);
 
     /** 出発時刻の順の先頭と末尾から作る。列車が無ければ null */

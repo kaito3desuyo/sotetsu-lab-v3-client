@@ -69,12 +69,14 @@
                         [todayEntry]="summaryEntries().todayEntry"
                         [lastEntry]="summaryEntries().lastEntry"
                         [summaryError]="summaryError()"
+                        [calendarId]="calendar()?.calendarId ?? null"
                     ></app-records-operation-summary>
                     @if (trips(); as trips) {
                         <app-records-operation-route
                             [operationNumber]="number"
                             [trips]="trips"
                             [stations]="stations()"
+                            [calendarId]="calendar()?.calendarId ?? null"
                         ></app-records-operation-route>
                     }
                     <article

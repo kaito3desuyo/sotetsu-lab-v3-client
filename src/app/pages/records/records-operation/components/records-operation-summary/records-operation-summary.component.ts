@@ -42,6 +42,8 @@ export class RecordsOperationSummaryComponent {
     readonly lastEntry = input<OperationSummaryEntry | null>(null);
     /** 今日の編成の取得に失敗した */
     readonly summaryError = input(false);
+    /** 見ているダイヤ。今日の欄が無いときのリンクを、そのダイヤの運用別時刻表へ向ける */
+    readonly calendarId = input<string | null>(null);
 
     protected readonly todayLabel = computed(() =>
         this.#formatDate(this.todayEntry()?.date, 'MM/dd'),
@@ -53,6 +55,15 @@ export class RecordsOperationSummaryComponent {
         '/timetable',
         'operation',
         { operation_number: this.operationNumber() },
+    ]);
+    /** 今日の欄が無いときのリンク。見ているダイヤは今日のものとは限らない */
+    protected readonly calendarTimetableLink = computed(() => [
+        '/timetable',
+        'operation',
+        {
+            operation_number: this.operationNumber(),
+            ...(this.calendarId() ? { calendar_id: this.calendarId() } : {}),
+        },
     ]);
     protected readonly lastTimetableLink = computed(() => [
         '/timetable',
