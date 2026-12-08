@@ -130,12 +130,18 @@
             >
         }
     </span>
-    <!-- 受け持った順に並べ、2 個目から前に › を置く。入らなければ折り返す。マスがリンクなので番号はただの文字 -->
+    <!-- 受け持った順に並べ、2 個目から前に › を置く。入らなければ折り返す。マスがリンクなので番号はただの文字。
+         sm より狭いとマスに 5 桁の番号と › が並ばないので、1 行に 1 つ並べて › を隠す（順は上から下） -->
     <span class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-y-1">
         @for (entry of cell.entries; track entry.id; let first = $first) {
-            <span class="tw-inline-flex tw-h-6 tw-items-center">
+            <span
+                class="tw-inline-flex tw-h-6 tw-w-full tw-items-center sm:tw-w-auto"
+                data-testid="formation-item"
+            >
                 @if (!first) {
-                    <span aria-hidden="true" class="tw-px-0.5 tw-text-muted"
+                    <span
+                        aria-hidden="true"
+                        class="tw-hidden tw-px-0.5 tw-text-muted sm:tw-inline"
                         >›</span
                     >
                 }

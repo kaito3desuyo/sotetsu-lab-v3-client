@@ -68,6 +68,23 @@ describe('RecordsOperationCalendarComponent', () => {
         );
     });
 
+    it('狭い画面では編成を 1 行に 1 つ並べ、「›」を隠す（5 桁の番号に「›」を足すとマスからはみ出す）', () => {
+        const fixture = create({
+            '2026-11-02': [sighting('a', '12101'), sighting('b', '12102')],
+        });
+        const items = Array.from(
+            cell(fixture, '2026-11-02').querySelectorAll(
+                '[data-testid="formation-item"]',
+            ),
+        );
+        expect(items).toHaveLength(2);
+        items.forEach((item) =>
+            expect(item).toHaveClass('tw-w-full', 'sm:tw-w-auto'),
+        );
+        const separator = items[1].querySelector('[aria-hidden="true"]');
+        expect(separator).toHaveClass('tw-hidden', 'sm:tw-inline');
+    });
+
     it('マスの中に別のリンクを入れない', () => {
         const fixture = create({ '2026-11-02': [sighting('a', '12101')] });
         expect(cell(fixture, '2026-11-02').querySelector('a')).toBeNull();
