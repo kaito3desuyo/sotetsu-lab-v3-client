@@ -19,6 +19,7 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
@@ -133,6 +134,10 @@ export class RecordsOperationComponent {
               })
             : null,
     );
+    /** ダイヤの日が取れた（失敗していない）月か。失敗した月は例外日が分からないので、日を薄くする判定に使わない */
+    readonly #datesLoaded = computed(
+        () => this.#store.calendarDatesMonth() === this.month(),
+    );
     readonly #dayCalendars = linkedSignal<
         Record<string, string> | null,
         Record<string, string>
@@ -151,13 +156,26 @@ export class RecordsOperationComponent {
             this.today(),
         ).map((c) => c.calendarId),
     );
-    protected readonly operations = computed(() =>
-        buildNumberChoices(
-            this.#currentCalendarIds().flatMap(
-                (id) => this.#store.operationsByCalendar()[id] ?? [],
-            ),
-        ),
-    );
+    /** 番号の候補。URL の番号が今の改正に無くても、選んでいる番号として足す */
+    protected readonly operations = computed(() => {
+        const byCalendar = this.#store.operationsByCalendar();
+        const choices = this.#currentCalendarIds().flatMap(
+            (id) => byCalendar[id] ?? [],
+        );
+        const number = this.operationNumber();
+        if (number && !choices.some((o) => o.operationNumber === number)) {
+            choices.push(
+                Object.values(byCalendar)
+                    .flat()
+                    .find((o) => o.operationNumber === number) ??
+                    ({
+                        operationId: `number-${number}`,
+                        operationNumber: number,
+                    } as OperationDetailsDto),
+            );
+        }
+        return buildNumberChoices(choices);
+    });
     readonly #routeRows = computed(() => {
         const operationNumber = this.operationNumber();
         return operationNumber
@@ -176,7 +194,7 @@ export class RecordsOperationComponent {
     protected readonly serviceDays = computed(() => {
         const operationNumber = this.operationNumber();
         const resolved = this.#resolvedDayCalendars();
-        return operationNumber && resolved
+        return operationNumber && resolved && this.#datesLoaded()
             ? buildMonthNumberDays(
                   this.month(),
                   resolved,
@@ -264,6 +282,7 @@ export class RecordsOperationComponent {
     readonly #numberMissing = computed(
         () =>
             this.#datesSettled() &&
+            this.#datesLoaded() &&
             areAllSettled(
                 this.#monthCalendarIds(),
                 this.#store.operationsByCalendar(),

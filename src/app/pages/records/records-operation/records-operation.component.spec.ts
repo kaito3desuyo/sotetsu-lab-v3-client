@@ -78,7 +78,13 @@ const OLD_HOLIDAY = cal(
 );
 const WEEKDAY = cal('c1', '平日ダイヤ', '2026-03-14', null, true);
 const HOLIDAY = cal('c2', '土休日ダイヤ', '2026-03-14', null, false);
-const CALENDARS = [OLD_WEEKDAY, OLD_HOLIDAY, WEEKDAY, HOLIDAY];
+// 12/10（木）だけ、type 1 の追加で臨時ダイヤに当たる
+const SPECIAL = {
+    ...cal('c-sp', '臨時ダイヤ', '2026-12-10', '2026-12-10', false),
+    sunday: false,
+    saturday: false,
+};
+const CALENDARS = [OLD_WEEKDAY, OLD_HOLIDAY, WEEKDAY, HOLIDAY, SPECIAL];
 
 const op = (calendarId: string, operationNumber: string) => ({
     operationId: `op-${calendarId}-${operationNumber}`,
@@ -90,6 +96,7 @@ const OPERATIONS: Record<string, unknown[]> = {
     c2: [op('c2', '70'), op('c2', '71')],
     'c-old-w': [op('c-old-w', '70')],
     'c-old-h': [op('c-old-h', '70')],
+    'c-sp': [op('c-sp', '70')],
 };
 
 const sighting = (
@@ -534,12 +541,66 @@ describe('RecordsOperationComponent', () => {
         expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
     });
 
-    it('ダイヤの日の取得に失敗しても骨組みのままにしない', () => {
+    it('ダイヤの日の取得に失敗しても骨組みのままにせず、何も薄くしない', () => {
+        // 95運は平日ダイヤだけ。12/05 は土曜
         const { fixture } = setup({
-            params: PARAMS,
+            params: { ...PARAMS, operation_number: '95' },
             calendarDates$: throwError(() => new Error('dates failed')),
+            sightings: [
+                sighting('a', '2026-12-02T01:00:00Z', '12101'),
+                sighting('b', '2026-12-05T01:00:00Z', '12102'),
+            ],
         });
         expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+        expect(qa(fixture, '[data-testid="day-off"]')).toHaveLength(0);
+        expect(cell(fixture, '2026-12-05')).toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        // 形式の日数も絞らない
+        expect(el(fixture)).toHaveTextContent(/12000系\s*2\s*日/);
+    });
+
+    it('ダイヤの日が取れないときは、番号が無いように見えても「ありません」を出さない', () => {
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '99' },
+            calendarDates$: throwError(() => new Error('dates failed')),
+        });
+        expect(el(fixture)).not.toHaveTextContent('運はありません');
+    });
+
+    it('臨時ダイヤの日（type 1 の追加）は薄くならず、その行が行路に出る', () => {
+        const { fixture } = setup({
+            params: PARAMS,
+            calendarDates: [
+                {
+                    calendarId: 'c-sp',
+                    date: '2026-12-10',
+                    exceptionType: 1,
+                },
+            ],
+            sightings: [sighting('a', '2026-12-10T01:00:00Z', '12101')],
+        });
+        expect(cell(fixture, '2026-12-10')).toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(
+            qa(fixture, '[data-testid="route-calendar"]').map((e) =>
+                e.textContent?.trim(),
+            ),
+        ).toContain('臨時ダイヤ');
+    });
+
+    it('URL の番号が候補に無くても、セレクトに出す', async () => {
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '999' },
+        });
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(
+            q(fixture, '[data-testid="operation-select"]'),
+        ).toHaveTextContent('999');
     });
 
     it('サーバーでは取得せず、骨組みを描く', () => {
