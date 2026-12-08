@@ -10,7 +10,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
-import { buildMonthWeeks, shiftMonth } from '../../../shared/records-month.util';
+import {
+    buildMonthWeeks,
+    shiftMonth,
+} from '../../../shared/records-month.util';
 
 const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
 
