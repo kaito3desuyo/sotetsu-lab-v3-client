@@ -16,4 +16,11 @@ export const RECORDS_ROUTES: Route[] = [
                 (mod) => mod.RECORDS_FORMATION_ROUTES,
             ),
     },
+    {
+        path: 'operation',
+        loadChildren: () =>
+            import('./records-operation/records-operation.route').then(
+                (mod) => mod.RECORDS_OPERATION_ROUTES,
+            ),
+    },
 ];

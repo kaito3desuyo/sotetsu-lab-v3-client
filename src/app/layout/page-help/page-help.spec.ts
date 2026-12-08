@@ -33,6 +33,13 @@ describe('toHelpPage（GA に送るパスの型）', () => {
         expect(text).toContain('目撃のある日のマス');
     });
 
+    it('運用の記録は説明のあるページとして扱う', () => {
+        expect(toHelpPage('/records/operation')).toBe('/records/operation');
+        const text = PAGE_HELP_TABLE['/records/operation'].lines.join('');
+        expect(text).toContain('同じ日の引き継ぎから推定した');
+        expect(text).toContain('このダイヤで走らない日');
+    });
+
     it('投稿者ページは id を送らずに型に丸める', () => {
         expect(toHelpPage('/moderation/users/abc-123')).toBe(
             '/moderation/users/:userId',

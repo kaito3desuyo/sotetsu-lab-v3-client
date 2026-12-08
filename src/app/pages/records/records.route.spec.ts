@@ -1,6 +1,7 @@
 import { managerGuard } from 'src/app/core/guards/manager.guard';
 import { unsavedChangesGuard } from 'src/app/core/guards/unsaved-changes.guard';
 import { RECORDS_FORMATION_EDIT_ROUTES } from './records-formation-edit/records-formation-edit.route';
+import { RECORDS_OPERATION_ROUTES } from './records-operation/records-operation.route';
 import { RECORDS_ROUTES } from './records.route';
 
 describe('records routes', () => {
@@ -11,6 +12,14 @@ describe('records routes', () => {
         expect(paths.indexOf('formation/edit')).toBeLessThan(
             paths.indexOf('formation'),
         );
+    });
+
+    it("'operation' が読み込める", async () => {
+        const route = RECORDS_ROUTES.find((r) => r.path === 'operation');
+        const children = await (
+            route?.loadChildren as () => Promise<unknown>
+        )();
+        expect(children).toBe(RECORDS_OPERATION_ROUTES);
     });
 
     it('編集ページは manager のみ開け、未保存の変更があれば離れる前に確かめる', () => {
