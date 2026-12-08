@@ -2,23 +2,15 @@ import { generateOperationSortNumber } from 'src/app/core/utils/generate-operati
 import { CalendarDateDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-date-details.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
-import { buildCalendarChoices, isServiceDay } from './operation-calendar.util';
+import {
+    buildCalendarChoices,
+    isRegularCalendar,
+    isServiceDay,
+} from './operation-calendar.util';
 
 type OperationsByCalendar = Readonly<
     Record<string, readonly OperationDetailsDto[]>
 >;
-
-function isRegular(calendar: CalendarDetailsDto): boolean {
-    return [
-        calendar.sunday,
-        calendar.monday,
-        calendar.tuesday,
-        calendar.wednesday,
-        calendar.thursday,
-        calendar.friday,
-        calendar.saturday,
-    ].some(Boolean);
-}
 
 /**
  * 月の各日（'YYYY-MM-DD'）のダイヤの id。当たらない日は入れない。
@@ -92,12 +84,21 @@ export function currentRevisionCalendars(
     const active = calendars.filter(
         (c) => c.startDate <= todayKey && (!c.endDate || c.endDate >= todayKey),
     );
-    const regularStarts = active.filter(isRegular).map((c) => c.startDate);
+    const regularStarts = active
+        .filter(isRegularCalendar)
+        .map((c) => c.startDate);
     if (regularStarts.length === 0) return [];
     const newest = regularStarts.reduce((a, b) => (a > b ? a : b));
-    return buildCalendarChoices([...active], todayKey, null).filter((c) =>
-        isRegular(c) ? c.startDate === newest : c.startDate >= newest,
-    );
+    // 旧改正の終わりが未定だと、臨時ダイヤが 2 つの改正の両方に入るので id で 1 つにする
+    const seen = new Set<string>();
+    return buildCalendarChoices([...active], todayKey, null).filter((c) => {
+        const inNewest = isRegularCalendar(c)
+            ? c.startDate === newest
+            : c.startDate >= newest;
+        if (!inNewest || seen.has(c.calendarId)) return false;
+        seen.add(c.calendarId);
+        return true;
+    });
 }
 
 /** 番号が同じものは 1 つにまとめ、100 を外す。並びは toOperationSelectOptions と同じ。 */

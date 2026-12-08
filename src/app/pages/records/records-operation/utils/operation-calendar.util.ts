@@ -100,7 +100,7 @@ export function formatCalendarLabel(calendar: CalendarDetailsDto): string {
     return `${start}改正 ${calendar.calendarName}`;
 }
 
-function isRegularCalendar(calendar: CalendarDetailsDto): boolean {
+export function isRegularCalendar(calendar: CalendarDetailsDto): boolean {
     return [
         calendar.sunday,
         calendar.monday,

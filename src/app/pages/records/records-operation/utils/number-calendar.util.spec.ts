@@ -120,13 +120,36 @@ describe('resolveDayCalendars', () => {
         expect(result['2026-03-17']).toBe('sp');
     });
 
-    it('type 1 が無い重なりは calendars の先頭', () => {
-        const result = resolveDayCalendars({
+    it('type 1 が無い重なりは calendars の先頭（順を逆にしても先頭）', () => {
+        const other = cal(
+            'other',
+            '別の平日ダイヤ',
+            'weekday',
+            '2026-03-14',
+            null,
+        );
+        const forward = resolveDayCalendars({
             month: '2026-03',
-            calendars: [newWeekday, newWeekday],
+            calendars: [newWeekday, other],
             calendarDates: [],
         });
-        expect(result['2026-03-16']).toBe('de94e6b3');
+        const reversed = resolveDayCalendars({
+            month: '2026-03',
+            calendars: [other, newWeekday],
+            calendarDates: [],
+        });
+        expect(forward['2026-03-16']).toBe('de94e6b3');
+        expect(reversed['2026-03-16']).toBe('other');
+    });
+
+    it('type 1 の臨時ダイヤは、後ろに並んでいても平日ダイヤに勝つ', () => {
+        const result = resolveDayCalendars({
+            month: '2026-03',
+            calendars: [newWeekday, special],
+            calendarDates: [exc('sp', '2026-03-17', 1)],
+        });
+        expect(result['2026-03-17']).toBe('sp');
+        expect(result['2026-03-18']).toBe('de94e6b3');
     });
 
     it('当たらない日は入れない', () => {
@@ -181,6 +204,30 @@ describe('buildRouteRows', () => {
         expect(rows[0].calendar.calendarId).toBe('de94e6b3');
         expect(rows[1].calendar.calendarId).toBe('806ba3c7');
         expect(rows[2].calendar.calendarId).toBe('f61f2a44');
+        expect(rows[3].calendar.calendarId).toBe('8ba768b1');
+    });
+
+    it('番号が無いダイヤと、月に出ないダイヤは出ない', () => {
+        const dayCalendars = resolveDayCalendars({
+            month: '2026-03',
+            calendars,
+            calendarDates: [],
+        });
+        const rows = buildRouteRows({
+            dayCalendars,
+            calendars: [...calendars, special],
+            operationsByCalendar: {
+                de94e6b3: [op('de94e6b3', '99')],
+                '806ba3c7': [op('806ba3c7', '10')],
+                f61f2a44: [op('f61f2a44', '99')],
+                sp: [op('sp', '99')],
+            },
+            operationNumber: '99',
+        });
+        expect(rows.map((r) => r.calendar.calendarId)).toEqual([
+            'de94e6b3',
+            'f61f2a44',
+        ]);
     });
 });
 
@@ -203,6 +250,13 @@ describe('numberMonthBounds', () => {
             max: '2026-12',
         });
     });
+    it('未来に始まるダイヤだけでも min は max を超えない', () => {
+        const future = cal('fu', '平日ダイヤ', 'weekday', '2027-03-13', null);
+        expect(numberMonthBounds([future], '2026-12-08')).toEqual({
+            min: '2026-12',
+            max: '2026-12',
+        });
+    });
     it('ダイヤが無ければ今日の月', () => {
         expect(numberMonthBounds([], '2026-12-08')).toEqual({
             min: '2026-12',
@@ -215,6 +269,37 @@ describe('currentRevisionCalendars', () => {
     it('今日施行中で一番新しい改正（臨時を含む）', () => {
         const result = currentRevisionCalendars(
             [...calendars, special],
+            '2026-12-08',
+        );
+        expect(result.map((c) => c.calendarId).sort()).toEqual(
+            ['806ba3c7', 'de94e6b3', 'sp'].sort(),
+        );
+    });
+
+    it('旧改正が施行中のままでも外れる', () => {
+        const stillOld = cal('o1', '平日ダイヤ', 'weekday', '2025-03-15', null);
+        const stillOldHoliday = cal(
+            'o2',
+            '土休日ダイヤ',
+            'holiday',
+            '2025-03-15',
+            '2027-01-01',
+        );
+        const oldSpecial = cal(
+            'os',
+            '臨時ダイヤ',
+            'special',
+            '2025-06-01',
+            null,
+        );
+        const result = currentRevisionCalendars(
+            [
+                stillOld,
+                stillOldHoliday,
+                oldSpecial,
+                ...calendars.slice(2),
+                special,
+            ],
             '2026-12-08',
         );
         expect(result.map((c) => c.calendarId).sort()).toEqual(
