@@ -244,6 +244,13 @@ export class RecordsOperationComponent {
     protected readonly topSettled = computed(() => {
         const operationId = this.operation()?.operationId;
         if (!operationId) return false;
+        // 運用を開いて最初の月が揃ったら印を持ち、同じ運用で月を移る間は骨組みに戻さない
+        return this.#settledOperationId() === operationId || this.#allSettled();
+    });
+    /** いま見ている運用・月の分まで、上のカードとダイヤの日が揃ったか */
+    readonly #allSettled = computed(() => {
+        const operationId = this.operation()?.operationId;
+        if (!operationId) return false;
         return (
             this.#store.calendarDatesSettledMonth() === this.month() &&
             this.#store.tripsFor() === operationId &&
@@ -251,6 +258,8 @@ export class RecordsOperationComponent {
                 this.#store.summaryFor() === operationId)
         );
     });
+    /** 最初の月が揃った運用の id。別の運用に移ると置き換わる */
+    readonly #settledOperationId = signal<string | null>(null);
 
     /** 表示している月が改正の境目なら、もう一方の改正のダイヤ */
     protected readonly boundary = computed(() => {
@@ -341,6 +350,19 @@ export class RecordsOperationComponent {
                         }),
                     error: (error: unknown) => console.error(error),
                 });
+        });
+
+        effect(() => {
+            const operationId = this.operation()?.operationId ?? null;
+            const settled = this.#allSettled();
+            untracked(() => {
+                // 別の運用に移ったら印を外す（戻ったときに古い印で骨組みを飛ばさない）
+                if (operationId && settled) {
+                    this.#settledOperationId.set(operationId);
+                } else if (this.#settledOperationId() !== operationId) {
+                    this.#settledOperationId.set(null);
+                }
+            });
         });
 
         // 開いたまま 4 時をまたいで今日のダイヤになったら、まだ取っていない要約を取る

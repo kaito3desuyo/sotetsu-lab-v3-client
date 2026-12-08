@@ -118,6 +118,7 @@ function setup(options: {
     summary$?: Observable<unknown>;
     operations$?: (calendarId: string) => Observable<unknown[]>;
     calendarDates$?: Observable<unknown[]>;
+    calendarDatesFn?: () => Observable<unknown[]>;
     calendarDates?: unknown[];
 }) {
     jest.useFakeTimers({
@@ -155,7 +156,10 @@ function setup(options: {
     };
     const calendarApi = {
         findMany: jest.fn(
-            () => options.calendarDates$ ?? of(options.calendarDates ?? []),
+            () =>
+                options.calendarDatesFn?.() ??
+                options.calendarDates$ ??
+                of(options.calendarDates ?? []),
         ),
     };
     TestBed.configureTestingModule({
@@ -631,5 +635,42 @@ describe('RecordsOperationComponent', () => {
             'href',
             '/timetable/operation;operation_number=70;calendar_id=c1',
         );
+    });
+
+    it('月を移る間は骨組みに戻さず、別の運用に移ったら骨組みに戻る', () => {
+        const sightings = [new Subject<unknown[]>(), new Subject<unknown[]>()];
+        const dates = [new Subject<unknown[]>(), new Subject<unknown[]>()];
+        let sightingCall = 0;
+        let dateCall = 0;
+        const { fixture, paramMap$ } = setup({
+            params: { ...PARAMS, month: '2026-11' },
+            findMany: () =>
+                sightings[sightingCall++] ?? new Subject<unknown[]>(),
+            calendarDatesFn: () =>
+                dates[dateCall++] ?? new Subject<unknown[]>(),
+        });
+        const skeleton = () => q(fixture, '[data-testid="records-skeleton"]');
+        const calendar = () => q(fixture, '[data-testid="records-calendar"]');
+        expect(skeleton()).not.toBeNull();
+        sightings[0].next([]);
+        sightings[0].complete();
+        dates[0].next([]);
+        dates[0].complete();
+        fixture.detectChanges();
+        expect(calendar()).not.toBeNull();
+
+        // 次の月へ。月の取得とダイヤの日が返る前でも、カレンダーを残す
+        paramMap$.next(convertToParamMap({ ...PARAMS, month: '2026-12' }));
+        fixture.detectChanges();
+        expect(skeleton()).toBeNull();
+        expect(calendar()).not.toBeNull();
+
+        // 別の運用へ移ったら骨組みに戻る
+        paramMap$.next(
+            convertToParamMap({ ...PARAMS, operation_number: '71' }),
+        );
+        fixture.detectChanges();
+        expect(skeleton()).not.toBeNull();
+        expect(calendar()).toBeNull();
     });
 });
