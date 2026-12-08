@@ -20,7 +20,7 @@ export interface OperationSummaryEntry {
 
 /**
  * 運用の記録の見出しのカード。運用番号、今日の編成（今日の目撃があるとき）、
- * 最後に目撃された日の編成（今日の欄が無いとき）と、運用別時刻表へのリンク。どちらも無ければその旨だけを出す。
+ * 最後に目撃された日の編成（今日の欄が無いとき）と、運用別時刻表へのリンク。どちらも無ければ何も足さない（空の文はカレンダーのカードが出す）。
  */
 @Component({
     selector: 'app-records-operation-summary',
@@ -41,8 +41,6 @@ export class RecordsOperationSummaryComponent {
     readonly lastEntry = input<OperationSummaryEntry | null>(null);
     /** 今日の編成の取得に失敗した */
     readonly summaryError = input(false);
-    /** 今日も最後の目撃も無いとき「この月の目撃はありません」を出すか（カレンダーが出すなら false） */
-    readonly showEmptyNote = input(true);
 
     protected readonly todayLabel = computed(() =>
         this.#formatDate(this.todayEntry()?.date, 'MM/dd'),

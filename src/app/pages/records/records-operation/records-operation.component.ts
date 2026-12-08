@@ -236,7 +236,7 @@ export class RecordsOperationComponent {
      * TodaysCalendarListState は取り直されない）。それ以外・まだ決まっていないときはそちら
      */
     readonly #todayCalendarIds = computed(() => {
-        if (this.month() === this.currentMonth()) {
+        if (this.month() === this.currentMonth() && this.#datesLoaded()) {
             const id = this.#resolvedDayCalendars()?.[this.today()];
             if (id) return [id];
         }
@@ -256,13 +256,6 @@ export class RecordsOperationComponent {
     });
     readonly #summarySettled = computed(
         () => this.#store.summaryFor() === this.operationNumber(),
-    );
-    /** カレンダーのカードが「この月の目撃はありません」を出すとき・今日の要約を待つときは、要約の側では出さない */
-    protected readonly showSummaryEmptyNote = computed(
-        () =>
-            this.#sightingsMatch() &&
-            !this.isMonthEmpty() &&
-            this.#todayHasNumber() !== 'yes',
     );
     protected readonly summaryError = computed(
         () => this.#summarySettled() && this.#store.summaryError(),

@@ -110,16 +110,11 @@ describe('RecordsOperationSummaryComponent', () => {
         expect(text(fixture)).not.toContain('今日の目撃はまだありません');
     });
 
-    it('今日も最後の目撃も無いときは「この月の目撃はありません」だけを出し、リンクは出さない', () => {
+    it('今日も最後の目撃も無いときは、文もリンクも出さない（空の文はカレンダーのカードが出す）', () => {
         const fixture = create({});
-        expect(text(fixture)).toContain('この月の目撃はありません');
+        expect(text(fixture)).not.toContain('この月の目撃はありません');
         expect(
             fixture.nativeElement.querySelector('[data-testid="summary-link"]'),
         ).toBeNull();
-    });
-
-    it('showEmptyNote が false なら「この月の目撃はありません」を出さない', () => {
-        const fixture = create({ showEmptyNote: false });
-        expect(text(fixture)).not.toContain('この月の目撃はありません');
     });
 });

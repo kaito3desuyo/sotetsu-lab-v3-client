@@ -862,4 +862,17 @@ describe('RecordsOperationComponent', () => {
             '臨時ダイヤ',
         ]);
     });
+
+    it('ダイヤの日が取れなかった月は、今日のダイヤを日のダイヤから決めず、今日のダイヤの一覧を使う', () => {
+        // 12/08（火）が祝日で今日のダイヤは土休日だが、ダイヤの日の取得に失敗した。95運は平日ダイヤだけ
+        const { fixture, sightingApi } = setup({
+            params: { ...PARAMS, operation_number: '95' },
+            todaysCalendar: HOLIDAY,
+            calendarDates$: throwError(() => new Error('dates failed')),
+        });
+        expect(
+            sightingApi.findOneTimeCrossSectionByOperationNumber,
+        ).not.toHaveBeenCalled();
+        expect(q(fixture, '[data-testid="today-row"]')).toBeNull();
+    });
 });

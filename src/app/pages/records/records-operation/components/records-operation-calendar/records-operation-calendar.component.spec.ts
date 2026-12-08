@@ -219,5 +219,10 @@ describe('RecordsOperationCalendarComponent', () => {
                 '[data-testid="records-calendar"]',
             ),
         ).toBeNull();
+        // 表との区切りの線は引かない
+        expect(
+            fixture.nativeElement.querySelector('[data-testid="calendar-nav"]')
+                .classList,
+        ).toContain('tw-border-b-0');
     });
 });
