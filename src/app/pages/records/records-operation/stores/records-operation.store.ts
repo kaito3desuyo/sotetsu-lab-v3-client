@@ -16,21 +16,18 @@ import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operati
 import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation-trips.dto';
 
 type StoreProps = {
-    /** 一覧を出しているダイヤ */
-    calendarId: string | null;
     /** 'YYYY-MM' */
     month: string | null;
-    /** 今見ている運用の id */
-    operationId: string | null;
-    /** ダイヤの運用の一覧 */
-    operations: OperationDetailsDto[];
-    /** operations がどのダイヤのものか。null なら未取得 */
-    operationsFor: string | null;
-    operationsError: boolean;
-    /** operationId・month の月の目撃（api が運用で絞ったもの） */
+    /** 今見ている運用番号 */
+    operationNumber: string | null;
+    /** ダイヤの id ごとの運用の一覧。取れたダイヤだけ入る */
+    operationsByCalendar: Record<string, OperationDetailsDto[]>;
+    /** 運用の一覧が取れなかったダイヤの id */
+    operationsErrorCalendars: string[];
+    /** operationNumber・month の月の目撃（api が運用番号で絞ったもの） */
     sightings: OperationSightingDetailsDto[];
     /** sightings がどの運用・月のものか */
-    sightingsFor: { operationId: string; month: string } | null;
+    sightingsFor: { operationNumber: string; month: string } | null;
     /** 月の取得が一度終わったか */
     loaded: boolean;
     loadError: boolean;
@@ -42,23 +39,19 @@ type StoreProps = {
     calendarDatesSettledMonth: string | null;
     /** 要約。月を替えても取り直さない */
     summary: OperationSightingTimeCrossSectionDto | null;
-    /** summary がどの運用（id）のものか。null なら未取得 */
+    /** summary がどの運用番号のものか。null なら未取得 */
     summaryFor: string | null;
     summaryError: boolean;
-    /** 行路 */
-    trips: OperationTripsDto | null;
-    /** trips がどの運用（id）のものか。null なら未取得 */
-    tripsFor: string | null;
+    /** 運用の id ごとの行路。取れた運用だけ入る */
+    tripsByOperation: Record<string, OperationTripsDto>;
     loadingQueue: boolean[];
 };
 
 const initialState: StoreProps = {
-    calendarId: null,
     month: null,
-    operationId: null,
-    operations: [],
-    operationsFor: null,
-    operationsError: false,
+    operationNumber: null,
+    operationsByCalendar: {},
+    operationsErrorCalendars: [],
     sightings: [],
     sightingsFor: null,
     loaded: false,
@@ -69,8 +62,7 @@ const initialState: StoreProps = {
     summary: null,
     summaryFor: null,
     summaryError: false,
-    trips: null,
-    tripsFor: null,
+    tripsByOperation: {},
     loadingQueue: [],
 };
 
@@ -105,28 +97,33 @@ export const RecordsOperationStore = signalStore(
             isLatestDatesFetch(seq: number): boolean {
                 return seq === datesSeq;
             },
-            setCalendarId(calendarId: string | null): void {
-                patchState(store, { calendarId });
-            },
             setOperations(
                 calendarId: string,
                 operations: OperationDetailsDto[],
             ): void {
-                patchState(store, {
-                    operations,
-                    operationsFor: calendarId,
-                    operationsError: false,
-                });
+                patchState(store, (s) => ({
+                    operationsByCalendar: {
+                        ...s.operationsByCalendar,
+                        [calendarId]: operations,
+                    },
+                    operationsErrorCalendars: s.operationsErrorCalendars.filter(
+                        (id) => id !== calendarId,
+                    ),
+                }));
             },
             setOperationsError(calendarId: string): void {
-                patchState(store, {
-                    operations: [],
-                    operationsFor: calendarId,
-                    operationsError: true,
-                });
+                patchState(store, (s) => ({
+                    operationsErrorCalendars:
+                        s.operationsErrorCalendars.includes(calendarId)
+                            ? s.operationsErrorCalendars
+                            : [...s.operationsErrorCalendars, calendarId],
+                }));
             },
             /** 月が変わるので、前の月の結果を捨てて条件を置く */
-            startMonth(params: { operationId: string; month: string }): void {
+            startMonth(params: {
+                operationNumber: string;
+                month: string;
+            }): void {
                 patchState(store, {
                     ...params,
                     sightings: [],
@@ -137,7 +134,7 @@ export const RecordsOperationStore = signalStore(
             },
             setSightings(
                 sightings: OperationSightingDetailsDto[],
-                sightingsFor?: { operationId: string; month: string },
+                sightingsFor?: { operationNumber: string; month: string },
             ): void {
                 patchState(store, {
                     sightings,
@@ -176,27 +173,29 @@ export const RecordsOperationStore = signalStore(
                 });
             },
             setSummary(
-                operationId: string,
+                operationNumber: string,
                 summary: OperationSightingTimeCrossSectionDto | null,
             ): void {
                 patchState(store, {
                     summary,
-                    summaryFor: operationId,
+                    summaryFor: operationNumber,
                     summaryError: false,
                 });
             },
-            setSummaryError(operationId: string): void {
+            setSummaryError(operationNumber: string): void {
                 patchState(store, {
                     summary: null,
-                    summaryFor: operationId,
+                    summaryFor: operationNumber,
                     summaryError: true,
                 });
             },
-            setTrips(
-                operationId: string,
-                trips: OperationTripsDto | null,
-            ): void {
-                patchState(store, { trips, tripsFor: operationId });
+            setTrips(operationId: string, trips: OperationTripsDto): void {
+                patchState(store, (s) => ({
+                    tripsByOperation: {
+                        ...s.tripsByOperation,
+                        [operationId]: trips,
+                    },
+                }));
             },
             enableLoading(): void {
                 patchState(store, (s) => ({

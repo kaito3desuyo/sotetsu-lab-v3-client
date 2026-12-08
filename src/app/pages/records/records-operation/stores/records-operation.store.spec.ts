@@ -53,10 +53,31 @@ describe('RecordsOperationStore', () => {
         const store = TestBed.inject(RecordsOperationStore);
         store.setSightings([sighting('a', '2026-11-10T20:00:00Z')]);
         store.setLoaded(true);
-        store.startMonth({ operationId: 'op-70', month: '2026-10' });
+        store.startMonth({ operationNumber: '70', month: '2026-10' });
         expect(store.sightings()).toEqual([]);
         expect(store.loaded()).toBe(false);
         expect(store.month()).toBe('2026-10');
-        expect(store.operationId()).toBe('op-70');
+        expect(store.operationNumber()).toBe('70');
+    });
+
+    it('ダイヤごとの運用と運用ごとの行路を、別々に積む', () => {
+        const store = TestBed.inject(RecordsOperationStore);
+        const a = [{ operationId: 'o1' }] as never[];
+        const b = [{ operationId: 'o2' }] as never[];
+        store.setOperations('c1', a);
+        store.setOperations('c2', b);
+        expect(store.operationsByCalendar()).toEqual({ c1: a, c2: b });
+        const t1 = { operation: {}, trips: [] } as never;
+        store.setTrips('o1', t1);
+        expect(store.tripsByOperation()).toEqual({ o1: t1 });
+    });
+
+    it('運用の取得に失敗したダイヤを覚え、取れたら外す', () => {
+        const store = TestBed.inject(RecordsOperationStore);
+        store.setOperationsError('c1');
+        store.setOperationsError('c1');
+        expect(store.operationsErrorCalendars()).toEqual(['c1']);
+        store.setOperations('c1', []);
+        expect(store.operationsErrorCalendars()).toEqual([]);
     });
 });

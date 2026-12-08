@@ -38,13 +38,13 @@ describe('RecordsOperationService', () => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
-    it('月の目撃を、推定込み・運用の id つきで 1 回取る', async () => {
+    it('月の目撃を、推定込み・運用番号つきで 1 回取る', async () => {
         const { sightingApi, store, service } = setup();
         const items = [{ operationSightingId: 'a' }];
         sightingApi.findManyBySpecificPeriod.mockReturnValue(of(items));
         await new Promise<void>((resolve) =>
             service
-                .fetchMonth({ operationId: 'op-70', month: '2026-11' })
+                .fetchMonth({ operationNumber: '70', month: '2026-11' })
                 .subscribe({ complete: resolve }),
         );
         expect(sightingApi.findManyBySpecificPeriod).toHaveBeenCalledTimes(1);
@@ -52,11 +52,11 @@ describe('RecordsOperationService', () => {
             from: '2026-11-01',
             to: '2026-11-30',
             includeCarriedOver: true,
-            operationId: 'op-70',
+            operationNumber: '70',
         });
         expect(store.sightings()).toEqual(items);
         expect(store.sightingsFor()).toEqual({
-            operationId: 'op-70',
+            operationNumber: '70',
             month: '2026-11',
         });
         expect(store.loaded()).toBe(true);
@@ -71,10 +71,10 @@ describe('RecordsOperationService', () => {
             .mockReturnValueOnce(old$)
             .mockReturnValueOnce(latest$);
         service
-            .fetchMonth({ operationId: 'op-70', month: '2026-10' })
+            .fetchMonth({ operationNumber: '70', month: '2026-10' })
             .subscribe();
         service
-            .fetchMonth({ operationId: 'op-70', month: '2026-11' })
+            .fetchMonth({ operationNumber: '70', month: '2026-11' })
             .subscribe();
         latest$.next([{ operationSightingId: 'new' }]);
         latest$.complete();
@@ -93,34 +93,44 @@ describe('RecordsOperationService', () => {
             throwError(() => new Error('x')),
         );
         service
-            .fetchMonth({ operationId: 'op-70', month: '2026-11' })
+            .fetchMonth({ operationNumber: '70', month: '2026-11' })
             .subscribe();
         expect(store.loadError()).toBe(true);
         expect(store.loaded()).toBe(true);
     });
 
-    it('ダイヤの運用の一覧を取って、ダイヤの id とともに置く', () => {
+    it('ダイヤの運用の一覧を取って、ダイヤの id ごとに置く', () => {
         const { operationApi, store, service } = setup();
         const ops = [{ operationId: 'op-70' }];
         operationApi.findManyByCalendarId.mockReturnValue(of(ops));
-        service.fetchOperations({ calendarId: 'c1' }).subscribe();
+        service.fetchOperations('c1').subscribe();
         expect(operationApi.findManyByCalendarId).toHaveBeenCalledWith({
             calendarId: 'c1',
         });
-        expect(store.operations()).toEqual(ops);
-        expect(store.operationsFor()).toBe('c1');
-        expect(store.operationsError()).toBe(false);
+        expect(store.operationsByCalendar()).toEqual({ c1: ops });
+        expect(store.operationsErrorCalendars()).toEqual([]);
     });
 
-    it('運用の一覧が取れなければ operationsError を立てて空にする', () => {
+    it('持っているダイヤの運用は取り直さない', () => {
+        const { operationApi, service } = setup();
+        operationApi.findManyByCalendarId.mockReturnValue(of([]));
+        service.fetchOperations('c1').subscribe();
+        service.fetchOperations('c1').subscribe();
+        expect(operationApi.findManyByCalendarId).toHaveBeenCalledTimes(1);
+    });
+
+    it('運用の一覧が取れなければダイヤを失敗に足し、次は取り直す', () => {
         const { operationApi, store, service } = setup();
         operationApi.findManyByCalendarId.mockReturnValue(
             throwError(() => new Error('x')),
         );
-        service.fetchOperations({ calendarId: 'c1' }).subscribe();
-        expect(store.operationsError()).toBe(true);
-        expect(store.operations()).toEqual([]);
-        expect(store.operationsFor()).toBe('c1');
+        service.fetchOperations('c1').subscribe();
+        expect(store.operationsErrorCalendars()).toEqual(['c1']);
+        expect(store.operationsByCalendar()).toEqual({});
+        operationApi.findManyByCalendarId.mockReturnValue(of([]));
+        service.fetchOperations('c1').subscribe();
+        expect(operationApi.findManyByCalendarId).toHaveBeenCalledTimes(2);
+        expect(store.operationsErrorCalendars()).toEqual([]);
     });
 
     it('ダイヤの日は calendarId を渡さず月で取る', () => {
@@ -148,65 +158,63 @@ describe('RecordsOperationService', () => {
         expect(store.calendarDatesSettledMonth()).toBe('2026-11');
     });
 
-    it('要約を運用の番号で取り、運用の id とともに置く', () => {
+    it('要約を運用番号で取って置く', () => {
         const { sightingApi, store, service } = setup();
-        store.startMonth({ operationId: 'op-70', month: '2026-11' });
+        store.startMonth({ operationNumber: '70', month: '2026-11' });
         const summary = { latestSighting: null, expectedSighting: null };
         sightingApi.findOneTimeCrossSectionByOperationNumber.mockReturnValue(
             of(summary),
         );
-        service
-            .fetchSummary({ operationId: 'op-70', operationNumber: '70' })
-            .subscribe();
+        service.fetchSummary('70').subscribe();
         expect(
             sightingApi.findOneTimeCrossSectionByOperationNumber,
         ).toHaveBeenCalledWith({ operationNumber: '70' });
         expect(store.summary()).toBe(summary);
-        expect(store.summaryFor()).toBe('op-70');
+        expect(store.summaryFor()).toBe('70');
     });
 
-    it('運用が替わったあとに届いた前の運用の要約は捨てる', () => {
+    it('番号が替わったあとに届いた前の番号の要約は捨てる', () => {
         const { sightingApi, store, service } = setup();
-        store.startMonth({ operationId: 'op-71', month: '2026-11' });
+        store.startMonth({ operationNumber: '71', month: '2026-11' });
         sightingApi.findOneTimeCrossSectionByOperationNumber.mockReturnValue(
             of({ latestSighting: null, expectedSighting: null }),
         );
-        service
-            .fetchSummary({ operationId: 'op-70', operationNumber: '70' })
-            .subscribe();
+        service.fetchSummary('70').subscribe();
         expect(store.summaryFor()).toBeNull();
     });
 
     it('要約が取れなければ summaryError を立てる', () => {
         const { sightingApi, store, service } = setup();
-        store.startMonth({ operationId: 'op-70', month: '2026-11' });
+        store.startMonth({ operationNumber: '70', month: '2026-11' });
         sightingApi.findOneTimeCrossSectionByOperationNumber.mockReturnValue(
             throwError(() => new Error('x')),
         );
-        service
-            .fetchSummary({ operationId: 'op-70', operationNumber: '70' })
-            .subscribe();
+        service.fetchSummary('70').subscribe();
         expect(store.summaryError()).toBe(true);
-        expect(store.summaryFor()).toBe('op-70');
+        expect(store.summaryFor()).toBe('70');
     });
 
-    it('行路を取って置く。取れなければ null', () => {
+    it('行路を運用の id ごとに置き、持っている運用は取り直さない', () => {
         const { operationApi, store, service } = setup();
-        store.startMonth({ operationId: 'op-70', month: '2026-11' });
         const trips = { operation: {}, trips: [] };
         operationApi.findOneWithTrips.mockReturnValue(of(trips));
-        service.fetchTrips({ operationId: 'op-70' }).subscribe();
+        service.fetchTrips('op-70').subscribe();
+        service.fetchTrips('op-70').subscribe();
+        expect(operationApi.findOneWithTrips).toHaveBeenCalledTimes(1);
         expect(operationApi.findOneWithTrips).toHaveBeenCalledWith({
             operationId: 'op-70',
         });
-        expect(store.trips()).toBe(trips);
-        expect(store.tripsFor()).toBe('op-70');
+        expect(store.tripsByOperation()).toEqual({ 'op-70': trips });
+    });
 
+    it('行路が取れなければ何も置かず、次は取り直す', () => {
+        const { operationApi, store, service } = setup();
         operationApi.findOneWithTrips.mockReturnValue(
             throwError(() => new Error('x')),
         );
-        service.fetchTrips({ operationId: 'op-70' }).subscribe();
-        expect(store.trips()).toBeNull();
-        expect(store.tripsFor()).toBe('op-70');
+        service.fetchTrips('op-70').subscribe();
+        expect(store.tripsByOperation()).toEqual({});
+        service.fetchTrips('op-70').subscribe();
+        expect(operationApi.findOneWithTrips).toHaveBeenCalledTimes(2);
     });
 });

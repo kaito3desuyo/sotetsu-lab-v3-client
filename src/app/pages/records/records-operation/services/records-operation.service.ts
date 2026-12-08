@@ -15,12 +15,11 @@ export class RecordsOperationService {
     readonly #operationService = inject(OperationService);
     readonly #calendarDateService = inject(CalendarDateService);
 
-    /** ダイヤの運用の一覧を取る。取れなければ空にして operationsError を立てる */
-    fetchOperations(params: {
-        calendarId: string;
-        forceReload?: boolean;
-    }): Observable<void> {
-        const { calendarId, forceReload } = params;
+    /** ダイヤの運用の一覧を取る。持っているダイヤは取り直さない。取れなければ operationsErrorCalendars に足す */
+    fetchOperations(calendarId: string, forceReload = false): Observable<void> {
+        if (!forceReload && this.#store.operationsByCalendar()[calendarId]) {
+            return of(undefined);
+        }
         return this.#operationService
             .findManyByCalendarId({
                 calendarId,
@@ -40,25 +39,28 @@ export class RecordsOperationService {
 
     /** 月の目撃を取る。取っている間に新しい取得が始まったら、古い結果は捨てる */
     fetchMonth(params: {
-        operationId: string;
+        operationNumber: string;
         month: string;
         forceReload?: boolean;
     }): Observable<void> {
-        const { operationId, month, forceReload } = params;
+        const { operationNumber, month, forceReload } = params;
         const seq = this.#store.nextFetchSeq();
-        this.#store.startMonth({ operationId, month });
+        this.#store.startMonth({ operationNumber, month });
         this.#store.enableLoading();
         return this.#operationSightingService
             .findManyBySpecificPeriod({
                 ...monthPeriod(month),
                 includeCarriedOver: true,
-                operationId,
+                operationNumber,
                 ...(forceReload ? { forceReload: true } : {}),
             })
             .pipe(
                 map((sightings) => {
                     if (!this.#store.isLatestFetch(seq)) return;
-                    this.#store.setSightings(sightings, { operationId, month });
+                    this.#store.setSightings(sightings, {
+                        operationNumber,
+                        month,
+                    });
                     this.#store.setLoaded(true);
                 }),
                 catchError((error: unknown) => {
@@ -101,16 +103,14 @@ export class RecordsOperationService {
             );
     }
 
-    /** 要約を運用の番号で取る。運用が変わったときだけ呼ぶ */
-    fetchSummary(params: {
-        operationId: string;
-        operationNumber: string;
-        forceReload?: boolean;
-    }): Observable<void> {
-        const { operationId, operationNumber, forceReload } = params;
+    /** 要約を運用番号で取る。番号が変わったときだけ呼ぶ */
+    fetchSummary(
+        operationNumber: string,
+        forceReload = false,
+    ): Observable<void> {
         this.#store.startSummary();
         const isCurrent = (): boolean =>
-            this.#store.operationId() === operationId;
+            this.#store.operationNumber() === operationNumber;
         return this.#operationSightingService
             .findOneTimeCrossSectionByOperationNumber({
                 operationNumber,
@@ -119,24 +119,22 @@ export class RecordsOperationService {
             .pipe(
                 map((summary) => {
                     if (isCurrent())
-                        this.#store.setSummary(operationId, summary);
+                        this.#store.setSummary(operationNumber, summary);
                 }),
                 catchError((error: unknown) => {
                     console.error(error);
-                    if (isCurrent()) this.#store.setSummaryError(operationId);
+                    if (isCurrent())
+                        this.#store.setSummaryError(operationNumber);
                     return of(undefined);
                 }),
             );
     }
 
-    /** 行路を取る。運用が変わったときだけ呼ぶ。取れなければ null（行路のカードを出さない） */
-    fetchTrips(params: {
-        operationId: string;
-        forceReload?: boolean;
-    }): Observable<void> {
-        const { operationId, forceReload } = params;
-        const isCurrent = (): boolean =>
-            this.#store.operationId() === operationId;
+    /** 行路を取る。持っている運用は取り直さない。取れなければ何も置かない（行路のカードを出さない） */
+    fetchTrips(operationId: string, forceReload = false): Observable<void> {
+        if (!forceReload && this.#store.tripsByOperation()[operationId]) {
+            return of(undefined);
+        }
         return this.#operationService
             .findOneWithTrips({
                 operationId,
@@ -144,11 +142,10 @@ export class RecordsOperationService {
             })
             .pipe(
                 map((trips) => {
-                    if (isCurrent()) this.#store.setTrips(operationId, trips);
+                    if (trips) this.#store.setTrips(operationId, trips);
                 }),
                 catchError((error: unknown) => {
                     console.error(error);
-                    if (isCurrent()) this.#store.setTrips(operationId, null);
                     return of(undefined);
                 }),
             );
