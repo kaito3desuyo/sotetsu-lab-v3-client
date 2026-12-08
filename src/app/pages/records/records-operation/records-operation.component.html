@@ -1,0 +1,162 @@
+@if (isLoading()) {
+    <div
+        class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
+    >
+        <mat-progress-bar
+            aria-label="読み込み中"
+            color="accent"
+            mode="indeterminate"
+        ></mat-progress-bar>
+    </div>
+}
+
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    <app-control-band [summary]="bandSummary()">
+        <app-records-operation-controls
+            [calendars]="calendarChoices()"
+            [calendarId]="calendar()?.calendarId ?? null"
+            [operations]="operations()"
+            [operationNumber]="operationNumber()"
+            (calendarChange)="onCalendarChange($event)"
+            (operationNumberChange)="onOperationNumberChange($event)"
+        ></app-records-operation-controls>
+    </app-control-band>
+
+    @switch (view()) {
+        @case ('noCalendar') {
+            <app-empty-state
+                icon="event_busy"
+                headingLevel="h2"
+                message="ダイヤが見つかりません"
+            ></app-empty-state>
+        }
+        @case ('noNumber') {
+            <app-empty-state
+                icon="train"
+                message="運用番号を選んでください"
+                actionLabel="運用番号を選ぶ"
+                (actionClick)="band().open.set(true)"
+            ></app-empty-state>
+        }
+        @case ('operationMissing') {
+            <app-empty-state
+                icon="train"
+                headingLevel="h2"
+                [message]="
+                    'このダイヤに ' + operationNumber() + '運はありません'
+                "
+            ></app-empty-state>
+        }
+        @case ('error') {
+            <app-empty-state
+                icon="error_outline"
+                headingLevel="h2"
+                message="読み込めませんでした"
+                subtitle="通信の状態を確かめて、もう一度お試しください。"
+                actionLabel="再読み込み"
+                (actionClick)="reload()"
+            ></app-empty-state>
+        }
+        @default {
+            @if (operationNumber(); as number) {
+                @if (topSettled()) {
+                    <app-records-operation-summary
+                        [calendarLabel]="calendarLabel()"
+                        [operationNumber]="number"
+                        [today]="today()"
+                        [todayEntry]="summaryEntries().todayEntry"
+                        [lastEntry]="summaryEntries().lastEntry"
+                    ></app-records-operation-summary>
+                    @if (trips(); as trips) {
+                        <app-records-operation-route
+                            [operationNumber]="number"
+                            [trips]="trips"
+                            [stations]="stations()"
+                        ></app-records-operation-route>
+                    }
+                    <article
+                        class="tw-overflow-clip tw-rounded-card tw-bg-white"
+                    >
+                        <app-records-operation-calendar
+                            [operationNumber]="number"
+                            [month]="month()"
+                            [sightingsByDate]="sightingsByDate()"
+                            [serviceDays]="serviceDays()"
+                            [today]="today()"
+                            [holidays]="holidays()"
+                            [canGoPrev]="canGoPrev()"
+                            [canGoNext]="canGoNext()"
+                            (shift)="onShift($event)"
+                        ></app-records-operation-calendar>
+                        @if (isMonthEmpty()) {
+                            <p
+                                class="tw-m-0 tw-p-4 tw-text-sm tw-text-muted"
+                                data-testid="month-empty"
+                            >
+                                この月の目撃はありません
+                            </p>
+                        }
+                        @if (boundaryLink(); as link) {
+                            <p class="tw-m-0 tw-p-4 tw-text-sm">
+                                <a
+                                    class="app-hit-area tw-text-accent-ink tw-underline"
+                                    data-testid="boundary-link"
+                                    [routerLink]="link.commands"
+                                    >{{ link.label }}</a
+                                >
+                            </p>
+                        }
+                    </article>
+                    <!-- 目撃を取ってから差し込むので、カレンダーの下に置いて上の要素を動かさない -->
+                    <app-records-operation-type-days
+                        [month]="month()"
+                        [sightingsByDate]="typeDaysSightings()"
+                    ></app-records-operation-type-days>
+                } @else {
+                    <div
+                        class="tw-flex tw-flex-col tw-gap-4"
+                        aria-label="読み込み中"
+                        data-testid="records-skeleton"
+                    >
+                        <section
+                            class="tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-bg-white tw-p-4"
+                        >
+                            <app-skeleton-bar
+                                class="tw-h-7 tw-w-24"
+                            ></app-skeleton-bar>
+                            <app-skeleton-bar
+                                class="tw-h-5 tw-w-56 tw-max-w-full"
+                            ></app-skeleton-bar>
+                        </section>
+                        <section
+                            class="tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-bg-white tw-p-4"
+                        >
+                            <app-skeleton-bar
+                                class="tw-h-6 tw-w-20"
+                            ></app-skeleton-bar>
+                        </section>
+                        <section class="tw-rounded-card tw-bg-white tw-p-4">
+                            <app-skeleton-bar
+                                class="tw-h-[30rem] tw-w-full"
+                            ></app-skeleton-bar>
+                        </section>
+                    </div>
+                }
+            } @else {
+                <div
+                    class="tw-flex tw-flex-col tw-gap-4"
+                    aria-label="読み込み中"
+                    data-testid="records-skeleton"
+                >
+                    <section class="tw-rounded-card tw-bg-white tw-p-4">
+                        <app-skeleton-bar
+                            class="tw-h-[30rem] tw-w-full"
+                        ></app-skeleton-bar>
+                    </section>
+                </div>
+            }
+        }
+    }
+</main>
