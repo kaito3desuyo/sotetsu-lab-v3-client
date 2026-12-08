@@ -67,6 +67,8 @@ export class RecordsOperationCalendarComponent {
     readonly canGoPrev = input(false);
     /** 今の月より先へは進めない */
     readonly canGoNext = input(false);
+    /** false なら月の移動だけを出す（その月に番号が無いときの空の表示で使う） */
+    readonly showGrid = input(true);
 
     readonly shift = output<-1 | 1>();
 

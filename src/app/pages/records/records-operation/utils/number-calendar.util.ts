@@ -2,11 +2,10 @@ import { generateOperationSortNumber } from 'src/app/core/utils/generate-operati
 import { CalendarDateDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-date-details.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
-import {
-    buildCalendarChoices,
-    isRegularCalendar,
-    isServiceDay,
-} from './operation-calendar.util';
+import { isRegularCalendar, isServiceDay } from './operation-calendar.util';
+
+/** 番号の選択肢（番号だけ） */
+export type NumberChoice = Pick<OperationDetailsDto, 'operationNumber'>;
 
 type OperationsByCalendar = Readonly<
     Record<string, readonly OperationDetailsDto[]>
@@ -76,42 +75,41 @@ export function numberMonthBounds(
     return { min: oldest > max ? max : oldest, max };
 }
 
-/** 今日施行中のダイヤのうち、一番新しい改正のもの（臨時ダイヤを含む）。 */
+/**
+ * 今の改正の全ダイヤ。今日施行中の通常ダイヤの一番新しい startDate を基準に、
+ * 通常ダイヤは同じ startDate のもの、臨時ダイヤはその日以降に始まったもの
+ * （期間が終わったものや未来のものも含む）。
+ */
 export function currentRevisionCalendars(
     calendars: readonly CalendarDetailsDto[],
     todayKey: string,
 ): CalendarDetailsDto[] {
-    const active = calendars.filter(
-        (c) => c.startDate <= todayKey && (!c.endDate || c.endDate >= todayKey),
-    );
-    const regularStarts = active
-        .filter(isRegularCalendar)
+    const regularStarts = calendars
+        .filter(
+            (c) =>
+                isRegularCalendar(c) &&
+                c.startDate <= todayKey &&
+                (!c.endDate || c.endDate >= todayKey),
+        )
         .map((c) => c.startDate);
     if (regularStarts.length === 0) return [];
     const newest = regularStarts.reduce((a, b) => (a > b ? a : b));
-    // 旧改正の終わりが未定だと、臨時ダイヤが 2 つの改正の両方に入るので id で 1 つにする
-    const seen = new Set<string>();
-    return buildCalendarChoices([...active], todayKey, null).filter((c) => {
-        const inNewest = isRegularCalendar(c)
-            ? c.startDate === newest
-            : c.startDate >= newest;
-        if (!inNewest || seen.has(c.calendarId)) return false;
-        seen.add(c.calendarId);
-        return true;
-    });
+    return calendars.filter((c) =>
+        isRegularCalendar(c) ? c.startDate === newest : c.startDate >= newest,
+    );
 }
 
-/** 番号が同じものは 1 つにまとめ、100 を外す。並びは toOperationSelectOptions と同じ。 */
+/** 番号が同じものは 1 つにまとめ、100 を外す。並びは運用番号の並び（generateOperationSortNumber）。 */
 export function buildNumberChoices(
-    operations: readonly OperationDetailsDto[],
-): OperationDetailsDto[] {
+    operations: readonly { operationNumber: string }[],
+): NumberChoice[] {
     const seen = new Set<string>();
-    const unique = operations.filter((o) => {
+    const unique = operations.flatMap((o) => {
         if (o.operationNumber === '100' || seen.has(o.operationNumber)) {
-            return false;
+            return [];
         }
         seen.add(o.operationNumber);
-        return true;
+        return [{ operationNumber: o.operationNumber }];
     });
     return unique.sort(
         (a, b) =>
@@ -120,7 +118,7 @@ export function buildNumberChoices(
     );
 }
 
-/** 月に出てくるダイヤのうち、その番号があるもの。startDate の新しい順、同じ改正は calendars の順。 */
+/** 月に出てくるダイヤのうち、その番号があるもの。改正の新しい順、同じ改正は calendars の順（臨時ダイヤはその日までに始まった一番新しい通常ダイヤの改正）。 */
 export function buildRouteRows(params: {
     dayCalendars: Record<string, string>;
     calendars: readonly CalendarDetailsDto[];
@@ -139,12 +137,23 @@ export function buildRouteRows(params: {
         ]?.find((o) => o.operationNumber === params.operationNumber);
         if (operation) rows.push({ calendar, operation });
     }
+    // 臨時ダイヤは、その日までに始まった一番新しい通常ダイヤの改正の組に入れる
+    const regularStarts = params.calendars
+        .filter(isRegularCalendar)
+        .map((c) => c.startDate);
+    const revisionOf = (calendar: CalendarDetailsDto): string =>
+        isRegularCalendar(calendar)
+            ? calendar.startDate
+            : (regularStarts
+                  .filter((d) => d <= calendar.startDate)
+                  .sort()
+                  .at(-1) ?? calendar.startDate);
     return rows
         .map((row, index) => ({ row, index }))
         .sort(
             (a, b) =>
-                b.row.calendar.startDate.localeCompare(
-                    a.row.calendar.startDate,
+                revisionOf(b.row.calendar).localeCompare(
+                    revisionOf(a.row.calendar),
                 ) || a.index - b.index,
         )
         .map(({ row }) => row);

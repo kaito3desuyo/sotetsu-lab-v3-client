@@ -20,6 +20,7 @@ export class RecordsOperationService {
         if (!forceReload && this.#store.operationsByCalendar()[calendarId]) {
             return of(undefined);
         }
+        this.#store.clearOperationsError(calendarId);
         return this.#operationService
             .findManyByCalendarId({
                 calendarId,
@@ -135,6 +136,7 @@ export class RecordsOperationService {
         if (!forceReload && this.#store.tripsByOperation()[operationId]) {
             return of(undefined);
         }
+        this.#store.clearTripsError(operationId);
         return this.#operationService
             .findOneWithTrips({
                 operationId,

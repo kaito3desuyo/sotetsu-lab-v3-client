@@ -117,4 +117,9 @@ describe('RecordsOperationSummaryComponent', () => {
             fixture.nativeElement.querySelector('[data-testid="summary-link"]'),
         ).toBeNull();
     });
+
+    it('showEmptyNote が false なら「この月の目撃はありません」を出さない', () => {
+        const fixture = create({ showEmptyNote: false });
+        expect(text(fixture)).not.toContain('この月の目撃はありません');
+    });
 });

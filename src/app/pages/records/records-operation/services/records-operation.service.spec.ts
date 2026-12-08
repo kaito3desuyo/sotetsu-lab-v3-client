@@ -223,6 +223,28 @@ describe('RecordsOperationService', () => {
         expect(store.tripsErrorOperations()).toEqual([]);
     });
 
+    it('取り直しを始めたら、返るまでの間も失敗の一覧から外す', () => {
+        const { operationApi, store, service } = setup();
+        operationApi.findManyByCalendarId.mockReturnValue(
+            throwError(() => new Error('x')),
+        );
+        service.fetchOperations('c1').subscribe();
+        operationApi.findOneWithTrips.mockReturnValue(
+            throwError(() => new Error('x')),
+        );
+        service.fetchTrips('op-70').subscribe();
+        expect(store.operationsErrorCalendars()).toEqual(['c1']);
+        expect(store.tripsErrorOperations()).toEqual(['op-70']);
+        operationApi.findManyByCalendarId.mockReturnValue(
+            new Subject<unknown[]>(),
+        );
+        operationApi.findOneWithTrips.mockReturnValue(new Subject<unknown>());
+        service.fetchOperations('c1').subscribe();
+        service.fetchTrips('op-70').subscribe();
+        expect(store.operationsErrorCalendars()).toEqual([]);
+        expect(store.tripsErrorOperations()).toEqual([]);
+    });
+
     it('行路が null で返ったときも失敗に足す', () => {
         const { operationApi, store, service } = setup();
         operationApi.findOneWithTrips.mockReturnValue(of(null));

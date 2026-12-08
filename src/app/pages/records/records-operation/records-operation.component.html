@@ -31,6 +31,19 @@
             ></app-empty-state>
         }
         @case ('operationMissing') {
+            @if (operationNumber(); as number) {
+                <!-- 月によって出る運用なので、前後の月へ移る操作を残す -->
+                <article class="tw-overflow-clip tw-rounded-card tw-bg-white">
+                    <app-records-operation-calendar
+                        [operationNumber]="number"
+                        [month]="month()"
+                        [showGrid]="false"
+                        [canGoPrev]="canGoPrev()"
+                        [canGoNext]="canGoNext()"
+                        (shift)="onShift($event)"
+                    ></app-records-operation-calendar>
+                </article>
+            }
             <app-empty-state
                 icon="train"
                 headingLevel="h2"
@@ -56,6 +69,7 @@
                         [todayEntry]="summaryEntries().todayEntry"
                         [lastEntry]="summaryEntries().lastEntry"
                         [summaryError]="summaryError()"
+                        [showEmptyNote]="showSummaryEmptyNote()"
                     ></app-records-operation-summary>
                     <app-records-operation-route
                         [operationNumber]="number"

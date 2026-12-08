@@ -122,6 +122,22 @@ export const RecordsOperationStore = signalStore(
                             : [...s.operationsErrorCalendars, calendarId],
                 }));
             },
+            /** 取り直しを始めるので、失敗の一覧から外す */
+            clearOperationsError(calendarId: string): void {
+                patchState(store, (s) => ({
+                    operationsErrorCalendars: s.operationsErrorCalendars.filter(
+                        (id) => id !== calendarId,
+                    ),
+                }));
+            },
+            /** 取り直しを始めるので、失敗の一覧から外す */
+            clearTripsError(operationId: string): void {
+                patchState(store, (s) => ({
+                    tripsErrorOperations: s.tripsErrorOperations.filter(
+                        (id) => id !== operationId,
+                    ),
+                }));
+            },
             /** 月が変わるので、前の月の結果を捨てて条件を置く */
             startMonth(params: {
                 operationNumber: string;

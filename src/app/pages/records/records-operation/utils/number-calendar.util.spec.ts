@@ -231,6 +231,33 @@ describe('buildRouteRows', () => {
     });
 });
 
+describe('buildRouteRows（臨時ダイヤの並び）', () => {
+    it('臨時ダイヤは、その日までに始まった一番新しい通常ダイヤの改正の組に入り、calendars の順で並ぶ', () => {
+        const later = cal('lt', '臨時ダイヤ', 'special', '2026-03-16', null);
+        const all = [...calendars, later];
+        const dayCalendars = {
+            '2026-03-13': 'f61f2a44',
+            '2026-03-14': '806ba3c7',
+            '2026-03-16': 'lt',
+            '2026-03-17': 'de94e6b3',
+        };
+        const rows = buildRouteRows({
+            dayCalendars,
+            calendars: all,
+            operationsByCalendar: Object.fromEntries(
+                all.map((c) => [c.calendarId, [op(c.calendarId, '99')]]),
+            ),
+            operationNumber: '99',
+        });
+        expect(rows.map((r) => r.calendar.calendarId)).toEqual([
+            'de94e6b3',
+            '806ba3c7',
+            'lt',
+            'f61f2a44',
+        ]);
+    });
+});
+
 describe('buildNumberChoices', () => {
     it('重複をまとめ 100 を外して番号順に並べる', () => {
         const result = buildNumberChoices([
@@ -239,7 +266,10 @@ describe('buildNumberChoices', () => {
             op('a', '2'),
             op('b', '11'),
         ]);
-        expect(result.map((o) => o.operationNumber)).toEqual(['2', '11']);
+        expect(result).toEqual([
+            { operationNumber: '2' },
+            { operationNumber: '11' },
+        ]);
     });
 });
 
@@ -262,6 +292,33 @@ describe('numberMonthBounds', () => {
             min: '2026-12',
             max: '2026-12',
         });
+    });
+});
+
+describe('currentRevisionCalendars（臨時ダイヤの範囲）', () => {
+    const ended = cal(
+        'es',
+        '臨時ダイヤ',
+        'special',
+        '2026-06-01',
+        '2026-06-02',
+    );
+    const future = cal(
+        'fs',
+        '臨時ダイヤ',
+        'special',
+        '2027-01-01',
+        '2027-01-02',
+    );
+    const before = cal('bs', '臨時ダイヤ', 'special', '2026-01-01', null);
+    it('期間が終わった臨時ダイヤと未来の臨時ダイヤも入り、基準より前に始まった臨時ダイヤは入らない', () => {
+        const result = currentRevisionCalendars(
+            [...calendars, ended, future, before],
+            '2026-12-08',
+        );
+        expect(result.map((c) => c.calendarId).sort()).toEqual(
+            ['806ba3c7', 'de94e6b3', 'es', 'fs'].sort(),
+        );
     });
 });
 

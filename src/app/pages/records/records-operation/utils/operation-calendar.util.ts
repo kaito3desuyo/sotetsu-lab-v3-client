@@ -55,16 +55,7 @@ export function parseOperationMonth(
 
 /** ダイヤの見出し。平日・土休日のダイヤは改正の日つき、臨時ダイヤは名前だけ。 */
 export function formatCalendarLabel(calendar: CalendarDetailsDto): string {
-    const regular = [
-        calendar.sunday,
-        calendar.monday,
-        calendar.tuesday,
-        calendar.wednesday,
-        calendar.thursday,
-        calendar.friday,
-        calendar.saturday,
-    ].some(Boolean);
-    if (!regular) return calendar.calendarName;
+    if (!isRegularCalendar(calendar)) return calendar.calendarName;
     const start = format(
         parse(calendar.startDate, 'yyyy-MM-dd', new Date()),
         'yyyy年M月d日',
@@ -82,47 +73,4 @@ export function isRegularCalendar(calendar: CalendarDetailsDto): boolean {
         calendar.friday,
         calendar.saturday,
     ].some(Boolean);
-}
-
-function choiceRank(calendar: CalendarDetailsDto): number {
-    if (calendar.monday) return 0;
-    if (calendar.saturday) return 1;
-    return 2;
-}
-
-/**
- * 選べるダイヤの候補。今日までに始まった改正を新しい順に 2 つまで。
- * 改正の中は平日 → 土休日 → ほか（臨時）→ 名前の順。選んでいるダイヤが入っていなければ末尾に足す。
- */
-export function buildCalendarChoices(
-    calendars: CalendarDetailsDto[],
-    today: string,
-    selectedId: string | null,
-): CalendarDetailsDto[] {
-    const started = calendars.filter((c) => c.startDate <= today);
-    const regular = started.filter(isRegularCalendar);
-    const startDates = [...new Set(regular.map((c) => c.startDate))]
-        .sort()
-        .reverse()
-        .slice(0, 2);
-    const byName = (a: CalendarDetailsDto, b: CalendarDetailsDto): number =>
-        choiceRank(a) - choiceRank(b) ||
-        a.calendarName.localeCompare(b.calendarName, 'ja');
-    const choices = startDates.flatMap((startDate) => {
-        const group = regular.filter((c) => c.startDate === startDate);
-        const ends = group
-            .map((c) => c.endDate)
-            .filter((d): d is string => !!d);
-        const end = ends.length > 0 ? ends.sort().reverse()[0] : null;
-        const specials = started.filter(
-            (c) =>
-                !isRegularCalendar(c) &&
-                c.startDate >= startDate &&
-                (!end || c.startDate <= end),
-        );
-        return [...group.sort(byName), ...specials.sort(byName)];
-    });
-    const selected = calendars.find((c) => c.calendarId === selectedId);
-    if (selected && !choices.includes(selected)) choices.push(selected);
-    return choices;
 }

@@ -6,10 +6,7 @@
             [value]="operationNumber()"
             (selectionChange)="operationNumberChange.emit($event.value)"
         >
-            @for (
-                operation of operationOptions();
-                track operation.operationId
-            ) {
+            @for (operation of operations(); track operation.operationNumber) {
                 <mat-option [value]="operation.operationNumber">{{
                     operation.operationNumber
                 }}</mat-option>

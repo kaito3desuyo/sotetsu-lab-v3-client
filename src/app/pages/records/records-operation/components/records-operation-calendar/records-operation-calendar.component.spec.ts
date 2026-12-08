@@ -208,4 +208,16 @@ describe('RecordsOperationCalendarComponent', () => {
         expect(q('calendar-prev').disabled).toBe(true);
         expect(q('calendar-next').disabled).toBe(true);
     });
+
+    it('showGrid が false なら月の移動だけを出し、マスは出さない', () => {
+        const fixture = create({}, { showGrid: false });
+        expect(
+            fixture.nativeElement.querySelector('[data-testid="calendar-nav"]'),
+        ).not.toBeNull();
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-testid="records-calendar"]',
+            ),
+        ).toBeNull();
+    });
 });

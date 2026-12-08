@@ -141,6 +141,8 @@ function setup(options: {
     trips$?: Observable<unknown>;
     summary?: unknown;
     summary$?: Observable<unknown>;
+    /** 呼ぶたびに前から順に返す（足りなければ summary と同じ） */
+    summaries$?: Observable<unknown>[];
     operations$?: (calendarId: string) => Observable<unknown[]>;
     calendarDates$?: Observable<unknown[]>;
     calendarDatesFn?: () => Observable<unknown[]>;
@@ -158,6 +160,7 @@ function setup(options: {
         ),
         findOneTimeCrossSectionByOperationNumber: jest.fn(
             () =>
+                options.summaries$?.shift() ??
                 options.summary$ ??
                 of(
                     options.summary ?? {
@@ -434,7 +437,7 @@ describe('RecordsOperationComponent', () => {
         // 95運は平日ダイヤだけ。今日は土休日ダイヤ。12/05 は土曜（95運の無い日）
         const { fixture, sightingApi } = setup({
             params: { ...PARAMS, operation_number: '95' },
-            todaysCalendar: HOLIDAY,
+            now: at(12, 6),
             sightings: [
                 sighting('a', '2026-12-02T01:00:00Z', '12101'),
                 sighting('b', '2026-12-05T01:00:00Z', '12103'),
@@ -464,30 +467,44 @@ describe('RecordsOperationComponent', () => {
         expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
     });
 
-    it('4 時をまたいで今日のダイヤに番号が入ったら、要約を取って骨組みのままにしない', () => {
-        // 12/08 03:00（日本時間）は前日の鉄道日。95運の無い土休日ダイヤが今日のダイヤ
+    it('4 時をまたいで今日のダイヤに番号が入ったら、今月なら日のダイヤから決めて要約を取り、骨組みのままにしない', () => {
+        // 12/07（月）03:00 は前日（日曜）の鉄道日で土休日ダイヤ。95運は平日ダイヤだけ
         const { fixture, sightingApi } = setup({
             params: { ...PARAMS, operation_number: '95' },
-            todaysCalendar: HOLIDAY,
-            now: at(12, 8, 3),
+            now: at(12, 7, 3),
         });
         expect(
             sightingApi.findOneTimeCrossSectionByOperationNumber,
         ).not.toHaveBeenCalled();
-        patchState(
-            unprotected(TestBed.inject(TodaysCalendarListState)),
-            setAllEntities(
-                [WEEKDAY] as never[],
-                {
-                    selectId: (c: { calendarId: string }) => c.calendarId,
-                } as never,
-            ),
-        );
+        (
+            fixture.componentInstance as unknown as {
+                now: { set(d: Date): void };
+            }
+        ).now.set(at(12, 7, 5));
         fixture.detectChanges();
         expect(
             sightingApi.findOneTimeCrossSectionByOperationNumber,
         ).toHaveBeenCalledTimes(1);
         expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
+        expect(q(fixture, '[data-testid="today-row"]')).not.toBeNull();
+    });
+
+    it('4 時をまたいで今日のダイヤから番号が外れたら、今日の欄をやめて最後の目撃にする', () => {
+        // 12/05（土）03:00 は前日（金曜）の鉄道日で平日ダイヤ
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '95' },
+            now: at(12, 5, 3),
+            sightings: [sighting('a', '2026-12-02T01:00:00Z', '12101')],
+        });
+        expect(q(fixture, '[data-testid="today-row"]')).not.toBeNull();
+        (
+            fixture.componentInstance as unknown as {
+                now: { set(d: Date): void };
+            }
+        ).now.set(at(12, 5, 5));
+        fixture.detectChanges();
+        expect(q(fixture, '[data-testid="today-row"]')).toBeNull();
+        expect(q(fixture, '[data-testid="last-row"]')).not.toBeNull();
     });
 
     it('行路のカードを出し、リンクは行のダイヤの運用別時刻表', () => {
@@ -731,5 +748,118 @@ describe('RecordsOperationComponent', () => {
         fixture.detectChanges();
         expect(skeleton()).not.toBeNull();
         expect(calendar()).toBeNull();
+    });
+
+    it('番号なしでも今の改正のダイヤの一覧を取り、候補を出す', async () => {
+        const { fixture, operationApi } = setup({ params: {} });
+        const ids = operationApi.findManyByCalendarId.mock.calls.map(
+            ([p]) => p.calendarId,
+        );
+        expect(ids).toEqual(expect.arrayContaining(['c1', 'c2']));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        q(fixture, '[data-testid="operation-select"]')!.click();
+        fixture.detectChanges();
+        const options = Array.from(document.querySelectorAll('mat-option')).map(
+            (o) => o.textContent?.trim(),
+        );
+        expect(options).toEqual(['70', '71', '95']);
+    });
+
+    it('番号なしでも、サーバーでは一覧を取らない', () => {
+        const { operationApi } = setup({ params: {}, server: true });
+        expect(operationApi.findManyByCalendarId).not.toHaveBeenCalled();
+    });
+
+    it('今日のダイヤにある番号 → 無い番号 → 元の番号と移っても、要約を取り直して骨組みで止まらない', () => {
+        // 70（今日の平日ダイヤにある）→ 99（どこにも無い）→ 70
+        const { fixture, paramMap$, sightingApi } = setup({
+            params: PARAMS,
+            summaries$: [new Subject<unknown>()],
+        });
+        paramMap$.next(
+            convertToParamMap({ ...PARAMS, operation_number: '99' }),
+        );
+        fixture.detectChanges();
+        paramMap$.next(convertToParamMap(PARAMS));
+        fixture.detectChanges();
+        expect(
+            sightingApi.findOneTimeCrossSectionByOperationNumber,
+        ).toHaveBeenCalledTimes(2);
+        expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
+    });
+
+    it('「この月に ○運はありません」の画面にも、前後の月へ移る操作を出す', () => {
+        const { fixture, navigate } = setup({
+            params: { ...PARAMS, operation_number: '99', month: '2026-11' },
+        });
+        expect(el(fixture)).toHaveTextContent('この月に 99運はありません');
+        expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
+        q(fixture, '[data-testid="calendar-next"]')!.click();
+        expect(navigate).toHaveBeenCalledWith([
+            'records',
+            'operation',
+            { operation_number: '99', month: '2026-12' },
+        ]);
+        expect(
+            (q(fixture, '[data-testid="calendar-prev"]') as HTMLButtonElement)
+                .disabled,
+        ).toBe(false);
+    });
+
+    it('今日のダイヤに番号が無く月に目撃も無いとき、「この月の目撃はありません」は 1 回だけ出す', () => {
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '95' },
+            now: at(12, 6),
+        });
+        const count = (el(fixture).textContent ?? '').split(
+            'この月の目撃はありません',
+        ).length;
+        expect(count - 1).toBe(1);
+    });
+
+    it('URL の番号が 100 のときは、番号が無いときと同じに扱う', () => {
+        const { fixture, sightingApi } = setup({
+            params: { ...PARAMS, operation_number: '100' },
+        });
+        expect(q(fixture, 'app-empty-state')!).toHaveTextContent(
+            '運用番号を選んでください',
+        );
+        expect(
+            sightingApi.findOneTimeCrossSectionByOperationNumber,
+        ).not.toHaveBeenCalled();
+        expect(sightingApi.findManyBySpecificPeriod).not.toHaveBeenCalled();
+    });
+
+    it('番号の無い臨時ダイヤの日は薄くなる', () => {
+        // 12/10（木）は type 1 の追加で臨時ダイヤに当たる。95運は平日ダイヤだけ
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '95' },
+            calendarDates: [
+                { calendarId: 'c-sp', date: '2026-12-10', exceptionType: 1 },
+            ],
+        });
+        expect(cell(fixture, '2026-12-10')).toHaveAttribute(
+            'data-testid',
+            'day-off',
+        );
+    });
+
+    it('行路の行は、臨時ダイヤが同じ改正の平日・土休日の後ろに並ぶ', () => {
+        const { fixture } = setup({
+            params: PARAMS,
+            calendarDates: [
+                { calendarId: 'c-sp', date: '2026-12-10', exceptionType: 1 },
+            ],
+        });
+        expect(
+            qa(fixture, '[data-testid="route-calendar"]').map((e) =>
+                e.textContent?.trim(),
+            ),
+        ).toEqual([
+            '2026年3月14日改正 平日ダイヤ',
+            '2026年3月14日改正 土休日ダイヤ',
+            '臨時ダイヤ',
+        ]);
     });
 });

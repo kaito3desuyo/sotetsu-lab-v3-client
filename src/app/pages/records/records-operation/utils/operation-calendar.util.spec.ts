@@ -1,7 +1,6 @@
 import { CalendarDateDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-date-details.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import {
-    buildCalendarChoices,
     formatCalendarLabel,
     isServiceDay,
     parseOperationMonth,
@@ -94,50 +93,5 @@ describe('operation-calendar.util', () => {
         expect(formatCalendarLabel(special)).toBe(
             '2023年11月JR渋谷駅工事臨時ダイヤ',
         );
-    });
-    it('候補は今の改正とひとつ前の改正、平日→土休日の順', () => {
-        const oldHoliday = {
-            ...holiday,
-            calendarId: 'h25',
-            startDate: '2025-03-15',
-            endDate: '2026-03-13',
-        } as CalendarDetailsDto;
-        const older = {
-            ...weekday,
-            calendarId: 'w24',
-            startDate: '2024-03-16',
-            endDate: '2025-03-14',
-        } as CalendarDetailsDto;
-        const all = [holiday, older, oldHoliday, weekday, oldWeekday];
-        expect(
-            buildCalendarChoices(all, '2026-12-08', null).map(
-                (c) => c.calendarId,
-            ),
-        ).toEqual(['w26', 'h26', 'w25', 'h25']);
-        expect(
-            buildCalendarChoices(all, '2026-12-08', 'w24').map(
-                (c) => c.calendarId,
-            ),
-        ).toEqual(['w26', 'h26', 'w25', 'h25', 'w24']);
-    });
-    it('改正の途中に始まる臨時ダイヤは、その改正の平日・土休日の後ろに並ぶ', () => {
-        const oldHoliday = {
-            ...holiday,
-            calendarId: 'h25',
-            startDate: '2025-03-15',
-            endDate: '2026-03-13',
-        } as CalendarDetailsDto;
-        const s26 = {
-            ...special,
-            calendarId: 's26',
-            startDate: '2026-06-01',
-            endDate: '2026-06-30',
-        } as CalendarDetailsDto;
-        const all = [s26, holiday, oldHoliday, weekday, oldWeekday, special];
-        expect(
-            buildCalendarChoices(all, '2026-12-08', null).map(
-                (c) => c.calendarId,
-            ),
-        ).toEqual(['w26', 'h26', 's26', 'w25', 'h25']);
     });
 });

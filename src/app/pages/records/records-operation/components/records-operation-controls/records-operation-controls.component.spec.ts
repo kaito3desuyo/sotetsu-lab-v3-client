@@ -3,22 +3,14 @@ import { By } from '@angular/platform-browser';
 import { MatSelect } from '@angular/material/select';
 import { RecordsOperationControlsComponent } from './records-operation-controls.component';
 
-const op = (operationNumber: string) => ({
-    operationId: `op-${operationNumber}`,
-    calendarId: 'c1',
-    operationNumber,
-});
+const op = (operationNumber: string) => ({ operationNumber });
 
 function create() {
     TestBed.configureTestingModule({
         imports: [RecordsOperationControlsComponent],
     });
     const fixture = TestBed.createComponent(RecordsOperationControlsComponent);
-    fixture.componentRef.setInput('operations', [
-        op('71'),
-        op('100'),
-        op('70'),
-    ]);
+    fixture.componentRef.setInput('operations', [op('70'), op('71')]);
     fixture.componentRef.setInput('operationNumber', '70');
     fixture.detectChanges();
     return fixture;
@@ -40,7 +32,7 @@ describe('RecordsOperationControlsComponent', () => {
         ).toBeNull();
     });
 
-    it('運用番号の欄は番号順で、100 を含まない。選ぶと operationNumberChange を出す', () => {
+    it('運用番号の欄は渡された順に出す。選ぶと operationNumberChange を出す', () => {
         const fixture = create();
         const spy = jest.fn();
         fixture.componentInstance.operationNumberChange.subscribe(spy);

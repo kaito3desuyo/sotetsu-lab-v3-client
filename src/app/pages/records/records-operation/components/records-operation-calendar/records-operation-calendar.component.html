@@ -26,86 +26,92 @@
         {{ monthLabels().next }} ›
     </button>
 </div>
-<div
-    class="tw-grid tw-grid-cols-7"
-    role="table"
-    aria-label="編成のカレンダー"
-    data-testid="records-calendar"
->
-    <div class="tw-contents" role="row">
-        @for (weekday of weekdays; track weekday.label) {
-            <div
-                class="tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-py-1 tw-text-center tw-text-xs last:tw-border-r-0"
-                [class]="
-                    weekday.isRed
-                        ? 'tw-font-bold tw-text-accent-deep'
-                        : 'tw-text-muted'
-                "
-                role="columnheader"
-            >
-                {{ weekday.label }}
-            </div>
-        }
-    </div>
-    @for (week of weeks(); track $index; let lastWeek = $last) {
+@if (showGrid()) {
+    <div
+        class="tw-grid tw-grid-cols-7"
+        role="table"
+        aria-label="編成のカレンダー"
+        data-testid="records-calendar"
+    >
         <div class="tw-contents" role="row">
-            @for (cell of week; track $index) {
+            @for (weekday of weekdays; track weekday.label) {
                 <div
-                    class="tw-flex tw-min-w-0 tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule last:tw-border-r-0"
-                    [class.tw-border-b-0]="lastWeek"
-                    role="cell"
+                    class="tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-py-1 tw-text-center tw-text-xs last:tw-border-r-0"
+                    [class]="
+                        weekday.isRed
+                            ? 'tw-font-bold tw-text-accent-deep'
+                            : 'tw-text-muted'
+                    "
+                    role="columnheader"
                 >
-                    @if (cell; as cell) {
-                        @if (cell.link) {
-                            <a
-                                class="tw-flex tw-min-h-[4.5rem] tw-w-full tw-min-w-0 tw-flex-col tw-gap-1 tw-p-1 tw-no-underline [color:inherit]"
-                                data-testid="day-link"
-                                [routerLink]="cell.link"
-                                [attr.data-date]="cell.date"
-                                [class]="cell.isToday ? 'tw-bg-paper-2' : ''"
-                            >
-                                <ng-container
-                                    *ngTemplateOutlet="
-                                        body;
-                                        context: { $implicit: cell }
-                                    "
-                                ></ng-container>
-                            </a>
-                        } @else if (cell.isOff) {
-                            <div
-                                class="tw-flex tw-min-h-[4.5rem] tw-w-full tw-min-w-0 tw-flex-col tw-gap-1 tw-p-1 tw-opacity-40"
-                                data-testid="day-off"
-                                [attr.data-date]="cell.date"
-                            >
-                                <ng-container
-                                    *ngTemplateOutlet="
-                                        body;
-                                        context: { $implicit: cell }
-                                    "
-                                ></ng-container>
-                                <span class="tw-sr-only">運行しない日</span>
-                            </div>
-                        } @else {
-                            <div
-                                class="tw-flex tw-min-h-[4.5rem] tw-w-full tw-min-w-0 tw-flex-col tw-gap-1 tw-p-1"
-                                data-testid="day-plain"
-                                [attr.data-date]="cell.date"
-                                [class]="cell.isToday ? 'tw-bg-paper-2' : ''"
-                            >
-                                <ng-container
-                                    *ngTemplateOutlet="
-                                        body;
-                                        context: { $implicit: cell }
-                                    "
-                                ></ng-container>
-                            </div>
-                        }
-                    }
+                    {{ weekday.label }}
                 </div>
             }
         </div>
-    }
-</div>
+        @for (week of weeks(); track $index; let lastWeek = $last) {
+            <div class="tw-contents" role="row">
+                @for (cell of week; track $index) {
+                    <div
+                        class="tw-flex tw-min-w-0 tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule last:tw-border-r-0"
+                        [class.tw-border-b-0]="lastWeek"
+                        role="cell"
+                    >
+                        @if (cell; as cell) {
+                            @if (cell.link) {
+                                <a
+                                    class="tw-flex tw-min-h-[4.5rem] tw-w-full tw-min-w-0 tw-flex-col tw-gap-1 tw-p-1 tw-no-underline [color:inherit]"
+                                    data-testid="day-link"
+                                    [routerLink]="cell.link"
+                                    [attr.data-date]="cell.date"
+                                    [class]="
+                                        cell.isToday ? 'tw-bg-paper-2' : ''
+                                    "
+                                >
+                                    <ng-container
+                                        *ngTemplateOutlet="
+                                            body;
+                                            context: { $implicit: cell }
+                                        "
+                                    ></ng-container>
+                                </a>
+                            } @else if (cell.isOff) {
+                                <div
+                                    class="tw-flex tw-min-h-[4.5rem] tw-w-full tw-min-w-0 tw-flex-col tw-gap-1 tw-p-1 tw-opacity-40"
+                                    data-testid="day-off"
+                                    [attr.data-date]="cell.date"
+                                >
+                                    <ng-container
+                                        *ngTemplateOutlet="
+                                            body;
+                                            context: { $implicit: cell }
+                                        "
+                                    ></ng-container>
+                                    <span class="tw-sr-only">運行しない日</span>
+                                </div>
+                            } @else {
+                                <div
+                                    class="tw-flex tw-min-h-[4.5rem] tw-w-full tw-min-w-0 tw-flex-col tw-gap-1 tw-p-1"
+                                    data-testid="day-plain"
+                                    [attr.data-date]="cell.date"
+                                    [class]="
+                                        cell.isToday ? 'tw-bg-paper-2' : ''
+                                    "
+                                >
+                                    <ng-container
+                                        *ngTemplateOutlet="
+                                            body;
+                                            context: { $implicit: cell }
+                                        "
+                                    ></ng-container>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
 
 <ng-template #body let-cell>
     <span class="tw-flex tw-items-center tw-gap-1">

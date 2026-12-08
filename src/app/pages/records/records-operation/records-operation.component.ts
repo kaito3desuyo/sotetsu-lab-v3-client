@@ -19,7 +19,6 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
-import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
@@ -163,18 +162,9 @@ export class RecordsOperationComponent {
             (id) => byCalendar[id] ?? [],
         );
         const number = this.operationNumber();
-        if (number && !choices.some((o) => o.operationNumber === number)) {
-            choices.push(
-                Object.values(byCalendar)
-                    .flat()
-                    .find((o) => o.operationNumber === number) ??
-                    ({
-                        operationId: `number-${number}`,
-                        operationNumber: number,
-                    } as OperationDetailsDto),
-            );
-        }
-        return buildNumberChoices(choices);
+        return buildNumberChoices(
+            number ? [...choices, { operationNumber: number }] : choices,
+        );
     });
     readonly #routeRows = computed(() => {
         const operationNumber = this.operationNumber();
@@ -241,11 +231,22 @@ export class RecordsOperationComponent {
             this.#store.loadError(),
     );
 
+    /**
+     * 今日のダイヤ。今の月を見ているときは、月の日のダイヤから決める（4 時をまたいだら今日が替わる。
+     * TodaysCalendarListState は取り直されない）。それ以外・まだ決まっていないときはそちら
+     */
+    readonly #todayCalendarIds = computed(() => {
+        if (this.month() === this.currentMonth()) {
+            const id = this.#resolvedDayCalendars()?.[this.today()];
+            if (id) return [id];
+        }
+        return this.#todaysCalendars.todaysCalendarIds();
+    });
     readonly #todayHasNumber = computed(() => {
         const operationNumber = this.operationNumber();
         return operationNumber
             ? resolveTodayHasNumber({
-                  todayCalendarIds: this.#todaysCalendars.todaysCalendarIds(),
+                  todayCalendarIds: this.#todayCalendarIds(),
                   operationNumber,
                   operationsByCalendar: this.#store.operationsByCalendar(),
                   operationsErrorCalendars:
@@ -255,6 +256,13 @@ export class RecordsOperationComponent {
     });
     readonly #summarySettled = computed(
         () => this.#store.summaryFor() === this.operationNumber(),
+    );
+    /** カレンダーのカードが「この月の目撃はありません」を出すとき・今日の要約を待つときは、要約の側では出さない */
+    protected readonly showSummaryEmptyNote = computed(
+        () =>
+            this.#sightingsMatch() &&
+            !this.isMonthEmpty() &&
+            this.#todayHasNumber() !== 'yes',
     );
     protected readonly summaryError = computed(
         () => this.#summarySettled() && this.#store.summaryError(),
@@ -336,9 +344,14 @@ export class RecordsOperationComponent {
         this.#route.paramMap
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((paramMap) => {
-                this.operationNumber.set(
-                    paramMap.get('operation_number')?.trim() || null,
-                );
+                const param = paramMap.get('operation_number')?.trim() || null;
+                // 100 は列車を持たない運用なので、番号が無いときと同じに扱う
+                const operationNumber = param === '100' ? null : param;
+                // 番号が替わったら要約を取り直せるようにする（取っている間に離れた番号に戻ったとき止まらない）
+                if (operationNumber !== untracked(this.operationNumber)) {
+                    this.#summaryRequestedFor = null;
+                }
+                this.operationNumber.set(operationNumber);
                 this.#monthParam.set(paramMap.get('month') ?? undefined);
                 this.#load(false);
             });
@@ -358,11 +371,12 @@ export class RecordsOperationComponent {
 
         // 月に出てくるダイヤ・今の改正のダイヤ・今日のダイヤの運用の一覧を取る
         effect(() => {
-            if (this.#isServer || !this.operationNumber()) return;
+            // 番号が無くても、番号の候補になる今の改正の一覧は取る
+            if (this.#isServer) return;
             const ids = new Set([
                 ...this.#monthCalendarIds(),
                 ...this.#currentCalendarIds(),
-                ...this.#todaysCalendars.todaysCalendarIds(),
+                ...this.#todayCalendarIds(),
             ]);
             untracked(() => this.#fetchLists([...ids], false));
         });
@@ -433,7 +447,7 @@ export class RecordsOperationComponent {
                 [
                     ...this.#monthCalendarIds(),
                     ...this.#currentCalendarIds(),
-                    ...this.#todaysCalendars.todaysCalendarIds(),
+                    ...this.#todayCalendarIds(),
                 ],
                 true,
             );

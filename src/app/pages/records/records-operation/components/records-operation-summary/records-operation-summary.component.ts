@@ -41,6 +41,8 @@ export class RecordsOperationSummaryComponent {
     readonly lastEntry = input<OperationSummaryEntry | null>(null);
     /** 今日の編成の取得に失敗した */
     readonly summaryError = input(false);
+    /** 今日も最後の目撃も無いとき「この月の目撃はありません」を出すか（カレンダーが出すなら false） */
+    readonly showEmptyNote = input(true);
 
     protected readonly todayLabel = computed(() =>
         this.#formatDate(this.todayEntry()?.date, 'MM/dd'),

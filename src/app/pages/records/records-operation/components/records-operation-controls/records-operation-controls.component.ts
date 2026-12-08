@@ -1,14 +1,12 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    computed,
     input,
     output,
 } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
-import { toOperationSelectOptions } from 'src/app/shared/operation-select-options.util';
+import { NumberChoice } from '../../utils/number-calendar.util';
 
 /**
  * 運用の記録の操作部（操作帯の中身）。運用番号だけ。
@@ -22,13 +20,9 @@ import { toOperationSelectOptions } from 'src/app/shared/operation-select-option
     host: { class: 'tw-block' },
 })
 export class RecordsOperationControlsComponent {
-    /** 運用番号の候補（番号ごとに 1 件） */
-    readonly operations = input<readonly OperationDetailsDto[]>([]);
+    /** 運用番号の候補（番号ごとに 1 件。並べて渡す） */
+    readonly operations = input<readonly NumberChoice[]>([]);
     readonly operationNumber = input<string | null>(null);
 
     readonly operationNumberChange = output<string>();
-
-    protected readonly operationOptions = computed(() =>
-        toOperationSelectOptions([...this.operations()]),
-    );
 }
