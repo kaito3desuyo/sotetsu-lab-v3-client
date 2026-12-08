@@ -92,6 +92,12 @@ describe('RecordsOperationRouteComponent', () => {
         expect(links[0]).toHaveTextContent('運用別時刻表で見る');
     });
 
+    it('rows が空の配列のときは何も出さない', () => {
+        const fixture = create([]);
+        expect(text(fixture).trim()).toBe('');
+        expect(fixture.nativeElement.querySelector('h2')).toBeNull();
+    });
+
     it('列車の無い行は出さず、行が無ければ何も出さない', () => {
         const fixture = create([row('平日ダイヤ', 'c1', [])]);
         expect(text(fixture).trim()).toBe('');
