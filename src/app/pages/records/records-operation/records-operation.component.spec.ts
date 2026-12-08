@@ -62,16 +62,35 @@ const cal = (
     friday: weekdays,
     saturday: !weekdays,
 });
-const OLD = cal('c-old', '平日', '2025-03-01', '2026-03-13', true);
-const WEEKDAY = cal('c1', '平日', '2026-03-14', null, true);
-const HOLIDAY = cal('c2', '土休日', '2026-03-14', null, false);
-const CALENDARS = [OLD, WEEKDAY, HOLIDAY];
+const OLD_WEEKDAY = cal(
+    'c-old-w',
+    '平日ダイヤ',
+    '2025-03-15',
+    '2026-03-13',
+    true,
+);
+const OLD_HOLIDAY = cal(
+    'c-old-h',
+    '土休日ダイヤ',
+    '2025-03-15',
+    '2026-03-13',
+    false,
+);
+const WEEKDAY = cal('c1', '平日ダイヤ', '2026-03-14', null, true);
+const HOLIDAY = cal('c2', '土休日ダイヤ', '2026-03-14', null, false);
+const CALENDARS = [OLD_WEEKDAY, OLD_HOLIDAY, WEEKDAY, HOLIDAY];
 
 const op = (calendarId: string, operationNumber: string) => ({
     operationId: `op-${calendarId}-${operationNumber}`,
     calendarId,
     operationNumber,
 });
+const OPERATIONS: Record<string, unknown[]> = {
+    c1: [op('c1', '70'), op('c1', '71'), op('c1', '95'), op('c1', '100')],
+    c2: [op('c2', '70'), op('c2', '71')],
+    'c-old-w': [op('c-old-w', '70')],
+    'c-old-h': [op('c-old-h', '70')],
+};
 
 const sighting = (
     id: string,
@@ -82,7 +101,6 @@ const sighting = (
     operationSightingId: id,
     formationId: `f-${formationNumber}`,
     sightingTime,
-    operationId: 'op-c1-70',
     formation: {
         formationId: `f-${formationNumber}`,
         formationNumber,
@@ -91,11 +109,11 @@ const sighting = (
     ...extra,
 });
 
-const TRIPS = {
-    operation: op('c1', '70'),
+const tripsOf = (operationId: string) => ({
+    operation: { operationId },
     trips: [
         {
-            tripOperationListId: 't1',
+            tripOperationListId: `t-${operationId}`,
             startStationId: 's1',
             endStationId: 's2',
             startTime: { departureDays: 0, departureTime: '06:00:00' },
@@ -103,7 +121,7 @@ const TRIPS = {
             trip: { depotOut: true, depotIn: true },
         },
     ],
-};
+});
 
 function setup(options: {
     params: Record<string, string>;
@@ -126,11 +144,7 @@ function setup(options: {
         doNotFake: [...ONLY_DATE],
     });
     const paramMap$ = new BehaviorSubject(convertToParamMap(options.params));
-    const operations = options.operationsByCalendar ?? {
-        c1: [op('c1', '70'), op('c1', '71'), op('c1', '100')],
-        c2: [op('c2', '70')],
-        'c-old': [op('c-old', '70')],
-    };
+    const operations = options.operationsByCalendar ?? OPERATIONS;
     const sightingApi = {
         findManyBySpecificPeriod: jest.fn(
             options.findMany ?? (() => of(options.sightings ?? [])),
@@ -152,7 +166,10 @@ function setup(options: {
                 options.operations$?.(p.calendarId) ??
                 of(operations[p.calendarId] ?? []),
         ),
-        findOneWithTrips: jest.fn(() => options.trips$ ?? of(TRIPS)),
+        findOneWithTrips: jest.fn(
+            (p: { operationId: string }) =>
+                options.trips$ ?? of(tripsOf(p.operationId)),
+        ),
     };
     const calendarApi = {
         findMany: jest.fn(
@@ -211,62 +228,111 @@ function setup(options: {
 const el = (f: ComponentFixture<unknown>): HTMLElement => f.nativeElement;
 const q = (f: ComponentFixture<unknown>, selector: string) =>
     el(f).querySelector<HTMLElement>(selector);
+const qa = (f: ComponentFixture<unknown>, selector: string) =>
+    Array.from(el(f).querySelectorAll<HTMLElement>(selector));
+const cell = (f: ComponentFixture<unknown>, date: string) =>
+    q(f, `[data-date="${date}"]`)!;
 
-const PARAMS = { calendar_id: 'c1', operation_number: '70', month: '2026-12' };
+const PARAMS = { operation_number: '70', month: '2026-12' };
 
 describe('RecordsOperationComponent', () => {
     afterEach(() => jest.useRealTimers());
 
-    it('calendar_id が無ければ今日のダイヤで置き換える（replaceUrl）', () => {
-        const { navigate, sightingApi } = setup({
-            params: { operation_number: '70' },
+    it.each([
+        ['operation_number が無いとき', { month: '2026-12' }],
+        ['calendar_id だけ来たとき', { calendar_id: 'c1' }],
+    ])(
+        '%s は「運用番号を選んでください」を出し、カレンダーも取得も出さない',
+        (_, params) => {
+            const { fixture, sightingApi, navigate } = setup({ params });
+            expect(q(fixture, 'app-empty-state')!).toHaveTextContent(
+                '運用番号を選んでください',
+            );
+            expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
+            expect(sightingApi.findManyBySpecificPeriod).not.toHaveBeenCalled();
+            expect(navigate).not.toHaveBeenCalled();
+        },
+    );
+
+    it('calendar_id が来ても読まず、今日のダイヤへの置き換えもしない', () => {
+        const { sightingApi, navigate } = setup({
+            params: { ...PARAMS, calendar_id: 'c2' },
         });
-        expect(navigate).toHaveBeenCalledWith(
-            [
-                'records',
-                'operation',
-                { calendar_id: 'c1', operation_number: '70' },
-            ],
-            { replaceUrl: true },
-        );
-        expect(sightingApi.findManyBySpecificPeriod).not.toHaveBeenCalled();
-    });
-
-    it('calendar_id が一覧に無ければ「ダイヤが見つかりません」', () => {
-        const { fixture, sightingApi } = setup({
-            params: { calendar_id: 'nope', operation_number: '70' },
-        });
-        expect(el(fixture)).toHaveTextContent('ダイヤが見つかりません');
-        expect(sightingApi.findManyBySpecificPeriod).not.toHaveBeenCalled();
-    });
-
-    it('operation_number が無ければ「運用番号を選んでください」を出し、カレンダーは出さない', () => {
-        const { fixture } = setup({ params: { calendar_id: 'c1' } });
-        expect(q(fixture, 'app-empty-state')!).toHaveTextContent(
-            '運用番号を選んでください',
-        );
-        expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
-    });
-
-    it('そのダイヤに無い番号は「このダイヤに 99運はありません」で、目撃を取らない', () => {
-        const { fixture, sightingApi } = setup({
-            params: { ...PARAMS, operation_number: '99' },
-        });
-        expect(el(fixture)).toHaveTextContent('このダイヤに 99運はありません');
-        expect(sightingApi.findManyBySpecificPeriod).not.toHaveBeenCalled();
-    });
-
-    it('月を運用の id で取り、操作帯の要約は「ダイヤ 番号運 年月」', () => {
-        const { fixture, sightingApi } = setup({ params: PARAMS });
+        expect(navigate).not.toHaveBeenCalled();
         expect(sightingApi.findManyBySpecificPeriod).toHaveBeenCalledWith({
             from: '2026-12-01',
             to: '2026-12-31',
             includeCarriedOver: true,
-            operationId: 'op-c1-70',
+            operationNumber: '70',
         });
-        expect(el(fixture)).toHaveTextContent(
-            '2026年3月14日改正 平日 70運 2026年12月',
+    });
+
+    it('月を運用番号で取り、操作帯の要約は「番号運 年月」', () => {
+        const { fixture } = setup({ params: PARAMS });
+        expect(el(fixture)).toHaveTextContent('70運 2026年12月');
+    });
+
+    it('改正の境目の 2026-03 は、3/13 と 3/16 の両方に 70運のマスが出て、行路が 4 行（新しい改正が先）並ぶ', () => {
+        const { fixture } = setup({
+            params: { ...PARAMS, month: '2026-03' },
+            sightings: [
+                sighting('a', '2026-03-13T01:00:00Z', '12101'),
+                sighting('b', '2026-03-16T01:00:00Z', '12102'),
+            ],
+        });
+        expect(cell(fixture, '2026-03-13')).toHaveAttribute(
+            'data-testid',
+            'day-link',
         );
+        expect(cell(fixture, '2026-03-16')).toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(qa(fixture, '[data-testid="day-off"]')).toHaveLength(0);
+        expect(
+            qa(fixture, '[data-testid="route-calendar"]').map((e) =>
+                e.textContent?.trim(),
+            ),
+        ).toEqual([
+            '2026年3月14日改正 平日ダイヤ',
+            '2026年3月14日改正 土休日ダイヤ',
+            '2025年3月15日改正 平日ダイヤ',
+            '2025年3月15日改正 土休日ダイヤ',
+        ]);
+    });
+
+    it('土休日ダイヤに無い番号は土日が薄く、形式の日数は平日だけを数える', () => {
+        // 12/02 は水曜、12/05 は土曜
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '95' },
+            sightings: [
+                sighting('a', '2026-12-02T01:00:00Z', '12101'),
+                sighting('b', '2026-12-05T01:00:00Z', '12102'),
+            ],
+        });
+        expect(cell(fixture, '2026-12-05')).toHaveAttribute(
+            'data-testid',
+            'day-off',
+        );
+        expect(cell(fixture, '2026-12-06')).toHaveAttribute(
+            'data-testid',
+            'day-off',
+        );
+        expect(cell(fixture, '2026-12-02')).toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(el(fixture)).toHaveTextContent(/12000系\s*1\s*日/);
+        // 行路は平日ダイヤの 1 行だけ
+        expect(qa(fixture, '[data-testid="route-row"]')).toHaveLength(1);
+    });
+
+    it('月のどのダイヤにも番号が無いと「この月に 99運はありません」', () => {
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '99' },
+        });
+        expect(el(fixture)).toHaveTextContent('この月に 99運はありません');
+        expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
     });
 
     it('壊れた month は範囲の最後（今の月）にする', () => {
@@ -278,9 +344,9 @@ describe('RecordsOperationComponent', () => {
         );
     });
 
-    it('施行の前の月は範囲外なので今の月にする。前の月ボタンは範囲の中だけ', () => {
+    it('一番古いダイヤの施行の月より前は範囲外。前の月ボタンは範囲の中だけ', () => {
         const { fixture, navigate, sightingApi } = setup({
-            params: { ...PARAMS, month: '2026-02' },
+            params: { ...PARAMS, month: '2025-02' },
         });
         expect(sightingApi.findManyBySpecificPeriod).toHaveBeenCalledWith(
             expect.objectContaining({ from: '2026-12-01' }),
@@ -289,7 +355,7 @@ describe('RecordsOperationComponent', () => {
         expect(navigate).toHaveBeenCalledWith([
             'records',
             'operation',
-            { calendar_id: 'c1', operation_number: '70', month: '2026-11' },
+            { operation_number: '70', month: '2026-11' },
         ]);
     });
 
@@ -301,17 +367,41 @@ describe('RecordsOperationComponent', () => {
         ).toBe(true);
     });
 
-    it('施行開始の月では前の月が無効', () => {
-        const { fixture } = setup({
-            params: { ...PARAMS, month: '2026-03' },
-        });
+    it('一番古い施行の月では前の月が無効', () => {
+        const { fixture } = setup({ params: { ...PARAMS, month: '2025-03' } });
         expect(
             (q(fixture, '[data-testid="calendar-prev"]') as HTMLButtonElement)
                 .disabled,
         ).toBe(true);
     });
 
-    it('今日のダイヤなら要約を取り、今日の編成を出す（推定は「?」）', () => {
+    it('次の月のボタンで month が 1 か月進んだ URL へ移る', () => {
+        const { fixture, navigate } = setup({
+            params: { ...PARAMS, month: '2026-11' },
+        });
+        q(fixture, '[data-testid="calendar-next"]')!.click();
+        expect(navigate).toHaveBeenCalledWith([
+            'records',
+            'operation',
+            { operation_number: '70', month: '2026-12' },
+        ]);
+    });
+
+    it('番号を替えると、番号と（URL にある）月だけで移る', () => {
+        const { fixture, navigate } = setup({ params: PARAMS });
+        (
+            fixture.componentInstance as unknown as {
+                onOperationNumberChange(n: string): void;
+            }
+        ).onOperationNumberChange('71');
+        expect(navigate).toHaveBeenCalledWith([
+            'records',
+            'operation',
+            { operation_number: '71', month: '2026-12' },
+        ]);
+    });
+
+    it('今日のダイヤに番号があれば要約を取り、今日の編成を出す（推定は「?」）', () => {
         const { fixture, sightingApi } = setup({
             params: PARAMS,
             summary: {
@@ -328,15 +418,16 @@ describe('RecordsOperationComponent', () => {
         );
     });
 
-    it('今日のダイヤで今日の目撃が無ければ「今日の目撃はまだありません」', () => {
+    it('今日のダイヤに番号があって今日の目撃が無ければ「今日の目撃はまだありません」', () => {
         const { fixture } = setup({ params: PARAMS });
         expect(el(fixture)).toHaveTextContent('今日の目撃はまだありません');
     });
 
-    it('今日のダイヤでなければ要約を取らず、月の最後の目撃を「最後の目撃」に出す', () => {
+    it('今日のダイヤに番号が無ければ要約を取らず、月の最後の目撃（番号のある日だけ）を出す', () => {
+        // 95運は平日ダイヤだけ。今日は土休日ダイヤ。12/05 は土曜（95運の無い日）
         const { fixture, sightingApi } = setup({
-            params: { ...PARAMS, calendar_id: 'c2' },
-            todaysCalendar: WEEKDAY,
+            params: { ...PARAMS, operation_number: '95' },
+            todaysCalendar: HOLIDAY,
             sightings: [
                 sighting('a', '2026-12-02T01:00:00Z', '12101'),
                 sighting('b', '2026-12-05T01:00:00Z', '12103'),
@@ -346,35 +437,69 @@ describe('RecordsOperationComponent', () => {
             sightingApi.findOneTimeCrossSectionByOperationNumber,
         ).not.toHaveBeenCalled();
         expect(q(fixture, '[data-testid="last-row"]')).toHaveTextContent(
-            /最後の目撃.*12\/5.*12103/,
+            /最後の目撃.*12\/2.*12101/,
+        );
+        expect(q(fixture, '[data-testid="last-row"]')).not.toHaveTextContent(
+            /12103/,
         );
         expect(q(fixture, '[data-testid="today-row"]')).toBeNull();
     });
 
-    it('行路のカードを出す', () => {
-        const { fixture } = setup({ params: PARAMS });
-        expect(q(fixture, '[data-testid="records-route"]')).not.toBeNull();
-    });
-
-    it('行路が取れなければ行路のカードを出さない', () => {
+    it('要約の取得に失敗したら、要約のカードに失敗の文を出す（目撃が無いのとは別）', () => {
         const { fixture } = setup({
             params: PARAMS,
-            trips$: of(null),
+            summary$: throwError(() => new Error('summary failed')),
         });
-        expect(q(fixture, '[data-testid="records-route"]')).toBeNull();
+        expect(el(fixture)).toHaveTextContent(
+            '最新の目撃を読み込めませんでした',
+        );
+        expect(el(fixture)).not.toHaveTextContent('今日の目撃はまだありません');
         expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
     });
 
-    it('充当された形式のカードは、ダイヤの日でない日の目撃を数えない', () => {
-        // 2026-12-06 は日曜（平日ダイヤの日でない）
-        const { fixture } = setup({
-            params: PARAMS,
-            sightings: [
-                sighting('a', '2026-12-02T01:00:00Z', '12101'),
-                sighting('b', '2026-12-06T01:00:00Z', '12102'),
-            ],
+    it('4 時をまたいで今日のダイヤに番号が入ったら、要約を取って骨組みのままにしない', () => {
+        // 12/08 03:00（日本時間）は前日の鉄道日。95運の無い土休日ダイヤが今日のダイヤ
+        const { fixture, sightingApi } = setup({
+            params: { ...PARAMS, operation_number: '95' },
+            todaysCalendar: HOLIDAY,
+            now: at(12, 8, 3),
         });
-        expect(el(fixture)).toHaveTextContent(/12000系\s*1\s*日/);
+        expect(
+            sightingApi.findOneTimeCrossSectionByOperationNumber,
+        ).not.toHaveBeenCalled();
+        patchState(
+            unprotected(TestBed.inject(TodaysCalendarListState)),
+            setAllEntities(
+                [WEEKDAY] as never[],
+                {
+                    selectId: (c: { calendarId: string }) => c.calendarId,
+                } as never,
+            ),
+        );
+        fixture.detectChanges();
+        expect(
+            sightingApi.findOneTimeCrossSectionByOperationNumber,
+        ).toHaveBeenCalledTimes(1);
+        expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
+    });
+
+    it('行路のカードを出し、リンクは行のダイヤの運用別時刻表', () => {
+        const { fixture } = setup({ params: PARAMS });
+        expect(q(fixture, '[data-testid="records-route"]')).not.toBeNull();
+        expect(
+            qa(fixture, '[data-testid="route-link"]').map((a) =>
+                a.getAttribute('href'),
+            ),
+        ).toEqual([
+            '/timetable/operation;operation_number=70;calendar_id=c1',
+            '/timetable/operation;operation_number=70;calendar_id=c2',
+        ]);
+    });
+
+    it('行路が取れなければ行路のカードを出さず、カレンダーは出す', () => {
+        const { fixture } = setup({ params: PARAMS, trips$: of(null) });
+        expect(q(fixture, '[data-testid="records-route"]')).toBeNull();
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
     });
 
     it('上のカードが届くまでは骨組みを出し、カレンダーを出さない', () => {
@@ -385,7 +510,8 @@ describe('RecordsOperationComponent', () => {
         const calendar = () => q(fixture, '[data-testid="records-calendar"]');
         expect(skeleton()).toHaveAttribute('aria-label', '読み込み中');
         expect(calendar()).toBeNull();
-        trips$.next(TRIPS);
+        // 行路が全部届く（2 つのダイヤの分）
+        trips$.next(tripsOf('x'));
         trips$.complete();
         fixture.detectChanges();
         expect(calendar()).toBeNull();
@@ -394,6 +520,26 @@ describe('RecordsOperationComponent', () => {
         fixture.detectChanges();
         expect(skeleton()).toBeNull();
         expect(calendar()).not.toBeNull();
+    });
+
+    it('ダイヤの日が届くまでは骨組みを出し、カレンダーを動かさない', () => {
+        const dates$ = new Subject<unknown[]>();
+        const { fixture } = setup({ params: PARAMS, calendarDates$: dates$ });
+        expect(q(fixture, '[data-testid="records-skeleton"]')).not.toBeNull();
+        expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
+        dates$.next([]);
+        dates$.complete();
+        fixture.detectChanges();
+        expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+    });
+
+    it('ダイヤの日の取得に失敗しても骨組みのままにしない', () => {
+        const { fixture } = setup({
+            params: PARAMS,
+            calendarDates$: throwError(() => new Error('dates failed')),
+        });
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
     });
 
     it('サーバーでは取得せず、骨組みを描く', () => {
@@ -407,7 +553,16 @@ describe('RecordsOperationComponent', () => {
         expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
     });
 
-    it('取得に失敗したら再読み込みを出し、押すと取り直す', () => {
+    it('今の改正のダイヤの運用の一覧も取り、番号の候補にする（100 は外す）', () => {
+        const { operationApi } = setup({ params: PARAMS });
+        const ids = operationApi.findManyByCalendarId.mock.calls.map(
+            ([p]) => p.calendarId,
+        );
+        expect(ids).toEqual(expect.arrayContaining(['c1', 'c2']));
+        expect(ids).not.toContain('c-old-w');
+    });
+
+    it('月の目撃の取得に失敗したら再読み込みを出し、押すと取り直す', () => {
         let fail = true;
         const { fixture, sightingApi } = setup({
             params: PARAMS,
@@ -422,83 +577,30 @@ describe('RecordsOperationComponent', () => {
         expect(el(fixture)).not.toHaveTextContent('読み込めませんでした');
     });
 
-    it('ダイヤを替えるとき、番号が新しいダイヤにあれば残し、月は消す', () => {
-        const { fixture, navigate } = setup({ params: PARAMS });
-        (
-            fixture.componentInstance as unknown as {
-                onCalendarChange(id: string): void;
-            }
-        ).onCalendarChange('c2');
-        expect(navigate).toHaveBeenCalledWith([
-            'records',
-            'operation',
-            { calendar_id: 'c2', operation_number: '70' },
-        ]);
-    });
-
-    it('ダイヤを替えるとき、番号が新しいダイヤに無ければ番号を外す', () => {
-        const { fixture, navigate } = setup({
-            params: { ...PARAMS, operation_number: '71' },
-        });
-        (
-            fixture.componentInstance as unknown as {
-                onCalendarChange(id: string): void;
-            }
-        ).onCalendarChange('c2');
-        expect(navigate).toHaveBeenCalledWith([
-            'records',
-            'operation',
-            { calendar_id: 'c2' },
-        ]);
-    });
-
-    it('改正の境目の月には、もう一方の改正の同じ番号の運用へのリンクを置く', () => {
+    it('月のダイヤの運用の一覧の取得に失敗したら再読み込みを出し、押すと force で取り直す', () => {
+        let fail = true;
         const { fixture, operationApi } = setup({
-            params: { ...PARAMS, month: '2026-03' },
+            params: PARAMS,
+            operations$: (calendarId) =>
+                fail
+                    ? throwError(() => new Error('operations failed'))
+                    : of(OPERATIONS[calendarId] ?? []),
         });
+        expect(el(fixture)).toHaveTextContent('読み込めませんでした');
+        fail = false;
+        q(fixture, 'app-empty-state button')!.click();
+        fixture.detectChanges();
         expect(operationApi.findManyByCalendarId).toHaveBeenCalledWith({
-            calendarId: 'c-old',
+            calendarId: 'c1',
+            forceReload: true,
         });
-        const link = q(fixture, '[data-testid="boundary-link"]')!;
-        expect(link).toHaveTextContent('2025年3月1日改正 平日の 70運の記録');
-        expect(link).toHaveAttribute(
-            'href',
-            '/records/operation;calendar_id=c-old;operation_number=70;month=2026-03',
-        );
-    });
-
-    it('境目の月でなければ、もう一方の運用の一覧を取らない', () => {
-        const { fixture, operationApi } = setup({ params: PARAMS });
-        expect(operationApi.findManyByCalendarId).toHaveBeenCalledTimes(1);
-        expect(q(fixture, '[data-testid="boundary-link"]')).toBeNull();
-    });
-
-    it('もう一方の改正に同じ番号が無ければリンクを置かない', () => {
-        const { fixture } = setup({
-            params: { ...PARAMS, month: '2026-03' },
-            operationsByCalendar: {
-                c1: [op('c1', '70')],
-                'c-old': [op('c-old', '71')],
-            },
-        });
-        expect(q(fixture, '[data-testid="boundary-link"]')).toBeNull();
-    });
-
-    it('次の月のボタンで month が 1 か月進んだ URL へ移る', () => {
-        const { fixture, navigate } = setup({
-            params: { ...PARAMS, month: '2026-11' },
-        });
-        q(fixture, '[data-testid="calendar-next"]')!.click();
-        expect(navigate).toHaveBeenCalledWith([
-            'records',
-            'operation',
-            { calendar_id: 'c1', operation_number: '70', month: '2026-12' },
-        ]);
+        expect(el(fixture)).not.toHaveTextContent('読み込めませんでした');
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
     });
 
     it.each([
-        ['別の運用', { operationId: 'op-other', month: '2026-12' }],
-        ['別の月', { operationId: 'op-c1-70', month: '2026-11' }],
+        ['別の番号', { operationNumber: '71', month: '2026-12' }],
+        ['別の月', { operationNumber: '70', month: '2026-11' }],
     ])('ストアに残った%sの目撃はカレンダーに出さない', (_, sightingsFor) => {
         const { fixture, store } = setup({
             params: PARAMS,
@@ -515,129 +617,24 @@ describe('RecordsOperationComponent', () => {
         expect(el(fixture)).not.toHaveTextContent('99999');
     });
 
-    it.each([
-        ['運用番号があるとき', PARAMS],
-        ['運用番号が無いとき', { calendar_id: 'c1' }],
-    ])(
-        '運用の一覧の取得に失敗したら、%s も再読み込みを出し、押すと一覧を取り直す',
-        (_, params) => {
-            let fail = true;
-            const { fixture, operationApi } = setup({
-                params,
-                operations$: (calendarId) =>
-                    fail
-                        ? throwError(() => new Error('operations failed'))
-                        : of([op(calendarId, '70')]),
-            });
-            expect(el(fixture)).toHaveTextContent('読み込めませんでした');
-            expect(operationApi.findManyByCalendarId).toHaveBeenCalledTimes(1);
-            fail = false;
-            q(fixture, 'app-empty-state button')!.click();
-            fixture.detectChanges();
-            expect(operationApi.findManyByCalendarId).toHaveBeenCalledTimes(2);
-            expect(el(fixture)).not.toHaveTextContent('読み込めませんでした');
-        },
-    );
-
-    it('要約の取得に失敗したら、要約のカードに失敗の文を出す（目撃が無いのとは別）', () => {
-        const { fixture } = setup({
+    it('番号を替えたとき、前の番号の目撃を出さない', () => {
+        let call = 0;
+        const { fixture, paramMap$ } = setup({
             params: PARAMS,
-            summary$: throwError(() => new Error('summary failed')),
+            findMany: () =>
+                call++ === 0
+                    ? of([sighting('s', '2026-12-02T01:00:00Z', '12111')])
+                    : new Subject<unknown[]>(),
         });
-        expect(el(fixture)).toHaveTextContent(
-            '最新の目撃を読み込めませんでした',
-        );
-        expect(el(fixture)).not.toHaveTextContent('今日の目撃はまだありません');
-        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
-    });
-
-    it('ダイヤの日が届くまでは骨組みを出し、カレンダーを動かさない', () => {
-        const dates$ = new Subject<unknown[]>();
-        const { fixture } = setup({ params: PARAMS, calendarDates$: dates$ });
-        expect(q(fixture, '[data-testid="records-skeleton"]')).not.toBeNull();
-        expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
-        dates$.next([]);
-        dates$.complete();
-        fixture.detectChanges();
-        expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
-        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
-    });
-
-    it('ダイヤの日の取得に失敗しても骨組みのままにせず、日を薄くしない', () => {
-        const { fixture } = setup({
-            params: {
-                calendar_id: 'c2',
-                operation_number: '70',
-                month: '2026-12',
-            },
-            calendarDates$: throwError(() => new Error('dates failed')),
-        });
-        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
-        expect(q(fixture, '[data-testid="day-off"]')).toBeNull();
-    });
-
-    it('4 時をまたいで今日のダイヤになったら、要約を取って骨組みのままにしない', () => {
-        const { fixture, sightingApi } = setup({
-            // 12/08 03:00（日本時間）は前日の鉄道日。今日のダイヤは土休日（c2）にしておく
-            params: PARAMS,
-            todaysCalendar: HOLIDAY,
-            now: at(12, 8, 3),
-        });
-        expect(
-            sightingApi.findOneTimeCrossSectionByOperationNumber,
-        ).not.toHaveBeenCalled();
-        const todays = TestBed.inject(TodaysCalendarListState);
-        patchState(
-            unprotected(todays),
-            setAllEntities(
-                [WEEKDAY] as never[],
-                {
-                    selectId: (c: { calendarId: string }) => c.calendarId,
-                } as never,
-            ),
+        expect(el(fixture)).toHaveTextContent('12111');
+        paramMap$.next(
+            convertToParamMap({ ...PARAMS, operation_number: '71' }),
         );
         fixture.detectChanges();
-        expect(
-            sightingApi.findOneTimeCrossSectionByOperationNumber,
-        ).toHaveBeenCalledTimes(1);
-        expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
+        expect(el(fixture)).not.toHaveTextContent('12111');
     });
 
-    it('最後の目撃と「この月の目撃はありません」は、ダイヤの日に絞った目撃から作る', () => {
-        // 12/06 は日曜（平日ダイヤの日でない）。今日のダイヤでないので最後の目撃を出す
-        const { fixture } = setup({
-            params: PARAMS,
-            todaysCalendar: HOLIDAY,
-            sightings: [
-                sighting('a', '2026-12-02T01:00:00Z', '12101'),
-                sighting('b', '2026-12-06T01:00:00Z', '12102'),
-            ],
-        });
-        expect(q(fixture, '[data-testid="last-row"]')).toHaveTextContent(
-            /12101/,
-        );
-        expect(q(fixture, '[data-testid="last-row"]')).not.toHaveTextContent(
-            /12102/,
-        );
-    });
-
-    it('目撃がダイヤの日でない日だけなら「この月の目撃はありません」', () => {
-        const { fixture } = setup({
-            params: PARAMS,
-            sightings: [sighting('b', '2026-12-06T01:00:00Z', '12102')],
-        });
-        expect(q(fixture, '[data-testid="month-empty"]')).not.toBeNull();
-    });
-
-    it('行路のカードの運用別時刻表リンクは、見ているダイヤの形', () => {
-        const { fixture } = setup({ params: PARAMS });
-        expect(q(fixture, '[data-testid="route-link"]')).toHaveAttribute(
-            'href',
-            '/timetable/operation;operation_number=70;calendar_id=c1',
-        );
-    });
-
-    it('月を移る間は骨組みに戻さず、別の運用に移ったら骨組みに戻る', () => {
+    it('月を移る間は骨組みに戻さず、別の番号に移ったら骨組みに戻る', () => {
         const sightings = [new Subject<unknown[]>(), new Subject<unknown[]>()];
         const dates = [new Subject<unknown[]>(), new Subject<unknown[]>()];
         let sightingCall = 0;
@@ -659,13 +656,14 @@ describe('RecordsOperationComponent', () => {
         fixture.detectChanges();
         expect(calendar()).not.toBeNull();
 
-        // 次の月へ。月の取得とダイヤの日が返る前でも、カレンダーを残す
+        // 次の月へ。月の取得とダイヤの日が返る前でも、カレンダーと行路を残す
         paramMap$.next(convertToParamMap({ ...PARAMS, month: '2026-12' }));
         fixture.detectChanges();
         expect(skeleton()).toBeNull();
         expect(calendar()).not.toBeNull();
+        expect(q(fixture, '[data-testid="records-route"]')).not.toBeNull();
 
-        // 別の運用へ移ったら骨組みに戻る
+        // 別の番号へ移ったら骨組みに戻る
         paramMap$.next(
             convertToParamMap({ ...PARAMS, operation_number: '71' }),
         );

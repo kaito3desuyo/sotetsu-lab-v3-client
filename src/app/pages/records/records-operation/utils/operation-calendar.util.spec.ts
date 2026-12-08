@@ -2,10 +2,8 @@ import { CalendarDateDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calen
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import {
     buildCalendarChoices,
-    buildServiceDays,
     formatCalendarLabel,
     isServiceDay,
-    operationMonthBounds,
     parseOperationMonth,
 } from './operation-calendar.util';
 
@@ -59,11 +57,9 @@ const bunka = [
 
 describe('operation-calendar.util', () => {
     it('平日ダイヤは平日が true、土日と除外の祝日が false', () => {
-        const days = buildServiceDays(weekday, '2026-11', bunka);
-        expect(days['2026-11-02']).toBe(true); // 月
-        expect(days['2026-11-03']).toBe(false); // 文化の日（除外）
-        expect(days['2026-11-07']).toBe(false); // 土
-        expect(Object.keys(days)).toHaveLength(30);
+        expect(isServiceDay(weekday, '2026-11-02', bunka)).toBe(true); // 月
+        expect(isServiceDay(weekday, '2026-11-03', bunka)).toBe(false); // 文化の日（除外）
+        expect(isServiceDay(weekday, '2026-11-07', bunka)).toBe(false); // 土
     });
     it('土休日ダイヤは追加の祝日が true', () =>
         expect(isServiceDay(holiday, '2026-11-03', bunka)).toBe(true));
@@ -79,27 +75,6 @@ describe('operation-calendar.util', () => {
             ] as CalendarDateDetailsDto[]),
         ).toBe(true);
         expect(isServiceDay(special, '2023-11-20', [])).toBe(false);
-    });
-    it('月の範囲', () => {
-        expect(operationMonthBounds(weekday, '2026-12')).toEqual({
-            min: '2026-03',
-            max: '2026-12',
-        });
-        expect(operationMonthBounds(oldWeekday, '2026-12')).toEqual({
-            min: '2025-03',
-            max: '2026-03',
-        });
-    });
-    it('施行が今の月より先のダイヤは min を max にそろえる', () => {
-        const future = {
-            ...weekday,
-            calendarId: 'w27',
-            startDate: '2027-03-13',
-        } as CalendarDetailsDto;
-        expect(operationMonthBounds(future, '2026-12')).toEqual({
-            min: '2026-12',
-            max: '2026-12',
-        });
     });
     it.each([
         ['2026-05', '2026-05'],

@@ -20,7 +20,7 @@ describe('TimetableOperationHeaderComponent', () => {
         );
     }
 
-    it('その運用の記録へのリンクに、ダイヤと運用番号と日付の月を付ける', () => {
+    it('その運用の記録へのリンクに、運用番号と日付の月を付ける', () => {
         const el = link({
             operationNumber: '70',
             calendarId: 'cal-1',
@@ -29,21 +29,21 @@ describe('TimetableOperationHeaderComponent', () => {
         expect(el?.textContent).toContain('この運用の記録');
         expect(el).toHaveAttribute(
             'href',
-            '/records/operation;calendar_id=cal-1;operation_number=70;month=2026-11',
+            '/records/operation;operation_number=70;month=2026-11',
         );
     });
 
     it('日付が無いときは month を付けない', () => {
         expect(
             link({ operationNumber: '70', calendarId: 'cal-1' }),
-        ).toHaveAttribute(
-            'href',
-            '/records/operation;calendar_id=cal-1;operation_number=70',
-        );
+        ).toHaveAttribute('href', '/records/operation;operation_number=70');
     });
 
-    it('calendarId が無ければ出さない', () => {
-        expect(link({ operationNumber: '70' })).toBeNull();
+    it('calendarId が無くても運用番号があれば出す', () => {
+        expect(link({ operationNumber: '70' })).toHaveAttribute(
+            'href',
+            '/records/operation;operation_number=70',
+        );
     });
 
     it('リンクがどちらも無いときは右寄せの束を出さない', () => {
@@ -54,7 +54,7 @@ describe('TimetableOperationHeaderComponent', () => {
         const fixture = TestBed.createComponent(
             TimetableOperationHeaderComponent,
         );
-        fixture.componentRef.setInput('operationNumber', '70');
+        fixture.componentRef.setInput('operationNumber', '');
         fixture.detectChanges();
         expect(
             (fixture.nativeElement as HTMLElement).querySelector(

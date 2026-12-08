@@ -15,23 +15,13 @@
 >
     <app-control-band [summary]="bandSummary()">
         <app-records-operation-controls
-            [calendars]="calendarChoices()"
-            [calendarId]="calendar()?.calendarId ?? null"
             [operations]="operations()"
             [operationNumber]="operationNumber()"
-            (calendarChange)="onCalendarChange($event)"
             (operationNumberChange)="onOperationNumberChange($event)"
         ></app-records-operation-controls>
     </app-control-band>
 
     @switch (view()) {
-        @case ('noCalendar') {
-            <app-empty-state
-                icon="event_busy"
-                headingLevel="h2"
-                message="ダイヤが見つかりません"
-            ></app-empty-state>
-        }
         @case ('noNumber') {
             <app-empty-state
                 icon="train"
@@ -44,9 +34,7 @@
             <app-empty-state
                 icon="train"
                 headingLevel="h2"
-                [message]="
-                    'このダイヤに ' + operationNumber() + '運はありません'
-                "
+                [message]="'この月に ' + operationNumber() + '運はありません'"
             ></app-empty-state>
         }
         @case ('error') {
@@ -63,22 +51,17 @@
             @if (operationNumber(); as number) {
                 @if (topSettled()) {
                     <app-records-operation-summary
-                        [calendarLabel]="calendarLabel()"
                         [operationNumber]="number"
                         [today]="today()"
                         [todayEntry]="summaryEntries().todayEntry"
                         [lastEntry]="summaryEntries().lastEntry"
                         [summaryError]="summaryError()"
-                        [calendarId]="calendar()?.calendarId ?? null"
                     ></app-records-operation-summary>
-                    @if (trips(); as trips) {
-                        <app-records-operation-route
-                            [operationNumber]="number"
-                            [trips]="trips"
-                            [stations]="stations()"
-                            [calendarId]="calendar()?.calendarId ?? null"
-                        ></app-records-operation-route>
-                    }
+                    <app-records-operation-route
+                        [operationNumber]="number"
+                        [rows]="routeRows()"
+                        [stations]="stations()"
+                    ></app-records-operation-route>
                     <article
                         class="tw-overflow-clip tw-rounded-card tw-bg-white"
                     >
@@ -99,16 +82,6 @@
                                 data-testid="month-empty"
                             >
                                 この月の目撃はありません
-                            </p>
-                        }
-                        @if (boundaryLink(); as link) {
-                            <p class="tw-m-0 tw-p-4 tw-text-sm">
-                                <a
-                                    class="app-hit-area tw-text-accent-ink tw-underline"
-                                    data-testid="boundary-link"
-                                    [routerLink]="link.commands"
-                                    >{{ link.label }}</a
-                                >
                             </p>
                         }
                     </article>

@@ -53,15 +53,13 @@ export class TimetableOperationHeaderComponent {
 
     /** その運用の記録（月ごとのカレンダー）へのリンク。見ている日があればその月で開く */
     protected readonly recordsLink = computed(() => {
-        const calendarId = this.calendarId();
         const number = this.operationNumber();
-        if (!calendarId || !number) return null;
+        if (!number) return null;
         const month = this.date()?.slice(0, 7);
         return [
             '/records',
             'operation',
             {
-                calendar_id: calendarId,
                 operation_number: number,
                 ...(month ? { month } : {}),
             },

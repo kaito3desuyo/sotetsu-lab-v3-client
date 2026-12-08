@@ -7,26 +7,20 @@ import {
     computed,
     effect,
     inject,
+    linkedSignal,
     signal,
     untracked,
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import {
-    ActivatedRoute,
-    NavigationExtras,
-    Router,
-    RouterLink,
-} from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
-import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
-import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
@@ -40,24 +34,30 @@ import { RecordsOperationTypeDaysComponent } from './components/records-operatio
 import { RecordsOperationService } from './services/records-operation.service';
 import { RecordsOperationStore } from './stores/records-operation.store';
 import {
-    buildCalendarChoices,
-    buildServiceDays,
-    formatCalendarLabel,
-    operationMonthBounds,
-    parseOperationMonth,
-} from './utils/operation-calendar.util';
+    buildNumberChoices,
+    buildNumberDays,
+    buildRouteRows,
+    currentRevisionCalendars,
+    numberMonthBounds,
+    resolveDayCalendars,
+} from './utils/number-calendar.util';
+import { parseOperationMonth } from './utils/operation-calendar.util';
 import {
+    areAllSettled,
     buildBandSummary,
-    buildBoundaryLink,
+    buildMonthNumberDays,
+    buildRouteCardRows,
     buildSummaryEntries,
-    findBoundary,
+    hasUnrecoveredError,
+    isFirstMonthSettled,
     resolveOperationView,
+    resolveTodayHasNumber,
     restrictToServiceDays,
 } from './utils/operation-page.util';
 
 /**
- * 運用の記録。ダイヤ・運用番号・月（マトリクスパラメータ）から、運用の要約・行路・
- * 月の編成カレンダー・充当された形式の日数を出す。
+ * 運用の記録。運用番号・月（マトリクスパラメータ）から、運用の要約・行路・
+ * 月の編成カレンダー・充当された形式の日数を出す。ダイヤでは分けず、月の各日のダイヤは client で決める。
  * 今日・今の月はブラウザの時計で決める。サーバーは今日を知らないので、枠だけ返して取得しない。
  */
 @Component({
@@ -73,7 +73,6 @@ import {
         RecordsOperationRouteComponent,
         RecordsOperationSummaryComponent,
         RecordsOperationTypeDaysComponent,
-        RouterLink,
         SkeletonBarComponent,
     ],
 })
@@ -84,42 +83,26 @@ export class RecordsOperationComponent {
     readonly #notification = inject(NotificationService);
     readonly #store = inject(RecordsOperationStore);
     readonly #service = inject(RecordsOperationService);
-    readonly #operationService = inject(OperationService);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
     readonly #calendarList = inject(CalendarListState);
     readonly #todaysCalendars = inject(TodaysCalendarListState);
-    /** 行路と要約を取った運用。月を替えても取り直さない */
-    #detailRequestedFor: string | null = null;
-    /** 要約を取った運用。開いたまま 4 時をまたいで今日のダイヤになったときに取る */
+    /** 運用の一覧・行路・要約を取りにいった印。失敗しても同じものを取り続けない（再読み込みで空にする） */
+    readonly #requestedLists = new Set<string>();
+    readonly #requestedTrips = new Set<string>();
     #summaryRequestedFor: string | null = null;
 
     protected readonly stations = inject(RouteStationListState).stations;
 
     /** 現在時刻。ブラウザだけ 60 秒ごとに進める（サーバーは固定） */
     protected readonly now = signal(new Date());
-    readonly #calendarIdParam = signal<string | null>(null);
     protected readonly operationNumber = signal<string | null>(null);
     readonly #monthParam = signal<string | undefined>(undefined);
-    /** 改正の境目のもう一方のダイヤの運用の一覧 */
-    readonly #otherOperations = signal<{
-        calendarId: string;
-        operations: OperationDetailsDto[];
-    } | null>(null);
 
     protected readonly today = computed(() => railwayDateKey(this.now()));
     protected readonly currentMonth = computed(() => this.today().slice(0, 7));
-    protected readonly calendar = computed(
-        () =>
-            this.#calendarList
-                .calendars()
-                .find((c) => c.calendarId === this.#calendarIdParam()) ?? null,
+    protected readonly bounds = computed(() =>
+        numberMonthBounds(this.#calendarList.calendars(), this.today()),
     );
-    protected readonly bounds = computed(() => {
-        const calendar = this.calendar();
-        return calendar
-            ? operationMonthBounds(calendar, this.currentMonth())
-            : { min: this.currentMonth(), max: this.currentMonth() };
-    });
     protected readonly month = computed(() =>
         parseOperationMonth(this.#monthParam(), this.bounds()),
     );
@@ -129,76 +112,79 @@ export class RecordsOperationComponent {
     protected readonly canGoNext = computed(
         () => this.month() < this.bounds().max,
     );
-    protected readonly calendarLabel = computed(() => {
-        const calendar = this.calendar();
-        return calendar ? formatCalendarLabel(calendar) : '';
-    });
-    protected readonly calendarChoices = computed(() =>
-        buildCalendarChoices(
-            this.#calendarList.calendars(),
-            this.today(),
-            this.#calendarIdParam(),
-        ),
-    );
-    protected readonly isTodaysCalendar = computed(() => {
-        const id = this.#calendarIdParam();
-        return !!id && this.#todaysCalendars.todaysCalendarIds().includes(id);
-    });
 
     protected readonly isLoading = this.#store.isLoading;
     protected readonly band = viewChild.required(ControlBandComponent);
 
-    /** ダイヤの運用の一覧。いま見ているダイヤのものだけ */
+    /** 月のダイヤの日が（失敗も含めて）揃った月か */
+    readonly #datesSettled = computed(
+        () => this.#store.calendarDatesSettledMonth() === this.month(),
+    );
+    /** 月の各日のダイヤ。月を移る間は、次の月のダイヤの日が届くまで前の月の分を持つ（行路のカードを動かさない） */
+    readonly #resolvedDayCalendars = computed(() =>
+        this.#datesSettled()
+            ? resolveDayCalendars({
+                  month: this.month(),
+                  calendars: this.#calendarList.calendars(),
+                  calendarDates:
+                      this.#store.calendarDatesMonth() === this.month()
+                          ? this.#store.calendarDates()
+                          : [],
+              })
+            : null,
+    );
+    readonly #dayCalendars = linkedSignal<
+        Record<string, string> | null,
+        Record<string, string>
+    >({
+        source: this.#resolvedDayCalendars,
+        computation: (resolved, previous) => resolved ?? previous?.value ?? {},
+    });
+    /** 月に出てくるダイヤ */
+    readonly #monthCalendarIds = computed(() => [
+        ...new Set(Object.values(this.#dayCalendars())),
+    ]);
+    /** 番号の候補になる、今の改正のダイヤ */
+    readonly #currentCalendarIds = computed(() =>
+        currentRevisionCalendars(
+            this.#calendarList.calendars(),
+            this.today(),
+        ).map((c) => c.calendarId),
+    );
     protected readonly operations = computed(() =>
-        this.#store.operationsFor() === this.#calendarIdParam()
-            ? this.#store.operations()
-            : [],
+        buildNumberChoices(
+            this.#currentCalendarIds().flatMap(
+                (id) => this.#store.operationsByCalendar()[id] ?? [],
+            ),
+        ),
     );
-    protected readonly operationsLoaded = computed(
-        () =>
-            !!this.#calendarIdParam() &&
-            this.#store.operationsFor() === this.#calendarIdParam(),
-    );
-    protected readonly operation = computed(() => {
-        const number = this.operationNumber();
-        return number
-            ? (this.operations().find((o) => o.operationNumber === number) ??
-                  null)
-            : null;
+    readonly #routeRows = computed(() => {
+        const operationNumber = this.operationNumber();
+        return operationNumber
+            ? buildRouteRows({
+                  dayCalendars: this.#dayCalendars(),
+                  calendars: this.#calendarList.calendars(),
+                  operationsByCalendar: this.#store.operationsByCalendar(),
+                  operationNumber,
+              })
+            : [];
     });
-
-    /** ストアの月の目撃が、いま URL で見ている運用・月のものか（前の訪問の残りを出さない） */
-    protected readonly sightingsByDate = computed(() => {
-        const operationId = this.operation()?.operationId;
-        const target = this.#store.sightingsFor();
-        return operationId &&
-            target?.operationId === operationId &&
-            target.month === this.month()
-            ? this.#store.sightingsByDate()
-            : {};
-    });
-    protected readonly monthError = computed(
-        () =>
-            !!this.operation() &&
-            this.#store.operationId() === this.operation()?.operationId &&
-            this.#store.month() === this.month() &&
-            this.#store.loaded() &&
-            this.#store.loadError(),
+    protected readonly routeRows = computed(() =>
+        buildRouteCardRows(this.#routeRows(), this.#store.tripsByOperation()),
     );
-    protected readonly isMonthEmpty = computed(
-        () =>
-            this.#store.sightingsFor()?.operationId ===
-                this.operation()?.operationId &&
-            this.#store.sightingsFor()?.month === this.month() &&
-            Object.keys(this.typeDaysSightings()).length === 0,
-    );
+    /** 薄くする日。その日のダイヤにこの番号が無い日が false */
     protected readonly serviceDays = computed(() => {
-        const calendar = this.calendar();
-        return calendar && this.#store.calendarDatesMonth() === this.month()
-            ? buildServiceDays(
-                  calendar,
+        const operationNumber = this.operationNumber();
+        const resolved = this.#resolvedDayCalendars();
+        return operationNumber && resolved
+            ? buildMonthNumberDays(
                   this.month(),
-                  this.#store.calendarDates(),
+                  resolved,
+                  buildNumberDays({
+                      dayCalendars: resolved,
+                      operationsByCalendar: this.#store.operationsByCalendar(),
+                      operationNumber,
+                  }),
               )
             : {};
     });
@@ -207,179 +193,180 @@ export class RecordsOperationComponent {
             ? buildHolidayNames(this.#store.calendarDates())
             : {},
     );
-    /** カレンダーと同じ目撃から、ダイヤの日でない日を除いたもの（形式の日数の元） */
+
+    /** ストアの月の目撃が、いま URL で見ている番号・月のものか（前の訪問の残りを出さない） */
+    readonly #sightingsMatch = computed(() => {
+        const target = this.#store.sightingsFor();
+        return (
+            !!target &&
+            target.operationNumber === this.operationNumber() &&
+            target.month === this.month()
+        );
+    });
+    protected readonly sightingsByDate = computed(() =>
+        this.#sightingsMatch() ? this.#store.sightingsByDate() : {},
+    );
+    /** カレンダーと同じ目撃から、その日のダイヤにこの番号が無い日を除いたもの（形式の日数・最後の目撃の元） */
     protected readonly typeDaysSightings = computed(() =>
         restrictToServiceDays(this.sightingsByDate(), this.serviceDays()),
     );
+    protected readonly isMonthEmpty = computed(
+        () =>
+            this.#sightingsMatch() &&
+            Object.keys(this.typeDaysSightings()).length === 0,
+    );
+    readonly #monthError = computed(
+        () =>
+            this.#store.operationNumber() === this.operationNumber() &&
+            this.#store.month() === this.month() &&
+            this.#store.loaded() &&
+            this.#store.loadError(),
+    );
 
-    protected readonly trips = computed(() =>
-        this.#store.tripsFor() === this.operation()?.operationId
-            ? this.#store.trips()
-            : null,
+    readonly #todayHasNumber = computed(() => {
+        const operationNumber = this.operationNumber();
+        return operationNumber
+            ? resolveTodayHasNumber({
+                  todayCalendarIds: this.#todaysCalendars.todaysCalendarIds(),
+                  operationNumber,
+                  operationsByCalendar: this.#store.operationsByCalendar(),
+                  operationsErrorCalendars:
+                      this.#store.operationsErrorCalendars(),
+              })
+            : 'unknown';
+    });
+    readonly #summarySettled = computed(
+        () => this.#store.summaryFor() === this.operationNumber(),
     );
     protected readonly summaryError = computed(
-        () =>
-            this.isTodaysCalendar() &&
-            this.#store.summaryFor() === this.operation()?.operationId &&
-            this.#store.summaryError(),
+        () => this.#summarySettled() && this.#store.summaryError(),
     );
     protected readonly summaryEntries = computed(() =>
         buildSummaryEntries({
-            hasOperation: !!this.operation(),
-            isTodaysCalendar: this.isTodaysCalendar(),
+            hasNumber: !!this.operationNumber(),
+            todayHasNumber: this.#todayHasNumber() === 'yes',
             summarySettled:
-                this.#store.summaryFor() === this.operation()?.operationId &&
-                !this.#store.summaryError(),
+                this.#summarySettled() && !this.#store.summaryError(),
             summary: this.#store.summary(),
             today: this.today(),
             sightingsByDate: this.typeDaysSightings(),
         }),
     );
 
+    /** 運用の一覧がデータも無いまま失敗した、月に出てくるダイヤがあるか */
+    readonly #listsError = computed(() =>
+        hasUnrecoveredError(
+            this.#monthCalendarIds(),
+            this.#store.operationsByCalendar(),
+            this.#store.operationsErrorCalendars(),
+        ),
+    );
+    readonly #numberMissing = computed(
+        () =>
+            this.#datesSettled() &&
+            areAllSettled(
+                this.#monthCalendarIds(),
+                this.#store.operationsByCalendar(),
+                this.#store.operationsErrorCalendars(),
+            ) &&
+            this.#routeRows().length === 0,
+    );
+
     /**
-     * 上のカードが、いま見ている運用の分まで届いたか（失敗も届いたうちに入る）。
+     * 上のカードが、いま見ている番号の最初の月の分まで届いたか（失敗も届いたうちに入る）。
      * 届くまでカレンダーを出さず骨組みを出す。先にカレンダーを出すと、上にカードが
      * 後から入ってカレンダーが下へずれる。サーバーは取得しないので骨組みを描く
      */
     protected readonly topSettled = computed(() => {
-        const operationId = this.operation()?.operationId;
-        if (!operationId) return false;
-        // 運用を開いて最初の月が揃ったら印を持ち、同じ運用で月を移る間は骨組みに戻さない
-        return this.#settledOperationId() === operationId || this.#allSettled();
+        const operationNumber = this.operationNumber();
+        if (!operationNumber) return false;
+        // 番号を開いて最初の月が揃ったら印を持ち、同じ番号で月を移る間は骨組みに戻さない
+        return this.#settledNumber() === operationNumber || this.#allSettled();
     });
-    /** いま見ている運用・月の分まで、上のカードとダイヤの日が揃ったか */
-    readonly #allSettled = computed(() => {
-        const operationId = this.operation()?.operationId;
-        if (!operationId) return false;
-        return (
-            this.#store.calendarDatesSettledMonth() === this.month() &&
-            this.#store.tripsFor() === operationId &&
-            (!this.isTodaysCalendar() ||
-                this.#store.summaryFor() === operationId)
-        );
-    });
-    /** 最初の月が揃った運用の id。別の運用に移ると置き換わる */
-    readonly #settledOperationId = signal<string | null>(null);
-
-    /** 表示している月が改正の境目なら、もう一方の改正のダイヤ */
-    protected readonly boundary = computed(() => {
-        const calendar = this.calendar();
-        return calendar
-            ? findBoundary(
-                  calendar,
-                  this.#calendarList.calendars(),
-                  this.bounds(),
-                  this.month(),
-              )
-            : null;
-    });
-    protected readonly boundaryLink = computed(() =>
-        buildBoundaryLink(
-            this.boundary(),
-            this.operationNumber(),
-            this.#otherOperations(),
-        ),
+    readonly #allSettled = computed(() =>
+        isFirstMonthSettled({
+            datesSettled: this.#datesSettled(),
+            monthCalendarIds: this.#monthCalendarIds(),
+            operationsByCalendar: this.#store.operationsByCalendar(),
+            operationsErrorCalendars: this.#store.operationsErrorCalendars(),
+            rowOperationIds: this.#routeRows().map(
+                (row) => row.operation.operationId,
+            ),
+            tripsByOperation: this.#store.tripsByOperation(),
+            tripsErrorOperations: this.#store.tripsErrorOperations(),
+            todayHasNumber: this.#todayHasNumber(),
+            summarySettled: this.#summarySettled(),
+        }),
     );
+    /** 最初の月が揃った運用番号。別の番号に移ると置き換わる */
+    readonly #settledNumber = signal<string | null>(null);
 
     protected readonly view = computed(() =>
         resolveOperationView({
-            calendarIdParam: this.#calendarIdParam(),
-            hasCalendar: !!this.calendar(),
-            canWaitForCalendar:
-                this.#isServer || !!this.#todaysCalendars.todaysCalendarId(),
             operationNumber: this.operationNumber(),
-            operationsLoaded: this.operationsLoaded(),
-            operationsError: this.#store.operationsError(),
-            hasOperation: !!this.operation(),
-            monthError: this.monthError(),
+            listsError: this.#listsError(),
+            numberMissing: this.#numberMissing(),
+            monthError: this.#monthError(),
         }),
     );
-
     protected readonly bandSummary = computed(() =>
-        buildBandSummary(this.calendar(), this.operationNumber(), this.month()),
+        buildBandSummary(this.operationNumber(), this.month()),
     );
 
     constructor() {
         this.#route.paramMap
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((paramMap) => {
-                const calendarId = paramMap.get('calendar_id')?.trim() || null;
-                const operationNumber =
-                    paramMap.get('operation_number')?.trim() || null;
-                const month = paramMap.get('month') ?? undefined;
-                this.#calendarIdParam.set(calendarId);
-                this.operationNumber.set(operationNumber);
-                this.#monthParam.set(month);
-                // サーバーは今日を知らないので、取得しない
-                if (this.#isServer) return;
-                if (!calendarId) {
-                    const todays = this.#todaysCalendars.todaysCalendarId();
-                    if (todays) {
-                        this.#navigate(
-                            {
-                                calendar_id: todays,
-                                ...(operationNumber
-                                    ? { operation_number: operationNumber }
-                                    : {}),
-                                ...(month ? { month } : {}),
-                            },
-                            { replaceUrl: true },
-                        );
-                    }
-                    return;
-                }
+                this.operationNumber.set(
+                    paramMap.get('operation_number')?.trim() || null,
+                );
+                this.#monthParam.set(paramMap.get('month') ?? undefined);
                 this.#load(false);
             });
 
-        // 改正の境目の月を開いたときだけ、もう一方の改正の運用の一覧を取る
         effect(() => {
-            const other = this.boundary()?.other;
-            if (!other || this.#isServer) return;
-            if (
-                untracked(this.#otherOperations)?.calendarId ===
-                other.calendarId
-            )
-                return;
-            this.#operationService
-                .findManyByCalendarId({ calendarId: other.calendarId })
-                .subscribe({
-                    next: (operations) =>
-                        this.#otherOperations.set({
-                            calendarId: other.calendarId,
-                            operations,
-                        }),
-                    error: (error: unknown) => console.error(error),
-                });
-        });
-
-        effect(() => {
-            const operationId = this.operation()?.operationId ?? null;
+            const operationNumber = this.operationNumber();
             const settled = this.#allSettled();
             untracked(() => {
-                // 別の運用に移ったら印を外す（戻ったときに古い印で骨組みを飛ばさない）
-                if (operationId && settled) {
-                    this.#settledOperationId.set(operationId);
-                } else if (this.#settledOperationId() !== operationId) {
-                    this.#settledOperationId.set(null);
+                // 別の番号に移ったら印を外す（戻ったときに古い印で骨組みを飛ばさない）
+                if (operationNumber && settled) {
+                    this.#settledNumber.set(operationNumber);
+                } else if (this.#settledNumber() !== operationNumber) {
+                    this.#settledNumber.set(null);
                 }
             });
         });
 
-        // 開いたまま 4 時をまたいで今日のダイヤになったら、まだ取っていない要約を取る
+        // 月に出てくるダイヤ・今の改正のダイヤ・今日のダイヤの運用の一覧を取る
         effect(() => {
-            const operation = this.operation();
-            if (!operation || !this.isTodaysCalendar() || this.#isServer)
+            if (this.#isServer || !this.operationNumber()) return;
+            const ids = new Set([
+                ...this.#monthCalendarIds(),
+                ...this.#currentCalendarIds(),
+                ...this.#todaysCalendars.todaysCalendarIds(),
+            ]);
+            untracked(() => this.#fetchLists([...ids], false));
+        });
+
+        // 行路は、行路のカードの各行の運用の分を取る
+        effect(() => {
+            if (this.#isServer) return;
+            const ids = this.#routeRows().map((r) => r.operation.operationId);
+            untracked(() => this.#fetchTrips(ids, false));
+        });
+
+        // 今日のダイヤにこの番号があるときだけ、番号が変わったら要約を取る
+        // （開いたまま 4 時をまたいで今日のダイヤに番号が入ったときも、ここで取る）
+        effect(() => {
+            const operationNumber = this.operationNumber();
+            if (
+                this.#isServer ||
+                !operationNumber ||
+                this.#todayHasNumber() !== 'yes'
+            ) {
                 return;
-            untracked(() => {
-                if (this.#summaryRequestedFor === operation.operationId) return;
-                this.#summaryRequestedFor = operation.operationId;
-                this.#service
-                    .fetchSummary({
-                        operationId: operation.operationId,
-                        operationNumber: operation.operationNumber,
-                    })
-                    .subscribe();
-            });
+            }
+            untracked(() => this.#fetchSummary(operationNumber, false));
         });
 
         if (this.#isServer) return;
@@ -387,66 +374,72 @@ export class RecordsOperationComponent {
         this.#destroyRef.onDestroy(() => clearInterval(timer));
     }
 
-    #load(forceReload: boolean): void {
-        const calendarId = this.#calendarIdParam();
-        if (this.#isServer || !calendarId || !this.calendar()) return;
-        const operationsReady =
-            this.#store.operationsFor() === calendarId &&
-            !this.#store.operationsError();
-        if (operationsReady && !forceReload) {
-            this.#loadOperation(false);
-            return;
+    #fetchLists(ids: readonly string[], forceReload: boolean): void {
+        for (const id of ids) {
+            if (!forceReload && this.#requestedLists.has(id)) continue;
+            this.#requestedLists.add(id);
+            this.#service.fetchOperations(id, forceReload).subscribe();
         }
-        this.#service
-            .fetchOperations({
-                calendarId,
-                ...(forceReload ? { forceReload: true } : {}),
-            })
-            .subscribe(() => {
-                if (this.#calendarIdParam() === calendarId) {
-                    this.#loadOperation(forceReload);
-                }
-            });
     }
 
-    #loadOperation(forceReload: boolean): void {
-        const operation = this.operation();
-        if (!operation) return;
-        const { operationId, operationNumber } = operation;
+    #fetchTrips(ids: readonly string[], forceReload: boolean): void {
+        for (const id of ids) {
+            if (!forceReload && this.#requestedTrips.has(id)) continue;
+            this.#requestedTrips.add(id);
+            this.#service.fetchTrips(id, forceReload).subscribe();
+        }
+    }
+
+    #fetchSummary(operationNumber: string, forceReload: boolean): void {
+        if (!forceReload && this.#summaryRequestedFor === operationNumber) {
+            return;
+        }
+        this.#summaryRequestedFor = operationNumber;
+        this.#service.fetchSummary(operationNumber, forceReload).subscribe();
+    }
+
+    /** 月の目撃とダイヤの日を取る。運用の一覧・行路・要約は、取る順が決まったところで effect が取る */
+    #load(forceReload: boolean): void {
+        const operationNumber = this.operationNumber();
+        if (this.#isServer || !operationNumber) return;
         const month = this.month();
         const reload = forceReload ? { forceReload: true } : {};
-        // fetchMonth が store.operationId を置くので、先に呼ぶ
-        this.#service.fetchMonth({ operationId, month, ...reload }).subscribe();
+        // fetchMonth が store.operationNumber を置くので、要約より先に呼ぶ
+        this.#service
+            .fetchMonth({ operationNumber, month, ...reload })
+            .subscribe();
         this.#service.fetchCalendarDates({ month, ...reload }).subscribe();
-        if (forceReload || this.#detailRequestedFor !== operationId) {
-            this.#detailRequestedFor = operationId;
-            this.#service.fetchTrips({ operationId, ...reload }).subscribe();
-            if (this.isTodaysCalendar()) {
-                this.#summaryRequestedFor = operationId;
-                this.#service
-                    .fetchSummary({ operationId, operationNumber, ...reload })
-                    .subscribe();
+        if (forceReload) {
+            this.#fetchLists(
+                [
+                    ...this.#monthCalendarIds(),
+                    ...this.#currentCalendarIds(),
+                    ...this.#todaysCalendars.todaysCalendarIds(),
+                ],
+                true,
+            );
+            this.#fetchTrips(
+                this.#routeRows().map((r) => r.operation.operationId),
+                true,
+            );
+            if (this.#todayHasNumber() === 'yes') {
+                this.#fetchSummary(operationNumber, true);
             }
         }
     }
 
-    #navigate(params: Record<string, string>, extras?: NavigationExtras): void {
-        const commands = ['records', 'operation', params];
+    #navigate(params: Record<string, string>): void {
         notifyNavigationFailure(
-            extras
-                ? this.#router.navigate(commands, extras)
-                : this.#router.navigate(commands),
+            this.#router.navigate(['records', 'operation', params]),
             this.#notification,
         );
     }
 
     #params(overrides: {
-        calendar_id?: string;
         operation_number?: string | null;
         month?: string | null;
     }): Record<string, string> {
         const merged = {
-            calendar_id: this.#calendarIdParam(),
             operation_number: this.operationNumber(),
             month: this.#monthParam() ? this.month() : null,
             ...overrides,
@@ -458,36 +451,12 @@ export class RecordsOperationComponent {
         );
     }
 
-    /** ダイヤを替える。番号は新しいダイヤにもあるときだけ残し、月は既定に戻す */
-    protected onCalendarChange(calendarId: string): void {
-        if (calendarId === this.#calendarIdParam()) return;
-        const number = this.operationNumber();
-        const go = (keep: boolean): void =>
-            this.#navigate({
-                calendar_id: calendarId,
-                ...(keep && number ? { operation_number: number } : {}),
-            });
-        if (!number) {
-            go(false);
-            return;
-        }
-        this.#operationService.findManyByCalendarId({ calendarId }).subscribe({
-            next: (operations) =>
-                go(operations.some((o) => o.operationNumber === number)),
-            error: (error: unknown) => {
-                console.error(error);
-                go(false);
-            },
-        });
-    }
-
     protected onOperationNumberChange(value: string): void {
         if (!value || value === this.operationNumber()) return;
         this.#navigate(this.#params({ operation_number: value }));
     }
 
     protected onShift(delta: -1 | 1): void {
-        if (!this.calendar()) return;
         if (delta === -1 && !this.canGoPrev()) return;
         if (delta === 1 && !this.canGoNext()) return;
         this.#navigate(

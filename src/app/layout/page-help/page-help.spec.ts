@@ -37,7 +37,7 @@ describe('toHelpPage（GA に送るパスの型）', () => {
         expect(toHelpPage('/records/operation')).toBe('/records/operation');
         const text = PAGE_HELP_TABLE['/records/operation'].lines.join('');
         expect(text).toContain('同じ日の引き継ぎから推定した');
-        expect(text).toContain('このダイヤで走らない日');
+        expect(text).toContain('その日のダイヤにこの運用番号が無い日');
     });
 
     it('投稿者ページは id を送らずに型に丸める', () => {

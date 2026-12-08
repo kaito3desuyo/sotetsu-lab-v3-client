@@ -1,39 +1,17 @@
-import { addDays, format, parse } from 'date-fns';
+import { getDaysInMonth } from 'date-fns';
 import { toRailwayDateKey } from 'src/app/core/utils/railway-day';
-import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
-import { formatCalendarLabel } from './operation-calendar.util';
+import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
+import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation-trips.dto';
+import { OperationRouteRow } from '../components/records-operation-route/records-operation-route.component';
 import { OperationSummaryEntry } from '../components/records-operation-summary/records-operation-summary.component';
+import { formatCalendarLabel } from './operation-calendar.util';
 
-const shiftDate = (date: string, days: number): string =>
-    format(addDays(parse(date, 'yyyy-MM-dd', new Date()), days), 'yyyy-MM-dd');
-
-/**
- * 改正の境目の「もう一方」。同じダイヤ名で、期間が隣り合うもの
- * （終わりの翌日がこのダイヤの始まり、または始まりが終わりの翌日）。
- */
-export function findAdjacentCalendar(
-    calendar: CalendarDetailsDto,
-    calendars: readonly CalendarDetailsDto[],
-    side: 'prev' | 'next',
-): CalendarDetailsDto | null {
-    return (
-        calendars.find((other) => {
-            if (
-                other.calendarId === calendar.calendarId ||
-                other.calendarName !== calendar.calendarName
-            ) {
-                return false;
-            }
-            return side === 'prev'
-                ? other.endDate === shiftDate(calendar.startDate, -1)
-                : !!calendar.endDate &&
-                      other.startDate === shiftDate(calendar.endDate, 1);
-        }) ?? null
-    );
-}
+type OperationsByCalendar = Readonly<
+    Record<string, readonly OperationDetailsDto[]>
+>;
 
 /**
  * 要約の今日の欄。編成は、引き継ぎ（sightedAsOperation あり）なら推定した編成（「?」）、
@@ -85,98 +63,152 @@ export function restrictToServiceDays<T>(
     );
 }
 
-export interface OperationBoundary {
-    other: CalendarDetailsDto;
-    side: 'prev' | 'next';
-}
-
-/** 表示している月が改正の境目なら、もう一方の改正のダイヤ。境目でなければ null */
-export function findBoundary(
-    calendar: CalendarDetailsDto,
-    calendars: readonly CalendarDetailsDto[],
-    bounds: { min: string; max: string },
-    month: string,
-): OperationBoundary | null {
-    if (month === bounds.min) {
-        const other = findAdjacentCalendar(calendar, calendars, 'prev');
-        if (other) return { other, side: 'prev' };
-    }
-    if (calendar.endDate && month === bounds.max) {
-        const other = findAdjacentCalendar(calendar, calendars, 'next');
-        if (other) return { other, side: 'next' };
-    }
-    return null;
-}
-
-/** 境目のリンク。もう一方の改正に同じ番号の運用があるときだけ作る */
-export function buildBoundaryLink(
-    boundary: OperationBoundary | null,
-    operationNumber: string | null,
-    others: { calendarId: string; operations: OperationDetailsDto[] } | null,
-): { label: string; commands: unknown[] } | null {
-    if (
-        !boundary ||
-        !operationNumber ||
-        others?.calendarId !== boundary.other.calendarId ||
-        !others.operations.some((o) => o.operationNumber === operationNumber)
-    ) {
-        return null;
-    }
-    const { other, side } = boundary;
-    return {
-        label: `${formatCalendarLabel(other)}の ${operationNumber}運の記録`,
-        commands: [
-            '/records',
-            'operation',
-            {
-                calendar_id: other.calendarId,
-                operation_number: operationNumber,
-                month: (side === 'prev'
-                    ? (other.endDate ?? other.startDate)
-                    : other.startDate
-                ).slice(0, 7),
-            },
-        ],
-    };
-}
-
 export type OperationView =
-    'content' | 'noCalendar' | 'noNumber' | 'operationMissing' | 'error';
+    'content' | 'noNumber' | 'operationMissing' | 'error';
 
 /** ページが何を出すか。URL と、取得の結果から決める */
 export function resolveOperationView(state: {
-    calendarIdParam: string | null;
-    hasCalendar: boolean;
-    /** サーバーか、今日のダイヤが分かるか（ダイヤの指定が無いときの扱い） */
-    canWaitForCalendar: boolean;
     operationNumber: string | null;
-    operationsLoaded: boolean;
-    operationsError: boolean;
-    hasOperation: boolean;
+    /** 月に出てくるダイヤの運用の一覧が、データも無いまま取得に失敗している */
+    listsError: boolean;
+    /** 月のダイヤの日と運用の一覧が揃い、どのダイヤにもその番号が無い */
+    numberMissing: boolean;
     monthError: boolean;
 }): OperationView {
-    if (!state.calendarIdParam) {
-        return state.canWaitForCalendar ? 'content' : 'noCalendar';
-    }
-    if (!state.hasCalendar) return 'noCalendar';
-    // 運用の一覧が取れていなければ、番号の有無にかかわらず取り直しを案内する
-    if (state.operationsLoaded && state.operationsError) return 'error';
     if (!state.operationNumber) return 'noNumber';
-    if (state.operationsLoaded && !state.hasOperation) {
-        return 'operationMissing';
-    }
-    if (state.monthError) return 'error';
+    if (state.listsError || state.monthError) return 'error';
+    if (state.numberMissing) return 'operationMissing';
     return 'content';
 }
 
+/** ids の全部について、データがあるか、取得に失敗した（データがあればそれを優先） */
+export function areAllSettled(
+    ids: readonly string[],
+    data: Readonly<Record<string, unknown>>,
+    errors: readonly string[],
+): boolean {
+    return ids.every((id) => !!data[id] || errors.includes(id));
+}
+
+/** ids のどれかが、データも無いまま取得に失敗している */
+export function hasUnrecoveredError(
+    ids: readonly string[],
+    data: Readonly<Record<string, unknown>>,
+    errors: readonly string[],
+): boolean {
+    return ids.some((id) => !data[id] && errors.includes(id));
+}
+
+/** 今日のダイヤにその番号の運用があるか。一覧が揃うまでは 'unknown' */
+export function resolveTodayHasNumber(state: {
+    todayCalendarIds: readonly string[];
+    operationNumber: string;
+    operationsByCalendar: OperationsByCalendar;
+    operationsErrorCalendars: readonly string[];
+}): 'yes' | 'no' | 'unknown' {
+    const { todayCalendarIds, operationNumber } = state;
+    if (
+        todayCalendarIds.some((id) =>
+            state.operationsByCalendar[id]?.some(
+                (o) => o.operationNumber === operationNumber,
+            ),
+        )
+    ) {
+        return 'yes';
+    }
+    return areAllSettled(
+        todayCalendarIds,
+        state.operationsByCalendar,
+        state.operationsErrorCalendars,
+    )
+        ? 'no'
+        : 'unknown';
+}
+
 /**
- * 要約に渡す 2 つの欄。今日のダイヤなら今日の欄（要約が届くまでは null）、
+ * 月の各日の「その日のダイヤにその番号があるか」。ダイヤの無い日は false。
+ * 運用の一覧がまだ無いダイヤの日は入れない（薄くしない）。
+ */
+export function buildMonthNumberDays(
+    month: string,
+    dayCalendars: Readonly<Record<string, string>>,
+    numberDays: Readonly<Record<string, boolean>>,
+): Record<string, boolean> {
+    const [year, monthNumber] = month.split('-').map(Number);
+    const first = new Date(year, monthNumber - 1, 1);
+    first.setFullYear(year);
+    const result: Record<string, boolean> = {};
+    for (let day = 1; day <= getDaysInMonth(first); day++) {
+        const date = `${month}-${String(day).padStart(2, '0')}`;
+        if (!dayCalendars[date]) result[date] = false;
+        else if (numberDays[date] !== undefined)
+            result[date] = numberDays[date];
+    }
+    return result;
+}
+
+/** 行路のカードの行。行路が取れなかった運用の行は出さない */
+export function buildRouteCardRows(
+    rows: readonly {
+        calendar: CalendarDetailsDto;
+        operation: OperationDetailsDto;
+    }[],
+    tripsByOperation: Readonly<Record<string, OperationTripsDto>>,
+): OperationRouteRow[] {
+    return rows.flatMap((row) => {
+        const trips = tripsByOperation[row.operation.operationId];
+        return trips
+            ? [
+                  {
+                      calendarLabel: formatCalendarLabel(row.calendar),
+                      calendarId: row.calendar.calendarId,
+                      trips,
+                  },
+              ]
+            : [];
+    });
+}
+
+/**
+ * 運用番号を開いて最初の月の骨組みを外してよいか。ダイヤの日、月のダイヤの運用の一覧、
+ * 各行の行路、（今日のダイヤにその番号があるなら）要約が揃ったとき。
+ */
+export function isFirstMonthSettled(state: {
+    datesSettled: boolean;
+    monthCalendarIds: readonly string[];
+    operationsByCalendar: OperationsByCalendar;
+    operationsErrorCalendars: readonly string[];
+    rowOperationIds: readonly string[];
+    tripsByOperation: Readonly<Record<string, unknown>>;
+    tripsErrorOperations: readonly string[];
+    todayHasNumber: 'yes' | 'no' | 'unknown';
+    summarySettled: boolean;
+}): boolean {
+    return (
+        state.datesSettled &&
+        areAllSettled(
+            state.monthCalendarIds,
+            state.operationsByCalendar,
+            state.operationsErrorCalendars,
+        ) &&
+        areAllSettled(
+            state.rowOperationIds,
+            state.tripsByOperation,
+            state.tripsErrorOperations,
+        ) &&
+        state.todayHasNumber !== 'unknown' &&
+        (state.todayHasNumber === 'no' || state.summarySettled)
+    );
+}
+
+/**
+ * 要約に渡す 2 つの欄。今日のダイヤにその番号があれば今日の欄（要約が届くまでは null）、
  * そうでなければ月の最後の目撃の欄。
  */
 export function buildSummaryEntries(state: {
-    hasOperation: boolean;
-    isTodaysCalendar: boolean;
-    /** 要約が、いま見ている運用の分まで届いて、失敗していない */
+    hasNumber: boolean;
+    todayHasNumber: boolean;
+    /** 要約が、いま見ている番号の分まで届いて、失敗していない */
     summarySettled: boolean;
     summary: OperationSightingTimeCrossSectionDto | null;
     today: string;
@@ -185,8 +217,8 @@ export function buildSummaryEntries(state: {
     todayEntry: OperationSummaryEntry | null;
     lastEntry: OperationSummaryEntry | null;
 } {
-    if (!state.hasOperation) return { todayEntry: null, lastEntry: null };
-    if (state.isTodaysCalendar) {
+    if (!state.hasNumber) return { todayEntry: null, lastEntry: null };
+    if (state.todayHasNumber) {
         return {
             todayEntry: state.summarySettled
                 ? buildTodayEntry(state.summary, state.today)
@@ -200,13 +232,12 @@ export function buildSummaryEntries(state: {
     };
 }
 
-/** 操作帯の要約。「2026年3月14日改正 平日 70運 2026年12月」 */
+/** 操作帯の要約。「70運 2026年12月」 */
 export function buildBandSummary(
-    calendar: CalendarDetailsDto | null,
     operationNumber: string | null,
     month: string,
 ): string {
-    if (!operationNumber || !calendar) return '運用番号を選んでください';
+    if (!operationNumber) return '運用番号を選んでください';
     const [year, monthNumber] = month.split('-');
-    return `${formatCalendarLabel(calendar)} ${operationNumber}運 ${year}年${Number(monthNumber)}月`;
+    return `${operationNumber}運 ${year}年${Number(monthNumber)}月`;
 }

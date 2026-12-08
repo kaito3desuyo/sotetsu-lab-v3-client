@@ -1,4 +1,4 @@
-import { format, getDaysInMonth, parse } from 'date-fns';
+import { format, parse } from 'date-fns';
 import { CalendarDateDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-date-details.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 
@@ -35,34 +35,6 @@ export function isServiceDay(
     if (exceptions.some((item) => item.exceptionType === 1)) return true;
     if (exceptions.some((item) => item.exceptionType === 2)) return false;
     return runsOnWeekday(calendar, date);
-}
-
-/** 月の全日（'YYYY-MM-DD'）を isServiceDay で判定する。 */
-export function buildServiceDays(
-    calendar: CalendarDetailsDto,
-    month: string,
-    calendarDates: CalendarDateDetailsDto[],
-): Record<string, boolean> {
-    const [year, monthNumber] = month.split('-').map(Number);
-    const first = new Date(year, monthNumber - 1, 1);
-    first.setFullYear(year);
-    const result: Record<string, boolean> = {};
-    for (let day = 1; day <= getDaysInMonth(first); day++) {
-        const date = `${month}-${String(day).padStart(2, '0')}`;
-        result[date] = isServiceDay(calendar, date, calendarDates);
-    }
-    return result;
-}
-
-/** 見られる月の範囲。min は施行開始の月、max は施行終了の月と今の月の早いほう。 */
-export function operationMonthBounds(
-    calendar: CalendarDetailsDto,
-    currentMonth: string,
-): { min: string; max: string } {
-    const min = calendar.startDate.slice(0, 7);
-    const end = calendar.endDate?.slice(0, 7);
-    const max = end && end < currentMonth ? end : currentMonth;
-    return { min: min > max ? max : min, max };
 }
 
 /** URL の月。'YYYY-MM' の形で範囲の中ならそれ、それ以外は max。 */
