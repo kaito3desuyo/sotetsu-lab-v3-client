@@ -86,8 +86,26 @@ describe('RecordsOperationCalendarComponent', () => {
             ...cell(fixture, '2026-11-02').querySelectorAll(
                 '[data-testid="formation-entry"]',
             ),
-        ].map((e) => squash(e.textContent));
+        ].map((e) => squash(e.textContent?.replace('（推測）', '')));
         expect(items).toEqual(['12101', '12102?']);
+    });
+
+    it('推定の編成番号と「?」の間に空白を入れず、「?」の後ろに読み上げ用の（推測）を添える', () => {
+        const fixture = create({
+            '2026-11-02': [
+                sighting('b', '12102', {
+                    sightedAsOperation: { operationId: 'o' },
+                }),
+            ],
+        });
+        const entry = cell(fixture, '2026-11-02').querySelector<HTMLElement>(
+            '[data-testid="formation-entry"]',
+        )!;
+        const sr = entry.querySelector('.tw-sr-only')!;
+        expect(sr).toHaveTextContent('（推測）');
+        expect(entry.textContent?.replace(sr.textContent!, '')).toContain(
+            '12102?',
+        );
     });
 
     it('編成が付いていない目撃は「不明」と出し、マスはリンクのままにする', () => {

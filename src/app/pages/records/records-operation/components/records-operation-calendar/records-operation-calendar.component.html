@@ -143,9 +143,9 @@
                     <span
                         class="tw-text-sm tw-tabular-nums"
                         data-testid="formation-entry"
-                        >{{ formationNumber }}
+                        >{{ formationNumber }}{{ entry.inferred ? '?' : '' }}
                         @if (entry.inferred) {
-                            <span>?</span>
+                            <span class="tw-sr-only">（推測）</span>
                         }
                     </span>
                 } @else {
