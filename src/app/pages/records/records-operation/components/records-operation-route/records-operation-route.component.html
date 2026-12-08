@@ -1,0 +1,15 @@
+@if (line(); as line) {
+    <section
+        class="tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-1 tw-rounded-card tw-bg-white tw-p-4 tw-text-sm"
+        data-testid="records-route"
+    >
+        <h2 class="tw-m-0 tw-text-sm tw-font-bold">行路</h2>
+        <span data-testid="route-line">{{ line.start }} → {{ line.end }}</span>
+        <a
+            class="app-hit-area tw-ml-auto tw-text-accent-ink tw-underline"
+            data-testid="route-link"
+            [routerLink]="timetableLink()"
+            >運用別時刻表で見る</a
+        >
+    </section>
+}

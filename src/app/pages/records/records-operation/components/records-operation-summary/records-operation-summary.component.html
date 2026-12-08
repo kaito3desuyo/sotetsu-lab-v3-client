@@ -1,0 +1,77 @@
+<section
+    class="tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-bg-white tw-p-4"
+    data-testid="records-summary"
+>
+    <p class="tw-m-0 tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-3">
+        <app-operation-number-tag
+            class="tw-text-xl tw-font-bold"
+            [operationNumber]="operationNumber()"
+        ></app-operation-number-tag>
+        <span class="tw-text-sm tw-text-muted" data-testid="annotation">{{
+            calendarLabel()
+        }}</span>
+    </p>
+    @if (todayEntry(); as entry) {
+        <p
+            class="tw-m-0 tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-text-sm"
+            data-testid="today-row"
+        >
+            <span class="tw-text-xs tw-text-muted">今日</span>
+            <span class="tw-tabular-nums">{{ todayLabel() }}</span>
+            @if (entry.formationNumber) {
+                <span>
+                    <app-formation-number-link
+                        [formationNumber]="entry.formationNumber"
+                        [inferred]="entry.inferred"
+                    ></app-formation-number-link>
+                    @if (entry.inferred) {
+                        <span>?</span>
+                    }
+                </span>
+            } @else {
+                <span>今日の目撃はまだありません</span>
+            }
+            <a
+                class="app-hit-area tw-ml-auto tw-text-accent-ink tw-underline"
+                data-testid="summary-link"
+                [routerLink]="timetableLink()"
+                >運用別時刻表</a
+            >
+        </p>
+    } @else if (lastEntry(); as entry) {
+        <p
+            class="tw-m-0 tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-text-sm"
+            data-testid="last-row"
+        >
+            <span class="tw-text-xs tw-text-muted">最後の目撃</span>
+            <span class="tw-tabular-nums">{{ lastLabel() }}</span>
+            @if (entry.formationNumber) {
+                <span>
+                    <app-formation-number-link
+                        [formationNumber]="entry.formationNumber"
+                        [date]="entry.date"
+                        [inferred]="entry.inferred"
+                    ></app-formation-number-link>
+                    @if (entry.inferred) {
+                        <span>?</span>
+                    }
+                </span>
+            }
+            <a
+                class="app-hit-area tw-ml-auto tw-text-accent-ink tw-underline"
+                data-testid="summary-link"
+                [routerLink]="lastTimetableLink()"
+                >運用別時刻表</a
+            >
+        </p>
+    } @else {
+        <p class="tw-m-0 tw-text-sm">
+            <a
+                class="app-hit-area tw-text-accent-ink tw-underline"
+                data-testid="summary-link"
+                [routerLink]="timetableLink()"
+                >運用別時刻表</a
+            >
+        </p>
+    }
+</section>
