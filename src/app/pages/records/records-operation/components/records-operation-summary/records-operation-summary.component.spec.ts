@@ -9,7 +9,6 @@ function create(inputs: Record<string, unknown>) {
     });
     const fixture = TestBed.createComponent(RecordsOperationSummaryComponent);
     const base = {
-        calendarLabel: '2026年3月14日改正 平日',
         operationNumber: '70',
         today: '2026-12-08',
         todayEntry: null,
@@ -25,10 +24,12 @@ const text = (f: ReturnType<typeof create>): string =>
     f.nativeElement.textContent as string;
 
 describe('RecordsOperationSummaryComponent', () => {
-    it('運用番号とダイヤの名前を出す', () => {
+    it('運用番号を出し、ダイヤの名前は出さない', () => {
         const fixture = create({});
         expect(text(fixture)).toContain('70');
-        expect(text(fixture)).toContain('2026年3月14日改正 平日');
+        expect(
+            fixture.nativeElement.querySelector('[data-testid="annotation"]'),
+        ).toBeNull();
     });
 
     it('今日の編成を「今日」の行に出し、運用別時刻表（日付なし）へリンクする', () => {
@@ -109,13 +110,11 @@ describe('RecordsOperationSummaryComponent', () => {
         expect(text(fixture)).not.toContain('今日の目撃はまだありません');
     });
 
-    it('目撃も今日の欄も無いときの運用別時刻表リンクは、ダイヤが分かればそのダイヤへ向ける', () => {
-        const fixture = create({ calendarId: 'c9' });
+    it('今日も最後の目撃も無いときは「この月の目撃はありません」だけを出し、リンクは出さない', () => {
+        const fixture = create({});
+        expect(text(fixture)).toContain('この月の目撃はありません');
         expect(
             fixture.nativeElement.querySelector('[data-testid="summary-link"]'),
-        ).toHaveAttribute(
-            'href',
-            '/timetable/operation;operation_number=70;calendar_id=c9',
-        );
+        ).toBeNull();
     });
 });

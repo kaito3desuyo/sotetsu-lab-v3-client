@@ -22,17 +22,21 @@ const trip = (
     endTime: { arrivalDays: 0, arrivalTime: departure },
     trip: { depotOut, depotIn },
 });
+const row = (calendarLabel: string, calendarId: string, trips: unknown[]) => ({
+    calendarLabel,
+    calendarId,
+    trips: { operation: {}, trips },
+});
 
-function create(trips: unknown[], calendarId: string | null = null) {
+function create(rows: unknown[]) {
     TestBed.configureTestingModule({
         imports: [RecordsOperationRouteComponent],
         providers: [provideRouter([])],
     });
     const fixture = TestBed.createComponent(RecordsOperationRouteComponent);
     fixture.componentRef.setInput('operationNumber', '70');
-    fixture.componentRef.setInput('trips', { operation: {}, trips });
+    fixture.componentRef.setInput('rows', rows);
     fixture.componentRef.setInput('stations', stations);
-    fixture.componentRef.setInput('calendarId', calendarId);
     fixture.detectChanges();
     return fixture;
 }
@@ -40,40 +44,56 @@ const text = (f: ReturnType<typeof create>): string =>
     (f.nativeElement.textContent as string).replace(/\s+/g, ' ');
 
 describe('RecordsOperationRouteComponent', () => {
-    it('出発時刻の順の先頭の始発駅と出庫、最後の終着駅と入庫を 1 行に出す', () => {
+    it('ダイヤの名前のあとに、先頭の始発駅と出庫、最後の終着駅と入庫を 1 行に出す', () => {
         const fixture = create([
-            trip('b', '12:00:00', 's2', 's1', false, true),
-            trip('a', '06:00:00', 's1', 's2', true, false),
+            row('平日ダイヤ', 'c1', [
+                trip('b', '12:00:00', 's2', 's1', false, true),
+                trip('a', '06:00:00', 's1', 's2', true, false),
+            ]),
         ]);
-        expect(text(fixture)).toContain('かしわ台 出庫 → かしわ台 入庫');
+        const q = (id: string): string =>
+            fixture.nativeElement
+                .querySelector(`[data-testid="${id}"]`)
+                .textContent.replace(/\s+/g, ' ')
+                .trim();
+        expect(q('route-calendar')).toBe('平日ダイヤ');
+        expect(q('route-line')).toBe('かしわ台 出庫 → かしわ台 入庫');
+        const rowEl = fixture.nativeElement.querySelector(
+            '[data-testid="route-row"]',
+        );
+        expect(rowEl.firstElementChild).toBe(
+            rowEl.querySelector('[data-testid="route-calendar"]'),
+        );
     });
 
     it('出庫・入庫でなければ発・着の文言にする', () => {
         const fixture = create([
-            trip('a', '06:00:00', 's1', 's2'),
-            trip('b', '12:00:00', 's2', 's3'),
+            row('平日ダイヤ', 'c1', [
+                trip('a', '06:00:00', 's1', 's2'),
+                trip('b', '12:00:00', 's2', 's3'),
+            ]),
         ]);
         expect(text(fixture)).toContain('かしわ台 発 → 横浜 着');
     });
 
-    it('運用別時刻表へのリンクを置く', () => {
-        const fixture = create([trip('a', '06:00:00', 's1', 's2')]);
-        expect(fixture.nativeElement.querySelector('a')).toHaveAttribute(
-            'href',
-            '/timetable/operation;operation_number=70',
-        );
+    it('見出し「行路」は 1 つで、2 行のときリンクはそれぞれのダイヤの id を持つ', () => {
+        const fixture = create([
+            row('平日ダイヤ', 'c1', [trip('a', '06:00:00', 's1', 's2')]),
+            row('土休日ダイヤ', 'c2', [trip('b', '07:00:00', 's2', 's3')]),
+        ]);
+        expect(fixture.nativeElement.querySelectorAll('h2')).toHaveLength(1);
+        const links = Array.from(
+            fixture.nativeElement.querySelectorAll('a'),
+        ) as HTMLAnchorElement[];
+        expect(links.map((a) => a.getAttribute('href'))).toEqual([
+            '/timetable/operation;operation_number=70;calendar_id=c1',
+            '/timetable/operation;operation_number=70;calendar_id=c2',
+        ]);
+        expect(links[0]).toHaveTextContent('運用別時刻表で見る');
     });
 
-    it('ダイヤが分かるときは、そのダイヤの運用別時刻表へリンクする', () => {
-        const fixture = create([trip('a', '06:00:00', 's1', 's2')], 'c9');
-        expect(fixture.nativeElement.querySelector('a')).toHaveAttribute(
-            'href',
-            '/timetable/operation;operation_number=70;calendar_id=c9',
-        );
-    });
-
-    it('列車が無ければ何も出さない', () => {
-        const fixture = create([]);
+    it('列車の無い行は出さず、行が無ければ何も出さない', () => {
+        const fixture = create([row('平日ダイヤ', 'c1', [])]);
         expect(text(fixture).trim()).toBe('');
     });
 });

@@ -1,19 +1,5 @@
 <div class="tw-flex tw-flex-col tw-gap-4" data-testid="records-controls">
     <mat-form-field subscriptSizing="dynamic">
-        <mat-label>ダイヤ</mat-label>
-        <mat-select
-            data-testid="calendar-select"
-            [value]="calendarId()"
-            (selectionChange)="calendarChange.emit($event.value)"
-        >
-            @for (option of calendarOptions(); track option.calendarId) {
-                <mat-option [value]="option.calendarId">{{
-                    option.label
-                }}</mat-option>
-            }
-        </mat-select>
-    </mat-form-field>
-    <mat-form-field subscriptSizing="dynamic">
         <mat-label>運用番号</mat-label>
         <mat-select
             data-testid="operation-select"

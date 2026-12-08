@@ -7,9 +7,6 @@
             class="tw-text-xl tw-font-bold"
             [operationNumber]="operationNumber()"
         ></app-operation-number-tag>
-        <span class="tw-text-sm tw-text-muted" data-testid="annotation">{{
-            calendarLabel()
-        }}</span>
     </p>
     @if (summaryError()) {
         <p
@@ -79,13 +76,6 @@
             >
         </p>
     } @else {
-        <p class="tw-m-0 tw-text-sm">
-            <a
-                class="app-hit-area tw-text-accent-ink tw-underline"
-                data-testid="summary-link"
-                [routerLink]="calendarTimetableLink()"
-                >運用別時刻表</a
-            >
-        </p>
+        <p class="tw-m-0 tw-text-sm tw-text-muted">この月の目撃はありません</p>
     }
 </section>
