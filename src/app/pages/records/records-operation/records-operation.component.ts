@@ -47,10 +47,11 @@ import {
     parseOperationMonth,
 } from './utils/operation-calendar.util';
 import {
+    buildBandSummary,
     buildBoundaryLink,
-    buildLastEntry,
-    buildTodayEntry,
+    buildSummaryEntries,
     findBoundary,
+    resolveOperationView,
     restrictToServiceDays,
 } from './utils/operation-page.util';
 
@@ -214,25 +215,18 @@ export class RecordsOperationComponent {
             ? this.#store.trips()
             : null,
     );
-    protected readonly summaryEntries = computed(() => {
-        const operationId = this.operation()?.operationId;
-        if (!operationId) return { todayEntry: null, lastEntry: null };
-        if (this.isTodaysCalendar()) {
-            const settled =
-                this.#store.summaryFor() === operationId &&
-                !this.#store.summaryError();
-            return {
-                todayEntry: settled
-                    ? buildTodayEntry(this.#store.summary(), this.today())
-                    : null,
-                lastEntry: null,
-            };
-        }
-        return {
-            todayEntry: null,
-            lastEntry: buildLastEntry(this.sightingsByDate()),
-        };
-    });
+    protected readonly summaryEntries = computed(() =>
+        buildSummaryEntries({
+            hasOperation: !!this.operation(),
+            isTodaysCalendar: this.isTodaysCalendar(),
+            summarySettled:
+                this.#store.summaryFor() === this.operation()?.operationId &&
+                !this.#store.summaryError(),
+            summary: this.#store.summary(),
+            today: this.today(),
+            sightingsByDate: this.sightingsByDate(),
+        }),
+    );
 
     /**
      * 上のカードが、いま見ている運用の分まで届いたか（失敗も届いたうちに入る）。
@@ -269,30 +263,23 @@ export class RecordsOperationComponent {
         ),
     );
 
-    protected readonly view = computed(() => {
-        const id = this.#calendarIdParam();
-        if (!id) {
-            return this.#isServer || this.#todaysCalendars.todaysCalendarId()
-                ? 'content'
-                : 'noCalendar';
-        }
-        if (!this.calendar()) return 'noCalendar';
-        if (!this.operationNumber()) return 'noNumber';
-        if (this.operationsLoaded()) {
-            if (this.#store.operationsError()) return 'error';
-            if (!this.operation()) return 'operationMissing';
-        }
-        if (this.monthError()) return 'error';
-        return 'content';
-    });
+    protected readonly view = computed(() =>
+        resolveOperationView({
+            calendarIdParam: this.#calendarIdParam(),
+            hasCalendar: !!this.calendar(),
+            canWaitForCalendar:
+                this.#isServer || !!this.#todaysCalendars.todaysCalendarId(),
+            operationNumber: this.operationNumber(),
+            operationsLoaded: this.operationsLoaded(),
+            operationsError: this.#store.operationsError(),
+            hasOperation: !!this.operation(),
+            monthError: this.monthError(),
+        }),
+    );
 
-    protected readonly bandSummary = computed(() => {
-        const number = this.operationNumber();
-        const calendar = this.calendar();
-        if (!number || !calendar) return '運用番号を選んでください';
-        const [year, month] = this.month().split('-');
-        return `${formatCalendarLabel(calendar)} ${number}運 ${year}年${Number(month)}月`;
-    });
+    protected readonly bandSummary = computed(() =>
+        buildBandSummary(this.calendar(), this.operationNumber(), this.month()),
+    );
 
     constructor() {
         this.#route.paramMap

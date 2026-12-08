@@ -139,3 +139,73 @@ export function buildBoundaryLink(
         ],
     };
 }
+
+export type OperationView =
+    'content' | 'noCalendar' | 'noNumber' | 'operationMissing' | 'error';
+
+/** ページが何を出すか。URL と、取得の結果から決める */
+export function resolveOperationView(state: {
+    calendarIdParam: string | null;
+    hasCalendar: boolean;
+    /** サーバーか、今日のダイヤが分かるか（ダイヤの指定が無いときの扱い） */
+    canWaitForCalendar: boolean;
+    operationNumber: string | null;
+    operationsLoaded: boolean;
+    operationsError: boolean;
+    hasOperation: boolean;
+    monthError: boolean;
+}): OperationView {
+    if (!state.calendarIdParam) {
+        return state.canWaitForCalendar ? 'content' : 'noCalendar';
+    }
+    if (!state.hasCalendar) return 'noCalendar';
+    if (!state.operationNumber) return 'noNumber';
+    if (state.operationsLoaded) {
+        if (state.operationsError) return 'error';
+        if (!state.hasOperation) return 'operationMissing';
+    }
+    if (state.monthError) return 'error';
+    return 'content';
+}
+
+/**
+ * 要約に渡す 2 つの欄。今日のダイヤなら今日の欄（要約が届くまでは null）、
+ * そうでなければ月の最後の目撃の欄。
+ */
+export function buildSummaryEntries(state: {
+    hasOperation: boolean;
+    isTodaysCalendar: boolean;
+    /** 要約が、いま見ている運用の分まで届いて、失敗していない */
+    summarySettled: boolean;
+    summary: OperationSightingTimeCrossSectionDto | null;
+    today: string;
+    sightingsByDate: Readonly<Record<string, OperationSightingDetailsDto[]>>;
+}): {
+    todayEntry: OperationSummaryEntry | null;
+    lastEntry: OperationSummaryEntry | null;
+} {
+    if (!state.hasOperation) return { todayEntry: null, lastEntry: null };
+    if (state.isTodaysCalendar) {
+        return {
+            todayEntry: state.summarySettled
+                ? buildTodayEntry(state.summary, state.today)
+                : null,
+            lastEntry: null,
+        };
+    }
+    return {
+        todayEntry: null,
+        lastEntry: buildLastEntry(state.sightingsByDate),
+    };
+}
+
+/** 操作帯の要約。「2026年3月14日改正 平日 70運 2026年12月」 */
+export function buildBandSummary(
+    calendar: CalendarDetailsDto | null,
+    operationNumber: string | null,
+    month: string,
+): string {
+    if (!operationNumber || !calendar) return '運用番号を選んでください';
+    const [year, monthNumber] = month.split('-');
+    return `${formatCalendarLabel(calendar)} ${operationNumber}運 ${year}年${Number(monthNumber)}月`;
+}

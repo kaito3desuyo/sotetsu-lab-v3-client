@@ -1,6 +1,9 @@
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import {
+    buildBandSummary,
     buildBoundaryLink,
+    buildSummaryEntries,
+    resolveOperationView,
     buildLastEntry,
     buildTodayEntry,
     findAdjacentCalendar,
@@ -134,5 +137,81 @@ describe('findBoundary / buildBoundaryLink', () => {
         );
         expect(buildBoundaryLink(boundary, '70', ops('71'))).toBeNull();
         expect(buildBoundaryLink(boundary, '70', null)).toBeNull();
+    });
+});
+
+describe('resolveOperationView', () => {
+    const base = {
+        calendarIdParam: 'c1',
+        hasCalendar: true,
+        canWaitForCalendar: false,
+        operationNumber: '70',
+        operationsLoaded: true,
+        operationsError: false,
+        hasOperation: true,
+        monthError: false,
+    };
+    it('ダイヤの指定が無いときは待てるなら content、待てないなら noCalendar', () => {
+        const none = { ...base, calendarIdParam: null };
+        expect(
+            resolveOperationView({ ...none, canWaitForCalendar: true }),
+        ).toBe('content');
+        expect(resolveOperationView(none)).toBe('noCalendar');
+    });
+    it('ダイヤ・番号・運用・月の失敗を順に見る', () => {
+        expect(resolveOperationView({ ...base, hasCalendar: false })).toBe(
+            'noCalendar',
+        );
+        expect(resolveOperationView({ ...base, operationNumber: null })).toBe(
+            'noNumber',
+        );
+        expect(resolveOperationView({ ...base, hasOperation: false })).toBe(
+            'operationMissing',
+        );
+        expect(resolveOperationView({ ...base, monthError: true })).toBe(
+            'error',
+        );
+        expect(resolveOperationView(base)).toBe('content');
+    });
+});
+
+describe('buildSummaryEntries / buildBandSummary', () => {
+    const base = {
+        hasOperation: true,
+        isTodaysCalendar: false,
+        summarySettled: false,
+        summary: null,
+        today: '2026-12-08',
+        sightingsByDate: {},
+    };
+    it('運用が無ければ両方 null、今日のダイヤでなければ最後の欄', () => {
+        expect(buildSummaryEntries({ ...base, hasOperation: false })).toEqual({
+            todayEntry: null,
+            lastEntry: null,
+        });
+        expect(buildSummaryEntries(base).todayEntry).toBeNull();
+    });
+    it('今日のダイヤは要約が届いてから今日の欄を作る', () => {
+        const today = { ...base, isTodaysCalendar: true };
+        expect(buildSummaryEntries(today).todayEntry).toBeNull();
+        expect(
+            buildSummaryEntries({ ...today, summarySettled: true }).todayEntry,
+        ).toEqual({
+            formationNumber: null,
+            inferred: false,
+            date: '2026-12-08',
+        });
+    });
+    it('操作帯の要約は番号が無ければ案内', () => {
+        expect(buildBandSummary(null, null, '2026-12')).toBe(
+            '運用番号を選んでください',
+        );
+        expect(
+            buildBandSummary(
+                cal('c', '臨時', '2026-01-01', null),
+                '70',
+                '2026-12',
+            ),
+        ).toBe('臨時 70運 2026年12月');
     });
 });
