@@ -177,30 +177,30 @@ describe('OperationSightingQuery', () => {
         req.flush([]);
     });
 
-    it('operationId を渡すとクエリに付ける', () => {
+    it('operationNumber を渡すとクエリに付ける', () => {
         const { query, controller } = setup();
         query
             .findManyBySpecificPeriod({
                 from: '2026-10-07',
                 to: '2026-10-07',
-                operationId: 'op-1',
+                operationNumber: '58K',
             })
             .subscribe();
 
         const [req] = controller.match(() => true);
 
-        expect(req.request.params.get('operationId')).toBe('op-1');
+        expect(req.request.params.get('operationNumber')).toBe('58K');
         req.flush([]);
     });
 
-    it('operationId が違えば別のキャッシュになる', () => {
+    it('operationNumber が違えば別のキャッシュになる', () => {
         const { query, controller } = setup();
-        for (const operationId of ['op-1', 'op-2']) {
+        for (const operationNumber of ['58K', '60K']) {
             query
                 .findManyBySpecificPeriod({
                     from: '2026-10-07',
                     to: '2026-10-07',
-                    operationId,
+                    operationNumber,
                 })
                 .subscribe();
         }
@@ -208,14 +208,13 @@ describe('OperationSightingQuery', () => {
         const reqs = controller.match(() => true);
 
         expect(reqs).toHaveLength(2);
-        expect(reqs.map((r) => r.request.params.get('operationId'))).toEqual([
-            'op-1',
-            'op-2',
-        ]);
+        expect(
+            reqs.map((r) => r.request.params.get('operationNumber')),
+        ).toEqual(['58K', '60K']);
         reqs.forEach((r) => r.flush([]));
     });
 
-    it('operationId を省けばクエリに付かない', () => {
+    it('operationNumber を省けばクエリに付かない', () => {
         const { query, controller } = setup();
         query
             .findManyBySpecificPeriod({ from: '2026-10-07', to: '2026-10-07' })
@@ -223,7 +222,7 @@ describe('OperationSightingQuery', () => {
 
         const [req] = controller.match(() => true);
 
-        expect(req.request.params.has('operationId')).toBe(false);
+        expect(req.request.params.has('operationNumber')).toBe(false);
         req.flush([]);
     });
 

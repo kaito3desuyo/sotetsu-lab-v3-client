@@ -50,7 +50,7 @@ export class OperationSightingQuery {
         includeInvalidated?: boolean;
         includeCarriedOver?: boolean;
         formationNumber?: string;
-        operationId?: string;
+        operationNumber?: string;
         forceReload?: boolean;
     }): Observable<OperationSightingDetailsDto[]> {
         const {
@@ -59,7 +59,7 @@ export class OperationSightingQuery {
             includeInvalidated,
             includeCarriedOver,
             formationNumber,
-            operationId,
+            operationNumber,
             forceReload,
         } = params;
 
@@ -72,7 +72,7 @@ export class OperationSightingQuery {
                     includeInvalidated,
                     includeCarriedOver,
                     formationNumber,
-                    operationId,
+                    operationNumber,
                 },
                 fetch: () =>
                     this.#http.get<OperationSightingModel[]>(
@@ -83,7 +83,7 @@ export class OperationSightingQuery {
                                     includeInvalidated,
                                     includeCarriedOver,
                                     formationNumber,
-                                    operationId,
+                                    operationNumber,
                                 },
                                 (v) => v === undefined,
                             ),
