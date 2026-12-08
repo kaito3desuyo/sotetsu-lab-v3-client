@@ -5,8 +5,8 @@ import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date
 import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { RecordsFormationStore } from '../stores/records-formation.store';
-import { buildHolidayNames } from '../utils/holiday-names.util';
-import { monthPeriod } from '../utils/records-month.util';
+import { buildHolidayNames } from '../../shared/holiday-names.util';
+import { monthPeriod } from '../../shared/records-month.util';
 
 /** 編成の記録の取得。カレンダー（月ごと）・祝日（月ごと）・要約と編成の期間（編成ごと）は別々に取る。 */
 @Injectable()

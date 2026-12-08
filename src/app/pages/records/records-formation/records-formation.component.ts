@@ -36,7 +36,7 @@ import {
     monthPeriod,
     parseMonthParam,
     shiftMonth,
-} from './utils/records-month.util';
+} from '../shared/records-month.util';
 
 /**
  * 編成の記録。編成番号と月（マトリクスパラメータ）から、見出し（今日、無ければ最後に見た日の運番）・
