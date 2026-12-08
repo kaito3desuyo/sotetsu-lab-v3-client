@@ -68,6 +68,7 @@
                         [today]="today()"
                         [todayEntry]="summaryEntries().todayEntry"
                         [lastEntry]="summaryEntries().lastEntry"
+                        [summaryError]="summaryError()"
                     ></app-records-operation-summary>
                     @if (trips(); as trips) {
                         <app-records-operation-route

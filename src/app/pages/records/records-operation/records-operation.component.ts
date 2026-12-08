@@ -215,6 +215,12 @@ export class RecordsOperationComponent {
             ? this.#store.trips()
             : null,
     );
+    protected readonly summaryError = computed(
+        () =>
+            this.isTodaysCalendar() &&
+            this.#store.summaryFor() === this.operation()?.operationId &&
+            this.#store.summaryError(),
+    );
     protected readonly summaryEntries = computed(() =>
         buildSummaryEntries({
             hasOperation: !!this.operation(),

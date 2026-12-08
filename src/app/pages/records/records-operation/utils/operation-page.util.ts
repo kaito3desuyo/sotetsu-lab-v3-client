@@ -159,10 +159,11 @@ export function resolveOperationView(state: {
         return state.canWaitForCalendar ? 'content' : 'noCalendar';
     }
     if (!state.hasCalendar) return 'noCalendar';
+    // 運用の一覧が取れていなければ、番号の有無にかかわらず取り直しを案内する
+    if (state.operationsLoaded && state.operationsError) return 'error';
     if (!state.operationNumber) return 'noNumber';
-    if (state.operationsLoaded) {
-        if (state.operationsError) return 'error';
-        if (!state.hasOperation) return 'operationMissing';
+    if (state.operationsLoaded && !state.hasOperation) {
+        return 'operationMissing';
     }
     if (state.monthError) return 'error';
     return 'content';

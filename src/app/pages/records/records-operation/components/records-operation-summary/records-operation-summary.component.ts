@@ -40,6 +40,8 @@ export class RecordsOperationSummaryComponent {
     readonly today = input.required<string>();
     readonly todayEntry = input<OperationSummaryEntry | null>(null);
     readonly lastEntry = input<OperationSummaryEntry | null>(null);
+    /** 今日の編成の取得に失敗した */
+    readonly summaryError = input(false);
 
     protected readonly todayLabel = computed(() =>
         this.#formatDate(this.todayEntry()?.date, 'MM/dd'),

@@ -11,7 +11,21 @@
             calendarLabel()
         }}</span>
     </p>
-    @if (todayEntry(); as entry) {
+    @if (summaryError()) {
+        <p
+            class="tw-m-0 tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-text-sm"
+        >
+            <span class="tw-text-muted" data-testid="summary-error"
+                >最新の目撃を読み込めませんでした</span
+            >
+            <a
+                class="app-hit-area tw-ml-auto tw-text-accent-ink tw-underline"
+                data-testid="summary-link"
+                [routerLink]="timetableLink()"
+                >運用別時刻表</a
+            >
+        </p>
+    } @else if (todayEntry(); as entry) {
         <p
             class="tw-m-0 tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-text-sm"
             data-testid="today-row"

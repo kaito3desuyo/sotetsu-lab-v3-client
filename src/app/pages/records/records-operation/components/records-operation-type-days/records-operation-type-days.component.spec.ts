@@ -29,7 +29,7 @@ describe('RecordsOperationTypeDaysComponent', () => {
             (e) => [...e.children].map((c) => c.textContent?.trim()).join(' '),
         );
         expect(rows).toEqual(['12000 2 日', '不明 1 日']);
-        expect(el.textContent).not.toContain('%');
+        expect(el).not.toHaveTextContent('%');
     });
 
     it('目撃が無い月はカードを出さない', () => {

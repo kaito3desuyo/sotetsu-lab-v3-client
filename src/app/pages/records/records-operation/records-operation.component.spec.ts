@@ -11,7 +11,7 @@ import {
 import { patchState } from '@ngrx/signals';
 import { setAllEntities } from '@ngrx/signals/entities';
 import { unprotected } from '@ngrx/signals/testing';
-import { BehaviorSubject, Observable, of, Subject } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
@@ -116,7 +116,7 @@ function setup(options: {
     trips$?: Observable<unknown>;
     summary?: unknown;
     summary$?: Observable<unknown>;
-    operations$?: Observable<unknown[]>;
+    operations$?: (calendarId: string) => Observable<unknown[]>;
 }) {
     jest.useFakeTimers({
         now: options.now ?? at(12, 8),
@@ -146,7 +146,8 @@ function setup(options: {
     const operationApi = {
         findManyByCalendarId: jest.fn(
             (p: { calendarId: string }) =>
-                options.operations$ ?? of(operations[p.calendarId] ?? []),
+                options.operations$?.(p.calendarId) ??
+                of(operations[p.calendarId] ?? []),
         ),
         findOneWithTrips: jest.fn(() => options.trips$ ?? of(TRIPS)),
     };
@@ -471,5 +472,72 @@ describe('RecordsOperationComponent', () => {
             },
         });
         expect(q(fixture, '[data-testid="boundary-link"]')).toBeNull();
+    });
+
+    it('次の月のボタンで month が 1 か月進んだ URL へ移る', () => {
+        const { fixture, navigate } = setup({
+            params: { ...PARAMS, month: '2026-11' },
+        });
+        q(fixture, '[data-testid="calendar-next"]')!.click();
+        expect(navigate).toHaveBeenCalledWith([
+            'records',
+            'operation',
+            { calendar_id: 'c1', operation_number: '70', month: '2026-12' },
+        ]);
+    });
+
+    it.each([
+        ['別の運用', { operationId: 'op-other', month: '2026-12' }],
+        ['別の月', { operationId: 'op-c1-70', month: '2026-11' }],
+    ])('ストアに残った%sの目撃はカレンダーに出さない', (_, sightingsFor) => {
+        const { fixture, store } = setup({
+            params: PARAMS,
+            findMany: () => new Subject<unknown[]>(),
+        });
+        patchState(unprotected(store), {
+            sightings: [
+                sighting('x', '2026-12-02T01:00:00Z', '99999'),
+            ] as never[],
+            sightingsFor,
+        });
+        fixture.detectChanges();
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+        expect(el(fixture)).not.toHaveTextContent('99999');
+    });
+
+    it.each([
+        ['運用番号があるとき', PARAMS],
+        ['運用番号が無いとき', { calendar_id: 'c1' }],
+    ])(
+        '運用の一覧の取得に失敗したら、%s も再読み込みを出し、押すと一覧を取り直す',
+        (_, params) => {
+            let fail = true;
+            const { fixture, operationApi } = setup({
+                params,
+                operations$: (calendarId) =>
+                    fail
+                        ? throwError(() => new Error('operations failed'))
+                        : of([op(calendarId, '70')]),
+            });
+            expect(el(fixture)).toHaveTextContent('読み込めませんでした');
+            expect(operationApi.findManyByCalendarId).toHaveBeenCalledTimes(1);
+            fail = false;
+            q(fixture, 'app-empty-state button')!.click();
+            fixture.detectChanges();
+            expect(operationApi.findManyByCalendarId).toHaveBeenCalledTimes(2);
+            expect(el(fixture)).not.toHaveTextContent('読み込めませんでした');
+        },
+    );
+
+    it('要約の取得に失敗したら、要約のカードに失敗の文を出す（目撃が無いのとは別）', () => {
+        const { fixture } = setup({
+            params: PARAMS,
+            summary$: throwError(() => new Error('summary failed')),
+        });
+        expect(el(fixture)).toHaveTextContent(
+            '最新の目撃を読み込めませんでした',
+        );
+        expect(el(fixture)).not.toHaveTextContent('今日の目撃はまだありません');
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
     });
 });

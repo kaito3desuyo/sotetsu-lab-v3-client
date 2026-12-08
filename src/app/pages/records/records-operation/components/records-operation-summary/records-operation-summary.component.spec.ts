@@ -99,4 +99,13 @@ describe('RecordsOperationSummaryComponent', () => {
         });
         expect(text(fixture)).toContain('2025/11/20');
     });
+
+    it('取得に失敗したときは失敗の文を出し、「今日の目撃はまだありません」とは出さない', () => {
+        const fixture = create({
+            summaryError: true,
+            todayEntry: null,
+        });
+        expect(text(fixture)).toContain('最新の目撃を読み込めませんでした');
+        expect(text(fixture)).not.toContain('今日の目撃はまだありません');
+    });
 });

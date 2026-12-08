@@ -173,6 +173,13 @@ describe('resolveOperationView', () => {
         );
         expect(resolveOperationView(base)).toBe('content');
     });
+    it('運用の一覧の取得に失敗していたら、番号が無くても error', () => {
+        const failed = { ...base, operationsError: true };
+        expect(resolveOperationView(failed)).toBe('error');
+        expect(resolveOperationView({ ...failed, operationNumber: null })).toBe(
+            'error',
+        );
+    });
 });
 
 describe('buildSummaryEntries / buildBandSummary', () => {
