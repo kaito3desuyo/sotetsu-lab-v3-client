@@ -22,7 +22,7 @@ type StoreProps = {
     operationNumber: string | null;
     /** ダイヤの id ごとの運用の一覧。取れたダイヤだけ入る */
     operationsByCalendar: Record<string, OperationDetailsDto[]>;
-    /** 運用の一覧が取れなかったダイヤの id */
+    /** 運用の一覧が取れなかったダイヤの id。読み方は、データがあればそれを出す（error より優先）。forceReload の取り直しが失敗すると古いデータと error が両方残る */
     operationsErrorCalendars: string[];
     /** operationNumber・month の月の目撃（api が運用番号で絞ったもの） */
     sightings: OperationSightingDetailsDto[];
@@ -42,8 +42,10 @@ type StoreProps = {
     /** summary がどの運用番号のものか。null なら未取得 */
     summaryFor: string | null;
     summaryError: boolean;
-    /** 運用の id ごとの行路。取れた運用だけ入る */
+    /** 運用の id ごとの行路。取れた運用だけ入る。読み方は、データがあればそれを出す（tripsErrorOperations より優先） */
     tripsByOperation: Record<string, OperationTripsDto>;
+    /** 行路が取れなかった（失敗・null）運用の id */
+    tripsErrorOperations: string[];
     loadingQueue: boolean[];
 };
 
@@ -63,6 +65,7 @@ const initialState: StoreProps = {
     summaryFor: null,
     summaryError: false,
     tripsByOperation: {},
+    tripsErrorOperations: [],
     loadingQueue: [],
 };
 
@@ -195,6 +198,18 @@ export const RecordsOperationStore = signalStore(
                         ...s.tripsByOperation,
                         [operationId]: trips,
                     },
+                    tripsErrorOperations: s.tripsErrorOperations.filter(
+                        (id) => id !== operationId,
+                    ),
+                }));
+            },
+            setTripsError(operationId: string): void {
+                patchState(store, (s) => ({
+                    tripsErrorOperations: s.tripsErrorOperations.includes(
+                        operationId,
+                    )
+                        ? s.tripsErrorOperations
+                        : [...s.tripsErrorOperations, operationId],
                 }));
             },
             enableLoading(): void {

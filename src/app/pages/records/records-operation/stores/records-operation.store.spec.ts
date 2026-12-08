@@ -80,4 +80,13 @@ describe('RecordsOperationStore', () => {
         store.setOperations('c1', []);
         expect(store.operationsErrorCalendars()).toEqual([]);
     });
+
+    it('行路の取得に失敗した運用を覚え、取れたら外す', () => {
+        const store = TestBed.inject(RecordsOperationStore);
+        store.setTripsError('o1');
+        store.setTripsError('o1');
+        expect(store.tripsErrorOperations()).toEqual(['o1']);
+        store.setTrips('o1', { operation: {}, trips: [] } as never);
+        expect(store.tripsErrorOperations()).toEqual([]);
+    });
 });

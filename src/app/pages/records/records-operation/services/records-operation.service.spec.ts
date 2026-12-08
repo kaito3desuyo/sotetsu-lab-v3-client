@@ -214,7 +214,19 @@ describe('RecordsOperationService', () => {
         );
         service.fetchTrips('op-70').subscribe();
         expect(store.tripsByOperation()).toEqual({});
+        expect(store.tripsErrorOperations()).toEqual(['op-70']);
+        operationApi.findOneWithTrips.mockReturnValue(
+            of({ operation: {}, trips: [] }),
+        );
         service.fetchTrips('op-70').subscribe();
         expect(operationApi.findOneWithTrips).toHaveBeenCalledTimes(2);
+        expect(store.tripsErrorOperations()).toEqual([]);
+    });
+
+    it('行路が null で返ったときも失敗に足す', () => {
+        const { operationApi, store, service } = setup();
+        operationApi.findOneWithTrips.mockReturnValue(of(null));
+        service.fetchTrips('op-70').subscribe();
+        expect(store.tripsErrorOperations()).toEqual(['op-70']);
     });
 });

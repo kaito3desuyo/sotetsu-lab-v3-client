@@ -130,7 +130,7 @@ export class RecordsOperationService {
             );
     }
 
-    /** 行路を取る。持っている運用は取り直さない。取れなければ何も置かない（行路のカードを出さない） */
+    /** 行路を取る。持っている運用は取り直さない。取れなければ tripsErrorOperations に足す */
     fetchTrips(operationId: string, forceReload = false): Observable<void> {
         if (!forceReload && this.#store.tripsByOperation()[operationId]) {
             return of(undefined);
@@ -143,9 +143,11 @@ export class RecordsOperationService {
             .pipe(
                 map((trips) => {
                     if (trips) this.#store.setTrips(operationId, trips);
+                    else this.#store.setTripsError(operationId);
                 }),
                 catchError((error: unknown) => {
                     console.error(error);
+                    this.#store.setTripsError(operationId);
                     return of(undefined);
                 }),
             );
