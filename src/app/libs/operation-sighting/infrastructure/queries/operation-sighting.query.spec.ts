@@ -177,6 +177,56 @@ describe('OperationSightingQuery', () => {
         req.flush([]);
     });
 
+    it('operationId を渡すとクエリに付ける', () => {
+        const { query, controller } = setup();
+        query
+            .findManyBySpecificPeriod({
+                from: '2026-10-07',
+                to: '2026-10-07',
+                operationId: 'op-1',
+            })
+            .subscribe();
+
+        const [req] = controller.match(() => true);
+
+        expect(req.request.params.get('operationId')).toBe('op-1');
+        req.flush([]);
+    });
+
+    it('operationId が違えば別のキャッシュになる', () => {
+        const { query, controller } = setup();
+        for (const operationId of ['op-1', 'op-2']) {
+            query
+                .findManyBySpecificPeriod({
+                    from: '2026-10-07',
+                    to: '2026-10-07',
+                    operationId,
+                })
+                .subscribe();
+        }
+
+        const reqs = controller.match(() => true);
+
+        expect(reqs).toHaveLength(2);
+        expect(reqs.map((r) => r.request.params.get('operationId'))).toEqual([
+            'op-1',
+            'op-2',
+        ]);
+        reqs.forEach((r) => r.flush([]));
+    });
+
+    it('operationId を省けばクエリに付かない', () => {
+        const { query, controller } = setup();
+        query
+            .findManyBySpecificPeriod({ from: '2026-10-07', to: '2026-10-07' })
+            .subscribe();
+
+        const [req] = controller.match(() => true);
+
+        expect(req.request.params.has('operationId')).toBe(false);
+        req.flush([]);
+    });
+
     it('運番まとめは運用・編成の項目を絞って取り、include は付けない', () => {
         const { query, controller } = setup();
         query
