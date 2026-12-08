@@ -45,4 +45,21 @@ describe('TimetableOperationHeaderComponent', () => {
     it('calendarId が無ければ出さない', () => {
         expect(link({ operationNumber: '70' })).toBeNull();
     });
+
+    it('リンクがどちらも無いときは右寄せの束を出さない', () => {
+        TestBed.configureTestingModule({
+            imports: [TimetableOperationHeaderComponent],
+            providers: [provideRouter([])],
+        });
+        const fixture = TestBed.createComponent(
+            TimetableOperationHeaderComponent,
+        );
+        fixture.componentRef.setInput('operationNumber', '70');
+        fixture.detectChanges();
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-testid="header-links"]',
+            ),
+        ).toBeNull();
+    });
 });

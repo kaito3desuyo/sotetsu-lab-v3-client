@@ -10,30 +10,33 @@
             [operationNumber]="operationNumber()"
         ></app-operation-number-tag>
         <span class="tw-text-sm tw-text-muted">{{ calendarLabel() }}</span>
-        <span
-            class="tw-ml-auto tw-flex tw-flex-row tw-flex-wrap tw-justify-end tw-gap-x-3 tw-gap-y-1"
-        >
-            @if (operationId(); as id) {
-                <a
-                    class="tw-text-sm tw-text-accent-ink tw-underline"
-                    data-testid="route-diagram-link"
-                    [routerLink]="[
-                        '/operation',
-                        'route-diagram',
-                        { operation_id: id },
-                    ]"
-                    >運用行路図で見る</a
-                >
-            }
-            @if (recordsLink(); as link) {
-                <a
-                    class="tw-text-sm tw-text-accent-ink tw-underline"
-                    data-testid="records-link"
-                    [routerLink]="link"
-                    >この運用の記録</a
-                >
-            }
-        </span>
+        @if (operationId() || recordsLink()) {
+            <span
+                data-testid="header-links"
+                class="tw-ml-auto tw-flex tw-flex-row tw-flex-wrap tw-justify-end tw-gap-x-3 tw-gap-y-1"
+            >
+                @if (operationId(); as id) {
+                    <a
+                        class="tw-text-sm tw-text-accent-ink tw-underline"
+                        data-testid="route-diagram-link"
+                        [routerLink]="[
+                            '/operation',
+                            'route-diagram',
+                            { operation_id: id },
+                        ]"
+                        >運用行路図で見る</a
+                    >
+                }
+                @if (recordsLink(); as link) {
+                    <a
+                        class="tw-text-sm tw-text-accent-ink tw-underline"
+                        data-testid="records-link"
+                        [routerLink]="link"
+                        >この運用の記録</a
+                    >
+                }
+            </span>
+        }
     </p>
 
     @if (viewKind() === 'today') {
