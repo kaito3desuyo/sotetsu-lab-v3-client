@@ -134,16 +134,18 @@ describe('RecordsOperationService', () => {
         });
         expect(store.calendarDates()).toEqual(dates);
         expect(store.calendarDatesMonth()).toBe('2026-11');
+        expect(store.calendarDatesSettledMonth()).toBe('2026-11');
     });
 
-    it('ダイヤの日が取れなければ空にする', () => {
+    it('ダイヤの日が取れなければ、月は置かず、取れなかった月として覚える', () => {
         const { calendarDateApi, store, service } = setup();
         calendarDateApi.findMany.mockReturnValue(
             throwError(() => new Error('x')),
         );
         service.fetchCalendarDates({ month: '2026-11' }).subscribe();
         expect(store.calendarDates()).toEqual([]);
-        expect(store.calendarDatesMonth()).toBe('2026-11');
+        expect(store.calendarDatesMonth()).toBeNull();
+        expect(store.calendarDatesSettledMonth()).toBe('2026-11');
     });
 
     it('要約を運用の番号で取り、運用の id とともに置く', () => {

@@ -90,6 +90,8 @@ export class RecordsOperationComponent {
     readonly #todaysCalendars = inject(TodaysCalendarListState);
     /** 行路と要約を取った運用。月を替えても取り直さない */
     #detailRequestedFor: string | null = null;
+    /** 要約を取った運用。開いたまま 4 時をまたいで今日のダイヤになったときに取る */
+    #summaryRequestedFor: string | null = null;
 
     protected readonly stations = inject(RouteStationListState).stations;
 
@@ -188,7 +190,7 @@ export class RecordsOperationComponent {
             this.#store.sightingsFor()?.operationId ===
                 this.operation()?.operationId &&
             this.#store.sightingsFor()?.month === this.month() &&
-            Object.keys(this.sightingsByDate()).length === 0,
+            Object.keys(this.typeDaysSightings()).length === 0,
     );
     protected readonly serviceDays = computed(() => {
         const calendar = this.calendar();
@@ -230,7 +232,7 @@ export class RecordsOperationComponent {
                 !this.#store.summaryError(),
             summary: this.#store.summary(),
             today: this.today(),
-            sightingsByDate: this.sightingsByDate(),
+            sightingsByDate: this.typeDaysSightings(),
         }),
     );
 
@@ -243,6 +245,7 @@ export class RecordsOperationComponent {
         const operationId = this.operation()?.operationId;
         if (!operationId) return false;
         return (
+            this.#store.calendarDatesSettledMonth() === this.month() &&
             this.#store.tripsFor() === operationId &&
             (!this.isTodaysCalendar() ||
                 this.#store.summaryFor() === operationId)
@@ -340,6 +343,23 @@ export class RecordsOperationComponent {
                 });
         });
 
+        // 開いたまま 4 時をまたいで今日のダイヤになったら、まだ取っていない要約を取る
+        effect(() => {
+            const operation = this.operation();
+            if (!operation || !this.isTodaysCalendar() || this.#isServer)
+                return;
+            untracked(() => {
+                if (this.#summaryRequestedFor === operation.operationId) return;
+                this.#summaryRequestedFor = operation.operationId;
+                this.#service
+                    .fetchSummary({
+                        operationId: operation.operationId,
+                        operationNumber: operation.operationNumber,
+                    })
+                    .subscribe();
+            });
+        });
+
         if (this.#isServer) return;
         const timer = setInterval(() => this.now.set(new Date()), 60_000);
         this.#destroyRef.onDestroy(() => clearInterval(timer));
@@ -380,6 +400,7 @@ export class RecordsOperationComponent {
             this.#detailRequestedFor = operationId;
             this.#service.fetchTrips({ operationId, ...reload }).subscribe();
             if (this.isTodaysCalendar()) {
+                this.#summaryRequestedFor = operationId;
                 this.#service
                     .fetchSummary({ operationId, operationNumber, ...reload })
                     .subscribe();

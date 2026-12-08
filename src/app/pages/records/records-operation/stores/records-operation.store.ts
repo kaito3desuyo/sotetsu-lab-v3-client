@@ -38,6 +38,8 @@ type StoreProps = {
     calendarDates: CalendarDateDetailsDto[];
     /** calendarDates がどの月のものか */
     calendarDatesMonth: string | null;
+    /** ダイヤの日の取得が終わった月（失敗も含む）。calendarDatesMonth は成功した月だけ */
+    calendarDatesSettledMonth: string | null;
     /** 要約。月を替えても取り直さない */
     summary: OperationSightingTimeCrossSectionDto | null;
     /** summary がどの運用（id）のものか。null なら未取得 */
@@ -63,6 +65,7 @@ const initialState: StoreProps = {
     loadError: false,
     calendarDates: [],
     calendarDatesMonth: null,
+    calendarDatesSettledMonth: null,
     summary: null,
     summaryFor: null,
     summaryError: false,
@@ -154,6 +157,15 @@ export const RecordsOperationStore = signalStore(
                 patchState(store, {
                     calendarDates,
                     calendarDatesMonth: month,
+                    calendarDatesSettledMonth: month,
+                });
+            },
+            /** 取れなかった月。ダイヤの日は置かず、取得が終わったことだけ覚える */
+            setCalendarDatesFailed(month: string): void {
+                patchState(store, {
+                    calendarDates: [],
+                    calendarDatesMonth: null,
+                    calendarDatesSettledMonth: month,
                 });
             },
             startSummary(): void {

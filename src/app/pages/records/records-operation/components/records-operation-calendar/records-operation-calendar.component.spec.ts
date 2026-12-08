@@ -143,7 +143,10 @@ describe('RecordsOperationCalendarComponent', () => {
         expect(off.tagName).not.toBe('A');
         expect(off).toHaveAttribute('data-testid', 'day-off');
         expect(off.className).toContain('tw-opacity-40');
-        expect(squash(off.textContent)).toBe('4');
+        expect(squash(off.textContent)).toBe('4運行しない日');
+        expect(off.querySelector('.tw-sr-only')).toHaveTextContent(
+            '運行しない日',
+        );
         // true の日と、serviceDays に無い日は運行する日
         expect(cell(fixture, '2026-11-05')).toHaveAttribute(
             'data-testid',

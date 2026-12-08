@@ -117,6 +117,8 @@ function setup(options: {
     summary?: unknown;
     summary$?: Observable<unknown>;
     operations$?: (calendarId: string) => Observable<unknown[]>;
+    calendarDates$?: Observable<unknown[]>;
+    calendarDates?: unknown[];
 }) {
     jest.useFakeTimers({
         now: options.now ?? at(12, 8),
@@ -151,7 +153,11 @@ function setup(options: {
         ),
         findOneWithTrips: jest.fn(() => options.trips$ ?? of(TRIPS)),
     };
-    const calendarApi = { findMany: jest.fn(() => of([])) };
+    const calendarApi = {
+        findMany: jest.fn(
+            () => options.calendarDates$ ?? of(options.calendarDates ?? []),
+        ),
+    };
     TestBed.configureTestingModule({
         imports: [RecordsOperationComponent],
         providers: [
@@ -539,5 +545,91 @@ describe('RecordsOperationComponent', () => {
         );
         expect(el(fixture)).not.toHaveTextContent('今日の目撃はまだありません');
         expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+    });
+
+    it('ダイヤの日が届くまでは骨組みを出し、カレンダーを動かさない', () => {
+        const dates$ = new Subject<unknown[]>();
+        const { fixture } = setup({ params: PARAMS, calendarDates$: dates$ });
+        expect(q(fixture, '[data-testid="records-skeleton"]')).not.toBeNull();
+        expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
+        dates$.next([]);
+        dates$.complete();
+        fixture.detectChanges();
+        expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+    });
+
+    it('ダイヤの日の取得に失敗しても骨組みのままにせず、日を薄くしない', () => {
+        const { fixture } = setup({
+            params: {
+                calendar_id: 'c2',
+                operation_number: '70',
+                month: '2026-12',
+            },
+            calendarDates$: throwError(() => new Error('dates failed')),
+        });
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+        expect(q(fixture, '[data-testid="day-off"]')).toBeNull();
+    });
+
+    it('4 時をまたいで今日のダイヤになったら、要約を取って骨組みのままにしない', () => {
+        const { fixture, sightingApi } = setup({
+            // 12/08 03:00（日本時間）は前日の鉄道日。今日のダイヤは土休日（c2）にしておく
+            params: PARAMS,
+            todaysCalendar: HOLIDAY,
+            now: at(12, 8, 3),
+        });
+        expect(
+            sightingApi.findOneTimeCrossSectionByOperationNumber,
+        ).not.toHaveBeenCalled();
+        const todays = TestBed.inject(TodaysCalendarListState);
+        patchState(
+            unprotected(todays),
+            setAllEntities(
+                [WEEKDAY] as never[],
+                {
+                    selectId: (c: { calendarId: string }) => c.calendarId,
+                } as never,
+            ),
+        );
+        fixture.detectChanges();
+        expect(
+            sightingApi.findOneTimeCrossSectionByOperationNumber,
+        ).toHaveBeenCalledTimes(1);
+        expect(q(fixture, '[data-testid="records-skeleton"]')).toBeNull();
+    });
+
+    it('最後の目撃と「この月の目撃はありません」は、ダイヤの日に絞った目撃から作る', () => {
+        // 12/06 は日曜（平日ダイヤの日でない）。今日のダイヤでないので最後の目撃を出す
+        const { fixture } = setup({
+            params: PARAMS,
+            todaysCalendar: HOLIDAY,
+            sightings: [
+                sighting('a', '2026-12-02T01:00:00Z', '12101'),
+                sighting('b', '2026-12-06T01:00:00Z', '12102'),
+            ],
+        });
+        expect(q(fixture, '[data-testid="last-row"]')).toHaveTextContent(
+            /12101/,
+        );
+        expect(q(fixture, '[data-testid="last-row"]')).not.toHaveTextContent(
+            /12102/,
+        );
+    });
+
+    it('目撃がダイヤの日でない日だけなら「この月の目撃はありません」', () => {
+        const { fixture } = setup({
+            params: PARAMS,
+            sightings: [sighting('b', '2026-12-06T01:00:00Z', '12102')],
+        });
+        expect(q(fixture, '[data-testid="month-empty"]')).not.toBeNull();
+    });
+
+    it('行路のカードの運用別時刻表リンクは、見ているダイヤの形', () => {
+        const { fixture } = setup({ params: PARAMS });
+        expect(q(fixture, '[data-testid="route-link"]')).toHaveAttribute(
+            'href',
+            '/timetable/operation;operation_number=70;calendar_id=c1',
+        );
     });
 });

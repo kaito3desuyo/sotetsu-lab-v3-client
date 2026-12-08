@@ -73,7 +73,7 @@ export class RecordsOperationService {
             );
     }
 
-    /** 月のダイヤの日を全ダイヤ分取る。取れなければ空にする */
+    /** 月のダイヤの日を全ダイヤ分取る。取れなければダイヤの日を置かず、取れなかったことだけ覚える */
     fetchCalendarDates(params: {
         month: string;
         forceReload?: boolean;
@@ -94,7 +94,7 @@ export class RecordsOperationService {
                 catchError((error: unknown) => {
                     console.error(error);
                     if (this.#store.isLatestDatesFetch(seq)) {
-                        this.#store.setCalendarDates(month, []);
+                        this.#store.setCalendarDatesFailed(month);
                     }
                     return of(undefined);
                 }),
