@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
 import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.service';
@@ -20,7 +20,7 @@ describe('SidenavComponent', () => {
         await TestBed.configureTestingModule({
             imports: [SidenavComponent],
             providers: [
-                provideRouter([]),
+                provideRouter([{ path: '**', children: [] }]),
                 {
                     provide: GoogleAnalyticsService,
                     useValue: { sendEvent: jest.fn() },
@@ -272,8 +272,19 @@ describe('SidenavComponent', () => {
             );
         });
 
-        it('現在地（is-active）にならない', () => {
-            expect(supportLink().classList).not.toContain('is-active');
+        it('どのページにいても現在地（is-active）にならない', async () => {
+            const link = supportLink();
+            await TestBed.inject(Router).navigateByUrl('/disclaimer');
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            // 比較の土台: 同じ画面で「免責事項」は現在地になっている
+            expect(
+                (fixture.nativeElement as HTMLElement).querySelector(
+                    'a[href="/disclaimer"]',
+                ),
+            ).toHaveClass('is-active');
+            expect(link).not.toHaveClass('is-active');
         });
 
         it('押すと support_link を placement: nav で送る', () => {
