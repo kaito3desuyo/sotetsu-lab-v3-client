@@ -12,6 +12,7 @@ import { DashboardCollapsibleCardsComponent } from './components/dashboard-colla
 import { DashboardLatestSightingsComponent } from './components/dashboard-latest-sightings/dashboard-latest-sightings.component';
 import { DashboardQuickTilesComponent } from './components/dashboard-quick-tiles/dashboard-quick-tiles.component';
 import { DashboardStatusCardComponent } from './components/dashboard-status-card/dashboard-status-card.component';
+import { DashboardSupportCardComponent } from './components/dashboard-support-card/dashboard-support-card.component';
 import { DashboardService } from './services/dashboard.service';
 import { DashboardStore } from './stores/dashboard.store';
 
@@ -28,6 +29,7 @@ import { DashboardStore } from './stores/dashboard.store';
         DashboardQuickTilesComponent,
         DashboardLatestSightingsComponent,
         DashboardCollapsibleCardsComponent,
+        DashboardSupportCardComponent,
     ],
 })
 export class DashboardComponent {
