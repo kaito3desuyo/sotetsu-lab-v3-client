@@ -272,6 +272,12 @@ describe('SidenavComponent', () => {
             );
         });
 
+        it('外へ出る印のアイコンは読み上げず、題の中に置く', () => {
+            const icon = supportLink().querySelector('mat-icon');
+            expect(icon).toHaveAttribute('aria-hidden', 'true');
+            expect(icon?.closest('[matListItemTitle]')).not.toBeNull();
+        });
+
         it('どのページにいても現在地（is-active）にならない', async () => {
             const link = supportLink();
             await TestBed.inject(Router).navigateByUrl('/disclaimer');

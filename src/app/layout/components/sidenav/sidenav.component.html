@@ -191,12 +191,15 @@
             aria-label="pixivFANBOX で支援する（新しいタブで開きます）"
             (click)="onSupportLinkClick()"
         >
-            <span matListItemTitle>pixivFANBOX で支援する</span>
-            <!-- mat-icon に直接 matListItemMeta を付けると、MDC の end スロットの
-                 font-family がアイコンフォントを上書きして文字のまま出る -->
-            <div matListItemMeta class="tw-flex">
-                <mat-icon aria-hidden="true">open_in_new</mat-icon>
-            </div>
+            <!-- 幅が狭いので end スロット（matListItemMeta）には置かず、
+                 題の末尾に文字と同じ大きさで並べる（置くと題が途中で切れる） -->
+            <span matListItemTitle>
+                pixivFANBOX で支援する<mat-icon
+                    aria-hidden="true"
+                    class="tw-ml-1 !tw-h-4 !tw-w-4 tw-align-[-3px] !tw-text-base"
+                    >open_in_new</mat-icon
+                >
+            </span>
         </a>
     </mat-nav-list>
 </div>
