@@ -182,5 +182,24 @@
         <a mat-list-item routerLink="/disclaimer" routerLinkActive="is-active">
             <span matListItemTitle>免責事項</span>
         </a>
+        <!-- 外部リンク。新しいタブで開き、現在地（is-active）は付けない -->
+        <a
+            mat-list-item
+            [href]="supportUrl"
+            target="_blank"
+            rel="noopener"
+            aria-label="pixivFANBOX で支援する（新しいタブで開きます）"
+            (click)="onSupportLinkClick()"
+        >
+            <!-- 幅が狭いので end スロット（matListItemMeta）には置かず、
+                 題の末尾に文字と同じ大きさで並べる（置くと題が途中で切れる） -->
+            <span matListItemTitle>
+                pixivFANBOX で支援する<mat-icon
+                    aria-hidden="true"
+                    class="tw-ml-1 !tw-h-4 !tw-w-4 tw-align-[-3px] !tw-text-base"
+                    >open_in_new</mat-icon
+                >
+            </span>
+        </a>
     </mat-nav-list>
 </div>
