@@ -7,6 +7,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
 import {
@@ -14,6 +15,11 @@ import {
     RouterLink,
     RouterLinkActive,
 } from '@angular/router';
+import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.service';
+import {
+    SUPPORT_URL,
+    sendSupportLinkEvent,
+} from 'src/app/core/support/support-link';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
@@ -34,6 +40,7 @@ import { buildStationGroups } from 'src/app/shared/station-groups.util';
         RouterLinkActive,
         ReactiveFormsModule,
         MatListModule,
+        MatIconModule,
         MatFormFieldModule,
         MatSelectModule,
         LazyOptionsDirective,
@@ -45,6 +52,13 @@ export class SidenavComponent {
     readonly #routeStationListState = inject(RouteStationListState);
     readonly #agencyListState = inject(AgencyListState);
     readonly #userState = inject(UserState);
+    readonly #ga = inject(GoogleAnalyticsService);
+
+    readonly supportUrl = SUPPORT_URL;
+
+    onSupportLinkClick(): void {
+        sendSupportLinkEvent(this.#ga, 'nav');
+    }
 
     readonly stationId = this.#fb.control<string>('');
 

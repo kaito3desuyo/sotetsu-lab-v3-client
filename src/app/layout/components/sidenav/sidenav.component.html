@@ -182,5 +182,21 @@
         <a mat-list-item routerLink="/disclaimer" routerLinkActive="is-active">
             <span matListItemTitle>免責事項</span>
         </a>
+        <!-- 外部リンク。新しいタブで開き、現在地（is-active）は付けない -->
+        <a
+            mat-list-item
+            [href]="supportUrl"
+            target="_blank"
+            rel="noopener"
+            aria-label="pixivFANBOX で支援する（新しいタブで開きます）"
+            (click)="onSupportLinkClick()"
+        >
+            <span matListItemTitle>pixivFANBOX で支援する</span>
+            <!-- mat-icon に直接 matListItemMeta を付けると、MDC の end スロットの
+                 font-family がアイコンフォントを上書きして文字のまま出る -->
+            <div matListItemMeta class="tw-flex">
+                <mat-icon aria-hidden="true">open_in_new</mat-icon>
+            </div>
+        </a>
     </mat-nav-list>
 </div>

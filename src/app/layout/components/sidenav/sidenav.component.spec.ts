@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
+import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.service';
+import { SUPPORT_URL } from 'src/app/core/support/support-link';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
@@ -17,7 +19,13 @@ describe('SidenavComponent', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [SidenavComponent],
-            providers: [provideRouter([])],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: GoogleAnalyticsService,
+                    useValue: { sendEvent: jest.fn() },
+                },
+            ],
         }).compileComponents();
 
         fixture = TestBed.createComponent(SidenavComponent);
@@ -226,6 +234,56 @@ describe('SidenavComponent', () => {
         expect(
             element.querySelector('a[href="/glossary"]')?.textContent?.trim(),
         ).toBe('用語集');
+    });
+
+    describe('支援のリンク', () => {
+        let sendEvent: jest.Mock;
+
+        function supportLink(): HTMLAnchorElement {
+            fixture.detectChanges();
+            const links = Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll('a'),
+            );
+            return links.find((a) =>
+                a.textContent?.includes('pixivFANBOX で支援する'),
+            ) as HTMLAnchorElement;
+        }
+
+        beforeEach(() => {
+            sendEvent = TestBed.inject(GoogleAnalyticsService)
+                .sendEvent as jest.Mock;
+            sendEvent.mockClear();
+        });
+
+        it('「免責事項」の次にあり、新しいタブで SUPPORT_URL を開く', () => {
+            const link = supportLink();
+            expect(link).toHaveAttribute('href', SUPPORT_URL);
+            expect(link).toHaveAttribute('target', '_blank');
+            expect(link).toHaveAttribute(
+                'rel',
+                expect.stringContaining('noopener'),
+            );
+            expect(link).toHaveAttribute(
+                'aria-label',
+                'pixivFANBOX で支援する（新しいタブで開きます）',
+            );
+            expect(link.previousElementSibling?.textContent?.trim()).toBe(
+                '免責事項',
+            );
+        });
+
+        it('現在地（is-active）にならない', () => {
+            expect(supportLink().classList).not.toContain('is-active');
+        });
+
+        it('押すと support_link を placement: nav で送る', () => {
+            const link = supportLink();
+            link.addEventListener('click', (e) => e.preventDefault());
+            link.click();
+            expect(sendEvent).toHaveBeenCalledWith('support_link', {
+                placement: 'nav',
+            });
+        });
     });
 
     it('「このサイトについて」からプライバシーポリシーと免責事項へつなぐ', () => {
