@@ -17,7 +17,7 @@ sitemap に載せている `/operation/table` と `/timetable/all-line` を、�
 - 今日で補って描いた応答は、CDN に置く期間を次の朝 4 時（日本時間。鉄道の日付の変わり目）までにする。`cache-control.ts` に 4 番目の長さを足す。値は `public, max-age=0, s-maxage=<4 時までの秒数>, stale-if-error=3600` とする。`stale-while-revalidate` は付けない。付けると 4 時を過ぎてから前の日のダイヤを 1 回返すからだ
 - ダイヤのタグ `calendar:<id>` も付ける。列車情報を書いたら、引数付きのページと同じく失効する
 - 長さの順は long より短く、short より長い。`SsrResponse` の「短いほうが勝つ」の決まりに入れる
-- ブラウザの動きは変えない。hydration のあと、今と同じく `calendar_id` 付きの URL へ `replaceUrl` で移る。API の応答は HttpTransferCache で引き継ぐので、取り直さない
+- ブラウザも、引数なしで開いたら URL を移る前に今日のダイヤ（全線時刻表は上りも）で store に入れて取得を始める。移る前に骨組みに戻ると、サーバーが描いた中身と hydration の最初の描画が食い違い、中身→骨組み→中身と画面が跳ねるからだ（Task 2 のレビューで分かった）。そのあと今と同じく `calendar_id` 付きの URL へ `replaceUrl` で移るが、条件が同じなら取り直さない。API の応答は HttpTransferCache で引き継ぐ
 - ADR-0014 の「サーバーは、引数の足りない URL を今日・今で補わない」に、この 2 ページの例外を追記する
 
 ## 案の比較
