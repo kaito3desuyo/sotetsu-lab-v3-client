@@ -48,6 +48,9 @@
 - 題名・説明・OGP（og:title・og:description・og:url・og:image・og:type・og:site_name・og:locale・twitter:card）は `PageMeta` で入れる。`TitleService` は無くした。
   - `pageResolver` がルートの題名を入れ、ページは詳しい題名（例: `二俣川駅 時刻表（上り・2026/3/14改正 平日ダイヤ）`）を `setTitle` で上書きする。
   - 同じページで resolver が再び走っても、詳しい題名は消えない。
+  - 2026-12-10 追記: `robots` の `noindex` は、ルートの `data.noindexParams` の鍵が URL（行列の引数か query）にあるときだけ `PageMeta` が入れる。ほかのページでは `set` のたびに外す。
+  - 今は全線時刻表の `trip_block_id`（列車 1 本）だけで、Search Console のソフト 404 を受けて足した。
+  - canonical は自分自身を指したままにする。robots.txt でも塞がない。塞ぐと Google が noindex を読めない。
 
 見送った案:
 
