@@ -34,6 +34,7 @@ import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-fa
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
@@ -93,6 +94,7 @@ export class TimetableAllLineComponent {
     readonly #calendarListState = inject(CalendarListState);
     readonly #agencyListState = inject(AgencyListState);
     readonly #routeStationListState = inject(RouteStationListState);
+    readonly #todaysCalendarListState = inject(TodaysCalendarListState);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
     readonly #ssrResponse = inject(SsrResponse);
     readonly #pageMeta = inject(PageMeta);
@@ -197,14 +199,25 @@ export class TimetableAllLineComponent {
                 }
 
                 // 値が無いものは今までどおり扱う
-                const calendarId =
+                const urlCalendarId =
                     calendarIdParam.kind === 'ok'
                         ? calendarIdParam.value
                         : null;
-                const tripDirection =
+                const urlTripDirection =
                     tripDirectionParam.kind === 'ok'
                         ? tripDirectionParam.value
                         : null;
+                // サーバーで calendar_id が無いときだけ、URL を移さず今日のダイヤと（向きが無ければ）上りで描く。
+                // 今日のダイヤは todaysCalendarOnServerResolver が取ってある。無ければ今までどおり骨組みのまま
+                const todaysCalendarId =
+                    this.#isServer && !urlCalendarId
+                        ? (this.#todaysCalendarListState.todaysCalendarId() ??
+                          null)
+                        : null;
+                const calendarId = urlCalendarId ?? todaysCalendarId;
+                const tripDirection =
+                    urlTripDirection ??
+                    (todaysCalendarId ? ETripDirection.INBOUND : null);
                 const tripBlockId =
                     tripBlockIdParam.kind === 'ok'
                         ? tripBlockIdParam.value

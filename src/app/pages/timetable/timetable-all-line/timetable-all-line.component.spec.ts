@@ -28,6 +28,7 @@ import { PageMeta } from 'src/app/core/ssr/page-meta';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { UserState } from 'src/app/global-states/user.state';
 import { LoadingService } from 'src/app/shared/loading/loading.service';
@@ -146,6 +147,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
     const setUp = async (
         params: Record<string, string>,
         extraProviders: Provider[] = [],
+        todaysCalendarIds: string[] = ['cal-today'],
     ) => {
         await TestBed.configureTestingModule({
             imports: [TimetableAllLineComponent],
@@ -192,6 +194,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                 set: { template: '', imports: [] },
             })
             .compileComponents();
+        setTodaysCalendars(todaysCalendarIds);
 
         const navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
@@ -251,6 +254,47 @@ describe('TimetableAllLineComponent の URL の向き', () => {
 
         expect(navigate).not.toHaveBeenCalled();
         expect(service.fetchStations).not.toHaveBeenCalled();
+    });
+
+    it('サーバーで calendar_id も向きも無ければ、今日のダイヤと上りで取る（URL は移さない）', async () => {
+        const { navigate, service } = await setUp({}, [
+            { provide: PLATFORM_ID, useValue: 'server' },
+        ]);
+
+        expect(navigate).not.toHaveBeenCalled();
+        const store = TestBed.inject(TimetableAllLineStore);
+        expect(store.calendarId()).toBe('cal-today');
+        expect(store.tripDirection()).toBe(0);
+        expect(service.fetchStations).toHaveBeenCalled();
+    });
+
+    it('サーバーで calendar_id が無く向きだけあれば、今日のダイヤとその向きで取る', async () => {
+        const { navigate } = await setUp({ trip_direction: '1' }, [
+            { provide: PLATFORM_ID, useValue: 'server' },
+        ]);
+
+        expect(navigate).not.toHaveBeenCalled();
+        const store = TestBed.inject(TimetableAllLineStore);
+        expect(store.calendarId()).toBe('cal-today');
+        expect(store.tripDirection()).toBe(1);
+    });
+
+    it('サーバーで calendar_id も今日のダイヤも無ければ、取りに行かない', async () => {
+        const { navigate, service } = await setUp(
+            {},
+            [{ provide: PLATFORM_ID, useValue: 'server' }],
+            [],
+        );
+
+        expect(navigate).not.toHaveBeenCalled();
+        expect(service.fetchTripBlocks).not.toHaveBeenCalled();
+    });
+
+    it('ブラウザで calendar_id が無ければ、今までどおり取りに行かない', async () => {
+        const { service } = await setUp({ trip_direction: '0' });
+
+        expect(service.fetchTripBlocks).not.toHaveBeenCalled();
+        expect(TestBed.inject(TimetableAllLineStore).calendarId()).toBeNull();
     });
 
     it('サーバーではダイヤのタグを付ける', async () => {

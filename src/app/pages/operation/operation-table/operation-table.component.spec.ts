@@ -714,8 +714,31 @@ describe('OperationTableComponent のサーバー', () => {
         jest.clearAllMocks();
     });
 
-    it('サーバーではパラメータの足りない URL を補わず、取りにも行かない', async () => {
+    it('サーバーで calendar_id が無く、今日のダイヤがあれば、その値で取る（URL は移さない）', async () => {
+        await setup({}, [
+            {
+                provide: SsrResponse,
+                useValue: { addCacheTags, setCachePolicy: jest.fn() },
+            },
+        ]);
+        setTodaysCalendars(['cal-today']);
+        const navigateSpy = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+
+        TestBed.createComponent(OperationTableComponent);
+
+        expect(navigateSpy).not.toHaveBeenCalled();
+        expect(TestBed.inject(OperationTableStore).calendarId()).toBe(
+            'cal-today',
+        );
+        expect(addCacheTags).toHaveBeenCalledWith(['calendar:cal-today']);
+        expect(fetchCalendar).toHaveBeenCalled();
+    });
+
+    it('サーバーで calendar_id が無く、今日のダイヤも無ければ、今までどおり取りにも行かない', async () => {
         await setup({});
+        setTodaysCalendars([]);
         const navigateSpy = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);

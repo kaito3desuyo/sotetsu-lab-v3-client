@@ -172,16 +172,17 @@ export class OperationTableComponent {
                         ? calendarIdParam.value
                         : null;
 
-                // サーバーでは今日のダイヤで補わない。今日を取っていないので、取りにも行かず骨組みのまま返す
-                if (this.#isServer && !urlCalendarId) return;
-
                 const calendarId =
                     urlCalendarId ??
                     this.#todaysCalendarListState.todaysCalendarId();
 
+                // サーバーは URL を移さず、今日のダイヤのまま描く（todaysCalendarOnServerResolver が取ってある）。
+                // 今日のダイヤが無ければ、取りにも行かず骨組みのまま返す
+                if (this.#isServer && !urlCalendarId && !calendarId) return;
+
                 // モック 03: 無パラメータ時は今日の calendar_id へフォールバックし、
                 // 初回からカードを表示する（train-diagram と同一の replaceUrl 方式）
-                if (!urlCalendarId && calendarId) {
+                if (!this.#isServer && !urlCalendarId && calendarId) {
                     this.#handleNavigationResult(
                         this.#router.navigate(
                             ['/operation/table', { calendar_id: calendarId }],
