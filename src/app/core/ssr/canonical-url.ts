@@ -25,7 +25,7 @@ export function canonicalPath(url: string): string {
 export function urlHasParam(url: string, keys: readonly string[]): boolean {
     if (keys.length === 0) return false;
     const tree = serializer.parse(url);
-    if (keys.some((key) => key in tree.queryParams)) return true;
+    if (keys.some((key) => Object.hasOwn(tree.queryParams, key))) return true;
     return groupHasParam(tree.root, keys);
 }
 
@@ -35,7 +35,7 @@ function groupHasParam(
 ): boolean {
     return (
         group.segments.some((segment) =>
-            keys.some((key) => key in segment.parameters),
+            keys.some((key) => Object.hasOwn(segment.parameters, key)),
         ) ||
         Object.values(group.children).some((child) =>
             groupHasParam(child, keys),

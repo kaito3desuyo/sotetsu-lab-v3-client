@@ -78,6 +78,34 @@ describe('pageResolver', () => {
         );
     });
 
+    it('noindexParams が無ければ、URL に鍵があっても noindex にしない', () => {
+        run(pageResolver(), '/timetable/all-line;trip_block_id=x').subscribe();
+        expect(set).toHaveBeenLastCalledWith(
+            expect.objectContaining({ noindex: false }),
+        );
+    });
+
+    it('計測の引数が付いても、鍵があれば noindex・無ければ noindex にしない', () => {
+        const data = { noindexParams: ['trip_block_id'] };
+        run(
+            pageResolver(),
+            '/timetable/all-line;trip_block_id=x?utm_source=x',
+            data,
+        ).subscribe();
+        expect(set).toHaveBeenLastCalledWith(
+            expect.objectContaining({ noindex: true }),
+        );
+
+        run(
+            pageResolver(),
+            '/timetable/all-line?utm_source=x',
+            data,
+        ).subscribe();
+        expect(set).toHaveBeenLastCalledWith(
+            expect.objectContaining({ noindex: false }),
+        );
+    });
+
     it('グローバルの初期化が済むまで解決しない', () => {
         const next = jest.fn();
         run(pageResolver()).subscribe(next);
