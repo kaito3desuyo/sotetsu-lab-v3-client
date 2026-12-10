@@ -7,6 +7,13 @@ import { urlHasParam } from 'src/app/core/ssr/canonical-url';
 import { PageMeta } from 'src/app/core/ssr/page-meta';
 import { InitializeState } from 'src/app/global-states/initialize.state';
 
+/** ルートの data に置く、ページの題名・説明・noindex の指定。 */
+export type PageRouteData = {
+    title: string;
+    description?: string;
+    noindexParams?: readonly string[];
+};
+
 /**
  * ページのリゾルバー。データ本体は取得しない（取得はルートコンポーネントが行う）。
  * route.data の title・description で題名・説明・OGP を入れ、グローバルの初期化を待つ。
@@ -17,11 +24,12 @@ export function pageResolver(
     settings?: ProviderToken<{ settingsReady: Signal<boolean> }>,
 ): ResolveFn<void> {
     return (route, state) => {
+        const data = route.data as Partial<PageRouteData>;
         inject(PageMeta).set({
-            title: route.data.title,
-            description: route.data.description,
+            title: data.title,
+            description: data.description,
             url: state.url,
-            noindex: urlHasParam(state.url, route.data.noindexParams ?? []),
+            noindex: urlHasParam(state.url, data.noindexParams ?? []),
         });
         const injector = inject(Injector);
         const isInitialized = inject(InitializeState).isInitialized;

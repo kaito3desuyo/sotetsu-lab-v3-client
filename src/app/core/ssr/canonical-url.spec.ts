@@ -56,6 +56,18 @@ describe('urlHasParam', () => {
         ).toBe(true);
     });
 
+    it('最後でない区間の行列の引数でも true', () => {
+        expect(urlHasParam('/a;trip_block_id=x/b', ['trip_block_id'])).toBe(
+            true,
+        );
+    });
+
+    it('補助アウトレットの子の区間でも true', () => {
+        expect(
+            urlHasParam('/a(side:b;trip_block_id=x)', ['trip_block_id']),
+        ).toBe(true);
+    });
+
     it('鍵の指定が空なら常に false', () => {
         expect(urlHasParam('/timetable/all-line;trip_block_id=b', [])).toBe(
             false,

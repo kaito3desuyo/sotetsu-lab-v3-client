@@ -55,6 +55,10 @@ describe('PageMeta', () => {
 
         pageMeta.set({ url: '/a' });
         expect(meta('name="robots"')).toBeNull();
+
+        pageMeta.set({ url: '/a', noindex: true });
+        pageMeta.set({ url: '/a', noindex: false });
+        expect(meta('name="robots"')).toBeNull();
     });
 
     it('題名が空ならサイト名だけ・説明が無ければサイトの説明', () => {
