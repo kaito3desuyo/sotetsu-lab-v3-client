@@ -26,6 +26,9 @@ export const todaysCalendarOnServerResolver: ResolveFn<boolean> = async (
     } catch {
         return true;
     }
-    ssrResponse.setCachePolicy('today');
+    // 今日のダイヤが無い日（空の一覧）は、骨組みを次の 4 時まで置かない
+    if (todaysCalendarListState.todaysCalendarId()) {
+        ssrResponse.setCachePolicy('today');
+    }
     return true;
 };

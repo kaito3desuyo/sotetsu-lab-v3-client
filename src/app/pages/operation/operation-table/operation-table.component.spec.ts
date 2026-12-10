@@ -766,6 +766,91 @@ describe('OperationTableComponent のサーバー', () => {
     });
 });
 
+describe('OperationTableComponent のブラウザで引数なしに開いたとき', () => {
+    const fetchCalendar = jest.fn(() => of(undefined));
+    let params$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+    let navigateSpy: jest.SpyInstance;
+    const order: string[] = [];
+
+    beforeEach(async () => {
+        order.length = 0;
+        fetchCalendar.mockClear();
+        fetchCalendar.mockImplementation(() => {
+            order.push('fetch');
+            return of(undefined);
+        });
+        params$ = new BehaviorSubject(convertToParamMap({}));
+        await TestBed.configureTestingModule({
+            imports: [OperationTableComponent],
+            providers: [
+                provideRouter([]),
+                deviceStorageStub,
+                {
+                    provide: ActivatedRoute,
+                    useValue: { paramMap: params$ },
+                },
+                {
+                    provide: OperationTableService,
+                    useValue: {
+                        fetchCalendar,
+                        fetchOperationTrips: () => of(undefined),
+                        fetchTripClasses: () => of(undefined),
+                        fetchItineraryLinks: () => of(undefined),
+                        usedTransferredTrips: () => false,
+                    },
+                },
+                {
+                    provide: CalendarListState,
+                    useValue: { calendars: signal([]) },
+                },
+                { provide: NotificationService, useValue: { open: () => {} } },
+            ],
+        })
+            .overrideComponent(OperationTableComponent, {
+                set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
+            })
+            .compileComponents();
+        setTodaysCalendars([UUID_A]);
+        navigateSpy = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockImplementation(() => {
+                order.push('navigate');
+                return Promise.resolve(true);
+            });
+    });
+
+    const UUID_A = '00000000-0000-4000-8000-0000000000a1';
+    const UUID_B = '00000000-0000-4000-8000-0000000000b2';
+
+    it('今日のダイヤで取り始めてから replaceUrl で移る', () => {
+        TestBed.createComponent(OperationTableComponent);
+
+        expect(TestBed.inject(OperationTableStore).calendarId()).toBe(UUID_A);
+        expect(fetchCalendar).toHaveBeenCalledTimes(1);
+        expect(navigateSpy).toHaveBeenCalledWith(
+            ['/operation/table', { calendar_id: UUID_A }],
+            { replaceUrl: true },
+        );
+        expect(order).toEqual(['fetch', 'navigate']);
+    });
+
+    it('移った後の同じ条件の emission では取り直さない', () => {
+        TestBed.createComponent(OperationTableComponent);
+        params$.next(convertToParamMap({ calendar_id: UUID_A }));
+
+        expect(fetchCalendar).toHaveBeenCalledTimes(1);
+    });
+
+    it('そのあとダイヤが替われば取る', () => {
+        TestBed.createComponent(OperationTableComponent);
+        params$.next(convertToParamMap({ calendar_id: UUID_A }));
+        params$.next(convertToParamMap({ calendar_id: UUID_B }));
+
+        expect(fetchCalendar).toHaveBeenCalledTimes(2);
+        expect(TestBed.inject(OperationTableStore).calendarId()).toBe(UUID_B);
+    });
+});
+
 describe('OperationTableComponent の圏外の保存', () => {
     let fixture: ComponentFixture<OperationTableComponent>;
     let fetchDataSpy: jest.SpyInstance;

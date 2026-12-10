@@ -207,13 +207,12 @@ export class TimetableAllLineComponent {
                     tripDirectionParam.kind === 'ok'
                         ? tripDirectionParam.value
                         : null;
-                // サーバーで calendar_id が無いときだけ、URL を移さず今日のダイヤと（向きが無ければ）上りで描く。
-                // 今日のダイヤは todaysCalendarOnServerResolver が取ってある。無ければ今までどおり骨組みのまま
-                const todaysCalendarId =
-                    this.#isServer && !urlCalendarId
-                        ? (this.#todaysCalendarListState.todaysCalendarId() ??
-                          null)
-                        : null;
+                // calendar_id が無いときは、URL を移さず今日のダイヤと（向きが無ければ）上りで描く。
+                // サーバーが描いた HTML と合わせるため、ブラウザも同じ条件で取る（骨組みに戻すと hydration が跳ねる）。
+                // サーバーでは todaysCalendarOnServerResolver が取ってある。今日のダイヤが無ければ骨組みのまま
+                const todaysCalendarId = !urlCalendarId
+                    ? (this.#todaysCalendarListState.todaysCalendarId() ?? null)
+                    : null;
                 const calendarId = urlCalendarId ?? todaysCalendarId;
                 const tripDirection =
                     urlTripDirection ??

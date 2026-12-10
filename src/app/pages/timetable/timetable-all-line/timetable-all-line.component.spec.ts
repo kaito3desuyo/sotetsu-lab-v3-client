@@ -228,8 +228,12 @@ describe('TimetableAllLineComponent の URL の向き', () => {
         expect(service.fetchTripBlocks).not.toHaveBeenCalled();
     });
 
-    it('ダイヤが無いときは、今までどおり取りに行かない', async () => {
-        const { navigate, service } = await setUp({ trip_direction: '0' });
+    it('ダイヤも今日のダイヤも無いときは、今までどおり取りに行かない', async () => {
+        const { navigate, service } = await setUp(
+            { trip_direction: '0' },
+            [],
+            [],
+        );
 
         expect(navigate).not.toHaveBeenCalled();
         expect(service.fetchTripBlocks).not.toHaveBeenCalled();
@@ -290,11 +294,14 @@ describe('TimetableAllLineComponent の URL の向き', () => {
         expect(service.fetchTripBlocks).not.toHaveBeenCalled();
     });
 
-    it('ブラウザで calendar_id が無ければ、今までどおり取りに行かない', async () => {
-        const { service } = await setUp({ trip_direction: '0' });
+    it('ブラウザで calendar_id も向きも無ければ、サーバーと同じ今日のダイヤと上りで取る（hydration を骨組みに戻さない）', async () => {
+        const { navigate, service } = await setUp({});
 
-        expect(service.fetchTripBlocks).not.toHaveBeenCalled();
-        expect(TestBed.inject(TimetableAllLineStore).calendarId()).toBeNull();
+        expect(navigate).not.toHaveBeenCalled();
+        const store = TestBed.inject(TimetableAllLineStore);
+        expect(store.calendarId()).toBe('cal-today');
+        expect(store.tripDirection()).toBe(0);
+        expect(service.fetchTripBlocks).toHaveBeenCalledTimes(1);
     });
 
     it('サーバーではダイヤのタグを付ける', async () => {

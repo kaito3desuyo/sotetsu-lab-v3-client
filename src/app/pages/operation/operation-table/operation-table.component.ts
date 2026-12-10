@@ -72,6 +72,8 @@ export class OperationTableComponent {
     readonly #calendarListState = inject(CalendarListState);
     readonly #todaysCalendarListState = inject(TodaysCalendarListState);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
+    /** 引数なしで取り始めた今日のダイヤ。移った先の emission が同じ条件なら取り直さないために覚える */
+    #handoffCalendarId: string | null = null;
     readonly #ssrResponse = inject(SsrResponse);
     readonly #pageMeta = inject(PageMeta);
     readonly #pageNotFound = inject(PageNotFound);
@@ -180,9 +182,24 @@ export class OperationTableComponent {
                 // 今日のダイヤが無ければ、取りにも行かず骨組みのまま返す
                 if (this.#isServer && !urlCalendarId && !calendarId) return;
 
+                // 引数なしで開いた直後の replaceUrl で来た emission は、取り始めた条件と同じなら取り直さない
+                // （取り直すと hydration の描画が骨組みに戻る）。別の条件なら通常どおり取る
+                const handoffCalendarId = this.#handoffCalendarId;
+                this.#handoffCalendarId = null;
+                if (
+                    handoffCalendarId !== null &&
+                    handoffCalendarId === calendarId
+                ) {
+                    return;
+                }
+
                 // モック 03: 無パラメータ時は今日の calendar_id へフォールバックし、
-                // 初回からカードを表示する（train-diagram と同一の replaceUrl 方式）
+                // 初回からカードを表示する（train-diagram と同一の replaceUrl 方式）。
+                // サーバーが今日のダイヤで描いた HTML と合わせるため、移る前に同じ条件で取り始める
                 if (!this.#isServer && !urlCalendarId && calendarId) {
+                    this.#handoffCalendarId = calendarId;
+                    this.#store.setCalendarId(calendarId);
+                    this.fetchData();
                     this.#handleNavigationResult(
                         this.#router.navigate(
                             ['/operation/table', { calendar_id: calendarId }],

@@ -12,12 +12,16 @@ import { todaysCalendarOnServerResolver } from './todays-calendar-on-server.reso
 describe('todaysCalendarOnServerResolver', () => {
     const fetch = jest.fn();
     const setCachePolicy = jest.fn();
+    const todaysCalendarId = jest.fn();
 
     function setup(platform: 'server' | 'browser'): void {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PLATFORM_ID, useValue: platform },
-                { provide: TodaysCalendarListState, useValue: { fetch } },
+                {
+                    provide: TodaysCalendarListState,
+                    useValue: { fetch, todaysCalendarId },
+                },
                 { provide: SsrResponse, useValue: { setCachePolicy } },
             ],
         });
@@ -36,6 +40,7 @@ describe('todaysCalendarOnServerResolver', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         fetch.mockReturnValue(of([]));
+        todaysCalendarId.mockReturnValue('cal-today');
     });
 
     it('サーバーで calendar_id が無ければ、今日のダイヤを取り today にする', async () => {
@@ -43,6 +48,14 @@ describe('todaysCalendarOnServerResolver', () => {
         expect(await run('/operation/table')).toBe(true);
         expect(fetch).toHaveBeenCalledTimes(1);
         expect(setCachePolicy).toHaveBeenCalledWith('today');
+    });
+
+    it('サーバーで今日のダイヤが無い（空の一覧）ときは today にしない', async () => {
+        setup('server');
+        todaysCalendarId.mockReturnValue(undefined);
+        expect(await run('/operation/table')).toBe(true);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(setCachePolicy).not.toHaveBeenCalled();
     });
 
     it('サーバーでも calendar_id があれば何もしない', async () => {
