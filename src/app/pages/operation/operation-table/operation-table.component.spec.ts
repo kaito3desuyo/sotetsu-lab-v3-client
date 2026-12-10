@@ -841,6 +841,17 @@ describe('OperationTableComponent のブラウザで引数なしに開いたと�
         expect(fetchCalendar).toHaveBeenCalledTimes(1);
     });
 
+    it('移れなかったとき、同じダイヤの emission は取り直す', async () => {
+        navigateSpy.mockResolvedValue(false);
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        TestBed.createComponent(OperationTableComponent);
+        await Promise.resolve();
+        await Promise.resolve();
+        params$.next(convertToParamMap({ calendar_id: UUID_A }));
+
+        expect(fetchCalendar).toHaveBeenCalledTimes(2);
+    });
+
     it('そのあとダイヤが替われば取る', () => {
         TestBed.createComponent(OperationTableComponent);
         params$.next(convertToParamMap({ calendar_id: UUID_A }));

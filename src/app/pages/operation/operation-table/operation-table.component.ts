@@ -161,6 +161,7 @@ export class OperationTableComponent {
 
                 // 値があるのに不正（"undefined"・"abc" など）なら、見つからない表示にして取得しない
                 if (calendarIdParam.kind === 'invalid') {
+                    this.#handoffCalendarId = null;
                     this.#markNotFound();
                     return;
                 }
@@ -423,6 +424,8 @@ export class OperationTableComponent {
         navigation
             .then((succeeded) => {
                 if (!succeeded) {
+                    // 移れなかったので、あとの同じ条件の emission は取り直す
+                    this.#handoffCalendarId = null;
                     console.error(
                         'operation table navigation did not complete',
                     );
@@ -433,6 +436,7 @@ export class OperationTableComponent {
                 }
             })
             .catch((error) => {
+                this.#handoffCalendarId = null;
                 console.error('operation table navigation failed', error);
                 this.#notificationService.open(
                     'ページの遷移に失敗しました',
