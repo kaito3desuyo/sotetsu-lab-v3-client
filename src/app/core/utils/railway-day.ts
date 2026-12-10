@@ -43,6 +43,14 @@ export function railwayDayStart(at: Date): Date {
     return jstMidnightOf(railwayDateKey(at));
 }
 
+/** 次の鉄道日の境界（日本時間 4:00）までの秒数。切り上げ・最小 1。 */
+export function secondsUntilRailwayDayEnd(now: Date): number {
+    const end =
+        railwayDayStart(now).getTime() +
+        (24 + RAILWAY_DAY_BOUNDARY_HOUR) * MS_PER_HOUR;
+    return Math.max(1, Math.ceil((end - now.getTime()) / 1000));
+}
+
 /** 日本時間の時（0〜23）と分。 */
 export function railwayClock(at: Date): { hours: number; minutes: number } {
     return {
