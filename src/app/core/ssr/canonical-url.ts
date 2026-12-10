@@ -18,6 +18,31 @@ export function canonicalPath(url: string): string {
     return serializer.serialize(tree);
 }
 
+/**
+ * URL のどこか（どのセグメントの行列の引数か、query）に keys の鍵が 1 つでもあれば true。
+ * 検索に出さない URL（noindex）の判定に使う。
+ */
+export function urlHasParam(url: string, keys: readonly string[]): boolean {
+    if (keys.length === 0) return false;
+    const tree = serializer.parse(url);
+    if (keys.some((key) => key in tree.queryParams)) return true;
+    return groupHasParam(tree.root, keys);
+}
+
+function groupHasParam(
+    group: UrlSegmentGroup,
+    keys: readonly string[],
+): boolean {
+    return (
+        group.segments.some((segment) =>
+            keys.some((key) => key in segment.parameters),
+        ) ||
+        Object.values(group.children).some((child) =>
+            groupHasParam(child, keys),
+        )
+    );
+}
+
 function normalizeGroup(group: UrlSegmentGroup): void {
     for (const segment of group.segments) {
         segment.parameters = sortParams(segment.parameters, false);

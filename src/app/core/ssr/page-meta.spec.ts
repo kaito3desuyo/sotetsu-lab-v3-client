@@ -49,6 +49,14 @@ describe('PageMeta', () => {
         expect(meta('name="twitter:card"')).toBe('summary');
     });
 
+    it('noindex を渡すと robots を入れ、渡さなければ外す', () => {
+        pageMeta.set({ url: '/a', noindex: true });
+        expect(meta('name="robots"')).toBe('noindex');
+
+        pageMeta.set({ url: '/a' });
+        expect(meta('name="robots"')).toBeNull();
+    });
+
     it('題名が空ならサイト名だけ・説明が無ければサイトの説明', () => {
         pageMeta.set({});
 

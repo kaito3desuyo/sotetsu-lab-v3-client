@@ -17,6 +17,8 @@ export const TIMETABLE_ALL_LINE_ROUTES: Routes = [
             title: '全線時刻表',
             description:
                 '相鉄線と直通先の全線時刻表。ダイヤ・方向ごとに、全列車の各駅の時刻を並べます。',
+            // 列車 1 本の表示は全線の表と中身が重なるので、検索の索引から外す
+            noindexParams: ['trip_block_id'],
         },
         runGuardsAndResolvers: 'always',
     },

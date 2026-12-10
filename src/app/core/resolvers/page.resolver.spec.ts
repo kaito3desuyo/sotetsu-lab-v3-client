@@ -31,14 +31,16 @@ describe('pageResolver', () => {
         });
     });
 
-    function run(resolver: ReturnType<typeof pageResolver>): Observable<void> {
+    function run(
+        resolver: ReturnType<typeof pageResolver>,
+        url = '/operation/table',
+        extraData: Record<string, unknown> = {},
+    ): Observable<void> {
         const route = {
-            data: { title: '運用表', description: '説明' },
+            data: { title: '運用表', description: '説明', ...extraData },
         } as unknown as ActivatedRouteSnapshot;
         const result = TestBed.runInInjectionContext(() =>
-            resolver(route, {
-                url: '/operation/table',
-            } as RouterStateSnapshot),
+            resolver(route, { url } as RouterStateSnapshot),
         );
         if (!isObservable(result)) throw new Error('Observable を返すこと');
         return result as Observable<void>;
@@ -51,7 +53,29 @@ describe('pageResolver', () => {
             title: '運用表',
             description: '説明',
             url: '/operation/table',
+            noindex: false,
         });
+    });
+
+    it('noindexParams の鍵が URL にあれば noindex を渡す', () => {
+        const data = { noindexParams: ['trip_block_id'] };
+        run(
+            pageResolver(),
+            '/timetable/all-line;trip_block_id=b',
+            data,
+        ).subscribe();
+        expect(set).toHaveBeenLastCalledWith(
+            expect.objectContaining({ noindex: true }),
+        );
+
+        run(
+            pageResolver(),
+            '/timetable/all-line;calendar_id=a',
+            data,
+        ).subscribe();
+        expect(set).toHaveBeenLastCalledWith(
+            expect.objectContaining({ noindex: false }),
+        );
     });
 
     it('グローバルの初期化が済むまで解決しない', () => {
