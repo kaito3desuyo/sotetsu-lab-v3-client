@@ -16,6 +16,7 @@ const OG_IMAGE_PATH = '/assets/icons/android-chrome-512x512.png';
 /**
  * ページの題名・説明・OGP を入れる係（spec 5.1）。サーバーで描いた HTML に入り、検索と SNS のプレビューに使われる。
  * ページを開いたときに pageResolver が set を呼び、取ったデータで詳しくするページが setTitle を呼ぶ。
+ * noindex が true なら robots を noindex にし、検索の索引から外す。
  * URL があれば、canonical と og:url にそのページの URL（並びと重なりをそろえた形）を入れる。
  */
 @Injectable({ providedIn: 'root' })
@@ -28,7 +29,12 @@ export class PageMeta {
     /** #baseTitle のあとに setTitle で入れられた、取ったデータで詳しくした題名 */
     #detailedTitle: string | null = null;
 
-    set(params: { title?: string; description?: string; url?: string }): void {
+    set(params: {
+        title?: string;
+        description?: string;
+        url?: string;
+        noindex?: boolean;
+    }): void {
         const baseTitle = params.title ?? '';
         // resolver は同じページの再遷移（パラメータの変更・同じ URL への遷移）でも走る。
         // そのたびに題名をルート定義の題名へ戻すと、ページ側の effect は題名の元の値が
@@ -55,6 +61,11 @@ export class PageMeta {
             content: environment.siteUrl + OG_IMAGE_PATH,
         });
         this.#meta.updateTag({ name: 'twitter:card', content: 'summary' });
+        if (params.noindex === true) {
+            this.#meta.updateTag({ name: 'robots', content: 'noindex' });
+        } else {
+            this.#meta.removeTag('name="robots"');
+        }
         if (params.url === undefined) {
             this.#meta.removeTag('property="og:url"');
             this.#canonicalLink()?.remove();
