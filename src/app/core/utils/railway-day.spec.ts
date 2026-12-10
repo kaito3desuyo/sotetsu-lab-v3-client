@@ -6,6 +6,7 @@ import {
     railwayDateKey,
     railwayDayStart,
     railwayTimeToInstant,
+    secondsUntilRailwayDayEnd,
     toAbsoluteTime,
     toDisplayTime,
     toRailwayDateKey,
@@ -167,5 +168,17 @@ describe('日本時間で決める（端末の時刻帯に頼らない）', () =
         expect(jstMidnightOf('2026-11-14').toISOString()).toBe(
             '2026-11-13T15:00:00.000Z',
         );
+    });
+});
+
+describe('secondsUntilRailwayDayEnd', () => {
+    it.each([
+        ['2026-12-10T03:59:00+09:00', 60],
+        ['2026-12-10T04:00:00+09:00', 86400],
+        ['2026-12-10T04:00:01+09:00', 86399],
+        ['2026-12-10T23:00:00+09:00', 18000],
+        ['2026-12-11T00:30:00+09:00', 12600],
+    ])('日本時間 %s から次の 4:00 まで %i 秒', (at, expected) => {
+        expect(secondsUntilRailwayDayEnd(new Date(at))).toBe(expected);
     });
 });

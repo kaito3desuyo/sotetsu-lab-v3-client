@@ -1,6 +1,10 @@
 import { RESPONSE_INIT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CACHE_CONTROL, CACHE_TAG_HEADER } from './cache-control';
+import {
+    CACHE_CONTROL,
+    CACHE_TAG_HEADER,
+    cacheControlFor,
+} from './cache-control';
 import { SsrResponse } from './ssr-response';
 
 function setup(init: ResponseInit | null) {
@@ -102,6 +106,79 @@ describe('SsrResponse', () => {
         const headers = init.headers as Headers;
         expect(headers.has(CACHE_TAG_HEADER)).toBe(false);
         expect(headers.get('Cache-Control')).toBe(CACHE_CONTROL.short);
+    });
+});
+
+describe('cacheControlFor', () => {
+    it("'today' は次の 4:00 までの秒数を s-maxage にする", () => {
+        expect(
+            cacheControlFor('today', new Date('2026-12-10T22:00:00+09:00')),
+        ).toBe('public, max-age=0, s-maxage=21600, stale-if-error=3600');
+    });
+
+    it("'today' 以外は固定値を返す", () => {
+        expect(cacheControlFor('long', new Date())).toBe(CACHE_CONTROL.long);
+    });
+});
+
+describe('SsrResponse today', () => {
+    const NOW = new Date('2026-12-10T22:00:00+09:00');
+    const TODAY = cacheControlFor('today', NOW);
+
+    beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(NOW);
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it('today を書く', () => {
+        const init: ResponseInit = { headers: new Headers() };
+        setup(init).setCachePolicy('today');
+
+        expect((init.headers as Headers).get('Cache-Control')).toBe(TODAY);
+    });
+
+    it('today のあとの long は無視する', () => {
+        const init: ResponseInit = { headers: new Headers() };
+        const response = setup(init);
+        response.setCachePolicy('today');
+        response.setCachePolicy('long');
+
+        expect((init.headers as Headers).get('Cache-Control')).toBe(TODAY);
+    });
+
+    it('today のあとの short は勝つ', () => {
+        const init: ResponseInit = { headers: new Headers() };
+        const response = setup(init);
+        response.setCachePolicy('today');
+        response.setCachePolicy('short');
+
+        expect((init.headers as Headers).get('Cache-Control')).toBe(
+            CACHE_CONTROL.short,
+        );
+    });
+
+    it('short のあとの today は無視する', () => {
+        const init: ResponseInit = { headers: new Headers() };
+        const response = setup(init);
+        response.setCachePolicy('short');
+        response.setCachePolicy('today');
+
+        expect((init.headers as Headers).get('Cache-Control')).toBe(
+            CACHE_CONTROL.short,
+        );
+    });
+
+    it('ルートの既定が short なら today に上書きしない', () => {
+        const init: ResponseInit = {
+            headers: { 'Cache-Control': CACHE_CONTROL.short },
+        };
+        setup(init).setCachePolicy('today');
+
+        expect(new Headers(init.headers).get('Cache-Control')).toBe(
+            CACHE_CONTROL.short,
+        );
     });
 });
 
