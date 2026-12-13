@@ -147,6 +147,8 @@ function setup(options: {
     calendarDates$?: Observable<unknown[]>;
     calendarDatesFn?: () => Observable<unknown[]>;
     calendarDates?: unknown[];
+    /** findManyActive の返す運用（日付ごと） */
+    active?: Record<string, unknown[]>;
 }) {
     jest.useFakeTimers({
         now: options.now ?? at(12, 8),
@@ -175,6 +177,9 @@ function setup(options: {
             (p: { calendarId: string }) =>
                 options.operations$?.(p.calendarId) ??
                 of(operations[p.calendarId] ?? []),
+        ),
+        findManyActive: jest.fn((p: { date: string }) =>
+            of(options.active?.[p.date] ?? []),
         ),
         findOneWithTrips: jest.fn(
             (p: { operationId: string }) =>
@@ -607,6 +612,57 @@ describe('RecordsOperationComponent', () => {
                 e.textContent?.trim(),
             ),
         ).toContain('臨時ダイヤ');
+    });
+
+    it('定期のカレンダーだけの月は、その日の運用を取りにいかない', () => {
+        const { operationApi } = setup({
+            params: PARAMS,
+            calendarDates: [
+                { calendarId: 'c2', date: '2026-12-23', exceptionType: 1 },
+                { calendarId: 'c-sp', date: '2026-12-10', exceptionType: 1 },
+                { calendarId: 'c1', date: '2026-12-29', exceptionType: 2 },
+            ],
+        });
+        expect(operationApi.findManyActive).not.toHaveBeenCalled();
+    });
+
+    it('定期の一覧に無いカレンダーの type 1 の日だけ、その日の運用を取り、そのマスに出す', () => {
+        const { fixture, operationApi } = setup({
+            params: { ...PARAMS, operation_number: '91K' },
+            calendarDates: [
+                { calendarId: 'c-x', date: '2026-12-12', exceptionType: 1 },
+                { calendarId: 'c-x', date: '2026-12-12', exceptionType: 1 },
+                { calendarId: 'c2', date: '2026-12-13', exceptionType: 1 },
+            ],
+            active: {
+                '2026-12-12': [
+                    {
+                        ...op('c-x', '91K'),
+                        calendar: {
+                            ...SPECIAL,
+                            calendarId: 'c-x',
+                            calendarName: '花博臨ダイヤ',
+                            startDate: '2026-12-12',
+                            endDate: '2026-12-12',
+                        },
+                    },
+                ],
+            },
+            sightings: [sighting('a', '2026-12-12T01:00:00Z', '12101')],
+        });
+        expect(operationApi.findManyActive.mock.calls).toEqual([
+            [{ date: '2026-12-12' }],
+        ]);
+        expect(cell(fixture, '2026-12-12')).toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(
+            qa(fixture, '[data-testid="route-calendar"]').map((e) =>
+                e.textContent?.trim(),
+            ),
+        ).toContain('花博臨ダイヤ');
+        expect(el(fixture)).not.toHaveTextContent('運はありません');
     });
 
     it('URL の番号が候補に無くても、セレクトに出す', async () => {

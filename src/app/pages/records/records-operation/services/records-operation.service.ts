@@ -38,6 +38,31 @@ export class RecordsOperationService {
             );
     }
 
+    /** 臨時がありうる日の運用をその日に有効なダイヤの組で取る。持っている日は取り直さない。取れなければ specialErrorDates に足す */
+    fetchSpecialOperations(
+        date: string,
+        forceReload = false,
+    ): Observable<void> {
+        if (!forceReload && this.#store.specialOperationsByDate()[date]) {
+            return of(undefined);
+        }
+        return this.#operationService
+            .findManyActive({
+                date,
+                ...(forceReload ? { forceReload: true } : {}),
+            })
+            .pipe(
+                map((operations) => {
+                    this.#store.setSpecialOperations(date, operations);
+                }),
+                catchError((error: unknown) => {
+                    console.error(error);
+                    this.#store.setSpecialError(date);
+                    return of(undefined);
+                }),
+            );
+    }
+
     /** 月の目撃を取る。取っている間に新しい取得が始まったら、古い結果は捨てる */
     fetchMonth(params: {
         operationNumber: string;

@@ -13,6 +13,7 @@ function setup() {
     };
     const operationApi = {
         findManyByCalendarId: jest.fn(),
+        findManyActive: jest.fn(),
         findOneWithTrips: jest.fn(),
     };
     const calendarDateApi = { findMany: jest.fn() };
@@ -250,5 +251,29 @@ describe('RecordsOperationService', () => {
         operationApi.findOneWithTrips.mockReturnValue(of(null));
         service.fetchTrips('op-70').subscribe();
         expect(store.tripsErrorOperations()).toEqual(['op-70']);
+    });
+
+    it('臨時がありうる日の運用を日付で取り、持っている日は取り直さない。失敗は日付に残す', async () => {
+        const { operationApi, store, service } = setup();
+        operationApi.findManyActive
+            .mockReturnValueOnce(of([{ operationId: 'o1' }]))
+            .mockReturnValueOnce(throwError(() => new Error('x')));
+        const run = (date: string) =>
+            new Promise<void>((resolve) =>
+                service
+                    .fetchSpecialOperations(date)
+                    .subscribe({ complete: resolve }),
+            );
+        await run('2026-12-12');
+        await run('2026-12-12');
+        await run('2026-12-13');
+        expect(operationApi.findManyActive).toHaveBeenCalledTimes(2);
+        expect(operationApi.findManyActive).toHaveBeenCalledWith({
+            date: '2026-12-12',
+        });
+        expect(store.specialOperationsByDate()).toEqual({
+            '2026-12-12': [{ operationId: 'o1' }],
+        });
+        expect(store.specialErrorDates()).toEqual(['2026-12-13']);
     });
 });
