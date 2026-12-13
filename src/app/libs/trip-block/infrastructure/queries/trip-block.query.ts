@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { QueryCache } from 'src/app/core/query-cache/query-cache';
@@ -117,6 +117,68 @@ export class TripBlockQuery {
                 }),
             forceReload,
         });
+    }
+
+    /**
+     * 指定した複数ダイヤ（calendarId の組）の列車を、上下（tripDirection=0/1）まとめて取得する。
+     * 渡したダイヤだけを返す（子のダイヤは含めない）。空なら HTTP を呼ばず [] を返す。
+     * 鍵は id を昇順に並べるので、順番が違っても同じキャッシュに当たる。
+     */
+    findManyByCalendarIds(params: {
+        calendarIds: string[];
+        fields?: TripBlockFields;
+        forceReload?: boolean;
+    }): Observable<TripBlockDetailsDto[]> {
+        const { fields, forceReload } = params;
+        const calendarIds = [...new Set(params.calendarIds)].sort();
+        if (calendarIds.length === 0) {
+            return of([]);
+        }
+
+        return this.#cache
+            .get({
+                name: 'findManyByCalendarIds',
+                params: { calendarIds, fields },
+                fetch: () =>
+                    forkJoin([
+                        this.#fetchByCalendarIds(calendarIds, 0, fields),
+                        this.#fetchByCalendarIds(calendarIds, 1, fields),
+                    ]),
+                forceReload,
+            })
+            .pipe(map(([down, up]) => [...down, ...up]));
+    }
+
+    #fetchByCalendarIds(
+        calendarIds: string[],
+        tripDirection: number,
+        fields?: TripBlockFields,
+    ): Observable<TripBlockDetailsDto[]> {
+        const httpParams = new HttpParams({
+            fromObject: {
+                calendarIds: calendarIds.join(','),
+                tripDirection: String(tripDirection),
+                ...Object.fromEntries(
+                    Object.entries(fields ?? {}).map(([resource, names]) => [
+                        `fields[${resource}]`,
+                        names.join(','),
+                    ]),
+                ),
+            },
+        });
+        return this.#http
+            .get<TripBlockModel[]>(this.#v3ApiUrl, {
+                params: httpParams,
+                observe: 'response',
+                cache: this.#invalidator.requestCache('timetable'),
+            })
+            .pipe(
+                map((res) =>
+                    requireBody(res).map((o) =>
+                        TripBlockDtoBuilder.buildFromModel(o),
+                    ),
+                ),
+            );
     }
 
     findOneById(params: {

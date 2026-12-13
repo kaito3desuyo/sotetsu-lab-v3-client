@@ -13,9 +13,9 @@ import {
 } from '@ngrx/signals/entities';
 import { Observable } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
-import { railwayDateKey } from '../core/utils/railway-day';
-import { generateOperationSortNumber } from '../core/utils/generate-operation-sort-number';
 import { withAppDevtools } from '../core/store-features/with-app-devtools';
+import { generateOperationSortNumber } from '../core/utils/generate-operation-sort-number';
+import { railwayDateKey } from '../core/utils/railway-day';
 import { OperationDetailsDto } from '../libs/operation/usecase/dtos/operation-details.dto';
 import { OperationService } from '../libs/operation/usecase/operation.service';
 

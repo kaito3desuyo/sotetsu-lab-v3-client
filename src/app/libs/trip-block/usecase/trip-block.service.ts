@@ -43,6 +43,17 @@ export class TripBlockService {
         return this.#tripBlockQuery.findManyByCalendarId(params);
     }
 
+    /**
+     * 指定した複数ダイヤの列車を上下まとめて取得する。空配列なら HTTP を呼ばず [] を返す。
+     */
+    findManyByCalendarIds(params: {
+        calendarIds: string[];
+        fields?: TripBlockFields;
+        forceReload?: boolean;
+    }): Observable<TripBlockDetailsDto[]> {
+        return this.#tripBlockQuery.findManyByCalendarIds(params);
+    }
+
     findOneById(params: {
         id: string;
         forceReload?: boolean;
