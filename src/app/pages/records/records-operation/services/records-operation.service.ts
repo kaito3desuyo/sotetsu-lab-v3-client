@@ -53,9 +53,12 @@ export class RecordsOperationService {
         // ダイヤが取れない・組に無いときは、結ばないまま（運用だけ）にする
         return forkJoin([
             this.#operationService.findManyActive({ date, ...reload }),
-            this.#calendarService
-                .findManyActive({ date, ...reload })
-                .pipe(catchError(() => of([]))),
+            this.#calendarService.findManyActive({ date, ...reload }).pipe(
+                catchError((error: unknown) => {
+                    console.error(error);
+                    return of([]);
+                }),
+            ),
         ]).pipe(
             map(([operations, calendars]) => {
                 this.#store.setSpecialOperations(

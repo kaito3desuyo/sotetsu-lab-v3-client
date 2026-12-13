@@ -9,6 +9,7 @@ import {
     findSpecialCandidateDates,
     numberMonthBounds,
     resolveDayCalendars,
+    sortRouteRows,
 } from './number-calendar.util';
 
 function cal(
@@ -387,5 +388,19 @@ describe('findSpecialCandidateDates', () => {
         expect(
             findSpecialCandidateDates([], [row('x', '2026-12-12', 1)]),
         ).toEqual([]);
+    });
+});
+
+describe('sortRouteRows', () => {
+    it('臨時のダイヤの行を、その日までに始まった改正の組に入れて並べる', () => {
+        const old = cal('o', '平日', 'weekday', '2025-03-15', null);
+        const now = cal('n', '平日', 'weekday', '2026-03-14', null);
+        const sp = cal('s', '臨時', 'special', '2025-12-01', '2025-12-01');
+        const row = (calendar: CalendarDetailsDto) => ({ calendar });
+        expect(
+            sortRouteRows([row(old), row(sp), row(now)], [old, now, sp]).map(
+                (r) => r.calendar.calendarId,
+            ),
+        ).toEqual(['n', 'o', 's']);
     });
 });

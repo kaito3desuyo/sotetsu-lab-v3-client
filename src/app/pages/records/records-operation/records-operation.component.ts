@@ -43,6 +43,7 @@ import {
     findSpecialCandidateDates,
     numberMonthBounds,
     resolveDayCalendars,
+    sortRouteRows,
 } from './utils/number-calendar.util';
 import { parseOperationMonth } from './utils/operation-calendar.util';
 import {
@@ -195,15 +196,22 @@ export class RecordsOperationComponent {
             operationsByCalendar: this.#store.operationsByCalendar(),
             operationNumber,
         });
-        return [
-            ...rows,
-            ...buildSpecialRouteRows({
-                specialOperationsByDate: this.#store.specialOperationsByDate(),
-                dates: this.#specialDates(),
-                operationNumber,
-                existingOperationIds: rows.map((r) => r.operation.operationId),
-            }),
-        ];
+        const calendars = this.#calendarList.calendars();
+        return sortRouteRows(
+            [
+                ...rows,
+                ...buildSpecialRouteRows({
+                    specialOperationsByDate:
+                        this.#store.specialOperationsByDate(),
+                    dates: this.#specialDates(),
+                    operationNumber,
+                    existingOperationIds: rows.map(
+                        (r) => r.operation.operationId,
+                    ),
+                }),
+            ],
+            calendars,
+        );
     });
     protected readonly routeRows = computed(() =>
         buildRouteCardRows(this.#routeRows(), this.#store.tripsByOperation()),

@@ -150,6 +150,8 @@ function setup(options: {
     calendarDates?: unknown[];
     /** findManyActive の返す運用（日付ごと） */
     active?: Record<string, unknown[]>;
+    /** findManyActive が失敗する日 */
+    activeFailDates?: string[];
     /** CalendarService.findManyActive の返すダイヤ（日付ごと） */
     activeCalendars?: Record<string, unknown[]>;
 }) {
@@ -182,7 +184,9 @@ function setup(options: {
                 of(operations[p.calendarId] ?? []),
         ),
         findManyActive: jest.fn((p: { date: string }) =>
-            of(options.active?.[p.date] ?? []),
+            options.activeFailDates?.includes(p.date)
+                ? throwError(() => new Error('fail'))
+                : of(options.active?.[p.date] ?? []),
         ),
         findOneWithTrips: jest.fn(
             (p: { operationId: string }) =>
@@ -676,6 +680,46 @@ describe('RecordsOperationComponent', () => {
             ),
         ).toContain('花博臨ダイヤ');
         expect(el(fixture)).not.toHaveTextContent('運はありません');
+    });
+
+    it('臨時の日の取得が失敗しても、月の残りは出し、その日は定期のダイヤに戻る', () => {
+        const error = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '91K' },
+            calendarDates: [
+                { calendarId: 'c-x', date: '2026-12-12', exceptionType: 1 },
+                { calendarId: 'c-y', date: '2026-12-13', exceptionType: 1 },
+            ],
+            active: { '2026-12-12': [op('c-x', '91K')] },
+            activeFailDates: ['2026-12-13'],
+            sightings: [
+                sighting('a', '2026-12-12T01:00:00Z', '12101'),
+                sighting('b', '2026-12-13T01:00:00Z', '12102'),
+            ],
+            activeCalendars: {
+                '2026-12-12': [
+                    {
+                        ...SPECIAL,
+                        calendarId: 'c-x',
+                        calendarName: '花博臨ダイヤ',
+                        startDate: '2026-12-12',
+                        endDate: '2026-12-12',
+                    },
+                ],
+            },
+        });
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+        expect(cell(fixture, '2026-12-12')).toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(cell(fixture, '2026-12-13')).not.toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(error).toHaveBeenCalled();
     });
 
     it('URL の番号が候補に無くても、セレクトに出す', async () => {

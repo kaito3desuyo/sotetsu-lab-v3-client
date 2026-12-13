@@ -137,8 +137,15 @@ export function buildRouteRows(params: {
         ]?.find((o) => o.operationNumber === params.operationNumber);
         if (operation) rows.push({ calendar, operation });
     }
-    // 臨時ダイヤは、その日までに始まった一番新しい通常ダイヤの改正の組に入れる
-    const regularStarts = params.calendars
+    return sortRouteRows(rows, params.calendars);
+}
+
+/** 改正の新しい順、同じ改正は元の並び。臨時ダイヤは、その日までに始まった一番新しい通常ダイヤの改正の組に入れる。 */
+export function sortRouteRows<T extends { calendar: CalendarDetailsDto }>(
+    rows: readonly T[],
+    calendars: readonly CalendarDetailsDto[],
+): T[] {
+    const regularStarts = calendars
         .filter(isRegularCalendar)
         .map((c) => c.startDate);
     const revisionOf = (calendar: CalendarDetailsDto): string =>
