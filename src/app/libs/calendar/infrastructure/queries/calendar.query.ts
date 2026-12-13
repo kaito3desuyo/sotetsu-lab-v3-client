@@ -1,8 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { QueryCache } from 'src/app/core/query-cache/query-cache';
+import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { requireBody } from 'src/app/core/utils/require-body';
 import { environment } from 'src/environments/environment';
 import { ActiveCalendarDto } from '../../usecase/dtos/active-calendar.dto';
@@ -17,6 +19,18 @@ export class CalendarQuery {
 
     readonly #v3ApiUrl = environment.apiUrl + '/v3/calendars';
     readonly #cache = new QueryCache();
+    readonly #invalidator = inject(QueryInvalidator);
+
+    constructor() {
+        // 列車情報の書き込みで、臨時の有効期間などが変わりうるので捨てる
+        this.#invalidator.invalidated$
+            .pipe(takeUntilDestroyed())
+            .subscribe((tag) => {
+                if (tag === 'timetable') {
+                    this.#cache.clear(['findManyActive']);
+                }
+            });
+    }
 
     findMany(params?: {
         serviceName?: string;
@@ -113,6 +127,7 @@ export class CalendarQuery {
                         {
                             params: new HttpParams({ fromObject: { date } }),
                             observe: 'response',
+                            cache: this.#invalidator.requestCache('timetable'),
                         },
                     ),
                 forceReload,

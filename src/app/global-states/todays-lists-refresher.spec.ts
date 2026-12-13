@@ -1,0 +1,56 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { FormationService } from '../libs/formation/usecase/formation.service';
+import { ActiveCalendarDto } from '../libs/calendar/usecase/dtos/active-calendar.dto';
+import { CalendarService } from '../libs/calendar/usecase/calendar.service';
+import { OperationService } from '../libs/operation/usecase/operation.service';
+import { TodaysCalendarListState } from './todays-calendar-list.state';
+import { TodaysListsRefresher } from './todays-lists-refresher';
+
+const calendar = (
+    calendarId: string,
+    kind: ActiveCalendarDto['kind'] = 'regular',
+): ActiveCalendarDto => ({ calendarId, kind }) as ActiveCalendarDto;
+
+describe('TodaysListsRefresher', () => {
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it('4 時をまたいだ取り直しで、有効なダイヤの組が新しい日のものに替わる', async () => {
+        const findManyActive = jest.fn((params: { date: string }) =>
+            of(
+                params.date === '2026-12-12'
+                    ? [calendar('R1'), calendar('S1', 'special')]
+                    : [calendar('R2'), calendar('C2', 'cancellable')],
+            ),
+        );
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: CalendarService, useValue: { findManyActive } },
+                {
+                    provide: OperationService,
+                    useValue: { findManyByCalendarId: () => of([]) },
+                },
+                {
+                    provide: FormationService,
+                    useValue: { findManyBySpecificDate: () => of([]) },
+                },
+            ],
+        });
+        jest.useFakeTimers({ now: new Date('2026-12-13T03:00:00+09:00') });
+        const state = TestBed.inject(TodaysCalendarListState);
+        const refresher = TestBed.inject(TodaysListsRefresher);
+        state.fetch().subscribe();
+        expect(state.activeCalendarIds()).toEqual(['R1', 'S1']);
+
+        const after = new Date('2026-12-13T04:00:00+09:00');
+        jest.setSystemTime(after);
+        expect(refresher.isStale(after)).toBe(true);
+        expect(await refresher.refreshIfStale(after)).toBe(true);
+
+        expect(state.activeCalendarIds()).toEqual(['C2', 'R2']);
+        expect(state.todaysCalendarId()).toBe('R2');
+        expect(refresher.isStale(after)).toBe(false);
+    });
+});

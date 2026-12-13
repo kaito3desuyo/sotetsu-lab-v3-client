@@ -5,6 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { lastValueFrom } from 'rxjs';
+import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { environment } from 'src/environments/environment';
 import { ActiveCalendarModel } from '../models/active-calendar.model';
 import { CalendarQuery } from './calendar.query';
@@ -44,6 +45,32 @@ describe('CalendarQuery', () => {
                 operationMode: 'append',
             },
         ]);
+        controller.verify();
+    });
+
+    it("findManyActive は 'timetable' の失効で取り直す（'sighting' では取り直さない）", () => {
+        TestBed.configureTestingModule({
+            providers: [provideHttpClient(), provideHttpClientTesting()],
+        });
+        const query = TestBed.inject(CalendarQuery);
+        const controller = TestBed.inject(HttpTestingController);
+        const invalidator = TestBed.inject(QueryInvalidator);
+        const isActive = (r: { url: string }) =>
+            r.url === environment.apiUrl + '/v3/calendars/active';
+
+        query.findManyActive({ date: '2027-03-20' }).subscribe();
+        controller.expectOne(isActive).flush([]);
+
+        query.findManyActive({ date: '2027-03-20' }).subscribe();
+        controller.expectNone(isActive);
+
+        invalidator.invalidate('sighting');
+        query.findManyActive({ date: '2027-03-20' }).subscribe();
+        controller.expectNone(isActive);
+
+        invalidator.invalidate('timetable');
+        query.findManyActive({ date: '2027-03-20' }).subscribe();
+        controller.expectOne(isActive).flush([]);
         controller.verify();
     });
 });
