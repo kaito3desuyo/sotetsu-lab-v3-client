@@ -3,6 +3,8 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { TestBed, inject } from '@angular/core/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
@@ -11,9 +13,12 @@ import { DashboardService } from './dashboard.service';
 
 describe('Service: Dashboard', () => {
     const findManyItineraryLinks = jest.fn();
+    const findManyByCalendarIds = jest.fn();
 
     beforeEach(() => {
         findManyItineraryLinks.mockReset();
+        findManyByCalendarIds.mockReset();
+        findManyByCalendarIds.mockReturnValue(of([]));
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(withXhr()),
@@ -33,7 +38,13 @@ describe('Service: Dashboard', () => {
                 {
                     provide: TripBlockService,
                     useValue: {
-                        findManyByCalendarId: () => of({ 0: [], 1: [] }),
+                        findManyByCalendarIds,
+                    },
+                },
+                {
+                    provide: TodaysCalendarListState,
+                    useValue: {
+                        activeCalendarIds: signal(['cal-1', 'sp-1']),
                     },
                 },
                 {
@@ -61,8 +72,11 @@ describe('Service: Dashboard', () => {
         await firstValueFrom(service.fetchRunningTripCount());
 
         expect(findManyItineraryLinks).toHaveBeenCalledWith({
-            calendarId: 'cal-1',
+            date: railwayDateKey(),
         });
+        expect(findManyByCalendarIds).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarIds: ['cal-1', 'sp-1'] }),
+        );
         expect(TestBed.inject(DashboardStore).itineraryLinks()).toEqual(links);
     });
 

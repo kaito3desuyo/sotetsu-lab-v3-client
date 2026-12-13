@@ -80,8 +80,9 @@ export class DashboardService {
         }
 
         return forkJoin({
-            tripBlocksByDirection: this.#tripBlockService.findManyByCalendarId({
-                calendarId: calendar.calendarId,
+            tripBlocks: this.#tripBlockService.findManyByCalendarIds({
+                // 定期に加え、臨時・運休の組も含むその日に有効なダイヤ全部
+                calendarIds: this.#todaysCalendarListState.activeCalendarIds(),
                 // 走行中の本数を数えるだけなので時刻と駅だけ取る（全項目だと約 12MB）。
                 // 列車位置情報と同じ組にして、取得結果のキャッシュを共有する
                 fields: TRIP_BLOCK_TIMELINE_FIELDS,
@@ -91,12 +92,11 @@ export class DashboardService {
             ),
             // 運番変更（折り返しではない）の端を数えないため。取れなくても本数は出す
             links: this.#operationService
-                .findManyItineraryLinks({ calendarId: calendar.calendarId })
+                .findManyItineraryLinks({ date: railwayDateKey() })
                 .pipe(catchError(() => of([] as OperationItineraryLinkDto[]))),
         }).pipe(
-            tap(({ tripBlocksByDirection, routes, links }) => {
+            tap(({ tripBlocks, routes, links }) => {
                 this.#store.setItineraryLinks(links);
-                const tripBlocks = Object.values(tripBlocksByDirection).flat();
                 const stationAxis = buildNetworkStationAxis(routes);
                 const positions = estimatePositions(
                     tripBlocks,

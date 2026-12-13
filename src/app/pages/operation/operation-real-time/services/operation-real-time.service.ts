@@ -88,12 +88,8 @@ export class OperationRealTimeService {
     }
 
     fetchOperations(): Observable<void> {
-        const calendarId = this.#store.calendar()?.calendarId;
-
         return this.#operationService
-            .findManyByCalendarId({
-                calendarId,
-            })
+            .findManyActive({ date: railwayDateKey() })
             .pipe(
                 tap((data) => {
                     this.#store.setOperations(data);
@@ -108,13 +104,8 @@ export class OperationRealTimeService {
      * 取れなかったことは failed で返す（呼び出し側が、劣化した中身を圏外用に保存しないため）。
      */
     fetchItineraryLinks(): Observable<{ failed: boolean }> {
-        const calendarId = this.#store.calendar()?.calendarId;
-        if (!calendarId) {
-            this.#store.setItineraryLinks([]);
-            return of({ failed: false });
-        }
         return this.#operationService
-            .findManyItineraryLinks({ calendarId })
+            .findManyItineraryLinks({ date: railwayDateKey() })
             .pipe(
                 tap((links) => {
                     this.#store.setItineraryLinks(links);

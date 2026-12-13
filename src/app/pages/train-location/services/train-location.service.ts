@@ -1,12 +1,15 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { RouteService } from 'src/app/libs/route/usecase/route.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
 import { TRIP_BLOCK_TIMELINE_FIELDS } from 'src/app/libs/trip-block/usecase/trip-block-fields';
+import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TrainLocationStore } from '../stores/train-location.store';
 import { attachTripClasses } from 'src/app/shared/attach-trip-classes.util';
@@ -20,6 +23,7 @@ export class TrainLocationService {
     readonly #calendarService = inject(CalendarService);
     readonly #operationSightingService = inject(OperationSightingService);
     readonly #operationService = inject(OperationService);
+    readonly #todaysCalendarListState = inject(TodaysCalendarListState);
 
     fetchTripClasses(): Observable<void> {
         return this.#tripClassService.findMany({}).pipe(
@@ -56,25 +60,38 @@ export class TrainLocationService {
      */
     fetchTripBlocks(): Observable<void> {
         const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
+        const calendarIds = isNow
+            ? this.#todaysCalendarListState.activeCalendarIds()
+            : [];
 
-        if (!calendarId) {
+        if (isNow ? calendarIds.length === 0 : !calendarId) {
             this.#store.setTripBlocksByDirection({});
             return of(undefined);
         }
 
-        return this.#tripBlockService
-            .findManyByCalendarId({
-                calendarId,
-                fields: TRIP_BLOCK_TIMELINE_FIELDS,
-            })
-            .pipe(
-                tap((data) => {
-                    this.#store.setTripBlocksByDirection(
-                        attachTripClasses(data, this.#store.tripClasses()),
-                    );
-                }),
-                map(() => undefined),
-            );
+        // 現在時刻モードはその日に有効なダイヤの組、時刻指定モードは URL の calendar_id で取る
+        const tripBlocks$: Observable<Record<number, TripBlockDetailsDto[]>> =
+            isNow
+                ? this.#tripBlockService
+                      .findManyByCalendarIds({
+                          calendarIds,
+                          fields: TRIP_BLOCK_TIMELINE_FIELDS,
+                      })
+                      .pipe(map((blocks) => ({ 0: blocks })))
+                : this.#tripBlockService.findManyByCalendarId({
+                      calendarId: calendarId as string,
+                      fields: TRIP_BLOCK_TIMELINE_FIELDS,
+                  });
+
+        return tripBlocks$.pipe(
+            tap((data) => {
+                this.#store.setTripBlocksByDirection(
+                    attachTripClasses(data, this.#store.tripClasses()),
+                );
+            }),
+            map(() => undefined),
+        );
     }
 
     /**
@@ -84,14 +101,23 @@ export class TrainLocationService {
      */
     fetchItineraryLinks(): Observable<{ failed: boolean }> {
         const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
 
-        if (!calendarId) {
+        if (
+            isNow
+                ? this.#todaysCalendarListState.activeCalendarIds().length === 0
+                : !calendarId
+        ) {
             this.#store.setItineraryLinks([]);
             return of({ failed: false });
         }
 
         return this.#operationService
-            .findManyItineraryLinks({ calendarId })
+            .findManyItineraryLinks(
+                isNow
+                    ? { date: railwayDateKey() }
+                    : { calendarId: calendarId as string },
+            )
             .pipe(
                 tap((links) => {
                     this.#store.setItineraryLinks(links);
