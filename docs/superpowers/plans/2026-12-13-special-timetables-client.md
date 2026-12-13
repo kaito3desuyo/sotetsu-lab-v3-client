@@ -211,18 +211,18 @@
 ### Task 8: 臨時ダイヤの管理画面
 
 **Files:**
+- Modify（libs）: 臨時ダイヤは集約ルートのカレンダーの口（`/v3/calendars`）にあるので、新しいサービスを作らず、`libs/calendar` の `CalendarService` と `calendar.query.ts`・models・builders に足す（臨時の一覧・1 件・作成・更新・削除・置き換える列車・運用の 3 つ）。臨時だけが持つ項目の DTO は `SpecialCalendarDetailsDto` のように集約の名前で付ける
 - Create:
-  - `src/app/libs/calendar/usecase/special-timetable.service.ts` と DTO
-  - `infrastructure/queries/special-timetable.query.ts`（`calendar-date.query.ts` の形）、models、builders
   - `src/app/pages/timetable/timetable-special/`（route・component・store・service・`components/timetable-special-form`・`components/timetable-special-dates-helper`・`components/timetable-special-replaced-trips`・`components/timetable-special-operations`・`utils/expand-operating-dates.util.ts`）
 - Modify: `pages/timetable/timetable.route.ts`、`app.routes.server.ts`、`layout/components/sidenav/`（「管理」の見出しを編集者以上にも出し、「臨時ダイヤ」を足す）
 
 **Interfaces:**
-- API の形は `.context/client234-survey.md` A1 のとおり。DTO の `id` は builder で `specialTimetableId` に付け替える（ADR-0006）
+- API の形は `.context/client234-survey.md` A1 のとおり。ただしパスは api PR #238 で `/v3/calendars` の下へ移った: 一覧 `GET /v3/calendars?kind=special&parentCalendarId=`、1 件 `GET /v3/calendars/:id`（`kind`・`parentCalendarIds`・`operationMode`・`operatingDates`・`replacedTripIds` が付く）、`POST /v3/calendars`（body の `kind` は省くか `special`）、`PATCH`・`DELETE /v3/calendars/:id`、`PUT /v3/calendars/:id/replaced-trips`。DTO の `id` は builder で `calendarId` に付け替える（ADR-0006）
+- 置き換える列車は、運用を親から写す前に決める。臨時自身の運用が使っている列車を置き換えに入れると 422 になる（api ADR-0027）。画面の並びもこの順にする
 - 運用の口（api 段 2b）:
-  - `POST /v3/special-timetables/:id/operations` `{ operationNumbers }`
-  - `DELETE /v3/special-timetables/:id/operations/:operationId`
-  - `POST /v3/special-timetables/:id/operations/copy-from-parent`
+  - `POST /v3/calendars/:id/operations` `{ operationNumbers }`
+  - `DELETE /v3/calendars/:id/operations/:operationId`
+  - `POST /v3/calendars/:id/operations/copy-from-parent`
   - 運用の一覧は、今ある `operations/calendar/:id` で取る
 - 書き込みが成功したら `QueryInvalidator.invalidate('timetable')` を呼ぶ。新しい GET には `cache: requestCache('timetable')` を渡す
 - [ ] **Step 1:** `expand-operating-dates.util.ts` の spec を書く
@@ -251,16 +251,19 @@
 
 **Interfaces:**
 - `calendar_id` が臨時のとき
-  - ダイヤの情報は、`GET /v3/special-timetables/:id` から読む
+  - ダイヤの情報は、`GET /v3/calendars/:id` から読む（臨時なら `kind`・`parentCalendarIds`・`operationMode`・`operatingDates`・`replacedTripIds` が付く）
   - コピー元の候補は、親の定期ダイヤから取る（親が複数なら選ぶ）
   - 運用の選択肢は、臨時の運用に、none と append なら親の運用を足したもの
 - `operation_calendar_id=<臨時>` のとき（replace の日の運用を定期列車に付ける・直す）
   - 運用の選択肢は臨時の運用だけにする
   - 保存するときは、列車の割り当てのうち臨時の運用のものだけを置き換え、ほかの運用の割り当てはそのまま送り返す
+- 定期の `calendar_id` のとき（今までの編集）
+  - 親から写すと、親の定期の列車に臨時の運用の割り当て（`trip_operation_lists`）が付く（api ADR-0027）。今の編集画面は、割り当てが 2 つ以上ある列車の運用番号の欄を触れなくする（`timetable-edit-form-trip-form.util.ts` の 75〜77 行あたり）。運用番号の欄と保存で扱うのは、運用が開いたダイヤのものだけにし、ほかのダイヤの運用の割り当ては、変えずにそのまま送り返す
 - [ ] **Step 1:** spec を書く
   - 臨時の `calendar_id` で、追加とコピーの候補が親から出る
   - 運用の選択肢が持ち方で変わる
   - `operation_calendar_id` で保存したとき、定期の運用の割り当てが変わらない
+  - 定期の `calendar_id` で、臨時の運用の割り当ても持つ列車の運用番号を変えて保存すると、定期の割り当てだけが変わり、臨時の割り当ては `id` と `nextTripOperationListId` ごとそのまま送り返る
 - [ ] **Step 2:** テストが落ちることを確かめる
 - [ ] **Step 3:** 実装する
 - [ ] **Step 4:** spec を流す
@@ -277,9 +280,9 @@
 - Test: 各 spec。`format-date-ranges.spec.ts` を作る
 
 **Interfaces:**
-- 列車は `includeSpecials: true` で取る。臨時の一覧は `GET /v3/special-timetables?parentCalendarId=<開いた定期>` で取り、SSR でも取る（◆ と注記を HTML に入れる）
+- 列車は `includeSpecials: true` で取る。臨時の一覧は `GET /v3/calendars?kind=special&parentCalendarId=<開いた定期>` で取り、SSR でも取る（◆ と注記を HTML に入れる）
 - 列車の `calendarId` が臨時の id なら ◆ を付け、その臨時の運転日を注記に出す
-- 列車の `calendarId` が運休日つきなら ◆ を付け、運休日を注記に出す。運休日は、その運休日つきに結んだ臨時の運転日の和で、`special-timetables` の一覧から作れる（ADR-0026 決定 7）。どの臨時と結んでいるかは API の応答に無いので、運休日つきの親が開いた定期であり、その定期の replace の臨時の運転日、と読む。読めない形があれば controller に戻す
+- 列車の `calendarId` が運休日つきなら ◆ を付け、運休日を注記に出す。運休日は、その運休日つきに結んだ臨時の運転日の和で、臨時の一覧（`GET /v3/calendars?kind=special`）から作れる（ADR-0026 決定 7）。どの臨時と結んでいるかは API の応答に無いので、運休日つきの親が開いた定期であり、その定期の replace の臨時の運転日、と読む。読めない形があれば controller に戻す
 - 注記に出す日は、開いた定期ダイヤが有効な日だけ。有効かは、定期の曜日・期間と calendar_dates で決める
 - `TIMETABLE_STATION_FIELDS` に `calendarId` が無ければ足す
 - [ ] **Step 1:** `format-date-ranges.spec.ts` を書く
@@ -330,7 +333,7 @@
 
 controller が行う。手元の API（v4.16.0 相当）と手元の DB を使い、本番には何も書かない。
 
-- [ ] **Step 1:** 手元の API に `POST /v3/special-timetables` で、replace の臨時を作る。運転日は 1 日で、親は今の土休日ダイヤ。親の運用をコピーし、運用 1 つの番号を `91K` に替える。定期列車 1 本を `PUT replaced-trips` で臨時に置き換える。append の臨時（`91K` だけを持つ）でもよい。どちらで作るかは、その時点の API の入力の形で決める
+- [ ] **Step 1:** 手元の API に `POST /v3/calendars` で、replace の臨時を作る。運転日は 1 日で、親は今の土休日ダイヤ。親の運用をコピーし、運用 1 つの番号を `91K` に替える。定期列車 1 本を `PUT replaced-trips` で臨時に置き換える。append の臨時（`91K` だけを持つ）でもよい。どちらで作るかは、その時点の API の入力の形で決める
 - [ ] **Step 2:** `ng serve` で手元の client を開き、時計をその日に合わせて次を確かめる（Playwright の `clock`）。
   - 列車ピッカーに臨時の列車が出て、置き換えた定期列車が出ない
   - 91K で投稿の確認まで進める（送る直前で止める）
