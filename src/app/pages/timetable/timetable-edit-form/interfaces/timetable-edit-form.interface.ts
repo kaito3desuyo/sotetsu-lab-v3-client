@@ -18,7 +18,6 @@ export type ITimetableEditFormTrip = FormGroup<{
     depotIn: FormControl<boolean>;
     depotOut: FormControl<boolean>;
     calendarId: FormControl<string | null>;
-    extraCalendarId: FormControl<string | null>;
     times: FormArray<ITimetableEditFormTripTime>;
     operationId: FormControl<string>;
     tripOperationLists: FormControl<ITimetableEditFormOriginalSegment[]>;

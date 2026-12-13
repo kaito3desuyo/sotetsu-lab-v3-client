@@ -19,7 +19,6 @@ function withTripClass(
         depotIn: trip.depotIn,
         depotOut: trip.depotOut,
         calendarId: trip.calendarId,
-        extraCalendarId: trip.extraCalendarId,
         createdAt: trip.createdAt,
         updatedAt: trip.updatedAt,
         times: trip.times,

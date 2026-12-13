@@ -14,7 +14,6 @@ export interface TripModel {
     depotIn: boolean;
     depotOut: boolean;
     calendarId: string | null;
-    extraCalendarId?: string;
     createdAt: string;
     updatedAt: string;
     times?: TimeModel[];

@@ -27,8 +27,6 @@ export interface TripDetailsDto {
 
     calendarId: string | null;
 
-    extraCalendarId?: string;
-
     createdAt: string;
 
     updatedAt: string;

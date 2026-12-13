@@ -48,7 +48,6 @@ export function buildTripFormGroup({
             depotIn: [trip.depotIn],
             depotOut: [trip.depotOut],
             calendarId: [calendarId, [Validators.required]],
-            extraCalendarId: [null],
             times: fb.array(
                 stations.map((station) =>
                     buildTripTimeFormGroup({
@@ -111,7 +110,6 @@ export function buildTripFormGroup({
         depotIn: [false],
         depotOut: [false],
         calendarId: [calendarId, [Validators.required]],
-        extraCalendarId: [null],
         times: fb.array(
             stations.map((station) => buildTripTimeFormGroup({ fb, station })),
             [

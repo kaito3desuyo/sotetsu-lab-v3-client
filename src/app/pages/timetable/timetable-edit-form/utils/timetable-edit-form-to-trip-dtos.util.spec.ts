@@ -36,7 +36,6 @@ const trip = (
     depotIn: false,
     depotOut: false,
     calendarId: 'calendar',
-    extraCalendarId: null,
     times: [],
     operationId: '',
     tripOperationLists: [],

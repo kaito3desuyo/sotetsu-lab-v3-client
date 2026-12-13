@@ -79,7 +79,6 @@ export function toTripDtos(
             depotIn: trip.depotIn,
             depotOut: trip.depotOut,
             calendarId: trip.calendarId,
-            extraCalendarId: trip.extraCalendarId,
         };
         const tripOperationLists = buildTripOperationLists(trip, times);
 
