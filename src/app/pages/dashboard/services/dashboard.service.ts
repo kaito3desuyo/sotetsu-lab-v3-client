@@ -72,9 +72,7 @@ export class DashboardService {
      * 路線を絞り込まず、対象サービス範囲の全路線を統合した駅軸で今この瞬間の在線数を数える。
      */
     fetchRunningTripCount(): Observable<void> {
-        const calendar = this.#store.todaysCalendar();
-
-        if (!calendar) {
+        if (this.#todaysCalendarListState.activeCalendarIds().length === 0) {
             this.#store.setRunningTripCount(0);
             return of(undefined);
         }

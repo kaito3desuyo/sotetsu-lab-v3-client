@@ -25,6 +25,13 @@ export class TrainLocationService {
     readonly #operationService = inject(OperationService);
     readonly #todaysCalendarListState = inject(TodaysCalendarListState);
 
+    /** 現在時刻モードは有効なダイヤの組、時刻指定モードは calendar_id が無ければ取るものが無い */
+    #hasNothingToFetch(): boolean {
+        return this.#store.mode() === 'now'
+            ? this.#todaysCalendarListState.activeCalendarIds().length === 0
+            : !this.#store.calendarId();
+    }
+
     fetchTripClasses(): Observable<void> {
         return this.#tripClassService.findMany({}).pipe(
             tap((data) => {
@@ -65,7 +72,7 @@ export class TrainLocationService {
             ? this.#todaysCalendarListState.activeCalendarIds()
             : [];
 
-        if (isNow ? calendarIds.length === 0 : !calendarId) {
+        if (this.#hasNothingToFetch()) {
             this.#store.setTripBlocksByDirection({});
             return of(undefined);
         }
@@ -103,11 +110,7 @@ export class TrainLocationService {
         const calendarId = this.#store.calendarId();
         const isNow = this.#store.mode() === 'now';
 
-        if (
-            isNow
-                ? this.#todaysCalendarListState.activeCalendarIds().length === 0
-                : !calendarId
-        ) {
+        if (this.#hasNothingToFetch()) {
             this.#store.setItineraryLinks([]);
             return of({ failed: false });
         }

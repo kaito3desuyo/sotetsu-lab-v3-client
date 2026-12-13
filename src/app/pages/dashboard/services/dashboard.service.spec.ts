@@ -14,10 +14,12 @@ import { DashboardService } from './dashboard.service';
 describe('Service: Dashboard', () => {
     const findManyItineraryLinks = jest.fn();
     const findManyByCalendarIds = jest.fn();
+    const activeCalendarIds = signal<string[]>(['cal-1', 'sp-1']);
 
     beforeEach(() => {
         findManyItineraryLinks.mockReset();
         findManyByCalendarIds.mockReset();
+        activeCalendarIds.set(['cal-1', 'sp-1']);
         findManyByCalendarIds.mockReturnValue(of([]));
         TestBed.configureTestingModule({
             providers: [
@@ -44,7 +46,7 @@ describe('Service: Dashboard', () => {
                 {
                     provide: TodaysCalendarListState,
                     useValue: {
-                        activeCalendarIds: signal(['cal-1', 'sp-1']),
+                        activeCalendarIds,
                     },
                 },
                 {
@@ -78,6 +80,29 @@ describe('Service: Dashboard', () => {
             expect.objectContaining({ calendarIds: ['cal-1', 'sp-1'] }),
         );
         expect(TestBed.inject(DashboardStore).itineraryLinks()).toEqual(links);
+    });
+
+    it('定期のダイヤが無く臨時だけの日でも、組があれば本数を取る', async () => {
+        TestBed.inject(DashboardStore).setTodaysCalendar(null);
+        findManyItineraryLinks.mockReturnValue(of([]));
+        const service = TestBed.inject(DashboardService);
+
+        await firstValueFrom(service.fetchRunningTripCount());
+
+        expect(findManyByCalendarIds).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarIds: ['cal-1', 'sp-1'] }),
+        );
+        expect(findManyItineraryLinks).toHaveBeenCalled();
+    });
+
+    it('組が空なら取らずに本数を 0 にする', async () => {
+        activeCalendarIds.set([]);
+        const service = TestBed.inject(DashboardService);
+
+        await firstValueFrom(service.fetchRunningTripCount());
+
+        expect(findManyByCalendarIds).not.toHaveBeenCalled();
+        expect(TestBed.inject(DashboardStore).runningTripCount()).toBe(0);
     });
 
     it('つながりが取れなくても本数は出す', async () => {
