@@ -30,7 +30,7 @@ describe('TodaysListsRefresher', () => {
                 { provide: CalendarService, useValue: { findManyActive } },
                 {
                     provide: OperationService,
-                    useValue: { findManyByCalendarId: () => of([]) },
+                    useValue: { findManyActive: () => of([]) },
                 },
                 {
                     provide: FormationService,

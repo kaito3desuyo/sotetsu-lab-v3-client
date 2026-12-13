@@ -29,6 +29,7 @@ import { OperationModel } from '../models/operation.model';
 /** 列車情報が書かれたら捨てる取得（時刻表系。cache: 'reload' の対象） */
 const TIMETABLE_METHODS = [
     'findManyByCalendarId',
+    'findManyActive',
     'findManyWithTrips',
     'findOneWithTrips',
     'findManyBySpecificPeriod',
@@ -81,6 +82,35 @@ export class OperationQuery {
                     this.#http.get<OperationModel[]>(
                         `${this.#v3ApiUrl}/calendar/${calendarId}`,
                         {
+                            observe: 'response',
+                            cache: this.#invalidator.requestCache('timetable'),
+                        },
+                    ),
+                forceReload,
+            })
+            .pipe(
+                map((res) =>
+                    OperationDtoBuilder.buildFromModels(requireBody(res)),
+                ),
+            );
+    }
+
+    /** その日に有効なダイヤ（臨時ダイヤを含む）の運用 */
+    findManyActive(params: {
+        date: string;
+        forceReload?: boolean;
+    }): Observable<OperationDetailsDto[]> {
+        const { date, forceReload } = params;
+
+        return this.#cache
+            .get({
+                name: 'findManyActive',
+                params: { date },
+                fetch: () =>
+                    this.#http.get<OperationModel[]>(
+                        `${this.#v3ApiUrl}/active`,
+                        {
+                            params: { date },
                             observe: 'response',
                             cache: this.#invalidator.requestCache('timetable'),
                         },
@@ -318,22 +348,27 @@ export class OperationQuery {
             .pipe(map((res) => res.body ?? []));
     }
 
-    /** ダイヤ内の運用ごとの、車両の前後の運用（運番が変わるつながりだけ） */
-    findManyItineraryLinks(params: {
-        calendarId: string;
-        forceReload?: boolean;
-    }): Observable<OperationItineraryLinkDto[]> {
-        const { calendarId, forceReload } = params;
+    /** ダイヤ内の運用ごとの、車両の前後の運用（運番が変わるつながりだけ）。calendarId か date のどちらか一方で取る */
+    findManyItineraryLinks(
+        params: ({ calendarId: string } | { date: string }) & {
+            forceReload?: boolean;
+        },
+    ): Observable<OperationItineraryLinkDto[]> {
+        const { forceReload } = params;
+        const key: Record<string, string> =
+            'calendarId' in params
+                ? { calendarId: params.calendarId }
+                : { date: params.date };
 
         return this.#cache
             .get({
                 name: 'findManyItineraryLinks',
-                params: { calendarId },
+                params: key,
                 fetch: () =>
                     this.#http.get<OperationItineraryLinkDto[]>(
                         `${this.#v3ApiUrl}/itinerary-links`,
                         {
-                            params: { calendarId },
+                            params: key,
                             observe: 'response',
                             cache: this.#invalidator.requestCache('timetable'),
                         },

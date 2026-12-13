@@ -90,7 +90,7 @@ describe('OperationPostFormComponent', () => {
                 },
                 {
                     provide: OperationService,
-                    useValue: { findManyByCalendarId: findOperations },
+                    useValue: { findManyActive: findOperations },
                 },
                 {
                     provide: FormationService,
@@ -675,7 +675,7 @@ describe('OperationPostFormComponent', () => {
                     date: '2026-11-08',
                 });
                 expect(findOperations).toHaveBeenCalledWith({
-                    calendarId: 'holiday',
+                    date: '2026-11-08',
                 });
                 expect(postOperationSighting).toHaveBeenCalledTimes(1);
                 expect(
