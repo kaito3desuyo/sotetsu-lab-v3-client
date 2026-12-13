@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { CalendarQuery } from '../infrastructure/queries/calendar.query';
+import { ActiveCalendarDto } from './dtos/active-calendar.dto';
 import { CalendarDetailsDto } from './dtos/calendar-details.dto';
 
 @Injectable({ providedIn: 'root' })
@@ -26,5 +27,12 @@ export class CalendarService {
         forceReload?: boolean;
     }): Observable<CalendarDetailsDto | null> {
         return this.#calendarQuery.findOneBySpecificDate(params);
+    }
+
+    findManyActive(params: {
+        date: string;
+        forceReload?: boolean;
+    }): Observable<ActiveCalendarDto[]> {
+        return this.#calendarQuery.findManyActive(params);
     }
 }

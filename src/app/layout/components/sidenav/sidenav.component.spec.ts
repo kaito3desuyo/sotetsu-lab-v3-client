@@ -6,7 +6,7 @@ import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.s
 import { SUPPORT_URL } from 'src/app/core/support/support-link';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
-import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { of } from 'rxjs';
 
@@ -211,10 +211,12 @@ describe('SidenavComponent', () => {
         });
 
         it('ダイヤがあるときは運用表・全線時刻表の href に calendar_id を出す', () => {
-            TestBed.inject(CalendarService).findOneBySpecificDate = jest
+            TestBed.inject(CalendarService).findManyActive = jest
                 .fn()
                 .mockReturnValue(
-                    of({ calendarId: CALENDAR_ID } as CalendarDetailsDto),
+                    of([
+                        { calendarId: CALENDAR_ID, kind: 'regular' },
+                    ] as ActiveCalendarDto[]),
                 );
             TestBed.inject(TodaysCalendarListState).fetch().subscribe();
             const all = hrefs();

@@ -50,7 +50,9 @@ describe('OperationPostFormComponent', () => {
         handleError = jest.fn();
         resetForm = jest.fn();
         sendEvent = jest.fn();
-        findCalendar = jest.fn(() => of({ calendarId: 'holiday' }));
+        findCalendar = jest.fn(() =>
+            of([{ calendarId: 'holiday', kind: 'regular' }]),
+        );
         findOperations = jest.fn(() => of([]));
         findFormations = jest.fn(() => of([]));
         formGroupDirective = {
@@ -84,7 +86,7 @@ describe('OperationPostFormComponent', () => {
                 { provide: GoogleAnalyticsService, useValue: { sendEvent } },
                 {
                     provide: CalendarService,
-                    useValue: { findOneBySpecificDate: findCalendar },
+                    useValue: { findManyActive: findCalendar },
                 },
                 {
                     provide: OperationService,
@@ -651,11 +653,15 @@ describe('OperationPostFormComponent', () => {
             // 11/7（平日）に一覧を取り、11/8 07:00（休日）に送る
             const staleSetup = (): void => {
                 jest.useFakeTimers({ now: new Date(2026, 10, 7, 10, 0) });
-                findCalendar.mockReturnValue(of({ calendarId: 'weekday' }));
+                findCalendar.mockReturnValue(
+                    of([{ calendarId: 'weekday', kind: 'regular' }]),
+                );
                 TestBed.inject(TodaysCalendarListState).fetch().subscribe();
                 setOperations(['1']);
                 jest.setSystemTime(new Date(2026, 10, 8, 7, 0));
-                findCalendar.mockReturnValue(of({ calendarId: 'holiday' }));
+                findCalendar.mockReturnValue(
+                    of([{ calendarId: 'holiday', kind: 'regular' }]),
+                );
                 findOperations.mockReturnValue(operations(['1', '12']));
             };
 

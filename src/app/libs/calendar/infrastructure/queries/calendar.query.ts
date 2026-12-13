@@ -5,8 +5,10 @@ import { map } from 'rxjs/operators';
 import { QueryCache } from 'src/app/core/query-cache/query-cache';
 import { requireBody } from 'src/app/core/utils/require-body';
 import { environment } from 'src/environments/environment';
+import { ActiveCalendarDto } from '../../usecase/dtos/active-calendar.dto';
 import { CalendarDetailsDto } from '../../usecase/dtos/calendar-details.dto';
 import { CalendarDtoBuilder } from '../builders/calendar.dto.builder';
+import { ActiveCalendarModel } from '../models/active-calendar.model';
 import { CalendarModel } from '../models/calendar.model';
 
 @Injectable({ providedIn: 'root' })
@@ -90,6 +92,34 @@ export class CalendarQuery {
                 map(
                     (res) =>
                         res.body && CalendarDtoBuilder.buildFromModel(res.body),
+                ),
+            );
+    }
+
+    /** その日に有効なカレンダー（定期・臨時・運休日つき）の一覧 */
+    findManyActive(params: {
+        date: string;
+        forceReload?: boolean;
+    }): Observable<ActiveCalendarDto[]> {
+        const { date, forceReload } = params;
+
+        return this.#cache
+            .get({
+                name: 'findManyActive',
+                params: { date },
+                fetch: () =>
+                    this.#http.get<ActiveCalendarModel[]>(
+                        `${this.#v3ApiUrl}/active`,
+                        {
+                            params: new HttpParams({ fromObject: { date } }),
+                            observe: 'response',
+                        },
+                    ),
+                forceReload,
+            })
+            .pipe(
+                map((res) =>
+                    CalendarDtoBuilder.buildFromActiveModels(requireBody(res)),
                 ),
             );
     }
