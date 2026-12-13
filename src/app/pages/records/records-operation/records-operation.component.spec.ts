@@ -15,6 +15,7 @@ import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -149,6 +150,8 @@ function setup(options: {
     calendarDates?: unknown[];
     /** findManyActive の返す運用（日付ごと） */
     active?: Record<string, unknown[]>;
+    /** CalendarService.findManyActive の返すダイヤ（日付ごと） */
+    activeCalendars?: Record<string, unknown[]>;
 }) {
     jest.useFakeTimers({
         now: options.now ?? at(12, 8),
@@ -204,6 +207,15 @@ function setup(options: {
             { provide: OperationSightingService, useValue: sightingApi },
             { provide: OperationService, useValue: operationApi },
             { provide: CalendarDateService, useValue: calendarApi },
+            {
+                provide: CalendarService,
+                useValue: {
+                    findMany: jest.fn(() => of([])),
+                    findManyActive: jest.fn((p: { date: string }) =>
+                        of(options.activeCalendars?.[p.date] ?? []),
+                    ),
+                },
+            },
             { provide: NotificationService, useValue: { open: jest.fn() } },
             ...(options.server
                 ? [{ provide: PLATFORM_ID, useValue: 'server' }]
@@ -635,16 +647,17 @@ describe('RecordsOperationComponent', () => {
                 { calendarId: 'c2', date: '2026-12-13', exceptionType: 1 },
             ],
             active: {
+                '2026-12-12': [op('c-x', '91K')],
+            },
+            activeCalendars: {
                 '2026-12-12': [
                     {
-                        ...op('c-x', '91K'),
-                        calendar: {
-                            ...SPECIAL,
-                            calendarId: 'c-x',
-                            calendarName: '花博臨ダイヤ',
-                            startDate: '2026-12-12',
-                            endDate: '2026-12-12',
-                        },
+                        ...SPECIAL,
+                        calendarId: 'c-x',
+                        calendarName: '花博臨ダイヤ',
+                        startDate: '2026-12-12',
+                        endDate: '2026-12-12',
+                        kind: 'special',
                     },
                 ],
             },
