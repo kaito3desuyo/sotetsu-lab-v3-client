@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -278,9 +278,26 @@ describe('TimetableSpecialComponent', () => {
     });
 
     describe('運用', () => {
-        it('足す・消す・写す', async () => {
+        const OP = {
+            operationId: 'O1',
+            calendarId: 'S1',
+            operationNumber: '91K',
+            createdAt: '',
+            updatedAt: '',
+        };
+        const unprocessable = (message: string): HttpErrorResponse =>
+            new HttpErrorResponse({
+                status: 422,
+                error: { message, statusCode: 422 },
+            });
+
+        beforeEach(async () => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
             click('special-operations', fixture.nativeElement);
             await tick();
+        });
+
+        it('足す・消す・写す', async () => {
             // 運用が無いので写せる
             click('operation-copy');
             expect(
@@ -288,6 +305,8 @@ describe('TimetableSpecialComponent', () => {
             ).toHaveBeenCalledWith('S1');
             await tick();
 
+            // 写したあとの取り直しで運用が出る
+            operationService.findManyByCalendarId.mockReturnValue(of([OP]));
             const ops = instance<TimetableSpecialOperationsComponent>();
             ops.numbers.setValue('91K, 92K');
             click('operation-add');
@@ -295,24 +314,156 @@ describe('TimetableSpecialComponent', () => {
                 '91K',
                 '92K',
             ]);
-
-            operationService.findManyByCalendarId.mockReturnValue(
-                of([
-                    {
-                        operationId: 'O1',
-                        calendarId: 'S1',
-                        operationNumber: '91K',
-                        createdAt: '',
-                        updatedAt: '',
-                    },
-                ]),
-            );
-            (ops as unknown as { ngOnInit(): void }).ngOnInit();
             await tick();
+
             click('operation-remove');
             expect(calendarService.removeOperation).toHaveBeenCalledWith(
                 'S1',
                 'O1',
+            );
+        });
+
+        it('送信中は、押せず、もう一度押しても送らない', async () => {
+            const pending = new Subject<never[]>();
+            calendarService.copyOperationsFromParent.mockReturnValue(pending);
+            click('operation-copy');
+            await tick();
+            const button = body().querySelector(
+                '[data-testid="operation-copy"]',
+            ) as HTMLButtonElement;
+            expect(button.disabled).toBe(true);
+            button.click();
+            click('operation-add');
+            expect(
+                calendarService.copyOperationsFromParent,
+            ).toHaveBeenCalledTimes(1);
+            expect(calendarService.addOperations).not.toHaveBeenCalled();
+
+            pending.next([]);
+            pending.complete();
+            await tick();
+            expect(
+                (
+                    body().querySelector(
+                        '[data-testid="operation-add"]',
+                    ) as HTMLButtonElement
+                ).disabled,
+            ).toBe(false);
+        });
+
+        it('足す・写すが 422 なら、本文を通知に出す', async () => {
+            calendarService.addOperations.mockReturnValue(
+                throwError(() => unprocessable('運用番号が重なっています')),
+            );
+            instance<TimetableSpecialOperationsComponent>().numbers.setValue(
+                '91K',
+            );
+            click('operation-add');
+            expect(notification.open).toHaveBeenCalledWith(
+                '運用番号が重なっています',
+                'OK',
+            );
+
+            calendarService.copyOperationsFromParent.mockReturnValue(
+                throwError(() => unprocessable('すでに運用があります')),
+            );
+            click('operation-copy');
+            expect(notification.open).toHaveBeenCalledWith(
+                'すでに運用があります',
+                'OK',
+            );
+        });
+
+        it('消すが 422 なら、本文を通知に出す', async () => {
+            operationService.findManyByCalendarId.mockReturnValue(of([OP]));
+            instance<TimetableSpecialOperationsComponent>().numbers.setValue(
+                '91K',
+            );
+            click('operation-add');
+            await tick();
+            calendarService.removeOperation.mockReturnValue(
+                throwError(() => unprocessable('運用が使われています')),
+            );
+            click('operation-remove');
+            expect(notification.open).toHaveBeenCalledWith(
+                '運用が使われています',
+                'OK',
+            );
+        });
+    });
+
+    describe('保存の失敗', () => {
+        beforeEach(() => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        });
+
+        it('作成ダイアログの保存が 422 なら、本文を通知に出し、閉じない', async () => {
+            calendarService.createSpecial.mockReturnValue(
+                throwError(
+                    () =>
+                        new HttpErrorResponse({
+                            status: 422,
+                            error: { message: '日付が親の期間の外です' },
+                        }),
+                ),
+            );
+            click('special-create', fixture.nativeElement);
+            await tick();
+            const form = instance<TimetableSpecialFormComponent>();
+            form.form.patchValue({
+                calendarName: 'x',
+                parentCalendarIds: ['R1'],
+                operationMode: 'none',
+            });
+            form.addDates(['2027-04-01']);
+            await tick();
+            click('form-save');
+            expect(notification.open).toHaveBeenCalledWith(
+                '日付が親の期間の外です',
+                'OK',
+            );
+            expect(dialog.openDialogs).toHaveLength(1);
+        });
+
+        it('置き換える列車の保存が失敗したら、通知し、閉じない', async () => {
+            calendarService.setReplacedTrips.mockReturnValue(
+                throwError(
+                    () =>
+                        new HttpErrorResponse({
+                            status: 422,
+                            error: { message: '列車が運用で使われています' },
+                        }),
+                ),
+            );
+            click('special-replaced', fixture.nativeElement);
+            await tick();
+            await tick();
+            click('replaced-save');
+            expect(notification.open).toHaveBeenCalledWith(
+                '列車が運用で使われています',
+                'OK',
+            );
+            expect(dialog.openDialogs).toHaveLength(1);
+        });
+
+        it('書いたあとの一覧の取り直しに失敗したら、通知する', async () => {
+            click('special-create', fixture.nativeElement);
+            await tick();
+            const form = instance<TimetableSpecialFormComponent>();
+            form.form.patchValue({
+                calendarName: 'x',
+                parentCalendarIds: ['R1'],
+                operationMode: 'none',
+            });
+            form.addDates(['2027-04-01']);
+            await tick();
+            calendarService.findManySpecial.mockReturnValue(
+                throwError(() => new Error('network')),
+            );
+            click('form-save');
+            expect(notification.open).toHaveBeenCalledWith(
+                '一覧の更新に失敗しました。再読み込みしてください',
+                'OK',
             );
         });
     });

@@ -6,6 +6,7 @@ import {
     OnInit,
     signal,
 } from '@angular/core';
+import { finalize } from 'rxjs';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -15,7 +16,6 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { TimetableSpecialService } from '../../services/timetable-special.service';
-import { TimetableSpecialStore } from '../../stores/timetable-special.store';
 import { specialErrorMessage } from '../../utils/special-error-message.util';
 
 export interface TimetableSpecialOperationsData {
@@ -37,14 +37,14 @@ export interface TimetableSpecialOperationsData {
 })
 export class TimetableSpecialOperationsComponent implements OnInit {
     readonly #service = inject(TimetableSpecialService);
-    readonly #store = inject(TimetableSpecialStore);
     readonly #notification = inject(NotificationService);
     protected readonly data =
         inject<TimetableSpecialOperationsData>(MAT_DIALOG_DATA);
 
     protected readonly operations = signal<OperationDetailsDto[]>([]);
     protected readonly loading = signal(true);
-    protected readonly saving = this.#store.saving;
+    /** 追加・削除・複写の送信中。二重に送らない */
+    protected readonly saving = signal(false);
     readonly numbers = new FormControl('', { nonNullable: true });
 
     protected readonly mode = this.data.special.operationMode;
@@ -94,8 +94,10 @@ export class TimetableSpecialOperationsComponent implements OnInit {
             .split(/[\s,、，]+/)
             .filter((n) => n !== '');
         if (operationNumbers.length === 0 || this.saving()) return;
+        this.saving.set(true);
         this.#service
             .addOperations(this.data.special.calendarId, operationNumbers)
+            .pipe(finalize(() => this.saving.set(false)))
             .subscribe({
                 next: () => {
                     this.numbers.reset();
@@ -108,11 +110,13 @@ export class TimetableSpecialOperationsComponent implements OnInit {
 
     remove(operation: OperationDetailsDto): void {
         if (this.saving()) return;
+        this.saving.set(true);
         this.#service
             .removeOperation(
                 this.data.special.calendarId,
                 operation.operationId,
             )
+            .pipe(finalize(() => this.saving.set(false)))
             .subscribe({
                 next: () => {
                     this.#notification.open('運用を削除しました', 'OK');
@@ -124,8 +128,10 @@ export class TimetableSpecialOperationsComponent implements OnInit {
 
     copy(): void {
         if (!this.canCopy() || this.saving()) return;
+        this.saving.set(true);
         this.#service
             .copyOperationsFromParent(this.data.special.calendarId)
+            .pipe(finalize(() => this.saving.set(false)))
             .subscribe({
                 next: () => {
                     this.#notification.open('親の運用を写しました', 'OK');

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
@@ -35,6 +36,7 @@ const REPLACED_TRIP_FIELDS = {
 @Injectable()
 export class TimetableSpecialService {
     readonly #store = inject(TimetableSpecialStore);
+    readonly #notification = inject(NotificationService);
     readonly #calendarService = inject(CalendarService);
     readonly #calendarDateService = inject(CalendarDateService);
     readonly #operationService = inject(OperationService);
@@ -72,6 +74,10 @@ export class TimetableSpecialService {
                 map(() => undefined),
                 catchError((error: unknown) => {
                     console.error(error);
+                    this.#notification.open(
+                        '一覧の更新に失敗しました。再読み込みしてください',
+                        'OK',
+                    );
                     return of(undefined);
                 }),
             );
