@@ -59,6 +59,35 @@ describe('Service: TimetableAllLine の fetchTripBlocks', () => {
     });
 });
 
+describe('Service: TimetableAllLine の臨時の取得', () => {
+    it('列車は includeSpecials 付きで取る', async () => {
+        const findManyByFilter = jest.fn(() => of([]));
+        TestBed.configureTestingModule({
+            providers: [
+                TimetableAllLineService,
+                { provide: ServiceService, useValue: {} },
+                { provide: TripBlockService, useValue: { findManyByFilter } },
+                { provide: ServiceListState, useValue: {} },
+            ],
+        });
+        const store = TestBed.inject(TimetableAllLineStore);
+        store.setCalendarId('cal-1');
+        store.setTripDirection(0);
+
+        await firstValueFrom(
+            TestBed.inject(TimetableAllLineService).fetchTripBlocks(),
+        );
+
+        expect(findManyByFilter).toHaveBeenCalledWith(
+            expect.objectContaining({
+                calendarId: 'cal-1',
+                tripDirection: 0,
+                includeSpecials: true,
+            }),
+        );
+    });
+});
+
 describe('Service: TimetableAllLine 1 ページ目だけの受け渡し', () => {
     const KEY = makeStateKey<unknown>('timetable-all-line-trips');
     const ORDER_KEY = makeStateKey<unknown>('timetable-all-line-order');

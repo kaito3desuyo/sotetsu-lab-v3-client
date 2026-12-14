@@ -4,12 +4,16 @@ import {
     Injectable,
     makeStateKey,
     PLATFORM_ID,
+    signal,
     TransferState,
 } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { skipTransferCacheContext } from 'src/app/core/ssr/skip-transfer-cache';
+import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { SpecialTripNoteService } from 'src/app/shared/special-trip-note/special-trip-note.service';
+import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { ServiceService } from 'src/app/libs/service/usecase/service.service';
 import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
@@ -71,7 +75,11 @@ export class TimetableAllLineService {
     readonly #store = inject(TimetableAllLineStore);
     readonly #transferState = inject(TransferState);
     readonly #queryInvalidator = inject(QueryInvalidator);
+    readonly #specialTripNoteService = inject(SpecialTripNoteService);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
+
+    /** 臨時の運転日と運休日の文言（◆ と注記の元）。取れていないときは null */
+    readonly specialTripContext = signal<SpecialTripContext | null>(null);
 
     /** 今回の `fetchTripBlocks` が、サーバーの削った配列で埋めたか（全量は未取得） */
     #usedTransferredTrips = false;
@@ -81,6 +89,27 @@ export class TimetableAllLineService {
         return this.#serviceService.findOneWithStations({ serviceId }).pipe(
             tap((data) => {
                 this.#store.setStations(data.stations);
+            }),
+            map(() => undefined),
+        );
+    }
+
+    /**
+     * 開いた定期ダイヤに結んだ臨時の運転日を取る（◆ と注記）。取れなくても失敗にはしない。
+     * 取り直しの間に別のダイヤへ替わったら、古い中身は入れない。
+     */
+    fetchSpecialTripContext(
+        calendar: CalendarDetailsDto | undefined,
+    ): Observable<void> {
+        if (!calendar) {
+            this.specialTripContext.set(null);
+            return of(undefined);
+        }
+        return this.#specialTripNoteService.fetchContext(calendar).pipe(
+            tap((context) => {
+                if (calendar.calendarId === this.#store.calendarId()) {
+                    this.specialTripContext.set(context);
+                }
             }),
             map(() => undefined),
         );
@@ -106,6 +135,7 @@ export class TimetableAllLineService {
                     calendarId,
                     tripDirection,
                     fields: TIMETABLE_ALL_LINE_FIELDS,
+                    includeSpecials: true,
                     // 全量は HTML に積まない。1 ページ目の分だけを publishFirstPage が鍵に積む
                     context: this.#isServer
                         ? skipTransferCacheContext()

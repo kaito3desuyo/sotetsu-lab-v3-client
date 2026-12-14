@@ -37,22 +37,33 @@ export class TripBlockQuery {
         calendarId: string;
         tripDirection: number;
         fields?: TripBlockFields;
+        /** 臨時ダイヤの列車も束ねる（運休日つきの列車は、指定しなくても束ねる） */
+        includeSpecials?: boolean;
         forceReload?: boolean;
         /** HTTP 要求に渡す文脈。キャッシュの鍵には入れない（応答の中身は変わらない） */
         context?: HttpContext;
     }): Observable<TripBlockWithTripsDto[]> {
-        const { calendarId, tripDirection, fields, forceReload, context } =
-            params;
+        const {
+            calendarId,
+            tripDirection,
+            fields,
+            includeSpecials,
+            forceReload,
+            context,
+        } = params;
 
         return this.#cache
             .get({
                 name: 'findManyByFilter',
-                params: { calendarId, tripDirection, fields },
+                params: { calendarId, tripDirection, fields, includeSpecials },
                 fetch: () => {
                     const httpParams = new HttpParams({
                         fromObject: {
                             calendarId,
                             tripDirection: String(tripDirection),
+                            ...(includeSpecials
+                                ? { includeSpecials: 'true' }
+                                : {}),
                             ...Object.fromEntries(
                                 Object.entries(fields ?? {}).map(
                                     ([resource, names]) => [
@@ -93,25 +104,28 @@ export class TripBlockQuery {
     findManyByCalendarId(params: {
         calendarId: string;
         fields?: TripBlockFields;
+        includeSpecials?: boolean;
         forceReload?: boolean;
     }): Observable<Record<number, TripBlockWithTripsDto[]>> {
-        const { calendarId, fields, forceReload } = params;
+        const { calendarId, fields, includeSpecials, forceReload } = params;
 
         return this.#cache.get({
             name: 'findManyByCalendarId',
-            params: { calendarId, fields },
+            params: { calendarId, fields, includeSpecials },
             fetch: () =>
                 forkJoin({
                     0: this.findManyByFilter({
                         calendarId,
                         tripDirection: 0,
                         fields,
+                        includeSpecials,
                         forceReload,
                     }),
                     1: this.findManyByFilter({
                         calendarId,
                         tripDirection: 1,
                         fields,
+                        includeSpecials,
                         forceReload,
                     }),
                 }),

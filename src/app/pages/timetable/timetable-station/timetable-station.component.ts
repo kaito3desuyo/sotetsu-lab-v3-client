@@ -53,6 +53,8 @@ import {
     findNeighborStations,
 } from 'src/app/shared/station-groups.util';
 import { findInboundDirection } from 'src/app/shared/inbound-direction.util';
+import { SpecialTripNoteComponent } from 'src/app/shared/special-trip-note/special-trip-note.component';
+import { buildSpecialTripMarks } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { StepNavComponent } from 'src/app/shared/step-nav/step-nav.component';
 import { StepTarget } from 'src/app/shared/step-nav/step-target.type';
 import { StickyDirectionToggleComponent } from 'src/app/shared/sticky-direction-toggle/sticky-direction-toggle.component';
@@ -80,6 +82,7 @@ export const ALL_LINE_OPTION = '__all-line__';
         LazyOptionsDirective,
         NotFoundContentComponent,
         SkeletonBarComponent,
+        SpecialTripNoteComponent,
         PartialFailureNoticeComponent,
         StepNavComponent,
         StickyDirectionToggleComponent,
@@ -202,6 +205,16 @@ export class TimetableStationComponent {
             ],
         );
     });
+
+    /** 表に出ている列車の ◆ と、表の下の注記（臨時の運転日・運休日） */
+    readonly #specialTrips = computed(() =>
+        buildSpecialTripMarks(
+            this.#timetableStationService.specialTripContext(),
+            this.#store.trips(),
+        ),
+    );
+    readonly specialMarks = computed(() => this.#specialTrips().marks);
+    readonly specialNotes = computed(() => this.#specialTrips().notes);
 
     readonly isEmpty = computed(
         () => !!this.calendar() && this.timetableData().length === 0,
@@ -371,6 +384,11 @@ export class TimetableStationComponent {
                 lastValueFrom(this.#timetableStationService.fetchTrips()),
                 lastValueFrom(this.#timetableStationService.fetchTripClasses()),
                 lastValueFrom(this.#timetableStationService.fetchOperations()),
+                lastValueFrom(
+                    this.#timetableStationService.fetchSpecialTripContext(
+                        this.selectedCalendar(),
+                    ),
+                ),
             ]);
             const failure = results.find(
                 (result) => result.status === 'rejected',

@@ -330,4 +330,27 @@ describe('Service: TimetableStation 削った運行の受け渡し', () => {
 
         expect(store.tripBlocks()).toEqual([]);
     });
+    it('列車は includeSpecials 付きで、ダイヤの id も取る', async () => {
+        const findManyByFilter = jest.fn(() => of([]));
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(withXhr()),
+                TimetableStationService,
+                { provide: TripBlockService, useValue: { findManyByFilter } },
+            ],
+        });
+        const service = TestBed.inject(TimetableStationService);
+        const store = TestBed.inject(TimetableStationStore);
+        store.setCalendarId('cal-1');
+        store.setStationId('st-1');
+        store.setTripDirection(ETripDirection.INBOUND);
+
+        await lastValueFrom(service.fetchTrips());
+
+        const [params] = findManyByFilter.mock.calls[0] as unknown as [
+            { includeSpecials: boolean; fields: Record<string, string[]> },
+        ];
+        expect(params.includeSpecials).toBe(true);
+        expect(params.fields['trip']).toContain('calendarId');
+    });
 });

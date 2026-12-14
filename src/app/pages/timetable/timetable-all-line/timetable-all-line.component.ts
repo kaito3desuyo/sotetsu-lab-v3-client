@@ -53,6 +53,7 @@ import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-f
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { buildStationGroups } from 'src/app/shared/station-groups.util';
 import { formatTimetableAllLineSummaryLead } from './utils/timetable-all-line-summary.util';
+import { buildSpecialTripMarks } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { StickyDirectionToggleComponent } from 'src/app/shared/sticky-direction-toggle/sticky-direction-toggle.component';
 import { TodayCalendarButtonComponent } from 'src/app/shared/today-calendar-button/today-calendar-button.component';
 import { TimetableAllLineRouteFilterComponent } from './components/timetable-all-line-route-filter/timetable-all-line-route-filter.component';
@@ -130,6 +131,16 @@ export class TimetableAllLineComponent {
             ? this.#calendarListState.entityMap()[calendarId]
             : undefined;
     });
+
+    /** 表に出ている列車の ◆ と、表の下の注記（臨時の運転日・運休日） */
+    readonly #specialTrips = computed(() =>
+        buildSpecialTripMarks(
+            this.#timetableAllLineService.specialTripContext(),
+            this.trips(),
+        ),
+    );
+    readonly specialMarks = computed(() => this.#specialTrips().marks);
+    readonly specialNotes = computed(() => this.#specialTrips().notes);
 
     readonly calendars = this.#calendarListState.calendars;
     readonly #routeStations = this.#routeStationListState.routeStations;
@@ -294,6 +305,11 @@ export class TimetableAllLineComponent {
             const results = await Promise.allSettled([
                 lastValueFrom(this.#timetableAllLineService.fetchStations()),
                 lastValueFrom(this.#timetableAllLineService.fetchTripBlocks()),
+                lastValueFrom(
+                    this.#timetableAllLineService.fetchSpecialTripContext(
+                        this.calendar(),
+                    ),
+                ),
             ]);
             const failure = results.find(
                 (result) => result.status === 'rejected',

@@ -259,6 +259,47 @@ describe('TripBlockQuery', () => {
         controller.verify();
     });
 
+    it('includeSpecials を指定したときだけクエリに載せ、キャッシュも分ける', () => {
+        const { query, controller } = setup();
+
+        query
+            .findManyByFilter({ calendarId: 'cal-1', tripDirection: 0 })
+            .subscribe();
+        query
+            .findManyByFilter({
+                calendarId: 'cal-1',
+                tripDirection: 0,
+                includeSpecials: true,
+            })
+            .subscribe();
+
+        const reqs = controller.match(() => true);
+        expect(reqs.length).toBe(2);
+        expect(reqs[0].request.params.has('includeSpecials')).toBe(false);
+        expect(reqs[1].request.params.get('includeSpecials')).toBe('true');
+        reqs.forEach((r) => r.flush([]));
+        controller.verify();
+    });
+
+    it('findManyByCalendarId も includeSpecials を上下の取得に渡す', () => {
+        const { query, controller } = setup();
+
+        query
+            .findManyByCalendarId({
+                calendarId: 'cal-1',
+                includeSpecials: true,
+            })
+            .subscribe();
+
+        const reqs = controller.match(() => true);
+        expect(reqs.length).toBe(2);
+        reqs.forEach((r) => {
+            expect(r.request.params.get('includeSpecials')).toBe('true');
+            r.flush([]);
+        });
+        controller.verify();
+    });
+
     it('findOneById の応答の本文が null のときは、builder に通さず null を返す', () => {
         const { query, controller } = setup();
         let result: unknown = undefined;

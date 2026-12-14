@@ -4,6 +4,7 @@ import {
     Injectable,
     makeStateKey,
     PLATFORM_ID,
+    signal,
     TransferState,
 } from '@angular/core';
 import { Observable, of } from 'rxjs';
@@ -20,6 +21,8 @@ import {
     TRIP_BLOCK_TIMELINE_FIELDS,
     TripBlockFields,
 } from 'src/app/libs/trip-block/usecase/trip-block-fields';
+import { SpecialTripNoteService } from 'src/app/shared/special-trip-note/special-trip-note.service';
+import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
@@ -34,6 +37,8 @@ import { stationTrips } from '../utils/station-trips.util';
  */
 const TIMETABLE_STATION_FIELDS: TripBlockFields = {
     ...TRIP_BLOCK_TIMELINE_FIELDS,
+    // 臨時の列車と運休日つきの列車に ◆ を付けるために、列車のダイヤを取る
+    trip: [...TRIP_BLOCK_TIMELINE_FIELDS['trip'], 'calendarId'],
     time: [...TRIP_BLOCK_TIMELINE_FIELDS['time'], 'pickupType', 'dropoffType'],
 };
 
@@ -63,7 +68,11 @@ export class TimetableStationService {
     readonly #store = inject(TimetableStationStore);
     readonly #transferState = inject(TransferState);
     readonly #queryInvalidator = inject(QueryInvalidator);
+    readonly #specialTripNoteService = inject(SpecialTripNoteService);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
+
+    /** 臨時の運転日と運休日の文言（◆ と注記の元）。取れていないときは null */
+    readonly specialTripContext = signal<SpecialTripContext | null>(null);
 
     /** 今回の `fetchTrips` が、サーバーの削った配列で埋めたか（全量は未取得） */
     #usedTransferredTrips = false;
@@ -85,6 +94,27 @@ export class TimetableStationService {
                 this.#store.setCalendar(data);
             }),
             map((data) => data !== null && data !== undefined),
+        );
+    }
+
+    /**
+     * 開いた定期ダイヤに結んだ臨時の運転日を取る（◆ と注記）。取れなくても失敗にはしない。
+     * 取り直しの間に別のダイヤへ替わったら、古い中身は入れない。
+     */
+    fetchSpecialTripContext(
+        calendar: CalendarDetailsDto | undefined,
+    ): Observable<void> {
+        if (!calendar) {
+            this.specialTripContext.set(null);
+            return of(undefined);
+        }
+        return this.#specialTripNoteService.fetchContext(calendar).pipe(
+            tap((context) => {
+                if (calendar.calendarId === this.#store.calendarId()) {
+                    this.specialTripContext.set(context);
+                }
+            }),
+            map(() => undefined),
         );
     }
 
@@ -113,6 +143,7 @@ export class TimetableStationService {
                 calendarId,
                 tripDirection,
                 fields: TIMETABLE_STATION_FIELDS,
+                includeSpecials: true,
                 // 全量は HTML に積まない。描く分だけを下の鍵に積む
                 context: this.#isServer
                     ? skipTransferCacheContext()

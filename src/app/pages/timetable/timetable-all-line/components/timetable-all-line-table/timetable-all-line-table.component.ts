@@ -25,6 +25,12 @@ import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
+import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
+import { SpecialTripNoteComponent } from 'src/app/shared/special-trip-note/special-trip-note.component';
+import {
+    SpecialTripMark,
+    SpecialTripNote,
+} from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { TripClassShortNamePipe } from 'src/app/core/pipes/trip-class-short-name.pipe';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { ETimetableAllLineStationViewMode } from '../../enums/timetable-all-line.enum';
@@ -50,6 +56,8 @@ import { TripEndpoints } from '../../utils/trip-endpoints.util';
         MatIconModule,
         EmptyStateComponent,
         OperationNumberTagComponent,
+        SpecialTripMarkComponent,
+        SpecialTripNoteComponent,
         TimetableAllLineGetStationNumberingPipe,
         TimetableAllLineGetTimePipe,
         TripClassShortNamePipe,
@@ -79,6 +87,13 @@ export class TimetableAllLineTableComponent {
     readonly previousTrips = input<ReadonlyMap<string, TripWithTimesDto>>(
         new Map(),
     );
+
+    /** 列車ごとの ◆（臨時の列車と、臨時の日に運休する列車）。キーは列車の id */
+    readonly specialMarks = input<ReadonlyMap<string, SpecialTripMark>>(
+        new Map(),
+    );
+    /** 表の下に出す、臨時の運転日と運休日の注記 */
+    readonly specialNotes = input<readonly SpecialTripNote[]>([]);
 
     readonly page = output<PageEvent>();
     readonly clickEditButton = output<TripWithTimesDto>();

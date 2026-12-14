@@ -147,4 +147,41 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
         );
         expect(tag).toHaveClass('!tw-text-[13px]');
     });
+    it('◆ の列車は番号の隣に ◆ を出し、定期の列車には出さない。注記は表の下に出す', () => {
+        fixture.componentRef.setInput('trips', [
+            trip,
+            { ...trip, tripId: 't2', tripNumber: '102' },
+        ]);
+        fixture.componentRef.setInput(
+            'specialMarks',
+            new Map([['t2', 'special' as const]]),
+        );
+        fixture.componentRef.setInput('specialNotes', [
+            { key: 'sp', text: '花博臨: 3/19〜9/26 運転' },
+        ]);
+        fixture.detectChanges();
+
+        const root = fixture.nativeElement as HTMLElement;
+        const headCells = root.querySelectorAll('thead tr:first-child th');
+        // 先頭は「列車番号」の見出し。続く 2 列が t1・t2
+        expect(headCells[1].querySelector('app-special-trip-mark')).toBeNull();
+        expect(headCells[2]).toHaveTextContent('102');
+        expect(
+            headCells[2].querySelector('app-special-trip-mark'),
+        ).not.toBeNull();
+        const note = root.querySelector('app-special-trip-note');
+        expect(note?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+            '◆ 花博臨: 3/19〜9/26 運転',
+        );
+    });
+
+    it('注記が無ければ何も出さない', () => {
+        fixture.detectChanges();
+
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-special-trip-note li',
+            ),
+        ).toBeNull();
+    });
 });

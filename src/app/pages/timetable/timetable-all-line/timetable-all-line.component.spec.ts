@@ -163,8 +163,10 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        specialTripContext: signal(null),
                         fetchStations: jest.fn(() => of(undefined)),
                         fetchTripBlocks: jest.fn(() => of(undefined)),
+                        fetchSpecialTripContext: jest.fn(() => of(undefined)),
                         usedTransferredTrips: () => false,
                         publishFirstPage: jest.fn(),
                     },
@@ -205,6 +207,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             service: TestBed.inject(TimetableAllLineService) as unknown as {
                 fetchStations: jest.Mock;
                 fetchTripBlocks: jest.Mock;
+                fetchSpecialTripContext: jest.Mock;
             },
         };
     };
@@ -321,9 +324,17 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             ],
         );
 
+        // 臨時の書き込みは親の定期のタグも捨てるので、臨時のタグは足さない
+        expect(addCacheTags).toHaveBeenCalledTimes(1);
         expect(addCacheTags).toHaveBeenCalledWith([
             'calendar:00000000-0000-4000-8000-000000000001',
         ]);
+    });
+
+    it('列車と一緒に、臨時の運転日（◆ と注記の元）も取る', async () => {
+        const { service } = await setUp({});
+
+        expect(service.fetchSpecialTripContext).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -357,6 +368,8 @@ describe('TimetableAllLineComponent の URL の値', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchStations,
                         fetchTripBlocks,
                         usedTransferredTrips: () => false,
@@ -669,6 +682,8 @@ describe('TimetableAllLineComponent の読み込み中', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchStations: () => stations$,
                         fetchTripBlocks: () => {
                             fetchTripBlocksCalls++;
@@ -1008,6 +1023,8 @@ describe('TimetableAllLineComponent の帯の操作', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchStations: jest.fn(() => of(undefined)),
                         fetchTripBlocks: jest.fn(() => of(undefined)),
                         usedTransferredTrips: () => false,
@@ -1178,6 +1195,8 @@ describe('TimetableAllLineComponent の圏外の保存', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchStations: () => stations$,
                         fetchTripBlocks,
                         usedTransferredTrips: () => usedTransferred,
@@ -1459,6 +1478,8 @@ describe('TimetableAllLineComponent がストアから読む名前', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchStations: () => of(undefined),
                         fetchTripBlocks: () => of(undefined),
                         usedTransferredTrips: () => false,

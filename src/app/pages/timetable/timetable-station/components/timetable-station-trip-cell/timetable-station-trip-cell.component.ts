@@ -21,6 +21,8 @@ import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-c
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
+import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
+import { SpecialTripMark } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { TripLabelComponent } from 'src/app/shared/trip-label/trip-label.component';
 import { TimetableStationFindLastStopStationPipe } from '../../pipes/timetable-station-find-last-stop-station.pipe';
 import { TimetableStationFindOtherTripsInSameTripBlockPipe } from '../../pipes/timetable-station-find-other-trips-in-same-trip-block.pipe';
@@ -52,6 +54,7 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
         AntiBracketsPipe,
         DateFnsPipe,
         OperationNumberTagComponent,
+        SpecialTripMarkComponent,
         TimetableStationFindLastStopStationPipe,
         TimetableStationFindOtherTripsInSameTripBlockPipe,
         TripLabelComponent,
@@ -78,6 +81,9 @@ export class TimetableStationTripCellComponent {
      * B7: 過去ダイヤ表示時は false になり、充当編成（6）自体を描画しない。
      */
     readonly showCurrentFormation = input.required<boolean>();
+
+    /** ◆（臨時の列車と、臨時の日に運休する列車）。定期の列車は無し */
+    readonly specialMark = input<SpecialTripMark>();
 
     /** 運用番号だけ埋めた投稿ダイアログを開く（M30） */
     openPost(operationNumber: string): void {

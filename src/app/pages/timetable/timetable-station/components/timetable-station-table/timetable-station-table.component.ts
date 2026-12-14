@@ -6,6 +6,7 @@ import {
     input,
 } from '@angular/core';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
+import { SpecialTripMark } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { TimetableStationTripCellComponent } from '../timetable-station-trip-cell/timetable-station-trip-cell.component';
 import { TimetableStationStore } from '../../stores/timetable-station.store';
 import { estimateStationRowHeight } from '../../utils/station-row-height.util';
@@ -24,6 +25,11 @@ export class TimetableStationTableComponent {
      * 判定はルートコンポーネントの派生値（isTodaysCalendar）をそのまま受け取る。
      */
     readonly showCurrentFormation = input.required<boolean>();
+
+    /** 列車ごとの ◆（臨時の列車と、臨時の日に運休する列車）。キーは列車の id */
+    readonly specialMarks = input<ReadonlyMap<string, SpecialTripMark>>(
+        new Map(),
+    );
 
     readonly #store = inject(TimetableStationStore);
 

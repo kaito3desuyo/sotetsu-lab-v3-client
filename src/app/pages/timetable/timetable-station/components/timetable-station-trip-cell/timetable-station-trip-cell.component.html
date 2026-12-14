@@ -112,6 +112,13 @@
         <div
             class="tw-flex tw-h-6 tw-flex-row tw-items-center tw-gap-x-1.5 tw-whitespace-nowrap"
         >
+            <!-- ◆ は種別の左隣。臨時の運転日と運休日は表の下の注記に書く -->
+            @if (specialMark(); as mark) {
+                <app-special-trip-mark
+                    class="-tw-mr-1 tw-text-xs"
+                    [mark]="mark"
+                ></app-special-trip-mark>
+            }
             <!-- 種別 列車番号（共通部品）。列車番号が全線時刻表へのリンク（ユーザー指示 2026-10-05） -->
             <app-trip-label
                 class="tw-text-xs tw-leading-tight tw-text-muted"

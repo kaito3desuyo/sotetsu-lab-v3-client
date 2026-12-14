@@ -115,6 +115,7 @@ describe('TimetableStationTripCellComponent', () => {
         operations?: unknown[];
         operationSightingTimeCrossSections?: Record<string, unknown>;
         showCurrentFormation?: boolean;
+        specialMark?: 'special' | 'cancellable';
     }) {
         await TestBed.configureTestingModule({
             imports: [TimetableStationTripCellComponent],
@@ -128,6 +129,7 @@ describe('TimetableStationTripCellComponent', () => {
             TimetableStationTripCellComponent,
         );
         fixture.componentRef.setInput('trip', trip6436);
+        fixture.componentRef.setInput('specialMark', overrides?.specialMark);
         fixture.componentRef.setInput('calendarId', 'cal-1');
         fixture.componentRef.setInput('stationId', 'yokohama');
         fixture.componentRef.setInput('tripClasses', [
@@ -333,5 +335,37 @@ describe('TimetableStationTripCellComponent', () => {
                 operationNumber: '51',
             });
         });
+    });
+    it('臨時の列車には種別の隣に ◆ を出す', async () => {
+        const fixture = await createFixture({ specialMark: 'special' });
+        fixture.detectChanges();
+
+        const mark = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-special-trip-mark',
+        );
+        expect(mark?.textContent).toContain('◆');
+        expect(mark?.nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+        expect(
+            mark?.querySelector('[role="img"]')?.getAttribute('aria-label'),
+        ).toBe('臨時の列車');
+    });
+
+    it('運休日つきの列車にも ◆ を出し、定期の列車には出さない', async () => {
+        const cancellable = await createFixture({ specialMark: 'cancellable' });
+        cancellable.detectChanges();
+        expect(
+            cancellable.nativeElement
+                .querySelector('app-special-trip-mark [role="img"]')
+                ?.getAttribute('aria-label'),
+        ).toBe('臨時の日に運休する列車');
+
+        TestBed.resetTestingModule();
+        const regular = await createFixture();
+        regular.detectChanges();
+        expect(
+            (regular.nativeElement as HTMLElement).querySelector(
+                'app-special-trip-mark',
+            ),
+        ).toBeNull();
     });
 });

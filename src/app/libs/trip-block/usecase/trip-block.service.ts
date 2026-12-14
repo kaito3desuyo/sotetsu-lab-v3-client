@@ -25,6 +25,7 @@ export class TripBlockService {
         calendarId: string;
         tripDirection: number;
         fields?: TripBlockFields;
+        includeSpecials?: boolean;
         forceReload?: boolean;
         context?: HttpContext;
     }): Observable<TripBlockWithTripsDto[]> {
@@ -38,6 +39,7 @@ export class TripBlockService {
     findManyByCalendarId(params: {
         calendarId: string;
         fields?: TripBlockFields;
+        includeSpecials?: boolean;
         forceReload?: boolean;
     }): Observable<Record<number, TripBlockWithTripsDto[]>> {
         return this.#tripBlockQuery.findManyByCalendarId(params);
