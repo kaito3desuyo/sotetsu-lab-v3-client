@@ -25,6 +25,7 @@ import { SpecialCalendarModel } from '../models/special-calendar.model';
 
 /** 列車情報・臨時ダイヤが書かれたら捨てる取得 */
 const TIMETABLE_METHODS = [
+    'findOne',
     'findManyActive',
     'findManySpecial',
     'findOneSpecial',
@@ -90,7 +91,10 @@ export class CalendarQuery {
                 fetch: () =>
                     this.#http.get<CalendarModel>(
                         `${this.#v3ApiUrl}/${calendarId}`,
-                        { observe: 'response' },
+                        {
+                            observe: 'response',
+                            cache: this.#invalidator.requestCache('timetable'),
+                        },
                     ),
                 forceReload,
             })

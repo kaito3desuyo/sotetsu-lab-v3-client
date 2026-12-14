@@ -137,6 +137,22 @@ describe('CalendarQuery', () => {
             expect(await result).toEqual(dto);
         });
 
+        it("findOne は 'timetable' の失効で取り直す", () => {
+            const { query, controller } = setup();
+            const invalidator = TestBed.inject(QueryInvalidator);
+            const isOne = (r: { url: string }) => r.url === `${url}/S`;
+            query.findOne({ calendarId: 'S' }).subscribe();
+            controller.expectOne(isOne).flush(model);
+            query.findOne({ calendarId: 'S' }).subscribe();
+            controller.expectNone(isOne);
+            invalidator.invalidate('sighting');
+            query.findOne({ calendarId: 'S' }).subscribe();
+            controller.expectNone(isOne);
+            invalidator.invalidate('timetable');
+            query.findOne({ calendarId: 'S' }).subscribe();
+            controller.expectOne(isOne).flush(model);
+        });
+
         it("findManySpecial は 'timetable' の失効で取り直す", () => {
             const { query, controller } = setup();
             const invalidator = TestBed.inject(QueryInvalidator);
