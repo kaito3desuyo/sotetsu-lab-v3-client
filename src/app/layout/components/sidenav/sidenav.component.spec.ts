@@ -135,6 +135,36 @@ describe('SidenavComponent', () => {
         });
     });
 
+    describe('臨時ダイヤのリンク', () => {
+        function render(role: string | null): HTMLElement {
+            patchState(unprotected(TestBed.inject(UserState)), {
+                userId: role ? 'u1' : null,
+                role,
+            });
+            fixture.detectChanges();
+            return fixture.nativeElement as HTMLElement;
+        }
+
+        it.each([null, 'reporter', 'viewer'])('%s には出さない', (role) => {
+            expect(
+                render(role).querySelector('a[href="/timetable/special"]'),
+            ).toBeNull();
+        });
+
+        it.each(['editor', 'manager'])('%s には「管理」の下に出す', (role) => {
+            const element = render(role);
+            expect(
+                element
+                    .querySelector('a[href="/timetable/special"]')
+                    ?.textContent?.trim(),
+            ).toBe('臨時ダイヤ');
+            const text = element.textContent ?? '';
+            expect(text.indexOf('管理')).toBeLessThan(
+                text.indexOf('臨時ダイヤ'),
+            );
+        });
+    });
+
     describe('マイページのリンク', () => {
         function render(): HTMLElement {
             fixture.detectChanges();

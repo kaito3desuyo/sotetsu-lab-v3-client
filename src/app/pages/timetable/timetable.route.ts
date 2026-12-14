@@ -56,4 +56,12 @@ export const TIMETABLE_ROUTES: Routes = [
                 (mod) => mod.TIMETABLE_EDIT_FORM_UPDATE_ROUTES,
             ),
     },
+    {
+        path: 'special',
+        canActivate: [timetableEditGuard],
+        loadChildren: () =>
+            import('./timetable-special/timetable-special.route').then(
+                (mod) => mod.TIMETABLE_SPECIAL_ROUTES,
+            ),
+    },
 ];

@@ -1,0 +1,137 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    OnInit,
+    signal,
+} from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { NotificationService } from 'src/app/core/services/notification.service';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
+import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
+import { TimetableSpecialService } from '../../services/timetable-special.service';
+import { TimetableSpecialStore } from '../../stores/timetable-special.store';
+import { specialErrorMessage } from '../../utils/special-error-message.util';
+
+export interface TimetableSpecialOperationsData {
+    special: SpecialCalendarDetailsDto;
+}
+
+/** 臨時ダイヤの運用を、足す・消す・親の運用を写す */
+@Component({
+    selector: 'app-timetable-special-operations',
+    templateUrl: './timetable-special-operations.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        ReactiveFormsModule,
+        MatButtonModule,
+        MatDialogModule,
+        MatFormFieldModule,
+        MatInputModule,
+    ],
+})
+export class TimetableSpecialOperationsComponent implements OnInit {
+    readonly #service = inject(TimetableSpecialService);
+    readonly #store = inject(TimetableSpecialStore);
+    readonly #notification = inject(NotificationService);
+    protected readonly data =
+        inject<TimetableSpecialOperationsData>(MAT_DIALOG_DATA);
+
+    protected readonly operations = signal<OperationDetailsDto[]>([]);
+    protected readonly loading = signal(true);
+    protected readonly saving = this.#store.saving;
+    readonly numbers = new FormControl('', { nonNullable: true });
+
+    protected readonly mode = this.data.special.operationMode;
+    protected readonly canAdd = this.mode !== 'none';
+    protected readonly canCopy = computed(
+        () =>
+            this.mode === 'replace' &&
+            !this.loading() &&
+            this.operations().length === 0,
+    );
+    protected readonly sorted = computed(() =>
+        [...this.operations()].sort((a, b) =>
+            a.operationNumber.localeCompare(b.operationNumber, 'ja', {
+                numeric: true,
+            }),
+        ),
+    );
+
+    ngOnInit(): void {
+        this.#reload();
+    }
+
+    #reload(): void {
+        this.#service.fetchOperations(this.data.special.calendarId).subscribe({
+            next: (operations) => {
+                this.operations.set(operations);
+                this.loading.set(false);
+            },
+            error: (error: unknown) => {
+                console.error(error);
+                this.loading.set(false);
+                this.#notification.open('運用の取得に失敗しました', 'OK');
+            },
+        });
+    }
+
+    #fail(error: unknown): void {
+        console.error(error);
+        this.#notification.open(
+            specialErrorMessage(error, '保存できませんでした'),
+            'OK',
+        );
+    }
+
+    add(): void {
+        const operationNumbers = this.numbers.value
+            .split(/[\s,、，]+/)
+            .filter((n) => n !== '');
+        if (operationNumbers.length === 0 || this.saving()) return;
+        this.#service
+            .addOperations(this.data.special.calendarId, operationNumbers)
+            .subscribe({
+                next: () => {
+                    this.numbers.reset();
+                    this.#notification.open('運用を追加しました', 'OK');
+                    this.#reload();
+                },
+                error: (error: unknown) => this.#fail(error),
+            });
+    }
+
+    remove(operation: OperationDetailsDto): void {
+        if (this.saving()) return;
+        this.#service
+            .removeOperation(
+                this.data.special.calendarId,
+                operation.operationId,
+            )
+            .subscribe({
+                next: () => {
+                    this.#notification.open('運用を削除しました', 'OK');
+                    this.#reload();
+                },
+                error: (error: unknown) => this.#fail(error),
+            });
+    }
+
+    copy(): void {
+        if (!this.canCopy() || this.saving()) return;
+        this.#service
+            .copyOperationsFromParent(this.data.special.calendarId)
+            .subscribe({
+                next: () => {
+                    this.#notification.open('親の運用を写しました', 'OK');
+                    this.#reload();
+                },
+                error: (error: unknown) => this.#fail(error),
+            });
+    }
+}

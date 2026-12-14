@@ -154,14 +154,25 @@
             </a>
         }
 
-        @if (canModerate()) {
+        @if (canModerate() || canEditTimetable()) {
             <h2 matSubheader>管理</h2>
+        }
+        @if (canModerate()) {
             <a
                 mat-list-item
                 routerLink="/moderation"
                 routerLinkActive="is-active"
             >
                 <span matListItemTitle>投稿管理</span>
+            </a>
+        }
+        @if (canEditTimetable()) {
+            <a
+                mat-list-item
+                routerLink="/timetable/special"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>臨時ダイヤ</span>
             </a>
         }
 

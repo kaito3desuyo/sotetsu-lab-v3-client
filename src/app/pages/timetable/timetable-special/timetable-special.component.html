@@ -1,0 +1,116 @@
+@if (isLoading() || saving()) {
+    <div
+        class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
+    >
+        <mat-progress-bar
+            aria-label="読み込み中"
+            color="accent"
+            mode="indeterminate"
+        ></mat-progress-bar>
+    </div>
+}
+
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    @if (loadError() && !loaded()) {
+        <app-empty-state
+            icon="error_outline"
+            headingLevel="h2"
+            message="データの取得に失敗しました"
+            actionLabel="再読み込み"
+            (actionClick)="reload()"
+        ></app-empty-state>
+    } @else if (loaded()) {
+        <section
+            class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
+            data-testid="special-card"
+        >
+            <div class="tw-flex tw-flex-row tw-justify-end">
+                <button
+                    mat-flat-button
+                    type="button"
+                    data-testid="special-create"
+                    (click)="openCreate()"
+                >
+                    臨時ダイヤを作成
+                </button>
+            </div>
+
+            @if (specials().length === 0) {
+                <p
+                    class="tw-m-0 tw-text-sm tw-text-muted"
+                    data-testid="special-empty"
+                >
+                    臨時ダイヤはありません
+                </p>
+            } @else {
+                <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0">
+                    @for (special of specials(); track special.calendarId) {
+                        <li
+                            class="tw-border-gray-200 tw-flex tw-flex-col tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-py-3"
+                            [attr.data-calendar-id]="special.calendarId"
+                            data-testid="special-row"
+                        >
+                            <div
+                                class="tw-flex tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-1"
+                            >
+                                <span class="tw-text-base tw-font-bold">{{
+                                    special.calendarName
+                                }}</span>
+                                <span class="tw-text-sm tw-text-muted">{{
+                                    modeLabel(special)
+                                }}</span>
+                            </div>
+                            <div class="tw-text-sm tw-text-muted">
+                                親 {{ parentNames(special) }}・運転日
+                                {{ special.operatingDates.length }} 日（{{
+                                    dateRange(special)
+                                }}）・置き換え
+                                {{ special.replacedTripIds.length }} 本
+                            </div>
+                            <div
+                                class="tw-flex tw-flex-row tw-flex-wrap tw-gap-2"
+                            >
+                                <button
+                                    mat-stroked-button
+                                    type="button"
+                                    data-testid="special-edit"
+                                    (click)="openEdit(special)"
+                                >
+                                    編集
+                                </button>
+                                <button
+                                    mat-stroked-button
+                                    type="button"
+                                    data-testid="special-replaced"
+                                    (click)="openReplacedTrips(special)"
+                                >
+                                    置き換える列車
+                                </button>
+                                <button
+                                    mat-stroked-button
+                                    type="button"
+                                    data-testid="special-operations"
+                                    (click)="openOperations(special)"
+                                >
+                                    運用
+                                </button>
+                                <button
+                                    mat-button
+                                    color="warn"
+                                    type="button"
+                                    data-testid="special-delete"
+                                    [disabled]="saving()"
+                                    (click)="remove(special)"
+                                >
+                                    削除
+                                </button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</main>
