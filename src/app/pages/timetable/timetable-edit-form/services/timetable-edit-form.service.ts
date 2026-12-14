@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import { Observable, of, Subject, throwError } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { forkJoin, Observable, of, Subject, throwError } from 'rxjs';
+import { map, switchMap, tap } from 'rxjs/operators';
 import { generateOperationSortNumber } from 'src/app/core/utils/generate-operation-sort-number';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
@@ -61,11 +61,36 @@ export class TimetableEditFormService {
             return of(true);
         }
 
-        return this.#calendarService.findOne({ calendarId }).pipe(
-            tap((data: CalendarDetailsDto | null) => {
-                if (data) this.#store.setCalendar(data);
+        // 臨時のときだけ、臨時の項目（親・持ち方）が同じ URL の応答に付く。定期の項目は帯に使う
+        return forkJoin([
+            this.#calendarService.findOne({ calendarId }),
+            this.#calendarService.findOneSpecial({ calendarId }),
+        ]).pipe(
+            switchMap(([data, special]) => {
+                if (!data) return of(false);
+                this.#store.setCalendar(data);
+
+                if (!special?.parentCalendarIds?.length) {
+                    this.#store.setSpecialCalendar(null, []);
+                    return of(true);
+                }
+
+                return forkJoin(
+                    special.parentCalendarIds.map((parentId) =>
+                        this.#calendarService.findOne({ calendarId: parentId }),
+                    ),
+                ).pipe(
+                    tap((parents) => {
+                        this.#store.setSpecialCalendar(
+                            special,
+                            parents.filter(
+                                (o): o is CalendarDetailsDto => o !== null,
+                            ),
+                        );
+                    }),
+                    map(() => true),
+                );
             }),
-            map((data) => data !== null && data !== undefined),
         );
     }
 
@@ -100,37 +125,69 @@ export class TimetableEditFormService {
         );
     }
 
+    /**
+     * 運用の選択肢。ダイヤの運用だけを開いたとき（operation_calendar_id）はそのダイヤの運用だけ。
+     * 臨時で運用が none・append なら、親の運用も足す。臨時かどうかは fetchCalendar と同じ応答
+     * （取得は使い回される）から読むので、ダイヤの取得を待たずに同時に呼べる
+     */
     fetchOperations(): Observable<void> {
         const calendarId = this.#store.calendarId();
+        const operationCalendarId = this.#store.operationCalendarId();
 
-        return this.#operationService
-            .findManyByCalendarId({
-                calendarId: calendarId ?? undefined,
-            })
-            .pipe(
-                map((operations) =>
-                    operations
-                        .filter((o) => o.operationNumber !== '100')
-                        // リアルタイム運用情報と同じ順（数字 → G → K）
-                        .sort(
-                            (a, b) =>
-                                Number(
-                                    generateOperationSortNumber(
-                                        a.operationNumber,
-                                    ),
-                                ) -
-                                Number(
-                                    generateOperationSortNumber(
-                                        b.operationNumber,
-                                    ),
-                                ),
-                        ),
-                ),
-                tap((operations: OperationDetailsDto[]) => {
-                    this.#store.setOperations(operations);
-                }),
-                map(() => undefined),
-            );
+        const special$ =
+            calendarId && !operationCalendarId
+                ? this.#calendarService.findOneSpecial({ calendarId })
+                : of(null);
+
+        return special$.pipe(
+            switchMap((special) => {
+                const calendarIds: (string | undefined)[] = operationCalendarId
+                    ? [operationCalendarId]
+                    : special?.parentCalendarIds?.length
+                      ? [
+                            calendarId ?? undefined,
+                            ...(special.operationMode === 'replace'
+                                ? []
+                                : special.parentCalendarIds),
+                        ]
+                      : [calendarId ?? undefined];
+
+                return forkJoin(
+                    calendarIds.map((id) =>
+                        this.#operationService.findManyByCalendarId({
+                            calendarId: id,
+                        }),
+                    ),
+                );
+            }),
+            map((lists) => {
+                // 親と臨時で同じ運用が重なっても 1 つにする（1 つのダイヤだけならそのまま）
+                const all =
+                    lists.length === 1
+                        ? lists[0]
+                        : [
+                              ...new Map(
+                                  lists.flat().map((o) => [o.operationId, o]),
+                              ).values(),
+                          ];
+                const operations = all
+                    .filter((o) => o.operationNumber !== '100')
+                    // リアルタイム運用情報と同じ順（数字 → G → K）
+                    .sort(
+                        (a, b) =>
+                            Number(
+                                generateOperationSortNumber(a.operationNumber),
+                            ) -
+                            Number(
+                                generateOperationSortNumber(b.operationNumber),
+                            ),
+                    );
+                this.#store.setOperations(
+                    operations,
+                    all.map((o) => o.operationId),
+                );
+            }),
+        );
     }
 
     fetchTripClasses(): Observable<void> {
@@ -181,7 +238,10 @@ export class TimetableEditFormService {
 
     /** COPY モード: D-5 trip-block 単位のコピー元候補一覧（同一ダイヤ・同一方向）。 */
     fetchCopySourceCandidates(): Observable<void> {
-        const calendarId = this.#store.calendarId();
+        // 臨時のダイヤは、親の定期ダイヤの列車から写す
+        const calendarId = this.#store.specialCalendar()
+            ? this.#store.copySourceCalendarId()
+            : this.#store.calendarId();
         const tripDirection = this.#store.tripDirection();
 
         // 向きが無いまま取りに行くと tripDirection=null で 422 になる
@@ -205,6 +265,12 @@ export class TimetableEditFormService {
                 }),
                 map(() => undefined),
             );
+    }
+
+    /** 臨時のダイヤで、コピー元の候補を引く親のダイヤを選び直したとき */
+    selectCopySourceCalendar(calendarId: string): Observable<void> {
+        this.#store.setCopySourceCalendarId(calendarId);
+        return this.fetchCopySourceCandidates();
     }
 
     /** COPY モード: コピー元 trip-block をユーザーが選び直したとき */

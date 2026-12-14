@@ -22,6 +22,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import {
     MatSlideToggleChange,
@@ -61,7 +62,10 @@ import {
 } from '../../utils/timetable-edit-form-copy-source.util';
 import { offsetTimeString } from '../../utils/timetable-edit-form-offset.util';
 import { toTripDtos } from '../../utils/timetable-edit-form-to-trip-dtos.util';
-import { buildTripFormGroup } from '../../utils/timetable-edit-form-trip-form.util';
+import {
+    buildTripFormGroup,
+    isEditableSegment,
+} from '../../utils/timetable-edit-form-trip-form.util';
 import { TimetableEditFormGridComponent } from '../timetable-edit-form-grid/timetable-edit-form-grid.component';
 
 @Component({
@@ -74,6 +78,7 @@ import { TimetableEditFormGridComponent } from '../timetable-edit-form-grid/time
         FormsModule,
         MatFormFieldModule,
         MatInputModule,
+        MatSelectModule,
         MatButtonModule,
         MatAutocompleteModule,
         MatSlideToggleModule,
@@ -122,6 +127,11 @@ export class TimetableEditFormTripsComponent {
     readonly tripClasses = input.required<TripClassDetailsDto[]>();
     readonly trips = input<TripDetailsDto[]>([]);
     readonly copySourceCandidates = input<TripBlockDetailsDto[]>([]);
+    /** 臨時のダイヤのコピー元を探す親の定期ダイヤ（2 つ以上のとき選ばせる） */
+    readonly copySourceCalendars = input<CalendarDetailsDto[]>([]);
+    readonly copySourceCalendarId = input<string | null>(null);
+    /** 運番の欄で扱える運用の id。無ければ、どの割り当ても扱う */
+    readonly editableOperationIds = input<string[] | null>(null);
     readonly selectedTripBlockId = input<string | null>(null);
     readonly lastSubmittedAt = input<number | null>(null);
     readonly restoreTrips = input<ITimetableEditFormTripValue[] | null>(null);
@@ -130,6 +140,7 @@ export class TimetableEditFormTripsComponent {
     readonly toggleIsSaveTripsIndividually = output<MatSlideToggleChange>();
     readonly selectedRouteIdsChange = output<FilterChipValue[]>();
     readonly selectCopySource = output<string>();
+    readonly selectCopySourceCalendar = output<string>();
     readonly formValueChange = output<unknown[]>();
     readonly restored = output<void>();
     /** G9: 「下書き保存」明示クリック（自動保存に加えてユーザーへの確認手段） */
@@ -248,6 +259,7 @@ export class TimetableEditFormTripsComponent {
             this.tripDirection();
             this.stations();
             this.trips();
+            this.editableOperationIds();
 
             this.#formInitialize();
         });
@@ -286,6 +298,10 @@ export class TimetableEditFormTripsComponent {
 
     onCopySourceChange(tripBlockId: string): void {
         this.selectCopySource.emit(tripBlockId);
+    }
+
+    onCopySourceCalendarChange(calendarId: string): void {
+        this.selectCopySourceCalendar.emit(calendarId);
     }
 
     onApplyOffset(): void {
@@ -387,9 +403,17 @@ export class TimetableEditFormTripsComponent {
             }
         }
 
-        if (tripForm.controls.tripOperationLists.value.length > 1) {
+        if (
+            tripForm.controls.tripOperationLists.value.filter(isEditableSegment)
+                .length > 1
+        ) {
             tripForm.controls.operationId.disable();
         }
+    }
+
+    #editableOperationIdSet(): ReadonlySet<string> | undefined {
+        const ids = this.editableOperationIds();
+        return ids ? new Set(ids) : undefined;
     }
 
     #generateTripFormGroup(trip?: TripDetailsDto): ITimetableEditFormTrip {
@@ -401,6 +425,7 @@ export class TimetableEditFormTripsComponent {
             tripDirection: this.tripDirection(),
             mode: this.mode(),
             trip,
+            editableOperationIds: this.#editableOperationIdSet(),
         });
     }
 

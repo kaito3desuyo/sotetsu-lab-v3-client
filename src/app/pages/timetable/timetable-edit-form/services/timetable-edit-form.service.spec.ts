@@ -50,7 +50,10 @@ describe('TimetableEditFormService', () => {
                     },
                 },
                 { provide: ServiceService, useValue: {} },
-                { provide: CalendarService, useValue: {} },
+                {
+                    provide: CalendarService,
+                    useValue: { findOneSpecial: jest.fn(() => of(null)) },
+                },
                 { provide: OperationService, useValue: operationService },
                 { provide: TripClassService, useValue: tripClassService },
                 { provide: TripBlockService, useValue: tripBlockService },
@@ -319,5 +322,121 @@ describe('TimetableEditFormService', () => {
         expect(draft?.trips).toEqual([{ tripNumber: '123' }]);
         service.clearDraft();
         expect(service.getMatchingDraft()).toBeNull();
+    });
+
+    describe('臨時のダイヤ', () => {
+        const special = {
+            calendarId: 'special-1',
+            parentCalendarIds: ['parent-weekday', 'parent-holiday'],
+            operationMode: 'append',
+        };
+        let calendarService: { findOne: jest.Mock; findOneSpecial: jest.Mock };
+
+        beforeEach(() => {
+            calendarService = TestBed.inject(CalendarService) as never;
+            calendarService.findOne = jest.fn(({ calendarId }) =>
+                of({ calendarId, calendarName: calendarId }),
+            );
+            calendarService.findOneSpecial = jest.fn(() => of(special));
+            store.setCalendarId('special-1');
+        });
+
+        it('fetchCalendar は親の定期ダイヤを取り、コピー元は先頭の親にする', async () => {
+            await lastValueFrom(service.fetchCalendar());
+
+            expect(store.specialCalendar()).toEqual(special);
+            expect(store.parentCalendars().map((c) => c.calendarId)).toEqual([
+                'parent-weekday',
+                'parent-holiday',
+            ]);
+            expect(store.copySourceCalendarId()).toBe('parent-weekday');
+        });
+
+        it('コピー元の候補は、臨時でなく親のダイヤから引く', async () => {
+            await lastValueFrom(service.fetchCalendar());
+            await lastValueFrom(service.fetchCopySourceCandidates());
+
+            expect(tripBlockService.findManyByFilter).toHaveBeenCalledWith(
+                expect.objectContaining({ calendarId: 'parent-weekday' }),
+            );
+
+            await lastValueFrom(
+                service.selectCopySourceCalendar('parent-holiday'),
+            );
+
+            expect(tripBlockService.findManyByFilter).toHaveBeenLastCalledWith(
+                expect.objectContaining({ calendarId: 'parent-holiday' }),
+            );
+        });
+
+        it.each([
+            ['append', ['special-1', 'parent-weekday', 'parent-holiday']],
+            ['none', ['special-1', 'parent-weekday', 'parent-holiday']],
+            ['replace', ['special-1']],
+        ])(
+            '運用の選択肢は、持ち方が %s なら %j のダイヤの運用',
+            async (operationMode, calendarIds) => {
+                calendarService.findOneSpecial.mockReturnValue(
+                    of({ ...special, operationMode }),
+                );
+                operationService.findManyByCalendarId.mockImplementation(
+                    ({ calendarId }: { calendarId: string }) =>
+                        of([
+                            {
+                                operationId: `op-${calendarId}`,
+                                operationNumber: '1',
+                            },
+                        ]),
+                );
+
+                await lastValueFrom(service.fetchOperations());
+
+                expect(
+                    operationService.findManyByCalendarId.mock.calls.map(
+                        ([arg]) => arg.calendarId,
+                    ),
+                ).toEqual(calendarIds);
+                expect(store.operations().map((o) => o.operationId)).toEqual(
+                    calendarIds.map((id) => `op-${id}`),
+                );
+            },
+        );
+
+        it('operation_calendar_id があれば、その臨時の運用だけにする', async () => {
+            store.setCalendarId('parent-weekday');
+            store.setOperationCalendarId('special-1');
+
+            await lastValueFrom(service.fetchOperations());
+
+            expect(
+                operationService.findManyByCalendarId.mock.calls.map(
+                    ([arg]) => arg.calendarId,
+                ),
+            ).toEqual(['special-1']);
+            expect(calendarService.findOneSpecial).not.toHaveBeenCalled();
+        });
+
+        it('定期のダイヤなら、そのダイヤの運用だけで、100 番も扱える運用に含める', async () => {
+            calendarService.findOneSpecial.mockReturnValue(
+                of({ calendarId: 'regular-1' }),
+            );
+            store.setCalendarId('regular-1');
+            operationService.findManyByCalendarId.mockReturnValue(
+                of([
+                    { operationId: 'op-1', operationNumber: '1' },
+                    { operationId: 'op-100', operationNumber: '100' },
+                ]),
+            );
+
+            await lastValueFrom(service.fetchOperations());
+
+            expect(operationService.findManyByCalendarId).toHaveBeenCalledTimes(
+                1,
+            );
+            expect(store.operations().map((o) => o.operationId)).toEqual([
+                'op-1',
+            ]);
+            expect(store.editableOperationIds()).toEqual(['op-1', 'op-100']);
+        });
     });
 });

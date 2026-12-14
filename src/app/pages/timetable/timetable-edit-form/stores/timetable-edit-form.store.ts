@@ -11,6 +11,7 @@ import { minBy } from 'es-toolkit/compat';
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { toServiceSeconds } from 'src/app/core/utils/railway-day';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { RouteDetailsDto } from 'src/app/libs/route/usecase/dtos/route-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
@@ -27,6 +28,16 @@ type StoreProps = {
     tripDirection: ETripDirection | null;
     tripBlockId: string | null;
     calendar: CalendarDetailsDto | null;
+    /** 運用だけを開いた臨時ダイヤの id（URL の operation_calendar_id）。あれば運用の選択肢はそのダイヤの運用だけ */
+    operationCalendarId: string | null;
+    /** 開いたダイヤが臨時のときの、臨時だけの項目 */
+    specialCalendar: SpecialCalendarDetailsDto | null;
+    /** 臨時のコピー元の候補を出す親の定期ダイヤ */
+    parentCalendars: CalendarDetailsDto[];
+    /** コピー元の候補を引いている親のダイヤ */
+    copySourceCalendarId: string | null;
+    /** 運番の欄と保存で扱える運用の id（運用の選択肢。100 番も含む）。ほかの運用の割り当ては変えずに送り返す */
+    editableOperationIds: string[];
     routes: RouteDetailsDto[];
     selectedRouteIds: string[];
     stations: StationDetailsDto[];
@@ -47,6 +58,11 @@ const initialProps: StoreProps = {
     tripDirection: null,
     tripBlockId: null,
     calendar: null,
+    operationCalendarId: null,
+    specialCalendar: null,
+    parentCalendars: [],
+    copySourceCalendarId: null,
+    editableOperationIds: [],
     routes: [],
     selectedRouteIds: [],
     stations: [],
@@ -159,6 +175,26 @@ export const TimetableEditFormStore = signalStore(
             setCalendar(calendar: CalendarDetailsDto): void {
                 patchState(store, { calendar });
             },
+            setOperationCalendarId(operationCalendarId: string | null): void {
+                patchState(store, { operationCalendarId });
+            },
+            setSpecialCalendar(
+                specialCalendar: SpecialCalendarDetailsDto | null,
+                parentCalendars: CalendarDetailsDto[],
+            ): void {
+                patchState(store, (state) => ({
+                    specialCalendar,
+                    parentCalendars,
+                    copySourceCalendarId: parentCalendars.some(
+                        (o) => o.calendarId === state.copySourceCalendarId,
+                    )
+                        ? state.copySourceCalendarId
+                        : (parentCalendars[0]?.calendarId ?? null),
+                }));
+            },
+            setCopySourceCalendarId(copySourceCalendarId: string): void {
+                patchState(store, { copySourceCalendarId });
+            },
             setRoutes(routes: RouteDetailsDto[]): void {
                 patchState(store, { routes });
             },
@@ -176,8 +212,13 @@ export const TimetableEditFormStore = signalStore(
             setStations(stations: StationDetailsDto[]): void {
                 patchState(store, { stations });
             },
-            setOperations(operations: OperationDetailsDto[]): void {
-                patchState(store, { operations });
+            setOperations(
+                operations: OperationDetailsDto[],
+                editableOperationIds: string[] = operations.map(
+                    (o) => o.operationId,
+                ),
+            ): void {
+                patchState(store, { operations, editableOperationIds });
             },
             setTripClasses(tripClasses: TripClassDetailsDto[]): void {
                 patchState(store, { tripClasses });
