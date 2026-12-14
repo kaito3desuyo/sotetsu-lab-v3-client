@@ -32,6 +32,24 @@ describe('draftMatchesContext', () => {
         expect(draftMatchesContext(draft, context)).toBe(true);
     });
 
+    it('operationCalendarId が異なれば false（定期の下書きを運用だけ開いた画面へ戻さない）', () => {
+        expect(
+            draftMatchesContext(draft, {
+                ...context,
+                operationCalendarId: 'special-1',
+            }),
+        ).toBe(false);
+    });
+
+    it('古い下書き（operationCalendarId なし）は null と同じ', () => {
+        expect(
+            draftMatchesContext(draft, {
+                ...context,
+                operationCalendarId: null,
+            }),
+        ).toBe(true);
+    });
+
     it('calendarId が異なれば false（別ダイヤの下書きを誤復元しない）', () => {
         expect(
             draftMatchesContext(draft, { ...context, calendarId: 'other' }),

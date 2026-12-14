@@ -386,6 +386,24 @@ export class TimetableEditFormTripsComponent {
         tripForm: ITimetableEditFormTrip,
         draft: ITimetableEditFormTripValue,
     ): void {
+        // 下書きの印は信じない。今開いているダイヤの運用で、扱える割り当てを付け直す
+        const editableIds = this.#editableOperationIdSet();
+        if (editableIds) {
+            const segments = tripForm.controls.tripOperationLists.value.map(
+                ({ editable: _editable, ...segment }) =>
+                    editableIds.has(segment.operationId)
+                        ? segment
+                        : { ...segment, editable: false },
+            );
+            tripForm.controls.tripOperationLists.setValue(segments);
+            const editable = segments.filter(isEditableSegment);
+            tripForm.controls.nextTripOperationListId.setValue(
+                editable.length === 1
+                    ? (editable[0].nextTripOperationListId ?? null)
+                    : null,
+            );
+        }
+
         if (
             this.mode() === ETimetableEditFormMode.UPDATE &&
             draft.tripId &&

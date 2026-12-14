@@ -5,6 +5,7 @@ import { generateOperationSortNumber } from 'src/app/core/utils/generate-operati
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -35,6 +36,25 @@ const COPY_SOURCE_CANDIDATE_FIELDS: TripBlockFields = {
     time: ['stationId', 'stopSequence', 'arrivalTime', 'departureTime'],
 };
 
+/** `GET /v3/calendars/:id` の応答から、臨時の項目を読む（kind が special のときだけ） */
+function toSpecialCalendar(
+    data: CalendarDetailsDto,
+): SpecialCalendarDetailsDto | null {
+    if (data.kind !== 'special') return null;
+
+    return {
+        calendarId: data.calendarId,
+        serviceId: data.serviceId,
+        calendarName: data.calendarName,
+        startDate: data.startDate,
+        endDate: data.endDate ?? null,
+        parentCalendarIds: data.parentCalendarIds ?? [],
+        operationMode: data.operationMode ?? 'none',
+        operatingDates: data.operatingDates ?? [],
+        replacedTripIds: data.replacedTripIds ?? [],
+    };
+}
+
 @Injectable()
 export class TimetableEditFormService {
     readonly #serviceService = inject(ServiceService);
@@ -61,17 +81,19 @@ export class TimetableEditFormService {
             return of(true);
         }
 
-        // 臨時のときだけ、臨時の項目（親・持ち方）が同じ URL の応答に付く。定期の項目は帯に使う
-        return forkJoin([
-            this.#calendarService.findOne({ calendarId }),
-            this.#calendarService.findOneSpecial({ calendarId }),
-        ]).pipe(
-            switchMap(([data, special]) => {
+        // 臨時のときだけ、同じ応答に臨時の項目（親・持ち方）が付く。1 回の取得で定期の項目も読む
+        return this.#calendarService.findOne({ calendarId }).pipe(
+            switchMap((data) => {
                 if (!data) return of(false);
                 this.#store.setCalendar(data);
 
-                if (!special?.parentCalendarIds?.length) {
+                const special = toSpecialCalendar(data);
+                if (!special) {
                     this.#store.setSpecialCalendar(null, []);
+                    return of(true);
+                }
+                if (special.parentCalendarIds.length === 0) {
+                    this.#store.setSpecialCalendar(special, []);
                     return of(true);
                 }
 
@@ -136,14 +158,20 @@ export class TimetableEditFormService {
 
         const special$ =
             calendarId && !operationCalendarId
-                ? this.#calendarService.findOneSpecial({ calendarId })
+                ? this.#calendarService
+                      .findOne({ calendarId })
+                      .pipe(
+                          map((data) =>
+                              data ? toSpecialCalendar(data) : null,
+                          ),
+                      )
                 : of(null);
 
         return special$.pipe(
             switchMap((special) => {
                 const calendarIds: (string | undefined)[] = operationCalendarId
                     ? [operationCalendarId]
-                    : special?.parentCalendarIds?.length
+                    : special
                       ? [
                             calendarId ?? undefined,
                             ...(special.operationMode === 'replace'
@@ -270,6 +298,9 @@ export class TimetableEditFormService {
     /** 臨時のダイヤで、コピー元の候補を引く親のダイヤを選び直したとき */
     selectCopySourceCalendar(calendarId: string): Observable<void> {
         this.#store.setCopySourceCalendarId(calendarId);
+        // 前の親の列車が、選び直したあともフォームに残らないようにする
+        this.#store.setTripBlockId(null);
+        this.#store.setTargetTripBlock(null);
         return this.fetchCopySourceCandidates();
     }
 
@@ -358,6 +389,7 @@ export class TimetableEditFormService {
             {
                 mode: this.#store.mode(),
                 calendarId: this.#store.calendarId(),
+                operationCalendarId: this.#store.operationCalendarId(),
                 tripDirection: this.#store.tripDirection(),
                 tripBlockId: this.#store.tripBlockId(),
             },
@@ -375,6 +407,7 @@ export class TimetableEditFormService {
         const context = {
             mode: this.#store.mode(),
             calendarId: this.#store.calendarId(),
+            operationCalendarId: this.#store.operationCalendarId(),
             tripDirection: this.#store.tripDirection(),
             tripBlockId: this.#store.tripBlockId(),
         };
