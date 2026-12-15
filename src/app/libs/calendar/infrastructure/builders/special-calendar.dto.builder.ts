@@ -18,5 +18,8 @@ export const SpecialCalendarDtoBuilder = {
     buildFromModels: (
         models: SpecialCalendarModel[],
     ): SpecialCalendarDetailsDto[] =>
-        models.map((model) => SpecialCalendarDtoBuilder.buildFromModel(model)),
+        models
+            // kind=special を知らない古い api は定期の一覧を返す。運転日の無い行は臨時として扱わず落とす
+            .filter((model) => Array.isArray(model.operatingDates))
+            .map((model) => SpecialCalendarDtoBuilder.buildFromModel(model)),
 } as const;

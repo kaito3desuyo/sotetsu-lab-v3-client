@@ -137,6 +137,39 @@ describe('CalendarQuery', () => {
             expect(await result).toEqual(dto);
         });
 
+        it('findOneSpecial は臨時でないダイヤなら null を返す', async () => {
+            const { query, controller } = setup();
+            const result = lastValueFrom(
+                query.findOneSpecial({ calendarId: 'R' }),
+            );
+            controller.expectOne(`${url}/R`).flush({
+                id: 'R',
+                kind: 'regular',
+                serviceId: 'svc',
+                calendarName: '平日',
+                startDate: '2026-01-01',
+                endDate: null,
+            });
+            expect(await result).toBeNull();
+        });
+
+        it('findManySpecial は運転日の無い行（古い api が返す定期）を落とし、空の一覧にする', async () => {
+            const { query, controller } = setup();
+            const result = lastValueFrom(query.findManySpecial());
+            controller
+                .expectOne((r) => r.url === url)
+                .flush([
+                    {
+                        id: 'R',
+                        serviceId: 'svc',
+                        calendarName: '平日',
+                        startDate: '2026-01-01',
+                        endDate: null,
+                    },
+                ]);
+            expect(await result).toEqual([]);
+        });
+
         it("findOne は 'timetable' の失効で取り直す", () => {
             const { query, controller } = setup();
             const invalidator = TestBed.inject(QueryInvalidator);

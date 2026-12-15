@@ -215,10 +215,11 @@ export class CalendarQuery {
                 forceReload,
             })
             .pipe(
-                map(
-                    (res) =>
-                        res.body &&
-                        SpecialCalendarDtoBuilder.buildFromModel(res.body),
+                map((res) =>
+                    // 臨時でないダイヤには臨時の項目が付かないので、臨時として返さない
+                    res.body && res.body.kind === 'special'
+                        ? SpecialCalendarDtoBuilder.buildFromModel(res.body)
+                        : null,
                 ),
             );
     }
