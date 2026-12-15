@@ -32,18 +32,20 @@ export function buildRunsOn(
     calendar: RunningRule,
     calendarDates: readonly CalendarDateDetailsDto[],
 ): (date: string) => boolean {
-    const exceptions = new Map<string, 1 | 2>();
+    const added = new Set<string>();
+    const removed = new Set<string>();
     for (const row of calendarDates) {
-        if (row.date && row.exceptionType) {
-            exceptions.set(row.date, row.exceptionType);
-        }
+        if (!row.date) continue;
+        if (row.exceptionType === 1) added.add(row.date);
+        if (row.exceptionType === 2) removed.add(row.date);
     }
 
     return (date) => {
         if (date < calendar.startDate) return false;
         if (calendar.endDate && date > calendar.endDate) return false;
-        const exception = exceptions.get(date);
-        if (exception) return exception === 1;
+        // api と同じく、同じ日に追加と除外があれば追加が勝つ
+        if (added.has(date)) return true;
+        if (removed.has(date)) return false;
         const [year, month, day] = date.split('-').map(Number);
         const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
         return calendar[WEEKDAY_KEYS[weekday]];

@@ -1,3 +1,9 @@
+import {
+    PLATFORM_ID,
+    Provider,
+    TransferState,
+    makeStateKey,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
@@ -41,12 +47,14 @@ describe('SpecialTripNoteService', () => {
     const setup = (
         specials: () => ReturnType<CalendarService['findManySpecial']>,
         dates = jest.fn(() => of([] as never[])),
+        extra: Provider[] = [],
     ) => {
         const findManySpecial = jest.fn(specials);
         TestBed.configureTestingModule({
             providers: [
                 { provide: CalendarService, useValue: { findManySpecial } },
                 { provide: CalendarDateService, useValue: { findMany: dates } },
+                ...extra,
             ],
         });
         return {
@@ -132,5 +140,48 @@ describe('SpecialTripNoteService', () => {
         expect(
             await firstValueFrom(service.fetchContext(weekdayCalendar)),
         ).toBeNull();
+    });
+
+    describe('年の判定に使う今日', () => {
+        const KEY = makeStateKey<string>('special-trip-note-today');
+        // 今日が 2026 年ならば 2026/12/31 は年なし、2027 年ならば年あり
+        const specials = () =>
+            of([special({ operatingDates: ['2026-12-31'] })]);
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
+        afterEach(() => jest.useRealTimers());
+
+        it('サーバーは今日を TransferState に積む', async () => {
+            jest.setSystemTime(new Date('2026-12-31T12:00:00+09:00'));
+            const { service } = setup(specials, undefined, [
+                { provide: PLATFORM_ID, useValue: 'server' },
+            ]);
+
+            await firstValueFrom(service.fetchContext(weekdayCalendar));
+
+            expect(TestBed.inject(TransferState).get(KEY, '')).toBe(
+                '2026-12-31',
+            );
+        });
+
+        it('ブラウザは最初の 1 回だけ、サーバーの今日で年を決める（日付が年をまたいでも HTML とそろう）', async () => {
+            // ブラウザの鉄道日はもう 2027 年だが、サーバーは 2026-12-31 で描いた
+            jest.setSystemTime(new Date('2027-01-01T05:00:00+09:00'));
+            const { service } = setup(specials);
+            TestBed.inject(TransferState).set(KEY, '2026-12-31');
+
+            const first = await firstValueFrom(
+                service.fetchContext(weekdayCalendar),
+            );
+            expect(first?.specials[0].dates).toBe('12/31');
+
+            // 鍵は 1 回きり。次からはブラウザの今日で決める
+            const second = await firstValueFrom(
+                service.fetchContext(weekdayCalendar),
+            );
+            expect(second?.specials[0].dates).toBe('2026/12/31');
+        });
     });
 });

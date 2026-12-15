@@ -19,6 +19,12 @@ const special = (
     ...partial,
 });
 
+const marksOf = (
+    context: Parameters<typeof buildSpecialTripMarks>[0],
+    trips: Parameters<typeof buildSpecialTripMarks>[1],
+    openCalendarId: string | null = 'reg',
+) => buildSpecialTripMarks(context, trips, openCalendarId);
+
 const base = { openCalendarId: 'reg', runsOn: () => true, today: '2026-03-01' };
 
 describe('buildSpecialTripContext', () => {
@@ -102,7 +108,7 @@ describe('buildSpecialTripMarks', () => {
     };
 
     it('臨時の列車と運休日つきの列車に ◆ を付け、定期の列車には付けない', () => {
-        const { marks } = buildSpecialTripMarks(context, [
+        const { marks } = marksOf(context, [
             { tripId: 'r', calendarId: 'reg' },
             { tripId: 's', calendarId: 'sp-1' },
             { tripId: 'c', calendarId: 'cancel-1' },
@@ -115,7 +121,7 @@ describe('buildSpecialTripMarks', () => {
     });
 
     it('注記は、出ている臨時の運転日と、運休日（1 行）だけ', () => {
-        const { notes } = buildSpecialTripMarks(context, [
+        const { notes } = marksOf(context, [
             { tripId: 's', calendarId: 'sp-1' },
             { tripId: 'c1', calendarId: 'cancel-1' },
             { tripId: 'c2', calendarId: 'cancel-1' },
@@ -127,25 +133,36 @@ describe('buildSpecialTripMarks', () => {
     });
 
     it('定期の列車だけなら注記は出ない', () => {
-        const { marks, notes } = buildSpecialTripMarks(context, [
+        const { marks, notes } = marksOf(context, [
             { tripId: 'r', calendarId: 'reg' },
         ]);
         expect(marks.size).toBe(0);
         expect(notes).toEqual([]);
     });
 
+    it('開いたダイヤと違うダイヤの文脈では、何も付けない（切り替えの間の古い文脈）', () => {
+        const trips = [
+            { tripId: 'r', calendarId: 'reg-2' },
+            { tripId: 'c', calendarId: 'cancel-1' },
+        ];
+        expect(marksOf(context, trips, 'reg-2')).toEqual({
+            marks: new Map(),
+            notes: [],
+        });
+        expect(marksOf(context, trips, null).marks.size).toBe(0);
+    });
+
     it('運休日が無いときは、運休日つきの列車に ◆ を付けない', () => {
-        const { marks, notes } = buildSpecialTripMarks(
-            { ...context, cancelDates: null },
-            [{ tripId: 'c', calendarId: 'cancel-1' }],
-        );
+        const { marks, notes } = marksOf({ ...context, cancelDates: null }, [
+            { tripId: 'c', calendarId: 'cancel-1' },
+        ]);
         expect(marks.size).toBe(0);
         expect(notes).toEqual([]);
     });
 
     it('運転日が無い臨時は「運転日なし」と書く。context が無ければ何も付けない', () => {
         expect(
-            buildSpecialTripMarks(
+            marksOf(
                 {
                     ...context,
                     specials: [
@@ -160,8 +177,7 @@ describe('buildSpecialTripMarks', () => {
             ).notes[0].text,
         ).toBe('花博臨: 運転日なし');
         expect(
-            buildSpecialTripMarks(null, [{ tripId: 's', calendarId: 'sp-1' }])
-                .marks.size,
+            marksOf(null, [{ tripId: 's', calendarId: 'sp-1' }]).marks.size,
         ).toBe(0);
     });
 });

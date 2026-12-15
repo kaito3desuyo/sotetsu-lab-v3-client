@@ -59,14 +59,18 @@ export function buildSpecialTripContext(params: {
 /**
  * 列車ごとの ◆ の種類と、表の下に出す注記を作る。
  * 臨時の一覧に無い、開いた定期以外のダイヤの列車は、運休日つきのダイヤの列車として扱う。
- * 運休日が無いとき、context が無いとき（取得の失敗）は、運休日つきの列車にも ◆ を付けない。
+ * 運休日が無いとき、context が無いとき（取得の失敗）と、開いたダイヤの文脈でないときは、運休日つきの列車にも ◆ を付けない。
  */
 export function buildSpecialTripMarks(
     context: SpecialTripContext | null,
     trips: readonly { tripId: string; calendarId?: string | null }[],
+    openCalendarId: string | null,
 ): { marks: ReadonlyMap<string, SpecialTripMark>; notes: SpecialTripNote[] } {
     const marks = new Map<string, SpecialTripMark>();
-    if (!context) return { marks, notes: [] };
+    // ダイヤを切り替える間は、前のダイヤの文脈のまま新しい列車が届くことがある。違うダイヤの文脈は使わない
+    if (!context || context.openCalendarId !== openCalendarId) {
+        return { marks, notes: [] };
+    }
 
     const specials = new Map(context.specials.map((s) => [s.calendarId, s]));
     const usedSpecialIds = new Set<string>();

@@ -342,7 +342,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                 times: [],
             }) as never;
 
-        const open = async (calendarId: string) => {
+        const open = async (calendarId: string, contextCalendarId = CAL) => {
             const { navigate } = await setUp(
                 { calendar_id: CAL, trip_direction: '0' },
                 [
@@ -350,7 +350,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                         provide: TimetableAllLineService,
                         useValue: {
                             specialTripContext: signal({
-                                openCalendarId: CAL,
+                                openCalendarId: contextCalendarId,
                                 specials: [
                                     {
                                         calendarId: 'sp-1',
@@ -395,6 +395,16 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                     trip_block_id: 'b-t',
                     operation_calendar_id: CAL,
                 },
+            ]);
+        });
+
+        it('前のダイヤの文脈が残っている間は、運休日つきに見える列車にも operation_calendar_id を付けない', async () => {
+            const navigate = await open('cancel-1', 'previous-calendar');
+
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'update',
+                { calendar_id: 'cancel-1', trip_block_id: 'b-t' },
             ]);
         });
 

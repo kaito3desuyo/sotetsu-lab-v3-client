@@ -211,6 +211,7 @@ export class TimetableStationComponent {
         buildSpecialTripMarks(
             this.#timetableStationService.specialTripContext(),
             this.#store.trips(),
+            this.calendarId(),
         ),
     );
     readonly specialMarks = computed(() => this.#specialTrips().marks);

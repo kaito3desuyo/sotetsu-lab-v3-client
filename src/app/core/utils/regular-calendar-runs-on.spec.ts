@@ -56,4 +56,30 @@ describe('buildRunsOn', () => {
         ]);
         expect(runsOn('2027-01-02')).toBe(false);
     });
+
+    it('同じ日に追加と除外があれば、行の順に関わらず追加が勝つ（api と同じ）', () => {
+        const add = {
+            calendarDateId: 'a',
+            date: '2026-03-20',
+            exceptionType: 1 as const,
+        };
+        const remove = {
+            calendarDateId: 'b',
+            date: '2026-03-20',
+            exceptionType: 2 as const,
+        };
+        expect(buildRunsOn(weekdayCalendar, [add, remove])('2026-03-20')).toBe(
+            true,
+        );
+        expect(buildRunsOn(weekdayCalendar, [remove, add])('2026-03-20')).toBe(
+            true,
+        );
+        // 曜日が合わない土曜でも、追加があれば走る
+        expect(
+            buildRunsOn(weekdayCalendar, [
+                { ...add, date: '2026-03-21' },
+                { ...remove, date: '2026-03-21' },
+            ])('2026-03-21'),
+        ).toBe(true);
+    });
 });

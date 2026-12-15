@@ -137,6 +137,7 @@ export class TimetableAllLineComponent {
         buildSpecialTripMarks(
             this.#timetableAllLineService.specialTripContext(),
             this.trips(),
+            this.calendarId(),
         ),
     );
     readonly specialMarks = computed(() => this.#specialTrips().marks);
