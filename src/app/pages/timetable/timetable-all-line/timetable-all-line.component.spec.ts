@@ -1,4 +1,6 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
+import { MatButtonModule } from '@angular/material/button';
+import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { NO_ERRORS_SCHEMA, PLATFORM_ID, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -1651,5 +1653,220 @@ describe('TimetableAllLineComponent がストアから読む名前', () => {
             length: 1,
         });
         expect(component.trips().map((t) => t.tripId)).toEqual(['t-1']);
+    });
+});
+
+describe('TimetableAllLineComponent の運用の割り当て', () => {
+    const CAL = '00000000-0000-4000-8000-000000000001';
+    const SPECIAL = '00000000-0000-4000-8000-000000000002';
+    const trip = (tripId: string, calendarId: string) =>
+        ({
+            tripId,
+            tripBlockId: `b-${tripId}`,
+            calendarId,
+            tripNumber: '1',
+            times: [],
+        }) as never;
+
+    const setUp = async (
+        params: Record<string, string>,
+        specials: { calendarId: string; calendarName: string }[] = [
+            { calendarId: SPECIAL, calendarName: '花博臨' },
+        ],
+    ) => {
+        await TestBed.configureTestingModule({
+            imports: [TimetableAllLineComponent],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        paramMap: of(convertToParamMap(params)),
+                        snapshot: { params },
+                    },
+                },
+                {
+                    provide: TimetableAllLineService,
+                    useValue: {
+                        specialTripContext: signal({
+                            openCalendarId: CAL,
+                            specials: specials.map((s) => ({
+                                ...s,
+                                dates: '3/19',
+                            })),
+                            cancelDates: '',
+                        }),
+                        operationScope: signal(
+                            buildCalendarOperationScope(
+                                CAL,
+                                new Map([
+                                    [CAL, []],
+                                    [SPECIAL, []],
+                                ]),
+                            ),
+                        ),
+                        fetchStations: jest.fn(() => of(undefined)),
+                        fetchTripBlocks: jest.fn(() => of(undefined)),
+                        fetchSpecialTripContext: jest.fn(() => of(undefined)),
+                        usedTransferredTrips: () => false,
+                        publishFirstPage: jest.fn(),
+                    },
+                },
+                {
+                    provide: CalendarListState,
+                    useValue: {
+                        entityMap: signal({}),
+                        calendars: signal([]),
+                    },
+                },
+                {
+                    provide: ErrorHandlerService,
+                    useValue: { handleError: () => {} },
+                },
+                { provide: NotificationService, useValue: { open: () => {} } },
+                {
+                    provide: LoadingService,
+                    useValue: { open: () => {}, close: () => {} },
+                },
+                { provide: ConfirmDialogService, useValue: {} },
+                { provide: CalendarSelectDialogService, useValue: {} },
+            ],
+        })
+            .overrideComponent(TimetableAllLineComponent, {
+                set: {
+                    imports: [
+                        LazyOptionsDirective,
+                        MatButtonModule,
+                        DateFnsPipe,
+                    ],
+                    schemas: [NO_ERRORS_SCHEMA],
+                },
+            })
+            .compileComponents();
+        const navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+        const fixture = TestBed.createComponent(TimetableAllLineComponent);
+        fixture.detectChanges();
+        navigate.mockClear();
+        return { fixture, navigate };
+    };
+
+    const notice = (fixture: ComponentFixture<TimetableAllLineComponent>) =>
+        (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="all-line-assign-notice"]',
+        );
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('割り当て中は臨時ダイヤの名前つきの案内を出す', async () => {
+        const { fixture } = await setUp({
+            calendar_id: CAL,
+            trip_direction: '0',
+            operation_calendar_id: SPECIAL,
+        });
+        expect(notice(fixture)?.textContent?.replace(/\s+/g, ' ')).toContain(
+            '臨時ダイヤ「花博臨」の運用を割り当てています。列車の編集を開くと、この臨時の運用を付けたり外したりできます。',
+        );
+    });
+
+    it('名前が引けなければ、名前なしの案内を出す', async () => {
+        const { fixture } = await setUp(
+            {
+                calendar_id: CAL,
+                trip_direction: '0',
+                operation_calendar_id: SPECIAL,
+            },
+            [],
+        );
+        const text = notice(fixture)?.textContent?.replace(/\s+/g, ' ');
+        expect(text).toContain('臨時ダイヤの運用を割り当てています。');
+        expect(text).not.toContain('「');
+    });
+
+    it('operation_calendar_id が無ければ案内を出さない', async () => {
+        const { fixture } = await setUp({
+            calendar_id: CAL,
+            trip_direction: '0',
+        });
+        expect(notice(fixture)).toBeNull();
+    });
+
+    it('operation_calendar_id が不正なら見つからない表示にする', async () => {
+        const { fixture } = await setUp({
+            calendar_id: CAL,
+            trip_direction: '0',
+            operation_calendar_id: 'abc',
+        });
+        expect(fixture.componentInstance.notFound()).toBe(true);
+        expect(notice(fixture)).toBeNull();
+    });
+
+    it('「やめる」は他のパラメータを残して operation_calendar_id だけ外す', async () => {
+        const { fixture, navigate } = await setUp({
+            calendar_id: CAL,
+            trip_direction: '1',
+            operation_calendar_id: SPECIAL,
+        });
+        (
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-testid="all-line-assign-stop"]',
+            ) as HTMLElement
+        ).click();
+        expect(navigate).toHaveBeenCalledWith([
+            'timetable',
+            'all-line',
+            { calendar_id: CAL, trip_direction: '1' },
+        ]);
+    });
+
+    it('編集は、臨時自身の列車以外を operation_calendar_id つきで開く', async () => {
+        const { fixture, navigate } = await setUp({
+            calendar_id: CAL,
+            trip_direction: '0',
+            operation_calendar_id: SPECIAL,
+        });
+        fixture.componentInstance.onClickedEditButton(trip('t', CAL));
+        expect(navigate).toHaveBeenCalledWith([
+            'timetable',
+            'update',
+            {
+                calendar_id: CAL,
+                trip_block_id: 'b-t',
+                operation_calendar_id: SPECIAL,
+            },
+        ]);
+    });
+
+    it('編集は、臨時自身の列車には operation_calendar_id を付けない', async () => {
+        const { fixture, navigate } = await setUp({
+            calendar_id: CAL,
+            trip_direction: '0',
+            operation_calendar_id: SPECIAL,
+        });
+        fixture.componentInstance.onClickedEditButton(trip('t', SPECIAL));
+        expect(navigate).toHaveBeenCalledWith([
+            'timetable',
+            'update',
+            { calendar_id: SPECIAL, trip_block_id: 'b-t' },
+        ]);
+    });
+
+    it('上り下りの切り替えは operation_calendar_id を残す', async () => {
+        const { fixture, navigate } = await setUp({
+            calendar_id: CAL,
+            trip_direction: '0',
+            operation_calendar_id: SPECIAL,
+        });
+        fixture.componentInstance.onToggleDirection();
+        expect(navigate).toHaveBeenCalledWith([
+            'timetable',
+            'all-line',
+            {
+                calendar_id: CAL,
+                trip_direction: 1,
+                operation_calendar_id: SPECIAL,
+            },
+        ]);
     });
 });

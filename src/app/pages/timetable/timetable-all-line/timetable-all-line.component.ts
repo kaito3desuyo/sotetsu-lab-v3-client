@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -68,6 +69,7 @@ import { TimetableAllLineStore } from './stores/timetable-all-line.store';
     styleUrl: './timetable-all-line.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        MatButtonModule,
         MatFormFieldModule,
         MatProgressBarModule,
         MatSelectModule,
@@ -145,6 +147,15 @@ export class TimetableAllLineComponent {
     readonly specialNotes = computed(() => this.#specialTrips().notes);
     /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用） */
     readonly operationScope = this.#timetableAllLineService.operationScope;
+    /** 運用の割り当てで開いた臨時ダイヤ（URL の operation_calendar_id） */
+    readonly operationCalendarId = this.#store.operationCalendarId;
+    /** 割り当て中の臨時ダイヤの名前。一覧から引けなければ undefined */
+    readonly operationCalendarName = computed(() => {
+        const id = this.operationCalendarId();
+        return this.#timetableAllLineService
+            .specialTripContext()
+            ?.specials.find((s) => s.calendarId === id)?.calendarName;
+    });
 
     readonly calendars = this.#calendarListState.calendars;
     readonly #routeStations = this.#routeStationListState.routeStations;
@@ -153,6 +164,12 @@ export class TimetableAllLineComponent {
     readonly stationGroups = computed(() =>
         buildStationGroups(this.#routeStations(), this.#agencies()),
     );
+    /** 割り当て中の案内文 */
+    readonly assignNotice = computed(() => {
+        const name = this.operationCalendarName();
+        const target = name ? `臨時ダイヤ「${name}」` : '臨時ダイヤ';
+        return `${target}の運用を割り当てています。列車の編集を開くと、この臨時の運用を付けたり外したりできます。`;
+    });
     /** 要約の頭に付ける「上り 改正日 ダイヤ名」 */
     readonly summaryLead = computed(() =>
         formatTimetableAllLineSummaryLead({
@@ -198,12 +215,17 @@ export class TimetableAllLineComponent {
                     paramMap.get('trip_block_id'),
                     parseUuid,
                 );
+                const operationCalendarIdParam = readUrlParam(
+                    paramMap.get('operation_calendar_id'),
+                    parseUuid,
+                );
 
                 // 値があるのに不正（"undefined"・"abc" など）なら、見つからない表示にして取得しない
                 if (
                     calendarIdParam.kind === 'invalid' ||
                     tripDirectionParam.kind === 'invalid' ||
-                    tripBlockIdParam.kind === 'invalid'
+                    tripBlockIdParam.kind === 'invalid' ||
+                    operationCalendarIdParam.kind === 'invalid'
                 ) {
                     this.#markNotFound();
                     return;
@@ -265,6 +287,11 @@ export class TimetableAllLineComponent {
                 this.#store.setCalendarId(calendarId);
                 this.#store.setTripDirection(tripDirection);
                 this.#store.setTripBlockId(tripBlockId);
+                this.#store.setOperationCalendarId(
+                    operationCalendarIdParam.kind === 'ok'
+                        ? operationCalendarIdParam.value
+                        : null,
+                );
 
                 this.fetchData();
             });
@@ -486,7 +513,34 @@ export class TimetableAllLineComponent {
         ]);
     }
 
+    /** 運用の割り当てをやめる（同じページを operation_calendar_id なしで開く） */
+    onStopAssigning(): void {
+        const params: Params = { ...this.#paramsWithoutTripBlock() };
+        delete params['operation_calendar_id'];
+        notifyNavigationFailure(
+            this.#router.navigate(['timetable', 'all-line', params]),
+            this.#notification,
+        );
+    }
+
     onClickedEditButton(trip: TripWithTimesDto): void {
+        // 割り当て中は、臨時自身の列車（◆）以外を、その臨時の運用で開く。
+        // そうでなければ従来どおり、運休日つきの列車だけ開いた定期の運用で開く
+        const assigningId = this.operationCalendarId();
+        let operationCalendarId: string | null = null;
+        if (assigningId) {
+            if (trip.calendarId !== assigningId) {
+                operationCalendarId = assigningId;
+            }
+        } else if (
+            isCancellableCalendarTrip(
+                trip,
+                this.operationScope(),
+                this.calendarId(),
+            )
+        ) {
+            operationCalendarId = this.calendarId();
+        }
         this.#router.navigate([
             'timetable',
             'update',
@@ -494,12 +548,8 @@ export class TimetableAllLineComponent {
                 // 列車は元のダイヤのまま保存する。運休日つきの列車の運用は、開いた定期の運用で読み書きする
                 calendar_id: trip.calendarId,
                 trip_block_id: trip.tripBlockId,
-                ...(isCancellableCalendarTrip(
-                    trip,
-                    this.operationScope(),
-                    this.calendarId(),
-                )
-                    ? { operation_calendar_id: this.calendarId() }
+                ...(operationCalendarId
+                    ? { operation_calendar_id: operationCalendarId }
                     : {}),
             },
         ]);
