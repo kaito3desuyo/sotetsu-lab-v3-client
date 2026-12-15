@@ -23,6 +23,8 @@ const LONG =
 const SHORT =
     'public, max-age=0, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400';
 const NO_STORE = 'no-store';
+// 今日で描くページ: 次の朝 4 時まで（秒数は時刻で変わる）
+const UNTIL_DAY_END = /^public, max-age=0, s-maxage=\d+, stale-if-error=3600$/;
 
 function ymd(date) {
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -94,7 +96,7 @@ const PATHS = [
         tag: `calendar:${CALENDAR}`,
         title: 'ダイヤグラム（',
     },
-    { path: '/train-diagram', kind: 'server', cache: LONG },
+    { path: '/train-diagram', kind: 'server', cache: UNTIL_DAY_END },
     { path: `/train-location;route_id=${ROUTE}`, kind: 'server', cache: LONG },
     { path: '/train-location', kind: 'server', cache: LONG },
     {
@@ -260,7 +262,11 @@ function judge(entry, res, html) {
         );
     }
     const cache = res.headers.get('cache-control');
-    if (cache !== entry.cache) {
+    if (
+        entry.cache instanceof RegExp
+            ? !entry.cache.test(cache ?? '')
+            : cache !== entry.cache
+    ) {
         problems.push(`cache-control: ${cache}`);
     }
     if (entry.tag) {
