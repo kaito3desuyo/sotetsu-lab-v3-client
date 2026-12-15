@@ -412,6 +412,24 @@ describe('TimetableStationTripCellComponent', () => {
             expect(text).not.toContain('undefined');
         });
 
+        it('臨時ダイヤの列車の運用番号は、臨時のダイヤの運用表へ結ぶ', async () => {
+            const fixture = await createFixture({
+                operations: [{ operationId: 'op-1', operationNumber: '95G' }],
+            });
+            fixture.componentRef.setInput('operationScope', scope);
+            fixture.componentRef.setInput(
+                'trip',
+                withLists('special-1', ['op-special']),
+            );
+            fixture.detectChanges();
+
+            const href =
+                (fixture.nativeElement as HTMLElement)
+                    .querySelector('app-operation-number-tag a')
+                    ?.getAttribute('href') ?? '';
+            expect(href).toContain('special-1');
+        });
+
         it('番号が引けないときは「undefined」と出さず「不明」にする', async () => {
             const text = await render(withLists('cal-1', ['op-missing']));
             expect(text).not.toContain('undefined');

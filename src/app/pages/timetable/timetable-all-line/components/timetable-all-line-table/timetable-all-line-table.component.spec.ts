@@ -240,6 +240,14 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
             ),
         ).map((el) => el.textContent?.trim());
         expect(tags).toEqual(['95G', '91K']);
+        // 臨時の列車の運用番号は、臨時のダイヤの運用表へ結ぶ
+        const links = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'app-operation-number-tag a',
+            ),
+        ).map((el) => el.getAttribute('href') ?? '');
+        expect(links[0]).toContain('c1');
+        expect(links[1]).toContain('sp-1');
         expect(
             (fixture.nativeElement as HTMLElement).textContent,
         ).not.toContain('undefined');

@@ -80,6 +80,36 @@ export function operationIdsOfTrip(
     return own ?? scope.idsByCalendarId.get(scope.openCalendarId);
 }
 
+/**
+ * 列車の運用番号のリンクが指すダイヤ。臨時ダイヤの列車はその臨時（運用表はそのダイヤの運用で引く）、
+ * それ以外は開いたダイヤ
+ */
+export function operationLinkCalendarId(
+    trip: { calendarId?: string | null },
+    scope: CalendarOperationScope | null | undefined,
+    openCalendarId: string | undefined,
+): string | undefined {
+    return trip.calendarId && scope?.idsByCalendarId.has(trip.calendarId)
+        ? trip.calendarId
+        : openCalendarId;
+}
+
+/**
+ * 運休日つきの列車か。開いた定期ダイヤの列車でも臨時ダイヤの列車でもないものを、そう見なす
+ * （臨時の一覧を取れなかったときも判定が変わらない）
+ */
+export function isCancellableCalendarTrip(
+    trip: { calendarId?: string | null },
+    scope: CalendarOperationScope | null | undefined,
+    openCalendarId: string | null | undefined,
+): boolean {
+    return (
+        !!trip.calendarId &&
+        trip.calendarId !== openCalendarId &&
+        !scope?.idsByCalendarId.has(trip.calendarId)
+    );
+}
+
 /** ダイヤで開くページで、列車の運用の行を選ぶ（列車のダイヤに合う運用の行。無ければ先頭） */
 export function pickCalendarModeOperationList<
     T extends { operationId: string },

@@ -38,6 +38,7 @@ import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip
 import { TimetableAllLineService } from './services/timetable-all-line.service';
 import { TimetableAllLineStore } from './stores/timetable-all-line.store';
 import { TimetableAllLineComponent } from './timetable-all-line.component';
+import { buildCalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
 
 describe('TimetableAllLineComponent', () => {
@@ -350,7 +351,15 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                     {
                         provide: TimetableAllLineService,
                         useValue: {
-                            operationScope: signal(null),
+                            operationScope: signal(
+                                buildCalendarOperationScope(
+                                    CAL,
+                                    new Map([
+                                        [CAL, []],
+                                        ['sp-1', []],
+                                    ]),
+                                ),
+                            ),
                             specialTripContext: signal({
                                 openCalendarId: contextCalendarId,
                                 specials: [
@@ -400,13 +409,17 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             ]);
         });
 
-        it('前のダイヤの文脈が残っている間は、運休日つきに見える列車にも operation_calendar_id を付けない', async () => {
+        it('臨時の運転日の文脈がまだ無い・古いときも、運休日つきの列車には operation_calendar_id を付ける', async () => {
             const navigate = await open('cancel-1', 'previous-calendar');
 
             expect(navigate).toHaveBeenCalledWith([
                 'timetable',
                 'update',
-                { calendar_id: 'cancel-1', trip_block_id: 'b-t' },
+                {
+                    calendar_id: 'cancel-1',
+                    trip_block_id: 'b-t',
+                    operation_calendar_id: CAL,
+                },
             ]);
         });
 

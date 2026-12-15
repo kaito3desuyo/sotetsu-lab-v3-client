@@ -1,5 +1,7 @@
 import {
     buildCalendarOperationScope,
+    isCancellableCalendarTrip,
+    operationLinkCalendarId,
     operationNumberOfList,
     pickCalendarModeOperationList,
     pickLastTripOperationList,
@@ -142,5 +144,47 @@ describe('operationNumberOfList', () => {
             undefined,
         );
         expect(operationNumberOfList(undefined, scope)).toBeUndefined();
+    });
+});
+
+describe('operationLinkCalendarId / isCancellableCalendarTrip', () => {
+    const scope = buildCalendarOperationScope(
+        'open',
+        new Map([
+            ['open', [{ operationId: 'op', operationNumber: '1K' }]],
+            [
+                'special',
+                [{ operationId: 'special-op', operationNumber: '91K' }],
+            ],
+        ]),
+    );
+
+    it('臨時ダイヤの列車のリンクは臨時のダイヤ、それ以外は開いたダイヤ', () => {
+        expect(
+            operationLinkCalendarId({ calendarId: 'special' }, scope, 'open'),
+        ).toBe('special');
+        expect(
+            operationLinkCalendarId({ calendarId: 'open' }, scope, 'open'),
+        ).toBe('open');
+        expect(
+            operationLinkCalendarId({ calendarId: 'cancel' }, scope, 'open'),
+        ).toBe('open');
+        expect(operationLinkCalendarId({}, null, 'open')).toBe('open');
+    });
+
+    it('運休日つきは、開いた定期でも臨時でもない列車', () => {
+        expect(
+            isCancellableCalendarTrip({ calendarId: 'cancel' }, scope, 'open'),
+        ).toBe(true);
+        expect(
+            isCancellableCalendarTrip({ calendarId: 'special' }, scope, 'open'),
+        ).toBe(false);
+        expect(
+            isCancellableCalendarTrip({ calendarId: 'open' }, scope, 'open'),
+        ).toBe(false);
+        // 臨時の一覧を取れなかった（範囲が無い）ときも、定期の列車は運休日つきにしない
+        expect(
+            isCancellableCalendarTrip({ calendarId: 'open' }, null, 'open'),
+        ).toBe(false);
     });
 });

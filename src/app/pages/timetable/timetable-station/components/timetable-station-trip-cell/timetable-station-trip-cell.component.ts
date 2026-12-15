@@ -23,6 +23,7 @@ import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dt
 import {
     CalendarOperationScope,
     operationNumberOfList,
+    operationLinkCalendarId,
     pickCalendarModeOperationList,
 } from 'src/app/shared/pick-trip-operation-list.util';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
@@ -79,6 +80,15 @@ export class TimetableStationTripCellComponent {
     readonly operations = input.required<OperationDetailsDto[]>();
     /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。無いときは先頭の行 */
     readonly operationScope = input<CalendarOperationScope | null>(null);
+
+    /** 運用番号のリンクが指すダイヤ（臨時の列車はその臨時） */
+    protected readonly operationLinkCalendar = computed(() =>
+        operationLinkCalendarId(
+            this.trip(),
+            this.operationScope(),
+            this.calendarId(),
+        ),
+    );
 
     /**
      * 運用番号。列車のダイヤに合う運用の行から、番号を引く（臨時ダイヤの運用は範囲の運用から）。

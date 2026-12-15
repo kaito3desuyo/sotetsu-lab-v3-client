@@ -34,6 +34,7 @@ import {
 import {
     CalendarOperationScope,
     operationNumberOfList,
+    operationLinkCalendarId,
     pickCalendarModeOperationList,
 } from 'src/app/shared/pick-trip-operation-list.util';
 import { TripClassShortNamePipe } from 'src/app/core/pipes/trip-class-short-name.pipe';
@@ -150,6 +151,17 @@ export class TimetableAllLineTableComponent {
         return operationNumberOfList(
             pickCalendarModeOperationList(trip, this.operationScope()),
             this.operationScope(),
+        );
+    }
+
+    /** 運用番号のリンクが指すダイヤ（臨時の列車はその臨時） */
+    protected operationLinkCalendarIdOf(
+        trip: TripWithTimesDto,
+    ): string | undefined {
+        return operationLinkCalendarId(
+            trip,
+            this.operationScope(),
+            this.calendar()?.calendarId,
         );
     }
 
