@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { SpecialTripMark } from './special-trip-note.util';
 
-/** 臨時の列車と、臨時の日に運休する列車の ◆。意味は表の下の注記に書く */
+/** 臨時の列車と、臨時ダイヤの運転日に運休する列車の ◆。意味は表の下の注記に書く */
 @Component({
     selector: 'app-special-trip-mark',
     template: `<span role="img" [attr.aria-label]="label()">◆</span>`,
@@ -14,6 +14,6 @@ export class SpecialTripMarkComponent {
     protected label(): string {
         return this.mark() === 'special'
             ? '臨時の列車'
-            : '臨時の日に運休する列車';
+            : '臨時ダイヤの運転日に運休する列車';
     }
 }

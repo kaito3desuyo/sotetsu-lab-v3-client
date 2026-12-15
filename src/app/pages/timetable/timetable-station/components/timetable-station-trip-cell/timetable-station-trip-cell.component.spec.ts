@@ -357,7 +357,7 @@ describe('TimetableStationTripCellComponent', () => {
             cancellable.nativeElement
                 .querySelector('app-special-trip-mark [role="img"]')
                 ?.getAttribute('aria-label'),
-        ).toBe('臨時の日に運休する列車');
+        ).toBe('臨時ダイヤの運転日に運休する列車');
 
         TestBed.resetTestingModule();
         const regular = await createFixture();
