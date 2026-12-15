@@ -164,7 +164,9 @@ export class TrainDiagramService {
      * 入出庫の端を □ で描くためだけに使うので、取れなくても空として扱い（今の △○ のまま）、図は止めない。
      * 取れなかったことは failed で返す（呼び出し側が、劣化した中身を圏外用に保存しないため）。
      */
-    fetchItineraryLinks(): Observable<{ failed: boolean }> {
+    fetchItineraryLinks(
+        seq: number = this.#store.currentFetchSeq(),
+    ): Observable<{ failed: boolean }> {
         const calendarId = this.#store.calendarId();
         const date = this.#store.date();
 
@@ -176,11 +178,15 @@ export class TrainDiagramService {
 
         return this.#operationService.findManyItineraryLinks(query).pipe(
             tap((links) => {
+                // 日付を素早く変えたとき、古い日の応答で新しい日のつながりを上書きしない
+                if (!this.#store.isLatestFetch(seq)) return;
                 this.#store.setItineraryLinks(links);
             }),
             map(() => ({ failed: false })),
             catchError(() => {
-                this.#store.setItineraryLinks([]);
+                if (this.#store.isLatestFetch(seq)) {
+                    this.#store.setItineraryLinks([]);
+                }
                 return of({ failed: true });
             }),
         );
@@ -191,7 +197,9 @@ export class TrainDiagramService {
      * ダイヤで開いたときはそのダイヤの運用、日付モードはその日に有効な運用。
      * 取れなくても空として扱い（先頭の行を使う）、図は止めない。
      */
-    fetchOperationIds(): Observable<void> {
+    fetchOperationIds(
+        seq: number = this.#store.currentFetchSeq(),
+    ): Observable<void> {
         const calendarId = this.#store.calendarId();
         const date = this.#store.date();
 
@@ -207,13 +215,16 @@ export class TrainDiagramService {
 
         return operations$.pipe(
             tap((operations) => {
+                if (!this.#store.isLatestFetch(seq)) return;
                 this.#store.setOperationIds(
                     operations.map((o) => o.operationId),
                 );
             }),
             map(() => undefined),
             catchError(() => {
-                this.#store.setOperationIds([]);
+                if (this.#store.isLatestFetch(seq)) {
+                    this.#store.setOperationIds([]);
+                }
                 return of(undefined);
             }),
         );
@@ -298,11 +309,11 @@ export class TrainDiagramService {
                     const results = await Promise.allSettled([
                         lastValueFrom(this.fetchTripBlocks(seq)),
                         // □ の判定用。取れなくても空として扱うので図は止めない
-                        lastValueFrom(this.fetchItineraryLinks()),
+                        lastValueFrom(this.fetchItineraryLinks(seq)),
                         // ダイヤの存在の確認。失敗は図の失敗にせず、無いと分かったときだけ使う
                         lastValueFrom(this.fetchCalendar()),
                         // 列車の運用の行を選ぶ範囲。取れなくても先頭の行を使うので、失敗は無視する
-                        lastValueFrom(this.fetchOperationIds()),
+                        lastValueFrom(this.fetchOperationIds(seq)),
                     ]);
                     const calendarResult = results[2];
                     calendarMissing =

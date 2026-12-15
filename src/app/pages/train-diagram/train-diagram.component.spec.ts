@@ -168,6 +168,79 @@ describe('TrainDiagramComponent', () => {
         expect(store.pxPerMinute()).toBe(6);
     });
 
+    describe('日付モードの運休日つきの列車', () => {
+        const trip = (tripId: string, calendarId: string) => ({
+            tripId,
+            tripNumber: tripId,
+            tripBlockId: 'b1',
+            tripDirection: 0,
+            calendarId,
+            times: [
+                {
+                    stationId: 's1',
+                    stopSequence: 1,
+                    departureTime: '07:00:00',
+                    arrivalDays: 1,
+                    departureDays: 1,
+                },
+                {
+                    stationId: 's2',
+                    stopSequence: 2,
+                    arrivalTime: '07:10:00',
+                    arrivalDays: 1,
+                    departureDays: 1,
+                },
+            ],
+        });
+
+        beforeEach(() => {
+            store.setActiveCalendars([
+                {
+                    calendarId: 'cancel',
+                    kind: 'cancellable',
+                    parentCalendarIds: ['regular'],
+                },
+                {
+                    calendarId: 'regular',
+                    kind: 'regular',
+                    parentCalendarIds: [],
+                },
+            ] as never);
+            store.setTripBlocksByDirection({
+                0: [
+                    {
+                        tripBlockId: 'b1',
+                        trips: [
+                            trip('t-cancel', 'cancel'),
+                            trip('t-reg', 'regular'),
+                        ],
+                    } as never,
+                ],
+            });
+        });
+
+        it('全線時刻表のリンクと情報カードは、運休日つきの列車でも結んだ定期のダイヤを指す', () => {
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+
+            component.onTripSelected('t-cancel');
+            expect(component.infoCalendarId()).toBe('regular');
+
+            component.onTripActivated('t-cancel');
+            expect(navigate.mock.calls[0][0]).toEqual([
+                '/timetable',
+                'all-line',
+                expect.objectContaining({ calendar_id: 'regular' }),
+            ]);
+        });
+
+        it('定期の列車はそのままのダイヤを指す', () => {
+            component.onTripSelected('t-reg');
+            expect(component.infoCalendarId()).toBe('regular');
+        });
+    });
+
     it('onTripActivated: 対象 trip が無くても例外を投げない', () => {
         expect(() => component.onTripActivated('unknown')).not.toThrow();
     });
@@ -1299,6 +1372,7 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
 
     async function create(
         params: Record<string, string>,
+        beforeCreate?: () => void,
     ): Promise<ComponentFixture<TrainDiagramComponent>> {
         params$ = new BehaviorSubject(convertToParamMap(params));
         await TestBed.configureTestingModule({
@@ -1338,6 +1412,7 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
         navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
+        beforeCreate?.();
         const fixture = TestBed.createComponent(TrainDiagramComponent);
         fixture.detectChanges();
         await flush();
@@ -1495,6 +1570,19 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
         expect(TestBed.inject(TrainDiagramStore).calendarId()).toBeNull();
         expect(TestBed.inject(TrainDiagramStore).date()).toBe(railwayDateKey());
         expect(hasNotFound(fixture)).toBe(false);
+    });
+
+    it('最初の描画の「今日か」は、サーバーが決めた今日と比べる', async () => {
+        const fixture = await create(
+            { date: '2000-01-01', route_ids: ROUTE_1, time: '0700' },
+            () =>
+                TestBed.inject(TransferState).set(
+                    makeStateKey<string>('train-diagram-today'),
+                    '2000-01-01',
+                ),
+        );
+
+        expect(fixture.componentInstance.isTodaySelected()).toBe(true);
     });
 
     it('正しい形の古い window は今までどおり time に置き換える', async () => {

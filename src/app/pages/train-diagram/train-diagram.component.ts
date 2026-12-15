@@ -162,6 +162,9 @@ export class TrainDiagramComponent {
 
     /** 1 秒ごとの時計（今日のダイヤのときの現在時刻の線と「今」ボタン用） */
     readonly #now = signal(new Date());
+    /** 最初の描画の間だけ持つ、サーバーが決めた今日（最初の 1 秒の更新で手放す） */
+    readonly #hydratedToday = signal<string | null>(null);
+    #hydratedTodayCaptured = false;
 
     readonly directionFilter = this.#store.directionFilter;
     readonly stationAxis = this.#store.stationAxis;
@@ -220,7 +223,10 @@ export class TrainDiagramComponent {
     readonly isTodaySelected = computed(() => {
         const date = this.date();
         if (!this.calendarId() && date) {
-            return date === railwayDateKey(this.#now());
+            // 最初の描画は、サーバーが決めた今日と比べる（日の境目でハイドレーションがずれないように）
+            return (
+                date === (this.#hydratedToday() ?? railwayDateKey(this.#now()))
+            );
         }
         return this.todaysCalendarIds().includes(this.calendarId() ?? '');
     });
@@ -228,8 +234,11 @@ export class TrainDiagramComponent {
     readonly infoCalendarId = computed(
         () =>
             this.calendarId() ??
-            this.#allTrips().find((t) => t.tripId === this.selectedTripId())
-                ?.calendarId ??
+            this.#linkCalendarIdOf(
+                this.#allTrips().find(
+                    (t) => t.tripId === this.selectedTripId(),
+                ),
+            ) ??
             null,
     );
     /** 日付モードのその日の臨時ダイヤ。この calendarId の列車を破線で描く */
@@ -425,7 +434,10 @@ export class TrainDiagramComponent {
             this.#pageMeta.setTitle(this.pageTitle());
         });
 
-        runIntervalInBrowser(1000, () => this.#now.set(new Date()));
+        runIntervalInBrowser(1000, () => {
+            this.#now.set(new Date());
+            this.#hydratedToday.set(null);
+        });
 
         // 自分が運用目撃情報を投稿したとき、この画面に出ている充当編成を取り直す
         this.#operationPostCardService.submitEvent$
@@ -553,9 +565,34 @@ export class TrainDiagramComponent {
             });
     }
 
+    /**
+     * 日付モードで列車から運用表・全線時刻表を開くダイヤ。運休日つきの列車は運用を持たず、
+     * 全線時刻表にも数本しか出ないので、結んだ定期ダイヤを指す
+     */
+    #linkCalendarIdOf(
+        trip: { calendarId?: string | null } | undefined,
+    ): string | undefined {
+        const calendarId = trip?.calendarId ?? undefined;
+        const calendar = this.#store
+            .activeCalendars()
+            .find((c) => c.calendarId === calendarId);
+        return calendar?.kind === 'cancellable'
+            ? (calendar.parentCalendarIds[0] ?? calendarId)
+            : calendarId;
+    }
+
     /** 引数なしで開いたときの「今日」。サーバーで決めた日をブラウザの最初の 1 回が使う（core/ssr/transferred-today.ts） */
     #today(): string {
-        return transferredToday(this.#transferState, this.#isServer, TODAY_KEY);
+        const today = transferredToday(
+            this.#transferState,
+            this.#isServer,
+            TODAY_KEY,
+        );
+        if (!this.#hydratedTodayCaptured) {
+            this.#hydratedTodayCaptured = true;
+            this.#hydratedToday.set(today);
+        }
+        return today;
     }
 
     /** 表示に効く値の鍵。ダイヤで開いたときは今までどおり calendar_id から始める */
@@ -799,7 +836,8 @@ export class TrainDiagramComponent {
             '/timetable',
             'all-line',
             {
-                calendar_id: this.calendarId() ?? trip.calendarId ?? '',
+                calendar_id:
+                    this.calendarId() ?? this.#linkCalendarIdOf(trip) ?? '',
                 trip_direction: String(trip.tripDirection ?? ''),
                 trip_block_id: trip.tripBlockId ?? '',
             },

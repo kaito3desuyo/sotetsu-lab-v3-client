@@ -354,6 +354,44 @@ describe('Service: TrainDiagram', () => {
             expect(store.operationIds()).toEqual([]);
         });
 
+        it('古い日の運用・つながりの応答は、新しい日の分を上書きしない', async () => {
+            const oldOps$ = new Subject<any[]>();
+            const newOps$ = new Subject<any[]>();
+            const oldLinks$ = new Subject<any[]>();
+            const newLinks$ = new Subject<any[]>();
+            operationServiceMock.findManyActive
+                .mockReturnValueOnce(oldOps$)
+                .mockReturnValueOnce(newOps$);
+            operationServiceMock.findManyItineraryLinks
+                .mockReturnValueOnce(oldLinks$)
+                .mockReturnValueOnce(newLinks$);
+
+            store.setDate('2027-03-19');
+            const oldSeq = store.nextFetchSeq();
+            const oldOps = firstValueFrom(service.fetchOperationIds(oldSeq));
+            const oldLinks = firstValueFrom(
+                service.fetchItineraryLinks(oldSeq),
+            );
+            store.setDate('2027-03-20');
+            const newSeq = store.nextFetchSeq();
+            const newOps = firstValueFrom(service.fetchOperationIds(newSeq));
+            const newLinks = firstValueFrom(
+                service.fetchItineraryLinks(newSeq),
+            );
+
+            newOps$.next([{ operationId: 'new-op' }]);
+            newLinks$.next([{ tag: 'new' }]);
+            await newOps;
+            await newLinks;
+            oldOps$.next([{ operationId: 'old-op' }]);
+            oldLinks$.next([{ tag: 'old' }]);
+            await oldOps;
+            await oldLinks;
+
+            expect(store.operationIds()).toEqual(['new-op']);
+            expect(store.itineraryLinks()).toEqual([{ tag: 'new' }]);
+        });
+
         it('fetchItineraryLinks: 日付で取る', async () => {
             await firstValueFrom(service.fetchItineraryLinks());
 
