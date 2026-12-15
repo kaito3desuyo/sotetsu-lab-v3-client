@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { transferredToday } from 'src/app/core/ssr/transferred-today';
 import { buildRunsOn } from 'src/app/core/utils/regular-calendar-runs-on';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -72,21 +72,8 @@ export class SpecialTripNoteService {
             );
     }
 
-    /**
-     * 「今年」の判定に使う今日。サーバーで決めた日付を TransferState に積み、ブラウザは最初の 1 回だけそれを使う。
-     * 年の変わり目にサーバーとブラウザの日付が分かれても、描く年の書き方が食い違わない（hydration のずれを防ぐ）
-     */
+    /** 「今年」の判定に使う今日。サーバーで決めた日付をブラウザの最初の 1 回が使う（core/ssr/transferred-today.ts） */
     #today(): string {
-        if (this.#isServer) {
-            const today = railwayDateKey();
-            this.#transferState.set(TODAY_KEY, today);
-            return today;
-        }
-        if (this.#transferState.hasKey(TODAY_KEY)) {
-            const today = this.#transferState.get(TODAY_KEY, railwayDateKey());
-            this.#transferState.remove(TODAY_KEY);
-            return today;
-        }
-        return railwayDateKey();
+        return transferredToday(this.#transferState, this.#isServer, TODAY_KEY);
     }
 }

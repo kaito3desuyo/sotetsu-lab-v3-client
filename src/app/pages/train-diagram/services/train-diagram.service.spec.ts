@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { setRouteStations } from 'src/app/global-states/testing/set-route-stations';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -270,6 +270,59 @@ describe('Service: TrainDiagram', () => {
             expect(Object.values(store.tripBlocksByDirection()).flat()).toEqual(
                 [],
             );
+        });
+
+        it('日付を素早く変えて古い応答が最後に届いても、新しい図を上書きしない', async () => {
+            const oldActive$ = new Subject<any[]>();
+            const newActive$ = new Subject<any[]>();
+            calendarServiceMock.findManyActive
+                .mockReturnValueOnce(oldActive$)
+                .mockReturnValueOnce(newActive$);
+            tripBlockServiceMock.findManyByCalendarIds.mockImplementation(
+                ({ calendarIds }: { calendarIds: string[] }) =>
+                    of([
+                        {
+                            tripBlockId: `b-${calendarIds[0]}`,
+                            trips: [{ tripId: 't', tripDirection: 0 }],
+                        },
+                    ]),
+            );
+
+            store.setDate('2027-03-19');
+            const oldFetch = firstValueFrom(
+                service.fetchTripBlocks(store.nextFetchSeq()),
+            );
+            store.setDate('2027-03-20');
+            const newFetch = firstValueFrom(
+                service.fetchTripBlocks(store.nextFetchSeq()),
+            );
+
+            newActive$.next([{ calendarId: 'NEW', kind: 'regular' }]);
+            await newFetch;
+            oldActive$.next([{ calendarId: 'OLD', kind: 'special' }]);
+            await oldFetch;
+
+            expect(store.activeCalendars().map((c) => c.calendarId)).toEqual([
+                'NEW',
+            ]);
+            expect(store.tripBlocksByDirection()[0][0].tripBlockId).toBe(
+                'b-NEW',
+            );
+            expect(addCacheTags).toHaveBeenCalledTimes(1);
+            expect(addCacheTags).toHaveBeenCalledWith(['calendar:new']);
+        });
+
+        it('ダイヤの一覧だけ届いて列車がまだのときは、ダイヤもストアに書かない', async () => {
+            const blocks$ = new Subject<any[]>();
+            tripBlockServiceMock.findManyByCalendarIds.mockReturnValue(blocks$);
+            const pending = firstValueFrom(
+                service.fetchTripBlocks(store.nextFetchSeq()),
+            );
+
+            expect(store.activeCalendars()).toEqual([]);
+            blocks$.next([]);
+            await pending;
+            expect(store.activeCalendars().length).toBe(2);
         });
 
         it('fetchItineraryLinks: 日付で取る', async () => {

@@ -91,12 +91,15 @@ export class TrainDiagramService {
             );
     }
 
-    fetchTripBlocks(): Observable<void> {
+    /** seq は、この取得を始めたときの世代（古い応答でストアを書き換えないために日付モードが使う） */
+    fetchTripBlocks(
+        seq: number = this.#store.currentFetchSeq(),
+    ): Observable<void> {
         const calendarId = this.#store.calendarId();
         const date = this.#store.date();
 
         if (!calendarId && date) {
-            return this.#fetchTripBlocksByDate(date);
+            return this.#fetchTripBlocksByDate(date, seq);
         }
 
         if (!calendarId) {
@@ -123,29 +126,32 @@ export class TrainDiagramService {
      * 日付モード。その日に有効なダイヤ（定期・運休日つき・臨時）を全部取り、その列車をまとめて取る。
      * CDN のタグは、その日に有効なダイヤ全部の calendar:<id>（どれが書き換わってもページを捨てる）
      */
-    #fetchTripBlocksByDate(date: string): Observable<void> {
+    #fetchTripBlocksByDate(date: string, seq: number): Observable<void> {
         return this.#calendarService.findManyActive({ date }).pipe(
-            tap((calendars) => {
-                this.#store.setActiveCalendars(calendars);
-                this.#ssrResponse.addCacheTags(
-                    calendars.map((calendar) =>
-                        calendarCacheTag(calendar.calendarId),
-                    ),
-                );
-            }),
             switchMap((calendars) =>
-                this.#tripBlockService.findManyByCalendarIds({
-                    calendarIds: calendars.map(
-                        (calendar) => calendar.calendarId,
-                    ),
-                    fields: DATE_MODE_TRIP_BLOCK_FIELDS,
-                }),
+                this.#tripBlockService
+                    .findManyByCalendarIds({
+                        calendarIds: calendars.map(
+                            (calendar) => calendar.calendarId,
+                        ),
+                        fields: DATE_MODE_TRIP_BLOCK_FIELDS,
+                    })
+                    .pipe(map((blocks) => ({ calendars, blocks }))),
             ),
-            tap((blocks) => {
+            // 両方そろってから一緒に書く。日付を素早く変えたとき、古い応答で新しい図を上書きせず、
+            // ダイヤと列車が別の日のものにならないようにする
+            tap(({ calendars, blocks }) => {
+                if (!this.#store.isLatestFetch(seq)) return;
+                this.#store.setActiveCalendars(calendars);
                 this.#store.setTripBlocksByDirection(
                     attachTripClasses(
                         groupBlocksByDirection(blocks),
                         this.#store.tripClasses(),
+                    ),
+                );
+                this.#ssrResponse.addCacheTags(
+                    calendars.map((calendar) =>
+                        calendarCacheTag(calendar.calendarId),
                     ),
                 );
             }),
@@ -257,7 +263,7 @@ export class TrainDiagramService {
                 if (flags.refetchTripBlocks) {
                     // 失敗を決める前に両方の終わりを待つ（遅れて届いた成功が、戻した中身を上書きしないように）
                     const results = await Promise.allSettled([
-                        lastValueFrom(this.fetchTripBlocks()),
+                        lastValueFrom(this.fetchTripBlocks(seq)),
                         // □ の判定用。取れなくても空として扱うので図は止めない
                         lastValueFrom(this.fetchItineraryLinks()),
                         // ダイヤの存在の確認。失敗は図の失敗にせず、無いと分かったときだけ使う

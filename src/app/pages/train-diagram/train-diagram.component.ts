@@ -23,6 +23,7 @@ import { PageMeta } from 'src/app/core/ssr/page-meta';
 import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
 import { formatPageTitle } from 'src/app/core/utils/format-page-title.util';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
+import { transferredToday } from 'src/app/core/ssr/transferred-today';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { runIntervalInBrowser } from 'src/app/core/utils/run-interval-in-browser';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
@@ -543,22 +544,9 @@ export class TrainDiagramComponent {
             });
     }
 
-    /**
-     * 引数なしで開いたときの「今日」。サーバーが決めた日を TransferState に積み、ブラウザは最初の 1 回だけそれを使う。
-     * 日の境目でサーバーとブラウザの日付が分かれても、描く日が HTML とずれない（hydration のずれを防ぐ）
-     */
+    /** 引数なしで開いたときの「今日」。サーバーで決めた日をブラウザの最初の 1 回が使う（core/ssr/transferred-today.ts） */
     #today(): string {
-        if (this.#isServer) {
-            const today = railwayDateKey();
-            this.#transferState.set(TODAY_KEY, today);
-            return today;
-        }
-        if (this.#transferState.hasKey(TODAY_KEY)) {
-            const today = this.#transferState.get(TODAY_KEY, railwayDateKey());
-            this.#transferState.remove(TODAY_KEY);
-            return today;
-        }
-        return railwayDateKey();
+        return transferredToday(this.#transferState, this.#isServer, TODAY_KEY);
     }
 
     /** 表示に効く値の鍵。ダイヤで開いたときは今までどおり calendar_id から始める */
@@ -632,7 +620,8 @@ export class TrainDiagramComponent {
             this.#store
                 .activeCalendars()
                 .find((calendar) => calendar.kind === 'regular')?.calendarId ??
-            this.#todaysCalendarListState.todaysCalendarId();
+            this.#todaysCalendarListState.todaysCalendarId() ??
+            this.#calendars()[0]?.calendarId;
         if (calendarId) {
             this.#navigate({ calendar_id: calendarId }, ['date']);
         }

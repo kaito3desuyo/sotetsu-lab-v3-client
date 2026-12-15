@@ -1,7 +1,12 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { patchState } from '@ngrx/signals';
+import { setAllEntities } from '@ngrx/signals/entities';
+import { unprotected } from '@ngrx/signals/testing';
 import { of } from 'rxjs';
+import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { setRouteStations } from 'src/app/global-states/testing/set-route-stations';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
@@ -231,6 +236,25 @@ describe('TrainDiagramComponent の日付モード', () => {
             const params = navigate.mock.calls.at(-1)?.[0][1];
             expect('calendar_id' in params).toBe(false);
             expect('date' in params).toBe(false);
+        });
+
+        it('「ダイヤ」へ切り替えるとき、その日の定期も今日のダイヤも無ければ、ダイヤの一覧の先頭で開く', async () => {
+            const component = await create({ date: '2027-03-19' });
+            patchState(
+                unprotected(TestBed.inject(CalendarListState)),
+                setAllEntities(
+                    [{ calendarId: CAL_REGULAR }] as CalendarDetailsDto[],
+                    {
+                        selectId: (calendar: CalendarDetailsDto) =>
+                            calendar.calendarId,
+                    },
+                ),
+            );
+
+            component.onModeChange('calendar');
+
+            const params = navigate.mock.calls.at(-1)?.[0][1];
+            expect(params['calendar_id']).toBe(CAL_REGULAR);
         });
 
         it('「ダイヤ」へ切り替えると、その日の定期ダイヤで開く', async () => {
