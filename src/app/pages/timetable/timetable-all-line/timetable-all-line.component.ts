@@ -166,7 +166,7 @@ export class TimetableAllLineComponent {
     readonly assignNotice = computed(() => {
         const name = this.operationCalendarName();
         const target = name ? `臨時ダイヤ「${name}」` : '臨時ダイヤ';
-        return `${target}の運用を割り当てています。列車の編集を開くと、この臨時の運用を割り当てたり外したりできます。`;
+        return `${target}の運用を割り当て中です。列車の編集画面では、この臨時ダイヤの運用の割り当てと解除を行えます。`;
     });
     /** 要約の頭に付ける「上り 改正日 ダイヤ名」 */
     readonly summaryLead = computed(() =>

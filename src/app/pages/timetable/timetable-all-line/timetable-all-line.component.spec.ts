@@ -1766,7 +1766,7 @@ describe('TimetableAllLineComponent の運用の割り当て', () => {
             operation_calendar_id: SPECIAL,
         });
         expect(notice(fixture)?.textContent?.replace(/\s+/g, ' ')).toContain(
-            '臨時ダイヤ「花博臨」の運用を割り当てています。列車の編集を開くと、この臨時の運用を割り当てたり外したりできます。',
+            '臨時ダイヤ「花博臨」の運用を割り当て中です。列車の編集画面では、この臨時ダイヤの運用の割り当てと解除を行えます。',
         );
     });
 
@@ -1780,7 +1780,7 @@ describe('TimetableAllLineComponent の運用の割り当て', () => {
             [],
         );
         const text = notice(fixture)?.textContent?.replace(/\s+/g, ' ');
-        expect(text).toContain('臨時ダイヤの運用を割り当てています。');
+        expect(text).toContain('臨時ダイヤの運用を割り当て中です。');
         expect(text).not.toContain('「');
     });
 
