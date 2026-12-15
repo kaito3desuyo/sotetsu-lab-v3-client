@@ -3,7 +3,6 @@ import {
     Component,
     computed,
     inject,
-    Injectable,
     signal,
     viewChild,
 } from '@angular/core';
@@ -14,10 +13,7 @@ import {
     ReactiveFormsModule,
     Validators,
 } from '@angular/forms';
-import {
-    DateFnsAdapter,
-    MatDateFnsModule,
-} from '@angular/material-date-fns-adapter';
+import { MatDateFnsModule } from '@angular/material-date-fns-adapter';
 import { DateAdapter, MAT_DATE_LOCALE } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -44,13 +40,7 @@ import { TimetableSpecialStore } from '../../stores/timetable-special.store';
 import { mergeOperatingDates } from '../../utils/expand-operating-dates.util';
 import { specialErrorMessage } from '../../utils/special-error-message.util';
 import { TimetableSpecialDatesHelperComponent } from '../timetable-special-dates-helper/timetable-special-dates-helper.component';
-
-@Injectable()
-class CustomDateFnsAdapter extends DateFnsAdapter {
-    override getDateNames(): string[] {
-        return [...Array(31).keys()].map((i) => String(i + 1));
-    }
-}
+import { CustomDateFnsAdapter } from 'src/app/shared/custom-date-fns-adapter';
 
 export interface TimetableSpecialFormData {
     /** 編集するときの臨時。作るときは null */

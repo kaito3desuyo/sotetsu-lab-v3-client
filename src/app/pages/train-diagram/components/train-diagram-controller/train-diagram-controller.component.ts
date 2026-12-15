@@ -3,15 +3,11 @@ import {
     Component,
     computed,
     inject,
-    Injectable,
     input,
     output,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import {
-    DateFnsAdapter,
-    MatDateFnsModule,
-} from '@angular/material-date-fns-adapter';
+import { MatDateFnsModule } from '@angular/material-date-fns-adapter';
 import { DateAdapter, MAT_DATE_LOCALE } from '@angular/material/core';
 import {
     MatDatepickerInputEvent,
@@ -44,13 +40,7 @@ import {
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
 import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-toggle.component';
 import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggle-option.type';
-
-@Injectable()
-class CustomDateFnsAdapter extends DateFnsAdapter {
-    override getDateNames(): string[] {
-        return [...Array(31).keys()].map((i) => String(i + 1));
-    }
-}
+import { CustomDateFnsAdapter } from 'src/app/shared/custom-date-fns-adapter';
 
 /**
  * N1 ダイヤグラムの操作部（5.7）: 畳まない 2 行の表示設定（列車位置情報と同じ・
