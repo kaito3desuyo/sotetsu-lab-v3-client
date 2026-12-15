@@ -3,7 +3,8 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { PLATFORM_ID, TransferState, makeStateKey } from '@angular/core';
 import { TestBed, inject } from '@angular/core/testing';
-import { Subject, lastValueFrom, of, throwError } from 'rxjs';
+import { Observable, Subject, lastValueFrom, of, throwError } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { SKIP_TRANSFER_CACHE } from 'src/app/core/ssr/skip-transfer-cache';
@@ -373,7 +374,16 @@ describe('Service: TimetableStationService の臨時の文脈の取り直し', (
                 TimetableStationService,
                 provideHttpClient(withXhr()),
                 { provide: TripBlockService, useValue: {} },
-                { provide: SpecialTripNoteService, useValue: { fetchContext } },
+                {
+                    provide: SpecialTripNoteService,
+                    useValue: {
+                        fetchContext,
+                        fetchOperationScope: (
+                            _id: string,
+                            context$: Observable<unknown>,
+                        ) => context$.pipe(map(() => null as never)),
+                    },
+                },
             ],
         });
         const service = TestBed.inject(TimetableStationService);

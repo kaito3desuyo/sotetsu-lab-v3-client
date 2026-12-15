@@ -20,6 +20,8 @@ describe('TrainLocationService（時刻断面をまとめて取る）', () => {
     const findManyByCalendarId = jest.fn();
     const findManyByCalendarIds = jest.fn();
     const findManyItineraryLinks = jest.fn();
+    const findManyActive = jest.fn();
+    const findManyOperationsByCalendarId = jest.fn();
     const activeCalendarIds = signal<string[]>(['reg', 'sp']);
     let service: TrainLocationService;
     let store: InstanceType<typeof TrainLocationStore>;
@@ -30,6 +32,8 @@ describe('TrainLocationService（時刻断面をまとめて取る）', () => {
         findManyByCalendarId.mockReset().mockReturnValue(of({ 0: [], 1: [] }));
         findManyByCalendarIds.mockReset().mockReturnValue(of([]));
         findManyItineraryLinks.mockReset().mockReturnValue(of([]));
+        findManyActive.mockReset().mockReturnValue(of([]));
+        findManyOperationsByCalendarId.mockReset().mockReturnValue(of([]));
         activeCalendarIds.set(['reg', 'sp']);
         TestBed.configureTestingModule({
             providers: [
@@ -52,7 +56,11 @@ describe('TrainLocationService（時刻断面をまとめて取る）', () => {
                 },
                 {
                     provide: OperationService,
-                    useValue: { findManyItineraryLinks },
+                    useValue: {
+                        findManyItineraryLinks,
+                        findManyActive,
+                        findManyByCalendarId: findManyOperationsByCalendarId,
+                    },
                 },
                 {
                     provide: TodaysCalendarListState,
@@ -167,5 +175,58 @@ describe('TrainLocationService（時刻断面をまとめて取る）', () => {
 
         expect(fetched).toBe(false);
         expect(findMany).not.toHaveBeenCalled();
+    });
+    describe('fetchOperationIds', () => {
+        it('現在時刻モードは、その日に有効な運用の id をストアへ入れる', async () => {
+            store.setMode('now');
+            store.setCalendarId('reg');
+            findManyActive.mockReturnValue(
+                of([{ operationId: 'op-1' }, { operationId: 'op-2' }]),
+            );
+
+            await lastValueFrom(service.fetchOperationIds());
+
+            expect(findManyActive).toHaveBeenCalledWith({
+                date: railwayDateKey(),
+            });
+            expect(store.operationIds()).toEqual(['op-1', 'op-2']);
+        });
+
+        it('時刻指定モードは、URL のダイヤの運用の id を入れる', async () => {
+            store.setMode('specified');
+            store.setCalendarId('reg');
+            findManyOperationsByCalendarId.mockReturnValue(
+                of([{ operationId: 'op-9' }]),
+            );
+
+            await lastValueFrom(service.fetchOperationIds());
+
+            expect(findManyOperationsByCalendarId).toHaveBeenCalledWith({
+                calendarId: 'reg',
+            });
+            expect(store.operationIds()).toEqual(['op-9']);
+        });
+
+        it('取れなくても空として扱い、投げない', async () => {
+            store.setMode('now');
+            store.setCalendarId('reg');
+            store.setOperationIds(['stale']);
+            findManyActive.mockReturnValue(throwError(() => new Error('500')));
+
+            await lastValueFrom(service.fetchOperationIds());
+
+            expect(store.operationIds()).toEqual([]);
+        });
+
+        it('取るものが無い（時刻指定でダイヤ未選択）ときは空にする', async () => {
+            store.setMode('specified');
+            store.setCalendarId(null);
+            store.setOperationIds(['stale']);
+
+            await lastValueFrom(service.fetchOperationIds());
+
+            expect(store.operationIds()).toEqual([]);
+            expect(findManyOperationsByCalendarId).not.toHaveBeenCalled();
+        });
     });
 });

@@ -1,6 +1,7 @@
 import { PLATFORM_ID, TransferState, makeStateKey } from '@angular/core';
 import { TestBed, inject } from '@angular/core/testing';
-import { Subject, firstValueFrom, lastValueFrom, of } from 'rxjs';
+import { Observable, Subject, firstValueFrom, lastValueFrom, of } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { SKIP_TRANSFER_CACHE } from 'src/app/core/ssr/skip-transfer-cache';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
@@ -367,7 +368,16 @@ describe('Service: TimetableAllLineService の臨時の文脈の取り直し', (
                 { provide: ServiceService, useValue: {} },
                 { provide: TripBlockService, useValue: {} },
                 { provide: ServiceListState, useValue: {} },
-                { provide: SpecialTripNoteService, useValue: { fetchContext } },
+                {
+                    provide: SpecialTripNoteService,
+                    useValue: {
+                        fetchContext,
+                        fetchOperationScope: (
+                            _id: string,
+                            context$: Observable<unknown>,
+                        ) => context$.pipe(map(() => null as never)),
+                    },
+                },
             ],
         });
         const service = TestBed.inject(TimetableAllLineService);

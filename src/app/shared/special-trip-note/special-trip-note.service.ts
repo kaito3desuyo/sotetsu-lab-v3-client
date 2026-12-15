@@ -81,34 +81,39 @@ export class SpecialTripNoteService {
     /**
      * 開いた定期ダイヤと、そこに結んだ臨時ダイヤそれぞれの運用を取り、列車ごとに運用の行を選ぶ範囲にする。
      * 臨時ダイヤの列車は臨時の運用、それ以外は開いた定期ダイヤの運用を読むため。
+     * 開いた定期ダイヤの運用は臨時の一覧（context$）を待たずに取り始め、臨時の運用だけ一覧が届いてから取る。
      * 1 つのダイヤの運用が取れなかったときは、そのダイヤは空として扱う（先頭の行を使う）。
      */
     fetchOperationScope(
         openCalendarId: string,
-        context: SpecialTripContext | null,
+        context$: Observable<SpecialTripContext | null>,
     ): Observable<CalendarOperationScope> {
-        const calendarIds = [
-            openCalendarId,
-            ...(context?.openCalendarId === openCalendarId
-                ? context.specials.map((s) => s.calendarId)
-                : []),
-        ];
-        return forkJoin(
-            calendarIds.map((calendarId) =>
-                this.#operationService
-                    .findManyByCalendarId({ calendarId })
-                    .pipe(catchError(() => of([]))),
-            ),
-        ).pipe(
-            map((lists) =>
+        const operationsOf = (calendarId: string) =>
+            this.#operationService
+                .findManyByCalendarId({ calendarId })
+                .pipe(catchError(() => of([])));
+        const specials$ = context$.pipe(
+            switchMap((context) => {
+                const ids =
+                    context?.openCalendarId === openCalendarId
+                        ? context.specials.map((s) => s.calendarId)
+                        : [];
+                if (ids.length === 0) {
+                    return of({ ids, lists: [] });
+                }
+                return forkJoin(ids.map(operationsOf)).pipe(
+                    map((lists) => ({ ids, lists })),
+                );
+            }),
+        );
+        return forkJoin([operationsOf(openCalendarId), specials$]).pipe(
+            map(([open, { ids, lists }]) =>
                 buildCalendarOperationScope(
                     openCalendarId,
-                    new Map(
-                        calendarIds.map((calendarId, i) => [
-                            calendarId,
-                            lists[i],
-                        ]),
-                    ),
+                    new Map([
+                        [openCalendarId, open],
+                        ...ids.map((id, i) => [id, lists[i]] as const),
+                    ]),
                 ),
             ),
         );

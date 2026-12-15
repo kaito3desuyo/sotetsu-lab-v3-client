@@ -5,10 +5,11 @@ import {
     makeStateKey,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
+import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { SpecialTripNoteService } from './special-trip-note.service';
 
 const weekdayCalendar = {
@@ -182,6 +183,117 @@ describe('SpecialTripNoteService', () => {
                 service.fetchContext(weekdayCalendar),
             );
             expect(second?.specials[0].dates).toBe('2026/12/31');
+        });
+    });
+    describe('fetchOperationScope', () => {
+        const ops = (id: string, num: string) => ({
+            operationId: id,
+            operationNumber: num,
+        });
+
+        it('開いた定期の運用は臨時の一覧を待たずに取り始め、臨時の運用は一覧が届いてから取る', async () => {
+            const specials$ = new Subject<SpecialCalendarDetailsDto[]>();
+            const findManyByCalendarId = jest.fn(
+                ({ calendarId }: { calendarId: string }) =>
+                    of(
+                        calendarId === 'reg'
+                            ? [ops('op-reg', '95G')]
+                            : [ops('op-sp', '91K')],
+                    ),
+            );
+            const { service } = setup(
+                () => specials$,
+                jest.fn(() => of([] as never[])),
+                [
+                    {
+                        provide: OperationService,
+                        useValue: { findManyByCalendarId },
+                    },
+                ],
+            );
+
+            const result = firstValueFrom(
+                service.fetchOperationScope(
+                    'reg',
+                    service.fetchContext(weekdayCalendar),
+                ),
+            );
+
+            // 臨時の一覧はまだ届いていないが、定期の運用は取り始めている
+            expect(findManyByCalendarId).toHaveBeenCalledTimes(1);
+            expect(findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: 'reg',
+            });
+
+            specials$.next([special({ calendarId: 'sp-1' })]);
+            specials$.complete();
+            const scope = await result;
+
+            expect(findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: 'sp-1',
+            });
+            expect(scope.openCalendarId).toBe('reg');
+            expect([...(scope.idsByCalendarId.get('reg') ?? [])]).toEqual([
+                'op-reg',
+            ]);
+            expect([...(scope.idsByCalendarId.get('sp-1') ?? [])]).toEqual([
+                'op-sp',
+            ]);
+        });
+
+        it('臨時が無い・一覧が取れない（null）ときは、定期の運用だけを返す', async () => {
+            const findManyByCalendarId = jest.fn(() =>
+                of([ops('op-reg', '95G')]),
+            );
+            const { service } = setup(
+                () => throwError(() => new Error('500')),
+                jest.fn(() => of([] as never[])),
+                [
+                    {
+                        provide: OperationService,
+                        useValue: { findManyByCalendarId },
+                    },
+                ],
+            );
+
+            const scope = await firstValueFrom(
+                service.fetchOperationScope(
+                    'reg',
+                    service.fetchContext(weekdayCalendar),
+                ),
+            );
+
+            expect(findManyByCalendarId).toHaveBeenCalledTimes(1);
+            expect([...scope.idsByCalendarId.keys()]).toEqual(['reg']);
+        });
+
+        it('1 つのダイヤの運用が取れなくても、そのダイヤを空として返し、失敗にしない', async () => {
+            const findManyByCalendarId = jest.fn(
+                ({ calendarId }: { calendarId: string }) =>
+                    calendarId === 'sp-1'
+                        ? throwError(() => new Error('500'))
+                        : of([ops('op-reg', '95G')]),
+            );
+            const { service } = setup(
+                () => of([special({ calendarId: 'sp-1' })]),
+                jest.fn(() => of([] as never[])),
+                [
+                    {
+                        provide: OperationService,
+                        useValue: { findManyByCalendarId },
+                    },
+                ],
+            );
+
+            const scope = await firstValueFrom(
+                service.fetchOperationScope(
+                    'reg',
+                    service.fetchContext(weekdayCalendar),
+                ),
+            );
+
+            expect(scope.idsByCalendarId.get('sp-1')?.size).toBe(0);
+            expect(scope.idsByCalendarId.get('reg')?.size).toBe(1);
         });
     });
 });
