@@ -65,7 +65,7 @@ const PATHS = [
         tag: `calendar:${CALENDAR}`,
         title: '運用表（',
     },
-    { path: '/operation/table', kind: 'server', cache: LONG },
+    { path: '/operation/table', kind: 'server', cache: UNTIL_DAY_END },
     {
         path: `/operation/route-diagram;operation_id=${OPERATION}`,
         kind: 'server',
@@ -88,7 +88,7 @@ const PATHS = [
         tag: `calendar:${CALENDAR}`,
         title: '全線時刻表（',
     },
-    { path: '/timetable/all-line', kind: 'server', cache: LONG },
+    { path: '/timetable/all-line', kind: 'server', cache: UNTIL_DAY_END },
     {
         path: `/train-diagram;calendar_id=${CALENDAR};route_ids=${ROUTE};time=0600`,
         kind: 'server',
