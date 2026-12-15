@@ -487,8 +487,12 @@ export class TimetableAllLineComponent {
             'timetable',
             'update',
             {
+                // 列車は元のダイヤのまま保存する。運休日つきの列車の運用は、開いた定期の運用で読み書きする
                 calendar_id: trip.calendarId,
                 trip_block_id: trip.tripBlockId,
+                ...(this.specialMarks().get(trip.tripId) === 'cancellable'
+                    ? { operation_calendar_id: this.calendarId() }
+                    : {}),
             },
         ]);
     }

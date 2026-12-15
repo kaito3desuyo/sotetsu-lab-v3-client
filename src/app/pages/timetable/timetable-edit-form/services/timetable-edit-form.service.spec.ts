@@ -453,6 +453,25 @@ describe('TimetableEditFormService', () => {
             expect(calendarService.findOne).not.toHaveBeenCalled();
         });
 
+        it('運休日つきの列車は、運用の選択肢と編集できる運用を開いた定期のものにし、ダイヤは運休日つきのままにする', async () => {
+            store.setCalendarId('cancellable-1');
+            store.setOperationCalendarId('regular-1');
+            operationService.findManyByCalendarId.mockReturnValue(
+                of([{ operationId: 'op-1', operationNumber: '1' }]),
+            );
+
+            await lastValueFrom(service.fetchOperations());
+
+            expect(
+                operationService.findManyByCalendarId.mock.calls.map(
+                    ([arg]) => arg.calendarId,
+                ),
+            ).toEqual(['regular-1']);
+            expect(store.editableOperationIds()).toEqual(['op-1']);
+            // 保存する列車のダイヤは URL の calendar_id（運休日つき）のまま
+            expect(store.calendarId()).toBe('cancellable-1');
+        });
+
         it('定期のダイヤなら、そのダイヤの運用だけで、100 番も扱える運用に含める', async () => {
             calendarService.findOne.mockReturnValue(
                 of({ calendarId: 'regular-1', kind: 'regular' }),

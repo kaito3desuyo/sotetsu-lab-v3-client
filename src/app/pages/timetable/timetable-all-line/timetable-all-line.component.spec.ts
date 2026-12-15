@@ -331,6 +331,86 @@ describe('TimetableAllLineComponent の URL の向き', () => {
         ]);
     });
 
+    describe('編集リンク', () => {
+        const CAL = '00000000-0000-4000-8000-000000000001';
+        const trip = (tripId: string, calendarId: string) =>
+            ({
+                tripId,
+                tripBlockId: `b-${tripId}`,
+                calendarId,
+                tripNumber: '1',
+                times: [],
+            }) as never;
+
+        const open = async (calendarId: string) => {
+            const { navigate } = await setUp(
+                { calendar_id: CAL, trip_direction: '0' },
+                [
+                    {
+                        provide: TimetableAllLineService,
+                        useValue: {
+                            specialTripContext: signal({
+                                openCalendarId: CAL,
+                                specials: [
+                                    {
+                                        calendarId: 'sp-1',
+                                        calendarName: '花博臨',
+                                        dates: '3/19',
+                                    },
+                                ],
+                                cancelDates: '9/19',
+                            }),
+                            fetchStations: () => of(undefined),
+                            fetchTripBlocks: () => of(undefined),
+                            fetchSpecialTripContext: () => of(undefined),
+                            usedTransferredTrips: () => false,
+                            publishFirstPage: jest.fn(),
+                        },
+                    },
+                ],
+            );
+            navigate.mockClear();
+            const store = TestBed.inject(TimetableAllLineStore);
+            store.setTripBlocks([
+                {
+                    tripBlockId: 'b-t',
+                    trips: [trip('t', calendarId)],
+                },
+            ] as never);
+            const fixture = TestBed.createComponent(TimetableAllLineComponent);
+            fixture.componentInstance.onClickedEditButton(
+                trip('t', calendarId),
+            );
+            return navigate;
+        };
+
+        it('運休日つきの列車は、列車のダイヤのまま開き、運用は開いた定期のものにする', async () => {
+            const navigate = await open('cancel-1');
+
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'update',
+                {
+                    calendar_id: 'cancel-1',
+                    trip_block_id: 'b-t',
+                    operation_calendar_id: CAL,
+                },
+            ]);
+        });
+
+        it('臨時の列車と定期の列車には operation_calendar_id を付けない', async () => {
+            for (const calendarId of ['sp-1', CAL]) {
+                TestBed.resetTestingModule();
+                const navigate = await open(calendarId);
+                expect(navigate).toHaveBeenCalledWith([
+                    'timetable',
+                    'update',
+                    { calendar_id: calendarId, trip_block_id: 'b-t' },
+                ]);
+            }
+        });
+    });
+
     it('列車と一緒に、臨時の運転日（◆ と注記の元）も取る', async () => {
         const { service } = await setUp({});
 
