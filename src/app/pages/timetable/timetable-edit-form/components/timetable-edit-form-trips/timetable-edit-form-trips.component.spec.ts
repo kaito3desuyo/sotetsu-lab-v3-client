@@ -266,6 +266,38 @@ describe('TimetableEditFormTripsComponent', () => {
             ]);
         });
 
+        it('扱える区間の組が変わらない下書きは、選び直した「次の運用」を残す', () => {
+            fixture.componentRef.setInput(
+                'mode',
+                ETimetableEditFormMode.UPDATE,
+            );
+            fixture.componentRef.setInput('editableOperationIds', ['op-reg']);
+            fixture.componentRef.setInput('trips', []);
+            fixture.detectChanges();
+            fixture.componentRef.setInput('restoreTrips', [
+                {
+                    tripId: 'trip-1',
+                    tripNumber: '1',
+                    operationId: 'op-reg',
+                    nextTripOperationListId: 'picked',
+                    times: [],
+                    tripOperationLists: [
+                        {
+                            id: 'l-reg',
+                            operationId: 'op-reg',
+                            nextTripOperationListId: 'saved',
+                        },
+                    ],
+                },
+            ]);
+            fixture.detectChanges();
+
+            expect(
+                component.tripsForm.controls[0].getRawValue()
+                    .nextTripOperationListId,
+            ).toBe('picked');
+        });
+
         it('読み込んだ列車に合う tripId がなければそのまま', () => {
             fixture.componentRef.setInput(
                 'mode',

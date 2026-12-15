@@ -24,6 +24,7 @@ import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-c
 import {
     ITimetableEditFormGridCell,
     ITimetableEditFormGridTimeCell,
+    ITimetableEditFormOriginalSegment,
     ITimetableEditFormGridTripView,
     ITimetableEditFormTrip,
     ITimetableEditFormTripTime,
@@ -42,6 +43,7 @@ import {
     buildRouteReachability,
     findRouteErrors,
 } from '../../utils/timetable-edit-form-route.util';
+import { isEditableSegment } from '../../utils/timetable-edit-form-trip-form.util';
 import {
     normalizeTimeDigits,
     toEditDigits,
@@ -87,6 +89,8 @@ export class TimetableEditFormGridComponent {
     readonly compact = input<boolean>(false);
     readonly operations = input<OperationDetailsDto[]>([]);
     readonly tripClasses = input<TripClassDetailsDto[]>([]);
+    /** 運用だけを開いた臨時ダイヤの id（URL の operation_calendar_id） */
+    readonly operationCalendarId = input<string | null>(null);
 
     readonly addTrip = output<void>();
     readonly removeTrip = output<number>();
@@ -169,7 +173,9 @@ export class TimetableEditFormGridComponent {
 
     /** 元の区間が 1 つだけの列車（新しい列車は指す側の区間が無いので含まない） */
     hasSingleSegment(tripForm: ITimetableEditFormTrip): boolean {
-        return tripForm.get('tripOperationLists')?.value?.length === 1;
+        const segments = (tripForm.get('tripOperationLists')?.value ??
+            []) as ITimetableEditFormOriginalSegment[];
+        return segments.filter(isEditableSegment).length === 1;
     }
 
     onToggleStopType(

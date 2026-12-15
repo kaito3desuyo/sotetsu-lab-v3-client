@@ -132,6 +132,7 @@ export class TimetableEditFormTripsComponent {
     readonly copySourceCalendarId = input<string | null>(null);
     /** 運番の欄で扱える運用の id。無ければ、どの割り当ても扱う */
     readonly editableOperationIds = input<string[] | null>(null);
+    readonly operationCalendarId = input<string | null>(null);
     readonly selectedTripBlockId = input<string | null>(null);
     readonly lastSubmittedAt = input<number | null>(null);
     readonly restoreTrips = input<ITimetableEditFormTripValue[] | null>(null);
@@ -389,6 +390,9 @@ export class TimetableEditFormTripsComponent {
         // 下書きの印は信じない。今開いているダイヤの運用で、扱える割り当てを付け直す
         const editableIds = this.#editableOperationIdSet();
         if (editableIds) {
+            const draftEditableKeys = (draft.tripOperationLists ?? [])
+                .filter(isEditableSegment)
+                .map((o) => o.id ?? o.operationId);
             const segments = tripForm.controls.tripOperationLists.value.map(
                 ({ editable: _editable, ...segment }) =>
                     editableIds.has(segment.operationId)
@@ -397,11 +401,19 @@ export class TimetableEditFormTripsComponent {
             );
             tripForm.controls.tripOperationLists.setValue(segments);
             const editable = segments.filter(isEditableSegment);
-            tripForm.controls.nextTripOperationListId.setValue(
-                editable.length === 1
-                    ? (editable[0].nextTripOperationListId ?? null)
-                    : null,
-            );
+            const editableKeys = editable.map((o) => o.id ?? o.operationId);
+            // 扱える区間の組が下書きと変わったときだけ「次の運用」を付け直す。
+            // 変わっていなければ、利用者が選び直した下書きの値を残す
+            const sameSegments =
+                draftEditableKeys.length === editableKeys.length &&
+                editableKeys.every((key) => draftEditableKeys.includes(key));
+            if (!sameSegments) {
+                tripForm.controls.nextTripOperationListId.setValue(
+                    editable.length === 1
+                        ? (editable[0].nextTripOperationListId ?? null)
+                        : null,
+                );
+            }
         }
 
         if (

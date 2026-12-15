@@ -84,6 +84,7 @@ export class TimetableEditFormComponent {
     readonly parentCalendars = this.#store.parentCalendars;
     readonly copySourceCalendarId = this.#store.copySourceCalendarId;
     readonly editableOperationIds = this.#store.editableOperationIds;
+    readonly operationCalendarId = this.#store.operationCalendarId;
     readonly selectedTripBlockId = this.#store.tripBlockId;
     readonly isSaveTripsIndividually = this.#store.isSaveTripsIndividually;
     readonly lastSubmittedAt = toSignal(

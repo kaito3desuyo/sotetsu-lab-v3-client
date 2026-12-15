@@ -27,6 +27,11 @@ function makeTrip(
     tripNumber: string,
     rows: Row[],
     segmentCount?: number,
+    extraSegments: {
+        id: string;
+        operationId: string;
+        editable?: boolean;
+    }[] = [],
 ): ITimetableEditFormTrip {
     const fb = new FormBuilder();
     return fb.group({
@@ -39,7 +44,7 @@ function makeTrip(
             Array.from({ length: segmentCount ?? 0 }, (_, i) => ({
                 id: `seg-${i}`,
                 operationId: 'op-1',
-            })),
+            })).concat(extraSegments as never[]),
         ],
         nextTripOperationListId: [null],
         depotIn: [false],
@@ -500,6 +505,20 @@ describe('TimetableEditFormGridComponent', () => {
             makeTrip('3030', NORMAL, 1),
             makeTrip('3031', NORMAL, 2),
             makeTrip('3032', NORMAL),
+        ]);
+
+        expect(
+            fixture.nativeElement.querySelectorAll(
+                'app-timetable-edit-form-next-segment',
+            ),
+        ).toHaveLength(1);
+    });
+
+    it('扱えない区間（親の運用の写し）が足されていても、扱える区間が 1 つなら「次の運用」を出す', () => {
+        setup([
+            makeTrip('3030', NORMAL, 1, [
+                { id: 'copy', operationId: 'op-sp', editable: false },
+            ]),
         ]);
 
         expect(

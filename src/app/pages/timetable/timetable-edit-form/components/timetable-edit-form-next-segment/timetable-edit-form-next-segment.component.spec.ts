@@ -49,12 +49,18 @@ describe('TimetableEditFormNextSegmentComponent', () => {
         candidates: NextSegmentCandidateDto[],
         next: string | null = null,
         arrivalTime: string | null = '08:00',
+        operationCalendarId: string | null = null,
+        segments?: ITimetableEditFormOriginalSegment[],
     ): Promise<string[]> {
         findManyNextSegmentCandidates.mockReturnValue(of(candidates));
         fixture = TestBed.createComponent(
             TimetableEditFormNextSegmentComponent,
         );
-        fixture.componentRef.setInput('tripForm', makeTripForm(next));
+        fixture.componentRef.setInput('tripForm', makeTripForm(next, segments));
+        fixture.componentRef.setInput(
+            'operationCalendarId',
+            operationCalendarId,
+        );
         fixture.componentRef.setInput('stationId', 'ebina');
         fixture.componentRef.setInput('arrivalTime', arrivalTime);
         fixture.detectChanges();
@@ -113,6 +119,36 @@ describe('TimetableEditFormNextSegmentComponent', () => {
             stationId: 'ebina',
             afterSeconds: 86400 + 600,
         });
+    });
+
+    it('運用だけを開いたダイヤがあれば、候補はそのダイヤで引く', async () => {
+        await render([], null, '08:00', 'cal-sp');
+
+        expect(findManyNextSegmentCandidates).toHaveBeenCalledWith({
+            calendarId: 'cal-sp',
+            stationId: 'ebina',
+            afterSeconds: 8 * 3600,
+        });
+    });
+
+    it('扱えない区間が先頭にあっても、今の値は扱える区間から読む', async () => {
+        const options = await render(
+            [candidate('b', '12K', 30600, true)],
+            'b',
+            '08:00',
+            null,
+            [
+                {
+                    id: 'copy',
+                    operationId: 'op-sp',
+                    nextTripOperationListId: 'zzz',
+                    editable: false,
+                },
+                { id: 'a', operationId: 'op-1', nextTripOperationListId: 'b' },
+            ],
+        );
+
+        expect(options).toEqual(['なし', '12K　08:30']);
     });
 
     it('到着時刻がまだ無いときは引かない', async () => {
