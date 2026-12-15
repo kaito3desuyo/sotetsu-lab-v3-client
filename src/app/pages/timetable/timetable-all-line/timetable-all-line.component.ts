@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -69,7 +68,6 @@ import { TimetableAllLineStore } from './stores/timetable-all-line.store';
     styleUrl: './timetable-all-line.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        MatButtonModule,
         MatFormFieldModule,
         MatProgressBarModule,
         MatSelectModule,
