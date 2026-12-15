@@ -18,14 +18,14 @@ import {
     SpecialTripContext,
 } from './special-trip-note.util';
 
+/** サーバーが年の判定に使った今日。ブラウザの最初の描画で同じ日付を使い、年の書き方を HTML とそろえる */
+const TODAY_KEY = makeStateKey<string>('special-trip-note-today');
+
 /**
  * 開いた定期ダイヤに結んだ臨時の一覧と、定期ダイヤの運行日（calendar_dates）を取り、
  * 時刻表の ◆ と注記に要る文言にする。サーバーでも取るので、◆ と注記は HTML に入る。
  * 取れなかったときは null を返す（◆ と注記を出さないだけで、時刻表は止めない）。
  */
-/** サーバーが年の判定に使った今日。ブラウザの最初の描画で同じ日付を使い、年の書き方を HTML とそろえる */
-const TODAY_KEY = makeStateKey<string>('special-trip-note-today');
-
 @Injectable({ providedIn: 'root' })
 export class SpecialTripNoteService {
     readonly #calendarService = inject(CalendarService);

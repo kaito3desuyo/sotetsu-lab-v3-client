@@ -9,6 +9,9 @@ import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TimetableAllLineStore } from '../stores/timetable-all-line.store';
 import { TimetableAllLineService } from './timetable-all-line.service';
+import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { SpecialTripNoteService } from 'src/app/shared/special-trip-note/special-trip-note.service';
+import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 
 describe('Service: TimetableAllLine', () => {
     beforeEach(() => {
@@ -345,5 +348,40 @@ describe('Service: TimetableAllLine 1 ページ目だけの受け渡し', () => 
         await done;
 
         expect(store.tripBlocks()).toEqual([]);
+    });
+});
+
+describe('Service: TimetableAllLineService の臨時の文脈の取り直し', () => {
+    const context = (openCalendarId: string): SpecialTripContext => ({
+        openCalendarId,
+        specials: [],
+        cancelDates: '9/19',
+    });
+
+    it('同じダイヤの取り直しでは文脈を残し、別のダイヤへ替わると捨てる', () => {
+        const pending = new Subject<SpecialTripContext | null>();
+        const fetchContext = jest.fn(() => pending);
+        TestBed.configureTestingModule({
+            providers: [
+                TimetableAllLineService,
+                { provide: ServiceService, useValue: {} },
+                { provide: TripBlockService, useValue: {} },
+                { provide: ServiceListState, useValue: {} },
+                { provide: SpecialTripNoteService, useValue: { fetchContext } },
+            ],
+        });
+        const service = TestBed.inject(TimetableAllLineService);
+        const store = TestBed.inject(TimetableAllLineStore);
+        store.setCalendarId('cal-1');
+        service.specialTripContext.set(context('cal-1'));
+        const calendar = (calendarId: string) =>
+            ({ calendarId }) as CalendarDetailsDto;
+
+        service.fetchSpecialTripContext(calendar('cal-1')).subscribe();
+        expect(service.specialTripContext()?.openCalendarId).toBe('cal-1');
+
+        store.setCalendarId('cal-2');
+        service.fetchSpecialTripContext(calendar('cal-2')).subscribe();
+        expect(service.specialTripContext()).toBeNull();
     });
 });

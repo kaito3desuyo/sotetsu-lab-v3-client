@@ -104,8 +104,12 @@ export class TimetableStationService {
     fetchSpecialTripContext(
         calendar: CalendarDetailsDto | undefined,
     ): Observable<void> {
-        // 取り直しの間、前のダイヤの文脈を残さない
-        this.specialTripContext.set(null);
+        // 別のダイヤへ替わったときだけ、前のダイヤの文脈を捨てる（同じダイヤの取り直しで ◆ をちらつかせない）
+        if (
+            this.specialTripContext()?.openCalendarId !== calendar?.calendarId
+        ) {
+            this.specialTripContext.set(null);
+        }
         if (!calendar) return of(undefined);
         return this.#specialTripNoteService.fetchContext(calendar).pipe(
             tap((context) => {
