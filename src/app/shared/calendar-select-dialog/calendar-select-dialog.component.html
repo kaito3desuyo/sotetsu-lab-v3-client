@@ -31,6 +31,15 @@
                         {{ calendar.calendarName }}
                     </mat-option>
                 }
+                @if (specials().length > 0) {
+                    <mat-optgroup label="臨時ダイヤ">
+                        @for (special of specials(); track special.calendarId) {
+                            <mat-option [value]="special.calendarId">
+                                {{ special.calendarName }}
+                            </mat-option>
+                        }
+                    </mat-optgroup>
+                }
             </mat-select>
         </mat-form-field>
         <div class="tw-flex tw-flex-row tw-justify-center">
