@@ -117,7 +117,7 @@ export class TimetableStationTripCellComponent {
      */
     readonly showCurrentFormation = input.required<boolean>();
 
-    /** ◆（臨時の列車と、臨時の日に運休する列車）。定期の列車は無し */
+    /** 印（臨時の列車の ◆ と、臨時の日に運休する列車の ◇）。定期の列車は無し */
     readonly specialMark = input<SpecialTripMark>();
 
     /** 運用番号だけ埋めた投稿ダイアログを開く（M30） */

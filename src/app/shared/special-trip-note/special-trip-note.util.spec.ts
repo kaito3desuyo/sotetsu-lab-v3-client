@@ -130,6 +130,8 @@ describe('buildSpecialTripMarks', () => {
             '花博臨: 3/19〜9/26 運転',
             '9/19 は運休',
         ]);
+        // 臨時の運転日は ◆、運休日は ◇ の印で書く
+        expect(notes.map((n) => n.mark)).toEqual(['special', 'cancellable']);
     });
 
     it('定期の列車だけなら注記は出ない', () => {

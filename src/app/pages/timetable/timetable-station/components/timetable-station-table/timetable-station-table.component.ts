@@ -26,7 +26,7 @@ export class TimetableStationTableComponent {
      */
     readonly showCurrentFormation = input.required<boolean>();
 
-    /** 列車ごとの ◆（臨時の列車と、臨時の日に運休する列車）。キーは列車の id */
+    /** 列車ごとの 印（臨時の列車の ◆ と、臨時の日に運休する列車の ◇）。キーは列車の id */
     readonly specialMarks = input<ReadonlyMap<string, SpecialTripMark>>(
         new Map(),
     );

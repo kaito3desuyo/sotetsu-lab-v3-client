@@ -148,17 +148,22 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
         );
         expect(tag).toHaveClass('!tw-text-[13px]');
     });
-    it('◆ の列車は番号の隣に ◆ を出し、定期の列車には出さない。注記は表の下に出す', () => {
+    it('臨時の列車は番号の隣に ◆、運休する列車は ◇ を出し、定期の列車には出さない。注記は表の下に出す', () => {
         fixture.componentRef.setInput('trips', [
             trip,
             { ...trip, tripId: 't2', tripNumber: '102' },
+            { ...trip, tripId: 't3', tripNumber: '103' },
         ]);
         fixture.componentRef.setInput(
             'specialMarks',
-            new Map([['t2', 'special' as const]]),
+            new Map([
+                ['t2', 'special' as const],
+                ['t3', 'cancellable' as const],
+            ]),
         );
         fixture.componentRef.setInput('specialNotes', [
-            { key: 'sp', text: '花博臨: 3/19〜9/26 運転' },
+            { key: 'sp', mark: 'special', text: '花博臨: 3/19〜9/26 運転' },
+            { key: 'cancel', mark: 'cancellable', text: '3/19〜9/26 は運休' },
         ]);
         fixture.detectChanges();
 
@@ -169,10 +174,13 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
         expect(headCells[2]).toHaveTextContent('102');
         expect(
             headCells[2].querySelector('app-special-trip-mark'),
-        ).not.toBeNull();
+        ).toHaveTextContent('◆');
+        expect(
+            headCells[3].querySelector('app-special-trip-mark'),
+        ).toHaveTextContent('◇');
         const note = root.querySelector('app-special-trip-note');
         expect(note?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-            '◆ 花博臨: 3/19〜9/26 運転',
+            '◆ 花博臨: 3/19〜9/26 運転 ◇ 3/19〜9/26 は運休',
         );
     });
 
@@ -248,8 +256,8 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
         ) as HTMLAnchorElement[];
         expect(links[0].href).toContain('c1');
         expect(links[1].href).toContain('sp-1');
-        expect(
-            (fixture.nativeElement as HTMLElement).textContent,
-        ).not.toContain('undefined');
+        expect(fixture.nativeElement as HTMLElement).not.toHaveTextContent(
+            'undefined',
+        );
     });
 });

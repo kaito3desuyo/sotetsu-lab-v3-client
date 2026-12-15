@@ -1,12 +1,18 @@
 import { formatDateRanges } from 'src/app/core/utils/format-date-ranges';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 
-/** 時刻表の ◆ の種類。special = 臨時ダイヤの列車 / cancellable = 臨時の日に運休する定期の列車 */
+/** 時刻表の印の種類。special = 臨時ダイヤの列車（◆）/ cancellable = 臨時の日に運休する定期の列車（◇） */
 export type SpecialTripMark = 'special' | 'cancellable';
 
-/** 注記の 1 行。`text` に ◆ は含めない（描く側が付ける） */
+/** 印の記号。臨時の列車は ◆、運休する列車は ◇（同じ列車番号の 2 つの列を見分ける） */
+export function specialTripMarkSymbol(mark: SpecialTripMark): string {
+    return mark === 'special' ? '◆' : '◇';
+}
+
+/** 注記の 1 行。`text` に印は含めない（描く側が `mark` から付ける） */
 export interface SpecialTripNote {
     key: string;
+    mark: SpecialTripMark;
     text: string;
 }
 
@@ -92,11 +98,13 @@ export function buildSpecialTripMarks(
         .filter((special) => usedSpecialIds.has(special.calendarId))
         .map((special) => ({
             key: special.calendarId,
+            mark: 'special' as const,
             text: `${special.calendarName}: ${special.dates === '' ? '運転日なし' : `${special.dates} 運転`}`,
         }));
     if (hasCancellable && context.cancelDates !== null) {
         notes.push({
             key: 'cancel',
+            mark: 'cancellable',
             text: `${context.cancelDates} は運休`,
         });
     }

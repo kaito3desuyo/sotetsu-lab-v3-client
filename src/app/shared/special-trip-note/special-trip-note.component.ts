@@ -1,5 +1,9 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { SpecialTripNote } from './special-trip-note.util';
+import {
+    SpecialTripMark,
+    SpecialTripNote,
+    specialTripMarkSymbol,
+} from './special-trip-note.util';
 
 /** 時刻表の表の下に出す、臨時の運転日と運休日の注記。1 行に 1 つの臨時（運休日は 1 行にまとめる） */
 @Component({
@@ -12,9 +16,9 @@ import { SpecialTripNote } from './special-trip-note.util';
             >
                 @for (note of notes(); track note.key) {
                     <li>
-                        <span aria-hidden="true" class="tw-text-accent-deep"
-                            >◆</span
-                        >
+                        <span aria-hidden="true" class="tw-text-accent-deep">{{
+                            symbol(note.mark)
+                        }}</span>
                         {{ note.text }}
                     </li>
                 }
@@ -26,4 +30,8 @@ import { SpecialTripNote } from './special-trip-note.util';
 })
 export class SpecialTripNoteComponent {
     readonly notes = input.required<readonly SpecialTripNote[]>();
+
+    protected symbol(mark: SpecialTripMark): string {
+        return specialTripMarkSymbol(mark);
+    }
 }
