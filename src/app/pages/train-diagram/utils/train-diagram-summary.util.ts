@@ -18,3 +18,14 @@ export function formatTrainDiagramSummary(params: {
         params.calendarName,
     ]);
 }
+
+const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
+
+/** 日付モードの題名・要約に出す日付。例「2027/3/19（金）」。yyyy-MM-dd でなければそのまま返す */
+export function formatDiagramDateLabel(dateKey: string): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+    if (!m) return dateKey;
+    const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    return `${year}/${month}/${day}（${WEEKDAY_LABELS[weekday]}）`;
+}

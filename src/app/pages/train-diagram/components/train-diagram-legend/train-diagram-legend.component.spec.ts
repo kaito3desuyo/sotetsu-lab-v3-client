@@ -38,6 +38,24 @@ describe('TrainDiagramLegendComponent', () => {
         ).toBeNull();
     });
 
+    it('hasSpecial=true で「臨時」と細かい破線の見本が出て、false では出ない', () => {
+        fixture.componentRef.setInput('hasSpecial', true);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement).toHaveTextContent('臨時');
+        expect(
+            fixture.nativeElement.querySelector('line[stroke-dasharray="2 2"]'),
+        ).not.toBeNull();
+
+        fixture.componentRef.setInput('hasSpecial', false);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement).not.toHaveTextContent('臨時');
+        expect(
+            fixture.nativeElement.querySelector('line[stroke-dasharray="2 2"]'),
+        ).toBeNull();
+    });
+
     it('showCurrentTimeCursor=true で「現在時刻」が出て、false では出ない', () => {
         fixture.componentRef.setInput('showCurrentTimeCursor', true);
         fixture.detectChanges();
@@ -80,6 +98,7 @@ describe('TrainDiagramLegendComponent', () => {
 
     it('全部 false なら項目は 0（種別の色分けは出さない）', () => {
         fixture.componentRef.setInput('hasDeadhead', false);
+        fixture.componentRef.setInput('hasSpecial', false);
         fixture.componentRef.setInput('showCurrentTimeCursor', false);
         fixture.componentRef.setInput('hasDepotOut', false);
         fixture.componentRef.setInput('hasDepotIn', false);

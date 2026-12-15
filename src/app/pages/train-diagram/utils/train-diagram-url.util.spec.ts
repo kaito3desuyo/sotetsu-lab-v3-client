@@ -6,7 +6,7 @@ import {
 } from './train-diagram-url.util';
 
 const CAL = '11111111-1111-4111-8111-111111111111';
-const CAL_TODAY = '99999999-9999-4999-8999-999999999999';
+const TODAY = '2026-11-16';
 const ROUTE_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ROUTE_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ROUTE_UNKNOWN = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -20,7 +20,7 @@ function defaults(
     overrides: Partial<TrainDiagramDefaults> = {},
 ): TrainDiagramDefaults {
     return {
-        calendarId: CAL_TODAY,
+        today: TODAY,
         routeIds: [ROUTE_A],
         knownRouteIds: new Set([ROUTE_A, ROUTE_B]),
         now: NOW,
@@ -87,13 +87,15 @@ describe('parseTrainDiagramParams', () => {
     });
 
     describe('無い値を補う（replaceUrl の対象）', () => {
-        it('何も無ければ、今日のダイヤ・既定の路線・今の時刻で補う', () => {
+        it('何も無ければ、今日の日付・既定の路線・今の時刻で読み、URL は書き換えない', () => {
             const { params, needsReplace } = parse({});
 
-            expect(needsReplace).toBe(true);
+            expect(needsReplace).toBe(false);
             expect(params).toMatchObject({
                 notFound: false,
-                calendarId: CAL_TODAY,
+                calendarId: null,
+                date: TODAY,
+                implicitToday: true,
                 routeIds: [ROUTE_A],
                 direction: 'both',
                 startMinute: NOW_START_MINUTE,
@@ -101,14 +103,15 @@ describe('parseTrainDiagramParams', () => {
             });
         });
 
-        it('calendar_id だけ無ければ今日のダイヤで補い、ほかの値は保つ', () => {
+        it('calendar_id と date が無ければ今日の日付で読み、ほかの値は保つ', () => {
             const { params, needsReplace } = parse({
                 route_ids: ROUTE_B,
                 time: '0600',
             });
 
-            expect(needsReplace).toBe(true);
-            expect(params.calendarId).toBe(CAL_TODAY);
+            expect(needsReplace).toBe(false);
+            expect(params.date).toBe(TODAY);
+            expect(params.calendarId).toBeNull();
             expect(params.routeIds).toEqual([ROUTE_B]);
             expect(params.startMinute).toBe(120);
         });
@@ -133,7 +136,7 @@ describe('parseTrainDiagramParams', () => {
             expect(params.startMinute).toBe(NOW_START_MINUTE);
         });
 
-        it.each(['calendar_id', 'route_ids', 'time'])(
+        it.each(['calendar_id', 'date', 'route_ids', 'time'])(
             '空の %s は無いものとして補う',
             (key) => {
                 const { params, needsReplace } = parse({ ...full, [key]: '' });
@@ -143,11 +146,12 @@ describe('parseTrainDiagramParams', () => {
             },
         );
 
-        it('補う先のダイヤが決まらない（今日のダイヤ無し）ときは書き換えない', () => {
-            const { params, needsReplace } = parse({}, { calendarId: null });
+        it('calendar_id も date も無ければ今日の日付モードで、URL は書き換えない', () => {
+            const { params, needsReplace } = parse({});
 
             expect(params.calendarId).toBeNull();
-            expect(params.hasMissing).toBe(true);
+            expect(params.date).toBe(TODAY);
+            expect(params.implicitToday).toBe(true);
             expect(needsReplace).toBe(false);
         });
 
@@ -267,6 +271,56 @@ describe('parseTrainDiagramParams', () => {
     });
 });
 
+describe('parseTrainDiagramParams の date', () => {
+    it('date があれば、その日の日付モードで読む', () => {
+        const { params, needsReplace } = parse({
+            date: '2027-03-19',
+            route_ids: ROUTE_A,
+            time: '0600',
+        });
+
+        expect(needsReplace).toBe(false);
+        expect(params).toMatchObject({
+            notFound: false,
+            calendarId: null,
+            date: '2027-03-19',
+            implicitToday: false,
+            hasMissing: false,
+        });
+    });
+
+    it('calendar_id と date が両方あれば calendar_id を使う', () => {
+        const { params } = parse({ ...full, date: '2027-03-19' });
+
+        expect(params.calendarId).toBe(CAL);
+        expect(params.date).toBeNull();
+        expect(params.implicitToday).toBe(false);
+    });
+
+    it.each(['2027-02-30', '2027-3-19', 'today', '20270319'])(
+        '不正な date（%s）は見つからない表示にして書き換えない',
+        (date) => {
+            const { params, needsReplace } = parse({ ...full, date });
+
+            expect(params.notFound).toBe(true);
+            expect(needsReplace).toBe(false);
+        },
+    );
+
+    it('calendar_id があっても、不正な date は見つからない表示にする', () => {
+        const { params } = parse({ calendar_id: CAL, date: 'abc' });
+
+        expect(params.notFound).toBe(true);
+    });
+
+    it('date だけあって route_ids・time が無ければ補う対象にする', () => {
+        const { params, needsReplace } = parse({ date: '2027-03-19' });
+
+        expect(needsReplace).toBe(true);
+        expect(params.hasMissing).toBe(true);
+    });
+});
+
 describe('formatTrainDiagramParams', () => {
     it('補った値を matrix params にし、元の並びを保つ', () => {
         const { params } = parse({ direction: 'up', foo: 'bar' });
@@ -274,14 +328,43 @@ describe('formatTrainDiagramParams', () => {
         expect(Object.keys(formatTrainDiagramParams(params))).toEqual([
             'direction',
             'foo',
-            'calendar_id',
             'route_ids',
             'time',
         ]);
         expect(formatTrainDiagramParams(params)).toEqual({
             direction: 'up',
             foo: 'bar',
-            calendar_id: CAL_TODAY,
+            route_ids: ROUTE_A,
+            time: '1130',
+        });
+    });
+
+    it('calendar_id は書かれていたとおりに残す', () => {
+        const { params } = parse({ calendar_id: CAL, foo: 'bar' });
+
+        expect(formatTrainDiagramParams(params)).toEqual({
+            foo: 'bar',
+            calendar_id: CAL,
+            route_ids: ROUTE_A,
+            time: '1130',
+        });
+    });
+
+    it('date は書かれていたとおりに残す', () => {
+        const { params } = parse({ date: '2027-03-19', foo: 'bar' });
+
+        expect(formatTrainDiagramParams(params)).toEqual({
+            foo: 'bar',
+            date: '2027-03-19',
+            route_ids: ROUTE_A,
+            time: '1130',
+        });
+    });
+
+    it('空の calendar_id・date は取り除く', () => {
+        const { params } = parse({ calendar_id: '', date: '' });
+
+        expect(formatTrainDiagramParams(params)).toEqual({
             route_ids: ROUTE_A,
             time: '1130',
         });

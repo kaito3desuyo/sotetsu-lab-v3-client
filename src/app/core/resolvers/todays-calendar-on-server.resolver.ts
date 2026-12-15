@@ -8,7 +8,8 @@ import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 
 /**
- * 運用表と全線時刻表を引数なしで開いたとき、サーバーだけが今日のダイヤを取る。
+ * 運用表・全線時刻表・列車ダイヤグラムを引数なしで開いたとき、サーバーだけが今日のダイヤを取る。
+ * calendar_id か date があれば何もしない（列車ダイヤグラムの date は日付モードの日）。
  * 今日のダイヤは日で変わるので、置く長さは次の 4 時まで（today）にする。
  * 取れなかったときは投げず、ページは今日のダイヤが無いものとして骨組みで返す。
  * HTTP エラーなら upstream-error の interceptor が no-store にする。ストアの中で
@@ -21,7 +22,7 @@ export const todaysCalendarOnServerResolver: ResolveFn<boolean> = async (
     state,
 ) => {
     if (!isPlatformServer(inject(PLATFORM_ID))) return true;
-    if (urlHasParam(state.url, ['calendar_id'])) return true;
+    if (urlHasParam(state.url, ['calendar_id', 'date'])) return true;
 
     const todaysCalendarListState = inject(TodaysCalendarListState);
     const ssrResponse = inject(SsrResponse);

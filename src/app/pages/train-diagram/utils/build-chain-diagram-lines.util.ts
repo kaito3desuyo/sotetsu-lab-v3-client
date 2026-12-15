@@ -174,6 +174,8 @@ export function buildChainDiagramLines(params: {
     standardRunMinutes?: ReadonlyMap<string, number>;
     /** 車両の前後の運用。入出庫の端が運番変更なら印を □ にする。省略は空 */
     itineraryLinks?: readonly OperationItineraryLinkDto[];
+    /** 臨時ダイヤの calendarId。列車の calendarId がここにあれば isSpecial を付ける。省略は付けない */
+    specialCalendarIds?: ReadonlySet<string>;
 }): TripDiagramLine[] {
     const {
         trips,
@@ -183,6 +185,7 @@ export function buildChainDiagramLines(params: {
         stationNameById,
         standardRunMinutes,
         itineraryLinks = [],
+        specialCalendarIds,
     } = params;
     if (trips.length === 0) {
         return [];
@@ -573,6 +576,10 @@ export function buildChainDiagramLines(params: {
             tripNumber: trip.tripNumber ?? '',
             tripClassColor: trip.tripClass?.tripClassColor ?? '#8a8a8a',
             isDeadhead: trip.tripClassId === undefined,
+            isSpecial:
+                !!trip.calendarId && specialCalendarIds?.has(trip.calendarId)
+                    ? true
+                    : undefined,
             segments: filteredSegments,
             throughLabels,
             stopLabels,

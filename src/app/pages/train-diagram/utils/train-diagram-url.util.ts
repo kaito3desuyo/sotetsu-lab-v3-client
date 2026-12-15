@@ -1,5 +1,9 @@
 import { ParamMap, Params } from '@angular/router';
-import { parseUuid, readUrlParam } from 'src/app/shared/url-params/url-param';
+import {
+    parseDateKey,
+    parseUuid,
+    readUrlParam,
+} from 'src/app/shared/url-params/url-param';
 import type { DiagramDirectionFilter } from '../stores/train-diagram.store';
 import {
     defaultStartMinute,
@@ -10,8 +14,8 @@ import {
 
 /** URL が無いとき・空のときに補う値。呼び出し側（component）が、そのときの状態から渡す。 */
 export interface TrainDiagramDefaults {
-    /** 今日のダイヤ。無ければ null */
-    calendarId: string | null;
+    /** 今日の営業日（yyyy-MM-dd）。calendar_id も date も無いときの日付モードの日 */
+    today: string;
     /** route_ids 未指定のときの既定の路線 */
     routeIds: string[];
     /** 路線の一覧にある routeId。空のときは、一覧がまだ無いとみて存在の検査をしない */
@@ -23,12 +27,17 @@ export interface TrainDiagramDefaults {
 export interface TrainDiagramParams {
     /** 値があるのに不正、または路線の一覧に無い路線。true のとき、ほかの値は既定のまま使わない */
     notFound: boolean;
+    /** ダイヤで開くときのダイヤ。日付モードでは null */
     calendarId: string | null;
+    /** 日付モードで開く日（yyyy-MM-dd）。ダイヤで開くときは null（calendar_id があれば date は使わない） */
+    date: string | null;
+    /** calendar_id も date も無い（今日の日付モード。URL には日付を書き戻さない） */
+    implicitToday: boolean;
     routeIds: string[];
     direction: DiagramDirectionFilter;
     /** time → 古い window → 今の時刻 の順で決めた左端の分 */
     startMinute: number;
-    /** calendar_id・route_ids・time が無い、または古い window がある（URL に補って書き換える対象） */
+    /** route_ids・time が無い、または古い window がある（URL に補って書き換える対象） */
     hasMissing: boolean;
     /** matrix param のうち window 以外（書き換えるときに落とさない。順も保つ） */
     rest: Record<string, string>;
@@ -67,6 +76,7 @@ export function parseTrainDiagramParams(
         parseUuid,
         opts,
     );
+    const dateParam = readUrlParam(paramMap.get('date'), parseDateKey, opts);
     const routeIdsParam = readUrlParam(
         paramMap.get('route_ids'),
         parseRouteIds,
@@ -95,6 +105,7 @@ export function parseTrainDiagramParams(
     const notFound =
         [
             calendarIdParam,
+            dateParam,
             routeIdsParam,
             directionParam,
             timeParam,
@@ -104,10 +115,17 @@ export function parseTrainDiagramParams(
             defaults.knownRouteIds.size > 0 &&
             routeIdsParam.value.some((id) => !defaults.knownRouteIds.has(id)));
 
+    // calendar_id があればダイヤで開く（date と両方あっても calendar_id を使う）。
+    // どちらも無ければ今日の日付モード
     const calendarId =
-        calendarIdParam.kind === 'ok'
-            ? calendarIdParam.value
-            : defaults.calendarId;
+        calendarIdParam.kind === 'ok' ? calendarIdParam.value : null;
+    const implicitToday =
+        calendarIdParam.kind !== 'ok' && dateParam.kind !== 'ok';
+    const date = calendarId
+        ? null
+        : dateParam.kind === 'ok'
+          ? dateParam.value
+          : defaults.today;
     const routeIds =
         routeIdsParam.kind === 'ok' ? routeIdsParam.value : defaults.routeIds;
     const direction =
@@ -118,8 +136,12 @@ export function parseTrainDiagramParams(
             : windowParam.kind === 'ok'
               ? windowParam.value
               : defaultStartMinute(defaults.now);
+    // calendar_id= や date= のように、値が空で書かれている（取り除く対象）
+    const hasBlankSelector =
+        (calendarIdParam.kind === 'missing' && paramMap.has('calendar_id')) ||
+        (dateParam.kind === 'missing' && paramMap.has('date'));
     const hasMissing =
-        calendarIdParam.kind === 'missing' ||
+        hasBlankSelector ||
         routeIdsParam.kind === 'missing' ||
         timeParam.kind === 'missing' ||
         windowParam.kind === 'ok';
@@ -128,23 +150,35 @@ export function parseTrainDiagramParams(
         params: {
             notFound,
             calendarId,
+            date,
+            implicitToday,
             routeIds,
             direction,
             startMinute,
             hasMissing,
             rest,
         },
+        // 引数なし（今日の日付モード）は URL を書き換えない。日付を書くと翌日も同じ日のままになる
         needsReplace:
-            !notFound && hasMissing && !!calendarId && routeIds.length > 0,
+            !notFound &&
+            hasMissing &&
+            (!implicitToday || hasBlankSelector) &&
+            routeIds.length > 0,
     };
 }
 
 /** 補った値を URL の matrix params に書き戻す形にする（window は time に置き換わる）。 */
 export function formatTrainDiagramParams(params: TrainDiagramParams): Params {
-    return {
-        ...params.rest,
-        calendar_id: params.calendarId,
-        route_ids: params.routeIds.join(','),
-        time: formatTimeParam(params.startMinute),
-    };
+    // 開くときの指定（calendar_id・date）は、書かれていたとおりに残す。無いものは補わない
+    const result: Params = { ...params.rest };
+    delete result['calendar_id'];
+    if (params.implicitToday) {
+        delete result['date'];
+    }
+    if (params.calendarId) {
+        result['calendar_id'] = params.calendarId;
+    }
+    result['route_ids'] = params.routeIds.join(',');
+    result['time'] = formatTimeParam(params.startMinute);
+    return result;
 }

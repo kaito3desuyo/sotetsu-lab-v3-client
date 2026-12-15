@@ -1,8 +1,10 @@
 import {
+    makeStateKey,
     NO_ERRORS_SCHEMA,
     PLATFORM_ID,
     Provider,
     signal,
+    TransferState,
     WritableSignal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -297,7 +299,8 @@ describe('TrainDiagramComponent', () => {
             .fetchData({ refetchTripBlocks: true })
             .catch(() => undefined);
         await flush();
-        expect(calls).toBe(2);
+        // 引数なし（今日の日付モード）は、コンストラクタでも取る（その分 1 回多い）
+        expect(calls).toBe(3);
 
         previousTripBlocks$.next(undefined);
         previousTripBlocks$.complete();
@@ -1454,7 +1457,6 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
     });
 
     it.each([
-        ['calendar_id', {}],
         ['route_ids', {}],
         ['time', {}],
         ['route_ids が空', { route_ids: '' }],
@@ -1464,7 +1466,6 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
         '値が無い（%s）URL は今までどおり補い、見つからない表示にしない',
         async (name, extra) => {
             const base: Record<string, string> = { ...valid };
-            if (name === 'calendar_id') delete base['calendar_id'];
             if (name === 'route_ids') delete base['route_ids'];
             if (name === 'time') delete base['time'];
             const fixture = await create({ ...base, ...extra });
@@ -1479,6 +1480,19 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
             }
         },
     );
+
+    it('calendar_id も date も無い URL は、今日の日付モードとして書き換えずに取得する', async () => {
+        const base: Record<string, string> = { ...valid };
+        delete base['calendar_id'];
+        const fixture = await create(base);
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(fetchTripBlocks).toHaveBeenCalled();
+        expect(TestBed.inject(TrainDiagramStore).calendarId()).toBeNull();
+        expect(TestBed.inject(TrainDiagramStore).date()).toBe(railwayDateKey());
+        expect(hasNotFound(fixture)).toBe(false);
+    });
 
     it('正しい形の古い window は今までどおり time に置き換える', async () => {
         const fixture = await create({
@@ -1763,12 +1777,47 @@ describe('TrainDiagramComponent のサーバー', () => {
     });
 
     it('サーバーではパラメータの足りない URL を補わず、取りにも行かない', async () => {
-        const router = await setup({});
+        const router = await setup({ calendar_id: CAL_1 });
 
         TestBed.createComponent(TrainDiagramComponent);
 
         expect(router.navigate).not.toHaveBeenCalled();
         expect(fetchTripClasses).not.toHaveBeenCalled();
+    });
+
+    it('サーバーでも、引数なしは今日の日付モードで取りに行く（URL は書き換えない）', async () => {
+        const router = await setup({});
+
+        const component = TestBed.createComponent(
+            TrainDiagramComponent,
+        ).componentInstance;
+
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(fetchTripClasses).toHaveBeenCalled();
+        expect(component.date()).toBe(railwayDateKey());
+        expect(component.calendarId()).toBeNull();
+    });
+
+    it('サーバーでも、date だけで route_ids・time が足りなければ補わず、取りにも行かない', async () => {
+        const router = await setup({ date: '2027-03-19' });
+
+        TestBed.createComponent(TrainDiagramComponent);
+
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(fetchTripClasses).not.toHaveBeenCalled();
+    });
+
+    it('サーバーが決めた今日を TransferState に積む', async () => {
+        await setup({});
+
+        TestBed.createComponent(TrainDiagramComponent);
+
+        expect(
+            TestBed.inject(TransferState).get(
+                makeStateKey<string>('train-diagram-today'),
+                '',
+            ),
+        ).toBe(railwayDateKey());
     });
 
     it('サーバーではダイヤのタグを付ける', async () => {
@@ -1848,9 +1897,10 @@ describe('TrainDiagramComponent の圏外の保存', () => {
                 { provide: Location, useValue: { replaceState: jest.fn() } },
                 {
                     provide: ActivatedRoute,
+                    // route_ids・time が足りないダイヤ指定の URL（補う遷移だけして、コンストラクタでは取らない）
                     useValue: {
-                        paramMap: of(convertToParamMap({})),
-                        snapshot: { params: {} },
+                        paramMap: of(convertToParamMap({ calendar_id: CAL_1 })),
+                        snapshot: { params: { calendar_id: CAL_1 } },
                     },
                 },
                 ...provideTrainDiagramServiceStub({

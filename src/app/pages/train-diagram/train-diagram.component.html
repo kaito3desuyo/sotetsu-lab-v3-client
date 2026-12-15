@@ -22,10 +22,14 @@
     <app-control-band collapse="box" [flush]="true" [summary]="bandSummary()">
         <app-train-diagram-controller
             [calendarId]="calendarId()"
+            [date]="date()"
             [selectedRouteIds]="selectedRouteIds()"
             [directionFilter]="directionFilter()"
             [showNowButton]="showTodayParts()"
             (calendarIdChange)="onCalendarIdChange($event)"
+            (modeChange)="onModeChange($event)"
+            (dateChange)="onDateChange($event)"
+            (todayClick)="onTodayClick()"
             (routeIdsChange)="onRouteIdsChange($event)"
             (directionFilterChange)="onDirectionFilterChange($event)"
             (jumpToHour)="onJumpToHour($event)"
@@ -39,6 +43,7 @@
     } @else {
         <app-train-diagram-legend
             [hasDeadhead]="hasDeadhead()"
+            [hasSpecial]="hasSpecial()"
             [showCurrentTimeCursor]="showTodayParts()"
             [hasDepotOut]="hasDepotOut()"
             [hasDepotIn]="hasDepotIn()"
@@ -112,7 +117,7 @@
         @if (selectedTripInfo(); as info) {
             <app-train-diagram-info-panel
                 [info]="info"
-                [calendarId]="calendarId()"
+                [calendarId]="infoCalendarId()"
                 [canPost]="showTodayParts()"
                 (closed)="onInfoPanelClosed()"
                 (heightChange)="onInfoPanelHeightChange($event)"

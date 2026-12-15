@@ -181,7 +181,11 @@
                                 isSelected(line.tripId) ? 4 : 2
                             "
                             [attr.stroke-dasharray]="
-                                line.isDeadhead ? '6 4' : null
+                                line.isDeadhead
+                                    ? '6 4'
+                                    : line.isSpecial
+                                      ? '2 2'
+                                      : null
                             "
                             [attr.opacity]="lineOpacity(line.tripId)"
                             style="cursor: pointer"

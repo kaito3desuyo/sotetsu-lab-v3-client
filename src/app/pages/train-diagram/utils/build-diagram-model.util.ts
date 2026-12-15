@@ -99,6 +99,8 @@ export interface DiagramModel {
     diagramLines: TripDiagramLine[];
     turnbackLinks: TurnbackLink[];
     hasDeadhead: boolean;
+    /** 描いている線に臨時ダイヤの列車が 1 本でもあるか（凡例の「臨時」の条件） */
+    hasSpecial: boolean;
     hasDepotOut: boolean;
     hasDepotIn: boolean;
     hasTransfer: boolean;
@@ -337,6 +339,8 @@ export function buildDiagramLayout(input: {
     axisPxPerMinute: number | null;
     stationNameById: ReadonlyMap<string, string>;
     itineraryLinks: readonly OperationItineraryLinkDto[];
+    /** 臨時ダイヤの calendarId（日付モード）。省略は空 */
+    specialCalendarIds?: ReadonlySet<string>;
     now: Date;
 }): DiagramLayout {
     const { base, prelude, stationNameById, itineraryLinks } = input;
@@ -390,6 +394,7 @@ export function buildDiagramLayout(input: {
             stationNameById,
             standardRunMinutes: base.standardRunMinutes,
             itineraryLinks,
+            specialCalendarIds: input.specialCalendarIds,
         }),
     );
 
@@ -477,6 +482,7 @@ function summarize(
     | 'diagramLines'
     | 'turnbackLinks'
     | 'hasDeadhead'
+    | 'hasSpecial'
     | 'hasDepotOut'
     | 'hasDepotIn'
     | 'hasTransfer'
@@ -501,6 +507,7 @@ function summarize(
                 drawn.has(t.tripId) &&
                 t.tripClassId === undefined,
         ),
+        hasSpecial: lines.some((line) => line.isSpecial === true),
         hasDepotOut: lines.some((line) =>
             line.depotMarks.some(
                 (mark) => mark.kind === 'out' && !mark.transfer,
@@ -576,7 +583,7 @@ export function buildSelectedTripInfo(
             '/timetable',
             'all-line',
             {
-                calendar_id: input.calendarId ?? '',
+                calendar_id: input.calendarId ?? trip.calendarId ?? '',
                 trip_direction: String(trip.tripDirection ?? ''),
                 trip_block_id: trip.tripBlockId ?? '',
             },
