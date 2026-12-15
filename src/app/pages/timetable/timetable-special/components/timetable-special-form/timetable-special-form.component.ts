@@ -16,6 +16,7 @@ import {
 import { MatDateFnsModule } from '@angular/material-date-fns-adapter';
 import { DateAdapter, MAT_DATE_LOCALE } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
@@ -73,6 +74,7 @@ export const OPERATION_MODE_OPTIONS: {
     imports: [
         ReactiveFormsModule,
         MatButtonModule,
+        MatIconModule,
         MatChipsModule,
         MatDatepickerModule,
         MatDateFnsModule,

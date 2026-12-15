@@ -1,5 +1,5 @@
 <div
-    class="tw-border-gray-300 tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-border tw-border-solid tw-p-3"
+    class="tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-border tw-border-solid tw-border-rule tw-p-3"
     data-testid="dates-helper"
 >
     <div class="tw-flex tw-flex-wrap tw-gap-3">
@@ -32,15 +32,13 @@
             <mat-datepicker #toPicker></mat-datepicker>
         </mat-form-field>
     </div>
-    <mat-button-toggle-group
-        aria-label="曜日の区分"
-        [formControl]="kind"
+    <app-segment-toggle
+        ariaLabel="曜日の区分"
         data-testid="helper-kind"
-    >
-        <mat-button-toggle value="weekday">平日</mat-button-toggle>
-        <mat-button-toggle value="holiday">土休日</mat-button-toggle>
-        <mat-button-toggle value="everyday">毎日</mat-button-toggle>
-    </mat-button-toggle-group>
+        [options]="kindOptions"
+        [value]="kind.value"
+        (valueChange)="kind.setValue($any($event))"
+    ></app-segment-toggle>
     <p class="tw-m-0 tw-text-sm tw-text-muted">
         土休日は、土日と親ダイヤの祝日です。親ダイヤが運行しない日は入りません。
     </p>

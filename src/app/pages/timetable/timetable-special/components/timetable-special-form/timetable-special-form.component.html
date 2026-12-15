@@ -1,6 +1,16 @@
-<h2 mat-dialog-title class="!tw-text-lg !tw-font-bold">
-    {{ isEdit ? '臨時ダイヤの編集' : '臨時ダイヤの作成' }}
-</h2>
+<div class="tw-flex tw-flex-row tw-items-center tw-pr-3">
+    <h2 mat-dialog-title class="tw-flex-1 !tw-text-lg !tw-font-bold">
+        {{ isEdit ? '臨時ダイヤの編集' : '臨時ダイヤの作成' }}
+    </h2>
+    <button
+        mat-icon-button
+        type="button"
+        mat-dialog-close
+        aria-label="臨時ダイヤのダイアログを閉じる"
+    >
+        <mat-icon>clear</mat-icon>
+    </button>
+</div>
 <mat-dialog-content>
     <form
         class="tw-flex tw-flex-col tw-gap-4 tw-pt-1"
@@ -32,7 +42,7 @@
         </mat-form-field>
         @if (replaceNeedsOneParent()) {
             <p
-                class="tw-text-warn tw-m-0 tw-text-sm"
+                class="tw-m-0 tw-text-sm tw-text-red-800"
                 data-testid="parent-error"
             >
                 置き換えの親ダイヤは 1 つのみ指定できます
@@ -119,6 +129,7 @@
     <button mat-button type="button" mat-dialog-close>キャンセル</button>
     <button
         mat-flat-button
+        class="app-button app-button-primary"
         type="button"
         data-testid="form-save"
         [disabled]="!canSave()"

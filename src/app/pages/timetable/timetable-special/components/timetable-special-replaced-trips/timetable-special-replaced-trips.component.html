@@ -1,23 +1,28 @@
-<h2 mat-dialog-title class="!tw-text-lg !tw-font-bold">
-    置き換える列車（{{ data.special.calendarName }}）
-</h2>
+<div class="tw-flex tw-flex-row tw-items-center tw-pr-3">
+    <h2 mat-dialog-title class="tw-flex-1 !tw-text-lg !tw-font-bold">
+        置き換える列車（{{ data.special.calendarName }}）
+    </h2>
+    <button
+        mat-icon-button
+        type="button"
+        mat-dialog-close
+        aria-label="置き換える列車のダイアログを閉じる"
+    >
+        <mat-icon>clear</mat-icon>
+    </button>
+</div>
 <mat-dialog-content>
     <div class="tw-flex tw-flex-col tw-gap-3">
         <p class="tw-m-0 tw-text-sm tw-text-muted">
             運用を写す前に指定してください。この臨時の運用が使用する列車は、置き換えの対象にできません。
         </p>
-        <mat-button-toggle-group
-            aria-label="上り下り"
+        <app-segment-toggle
+            ariaLabel="上り下り"
             data-testid="replaced-direction"
+            [options]="directions"
             [value]="direction()"
-            (change)="direction.set($event.value)"
-        >
-            @for (item of directions; track item.value) {
-                <mat-button-toggle [value]="item.value">{{
-                    item.label
-                }}</mat-button-toggle>
-            }
-        </mat-button-toggle-group>
+            (valueChange)="direction.set(+$event)"
+        ></app-segment-toggle>
         <p class="tw-m-0 tw-text-sm" data-testid="replaced-count">
             選択中 {{ selectedCount() }} 本
         </p>
@@ -25,7 +30,7 @@
         @if (loading()) {
             <p class="tw-m-0 tw-text-sm tw-text-muted">読み込み中</p>
         } @else if (loadFailed()) {
-            <p class="tw-text-warn tw-m-0 tw-text-sm">
+            <p class="tw-m-0 tw-text-sm tw-text-red-800">
                 列車を取得できませんでした
             </p>
         } @else {
@@ -53,7 +58,7 @@
                             >
                             @if (row.wasReplaced) {
                                 <span
-                                    class="tw-bg-gray-200 tw-rounded-full tw-px-2 tw-text-xs"
+                                    class="tw-rounded-full tw-bg-paper-3 tw-px-2 tw-text-xs"
                                     >置き換え中</span
                                 >
                             }
@@ -68,6 +73,7 @@
     <button mat-button type="button" mat-dialog-close>キャンセル</button>
     <button
         mat-flat-button
+        class="app-button app-button-primary"
         type="button"
         data-testid="replaced-save"
         [disabled]="loading() || loadFailed() || saving()"

@@ -9,6 +9,7 @@ import {
 import { finalize } from 'rxjs';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -30,6 +31,7 @@ export interface TimetableSpecialOperationsData {
     imports: [
         ReactiveFormsModule,
         MatButtonModule,
+        MatIconModule,
         MatDialogModule,
         MatFormFieldModule,
         MatInputModule,

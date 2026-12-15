@@ -8,6 +8,8 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
@@ -48,7 +50,13 @@ const escapeHtml = (text: string): string =>
     selector: 'app-timetable-special',
     templateUrl: './timetable-special.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatButtonModule, MatProgressBarModule, EmptyStateComponent],
+    imports: [
+        MatButtonModule,
+        MatIconModule,
+        MatMenuModule,
+        MatProgressBarModule,
+        EmptyStateComponent,
+    ],
 })
 export class TimetableSpecialComponent {
     readonly #store = inject(TimetableSpecialStore);

@@ -9,7 +9,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-toggle.component';
+import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
     MAT_DIALOG_DATA,
@@ -52,7 +53,8 @@ interface ParentTrips {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatButtonModule,
-        MatButtonToggleModule,
+        SegmentToggleComponent,
+        MatIconModule,
         MatCheckboxModule,
         MatDialogModule,
     ],

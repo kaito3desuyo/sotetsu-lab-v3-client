@@ -164,7 +164,24 @@ describe('TimetableSpecialComponent', () => {
         dialog.closeAll();
     });
 
+    // 行の操作は ⋮ のメニューの中にある。メニューを開いてから、
+    // body に出た項目を押す
+    const ROW_ACTIONS = [
+        'special-edit',
+        'special-replaced',
+        'special-operations',
+        'special-delete',
+    ];
     const click = (testId: string, scope: ParentNode = body()): void => {
+        if (ROW_ACTIONS.includes(testId)) {
+            (
+                scope.querySelector(
+                    '[data-testid="special-menu"]',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            scope = body();
+        }
         (
             scope.querySelector(`[data-testid="${testId}"]`) as HTMLElement
         ).click();

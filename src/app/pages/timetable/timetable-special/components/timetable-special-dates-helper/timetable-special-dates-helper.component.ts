@@ -10,7 +10,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-toggle.component';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -31,7 +31,7 @@ import {
     imports: [
         ReactiveFormsModule,
         MatButtonModule,
-        MatButtonToggleModule,
+        SegmentToggleComponent,
         MatDatepickerModule,
         MatFormFieldModule,
         MatInputModule,
@@ -51,6 +51,11 @@ export class TimetableSpecialDatesHelperComponent {
     readonly kind = new FormControl<OperatingDayKind>('everyday', {
         nonNullable: true,
     });
+    protected readonly kindOptions = [
+        { value: 'weekday', label: '平日' },
+        { value: 'holiday', label: '土休日' },
+        { value: 'everyday', label: '毎日' },
+    ] as const satisfies readonly { value: OperatingDayKind; label: string }[];
     protected readonly busy = signal(false);
 
     add(): void {
