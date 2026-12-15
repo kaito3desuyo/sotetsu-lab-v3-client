@@ -6,6 +6,7 @@ import {
     resolveDeparture,
     timedStops,
 } from 'src/app/shared/train-position.util';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { baseTripClassName } from 'src/app/shared/trip-class-base-name.util';
 import { PickableTrain, PickerDirection } from './pickable-train.interface';
 
@@ -66,6 +67,8 @@ export function buildPickableTrains(input: {
     minutesAfter: number;
     direction: PickerDirection;
     stationNameById: ReadonlyMap<string, string>;
+    /** 今日有効な運用の id。列車の運用の行をこの中から選ぶ */
+    allowedOperationIds?: ReadonlySet<string>;
 }): PickableTrain[] {
     const { tripBlocks, stationId, at, direction, stationNameById } = input;
     const base = railwayDayStart(at);
@@ -83,8 +86,11 @@ export function buildPickableTrains(input: {
             if (direction !== 'both' && direction !== tripDirection) {
                 continue;
             }
-            const operationNumber =
-                trip.tripOperationLists?.[0]?.operation?.operationNumber;
+            const operationList = pickTripOperationList(
+                trip,
+                input.allowedOperationIds,
+            );
+            const operationNumber = operationList?.operation?.operationNumber;
             if (!operationNumber || operationNumber === IDLE_OPERATION_NUMBER) {
                 continue;
             }
@@ -131,7 +137,7 @@ export function buildPickableTrains(input: {
                         ? stationNameById.get(lastStationId)
                         : undefined) ?? '',
                 operationNumber,
-                operationId: trip.tripOperationLists?.[0]?.operationId ?? '',
+                operationId: operationList?.operationId ?? '',
             });
         }
     }

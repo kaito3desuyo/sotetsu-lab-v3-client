@@ -5,6 +5,10 @@ import { StationAxis } from 'src/app/shared/diagram-scale';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { timedStops } from 'src/app/shared/train-position.util';
+import {
+    pickLastTripOperationList,
+    pickTripOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 import { StationAxisObservation } from './fit-station-axis.util';
 import { estimatePassingStops } from './estimate-passing-times.util';
 import {
@@ -176,6 +180,8 @@ export function buildChainDiagramLines(params: {
     itineraryLinks?: readonly OperationItineraryLinkDto[];
     /** 臨時ダイヤの calendarId。列車の calendarId がここにあれば isSpecial を付ける。省略は付けない */
     specialCalendarIds?: ReadonlySet<string>;
+    /** 見ているダイヤの運用の id。列車の運用の行をこの中から選ぶ。省略は先頭・末尾の行 */
+    allowedOperationIds?: ReadonlySet<string>;
 }): TripDiagramLine[] {
     const {
         trips,
@@ -186,6 +192,7 @@ export function buildChainDiagramLines(params: {
         standardRunMinutes,
         itineraryLinks = [],
         specialCalendarIds,
+        allowedOperationIds,
     } = params;
     if (trips.length === 0) {
         return [];
@@ -503,8 +510,10 @@ export function buildChainDiagramLines(params: {
             index === 0 &&
             isTransferEnd({
                 side: 'out',
-                tripOperationListId:
-                    trip.tripOperationLists?.[0]?.tripOperationListId,
+                tripOperationListId: pickTripOperationList(
+                    trip,
+                    allowedOperationIds,
+                )?.tripOperationListId,
                 tripId: trip.tripId,
                 links: itineraryLinks as OperationItineraryLinkDto[],
             });
@@ -512,8 +521,10 @@ export function buildChainDiagramLines(params: {
             index === trips.length - 1 &&
             isTransferEnd({
                 side: 'in',
-                tripOperationListId:
-                    trip.tripOperationLists?.at(-1)?.tripOperationListId,
+                tripOperationListId: pickLastTripOperationList(
+                    trip,
+                    allowedOperationIds,
+                )?.tripOperationListId,
                 tripId: trip.tripId,
                 links: itineraryLinks as OperationItineraryLinkDto[],
             });

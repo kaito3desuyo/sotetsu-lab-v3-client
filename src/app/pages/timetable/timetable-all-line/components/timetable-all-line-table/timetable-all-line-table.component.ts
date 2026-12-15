@@ -31,6 +31,11 @@ import {
     SpecialTripMark,
     SpecialTripNote,
 } from 'src/app/shared/special-trip-note/special-trip-note.util';
+import {
+    CalendarOperationScope,
+    operationNumberOfList,
+    pickCalendarModeOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 import { TripClassShortNamePipe } from 'src/app/core/pipes/trip-class-short-name.pipe';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { ETimetableAllLineStationViewMode } from '../../enums/timetable-all-line.enum';
@@ -92,6 +97,8 @@ export class TimetableAllLineTableComponent {
     readonly specialMarks = input<ReadonlyMap<string, SpecialTripMark>>(
         new Map(),
     );
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。無いときは先頭の行 */
+    readonly operationScope = input<CalendarOperationScope | null>(null);
     /** 表の下に出す、臨時の運転日と運休日の注記 */
     readonly specialNotes = input<readonly SpecialTripNote[]>([]);
 
@@ -137,6 +144,14 @@ export class TimetableAllLineTableComponent {
                 : this.tripDirectionEnum.INBOUND;
         return `${this.tripDirectionLabel.get(opposite)}時刻表を表示する`;
     });
+
+    /** 列車の運用番号。列車のダイヤに合う運用の行から引く。引けなければ undefined */
+    protected operationNumberOf(trip: TripWithTimesDto): string | undefined {
+        return operationNumberOfList(
+            pickCalendarModeOperationList(trip, this.operationScope()),
+            this.operationScope(),
+        );
+    }
 
     constructor() {
         afterRenderEffect(() => {

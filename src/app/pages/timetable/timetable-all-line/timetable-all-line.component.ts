@@ -142,6 +142,8 @@ export class TimetableAllLineComponent {
     );
     readonly specialMarks = computed(() => this.#specialTrips().marks);
     readonly specialNotes = computed(() => this.#specialTrips().notes);
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用） */
+    readonly operationScope = this.#timetableAllLineService.operationScope;
 
     readonly calendars = this.#calendarListState.calendars;
     readonly #routeStations = this.#routeStationListState.routeStations;

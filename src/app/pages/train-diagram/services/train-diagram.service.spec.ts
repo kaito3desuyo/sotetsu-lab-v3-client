@@ -49,7 +49,11 @@ describe('Service: TrainDiagram', () => {
     };
     let calendarServiceMock: { findOne: jest.Mock; findManyActive: jest.Mock };
     let addCacheTags: jest.Mock;
-    let operationServiceMock: { findManyItineraryLinks: jest.Mock };
+    let operationServiceMock: {
+        findManyItineraryLinks: jest.Mock;
+        findManyByCalendarId: jest.Mock;
+        findManyActive: jest.Mock;
+    };
 
     beforeEach(() => {
         serviceServiceMock = {
@@ -76,6 +80,8 @@ describe('Service: TrainDiagram', () => {
         addCacheTags = jest.fn();
         operationServiceMock = {
             findManyItineraryLinks: jest.fn().mockReturnValue(of([])),
+            findManyByCalendarId: jest.fn().mockReturnValue(of([])),
+            findManyActive: jest.fn().mockReturnValue(of([])),
         };
 
         TestBed.configureTestingModule({
@@ -325,6 +331,29 @@ describe('Service: TrainDiagram', () => {
             expect(store.activeCalendars().length).toBe(2);
         });
 
+        it('fetchOperationIds: その日に有効な運用の id をストアへ入れる', async () => {
+            operationServiceMock.findManyActive.mockReturnValue(
+                of([{ operationId: 'op-1' }, { operationId: 'op-copy' }]),
+            );
+
+            await firstValueFrom(service.fetchOperationIds());
+
+            expect(operationServiceMock.findManyActive).toHaveBeenCalledWith({
+                date: '2027-03-19',
+            });
+            expect(store.operationIds()).toEqual(['op-1', 'op-copy']);
+        });
+
+        it('fetchOperationIds: 取れなくても空として扱い、投げない', async () => {
+            operationServiceMock.findManyActive.mockReturnValue(
+                throwError(() => new Error('500')),
+            );
+
+            await firstValueFrom(service.fetchOperationIds());
+
+            expect(store.operationIds()).toEqual([]);
+        });
+
         it('fetchItineraryLinks: 日付で取る', async () => {
             await firstValueFrom(service.fetchItineraryLinks());
 
@@ -332,6 +361,20 @@ describe('Service: TrainDiagram', () => {
                 operationServiceMock.findManyItineraryLinks,
             ).toHaveBeenCalledWith({ date: '2027-03-19' });
         });
+    });
+
+    it('ダイヤで開くときの運用の範囲は、そのダイヤの運用', async () => {
+        store.setCalendarId('cal-1');
+        operationServiceMock.findManyByCalendarId.mockReturnValue(
+            of([{ operationId: 'op-1' }]),
+        );
+
+        await firstValueFrom(service.fetchOperationIds());
+
+        expect(operationServiceMock.findManyByCalendarId).toHaveBeenCalledWith({
+            calendarId: 'cal-1',
+        });
+        expect(store.operationIds()).toEqual(['op-1']);
     });
 
     it('ダイヤで開くときは、今までどおり calendarId で取り、タグはサービスでは付けない', async () => {

@@ -133,6 +133,42 @@ export class TrainLocationService {
             );
     }
 
+    /**
+     * 列車の運用の行を選ぶ範囲（見ているダイヤの運用の id）を取る。
+     * 現在時刻モードはその日に有効な運用、時刻指定モードは URL のダイヤの運用。
+     * 取れなくても空として扱い（先頭の行を使う）、ページは止めない。
+     */
+    fetchOperationIds(): Observable<void> {
+        const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
+
+        if (this.#hasNothingToFetch()) {
+            this.#store.setOperationIds([]);
+            return of(undefined);
+        }
+
+        return (
+            isNow
+                ? this.#operationService.findManyActive({
+                      date: railwayDateKey(),
+                  })
+                : this.#operationService.findManyByCalendarId({
+                      calendarId: calendarId as string,
+                  })
+        ).pipe(
+            tap((operations) => {
+                this.#store.setOperationIds(
+                    operations.map((o) => o.operationId),
+                );
+            }),
+            map(() => undefined),
+            catchError(() => {
+                this.#store.setOperationIds([]);
+                return of(undefined);
+            }),
+        );
+    }
+
     /** 選択路線の駅軸（stationSequence 昇順）を取得する。 */
     fetchStationAxis(): Observable<void> {
         const routeId = this.#store.selectedRouteId();

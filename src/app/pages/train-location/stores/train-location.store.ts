@@ -29,6 +29,8 @@ type StoreProps = {
     tripClasses: TripClassDetailsDto[];
     tripBlocksByDirection: Record<number, TripBlockDetailsDto[]>;
     itineraryLinks: OperationItineraryLinkDto[];
+    /** 見ているダイヤ（現在時刻モードはその日）の運用の id。列車の運用の行を選ぶ範囲。取れなければ空 */
+    operationIds: string[];
     operationSightingTimeCrossSections: Record<
         string,
         OperationSightingTimeCrossSectionDto
@@ -65,6 +67,7 @@ const initialState: StoreProps = {
     tripClasses: [],
     tripBlocksByDirection: {},
     itineraryLinks: [],
+    operationIds: [],
     operationSightingTimeCrossSections: {},
     loadingQueue: [],
     hasFetchedTrainLocation: false,
@@ -120,6 +123,9 @@ export const TrainLocationStore = signalStore(
                 itineraryLinks: OperationItineraryLinkDto[],
             ): void {
                 patchState(store, { itineraryLinks });
+            },
+            setOperationIds(operationIds: string[]): void {
+                patchState(store, { operationIds });
             },
             setOperationSightingTimeCrossSection(
                 operationNumber: string,

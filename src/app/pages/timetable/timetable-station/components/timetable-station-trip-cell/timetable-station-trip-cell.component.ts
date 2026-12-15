@@ -2,6 +2,7 @@ import { operationTimetableLink } from 'src/app/core/utils/operation-timetable-l
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     inject,
     input,
 } from '@angular/core';
@@ -19,6 +20,11 @@ import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operati
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import {
+    CalendarOperationScope,
+    operationNumberOfList,
+    pickCalendarModeOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
@@ -71,6 +77,25 @@ export class TimetableStationTripCellComponent {
     readonly tripClasses = input.required<TripClassDetailsDto[]>();
     readonly stations = input.required<StationDetailsDto[]>();
     readonly operations = input.required<OperationDetailsDto[]>();
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。無いときは先頭の行 */
+    readonly operationScope = input<CalendarOperationScope | null>(null);
+
+    /**
+     * 運用番号。列車のダイヤに合う運用の行から、番号を引く（臨時ダイヤの運用は範囲の運用から）。
+     * 引けなければ undefined（「undefined」という文字は出さない）
+     */
+    protected readonly tripOperationNumber = computed(() => {
+        const list = pickCalendarModeOperationList(
+            this.trip(),
+            this.operationScope(),
+        );
+        if (!list) return undefined;
+        return (
+            this.operations().find((o) => o.operationId === list.operationId)
+                ?.operationNumber ??
+            operationNumberOfList(list, this.operationScope())
+        );
+    });
     /**
      * G1: operationNumber をキーにした Record（stores/timetable-station.store.ts 参照）。
      */

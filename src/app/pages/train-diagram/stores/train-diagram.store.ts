@@ -73,6 +73,8 @@ type StoreProps = {
     partialFailure: boolean;
     /** 車両の前後の運用（運番が変わるつながり）。入出庫の端が運番変更なら □ で描く。取れなければ空 */
     itineraryLinks: OperationItineraryLinkDto[];
+    /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行を選ぶ範囲。取れなければ空。保存しない */
+    operationIds: string[];
 };
 
 /**
@@ -108,6 +110,7 @@ const initialState: StoreProps = {
     selectedTripId: null,
     operationSightingTimeCrossSections: {},
     itineraryLinks: [],
+    operationIds: [],
     loadingQueue: [],
     hasFetchedTrainDiagram: false,
     partialFailure: false,
@@ -311,6 +314,9 @@ export const TrainDiagramStore = signalStore(
                 itineraryLinks: OperationItineraryLinkDto[],
             ): void {
                 patchState(store, { itineraryLinks });
+            },
+            setOperationIds(operationIds: string[]): void {
+                patchState(store, { operationIds });
             },
             setSelectedTripId(tripId: string | null): void {
                 patchState(store, { selectedTripId: tripId });

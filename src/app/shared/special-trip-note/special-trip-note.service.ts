@@ -6,13 +6,18 @@ import {
     PLATFORM_ID,
     TransferState,
 } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { transferredToday } from 'src/app/core/ssr/transferred-today';
 import { buildRunsOn } from 'src/app/core/utils/regular-calendar-runs-on';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
+import {
+    buildCalendarOperationScope,
+    CalendarOperationScope,
+} from '../pick-trip-operation-list.util';
 import {
     buildSpecialTripContext,
     SpecialTripContext,
@@ -30,6 +35,7 @@ const TODAY_KEY = makeStateKey<string>('special-trip-note-today');
 export class SpecialTripNoteService {
     readonly #calendarService = inject(CalendarService);
     readonly #calendarDateService = inject(CalendarDateService);
+    readonly #operationService = inject(OperationService);
     readonly #transferState = inject(TransferState);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
 
@@ -70,6 +76,42 @@ export class SpecialTripNoteService {
                 ),
                 catchError(() => of(null)),
             );
+    }
+
+    /**
+     * 開いた定期ダイヤと、そこに結んだ臨時ダイヤそれぞれの運用を取り、列車ごとに運用の行を選ぶ範囲にする。
+     * 臨時ダイヤの列車は臨時の運用、それ以外は開いた定期ダイヤの運用を読むため。
+     * 1 つのダイヤの運用が取れなかったときは、そのダイヤは空として扱う（先頭の行を使う）。
+     */
+    fetchOperationScope(
+        openCalendarId: string,
+        context: SpecialTripContext | null,
+    ): Observable<CalendarOperationScope> {
+        const calendarIds = [
+            openCalendarId,
+            ...(context?.openCalendarId === openCalendarId
+                ? context.specials.map((s) => s.calendarId)
+                : []),
+        ];
+        return forkJoin(
+            calendarIds.map((calendarId) =>
+                this.#operationService
+                    .findManyByCalendarId({ calendarId })
+                    .pipe(catchError(() => of([]))),
+            ),
+        ).pipe(
+            map((lists) =>
+                buildCalendarOperationScope(
+                    openCalendarId,
+                    new Map(
+                        calendarIds.map((calendarId, i) => [
+                            calendarId,
+                            lists[i],
+                        ]),
+                    ),
+                ),
+            ),
+        );
     }
 
     /** 「今年」の判定に使う今日。サーバーで決めた日付をブラウザの最初の 1 回が使う（core/ssr/transferred-today.ts） */

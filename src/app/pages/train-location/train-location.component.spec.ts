@@ -43,6 +43,7 @@ describe('TrainLocationComponent', () => {
                         fetchTripClasses: () => of(undefined),
                         fetchTripBlocks: () => of(undefined),
                         fetchItineraryLinks: () => of(undefined),
+                        fetchOperationIds: () => of(undefined),
                         fetchStationAxis: () => of(undefined),
                         fetchMissingOperationSightingTimeCrossSections: () =>
                             of(undefined),
@@ -316,6 +317,7 @@ describe('TrainLocationComponent', () => {
                             fetchTripClasses: () => of(undefined),
                             fetchTripBlocks: () => of(undefined),
                             fetchItineraryLinks: () => of(undefined),
+                            fetchOperationIds: () => of(undefined),
                             fetchStationAxis: () => of(undefined),
                             fetchMissingOperationSightingTimeCrossSections:
                                 () => of(undefined),
@@ -468,6 +470,7 @@ describe('TrainLocationComponent の再訪', () => {
                         fetchTripClasses: () => of(undefined),
                         fetchTripBlocks: () => tripBlocks$,
                         fetchItineraryLinks: () => of(undefined),
+                        fetchOperationIds: () => of(undefined),
                         fetchStationAxis: () => of(undefined),
                         fetchMissingOperationSightingTimeCrossSections: () =>
                             of(undefined),
@@ -605,6 +608,7 @@ describe('TrainLocationComponent をサーバーで描くとき', () => {
                         fetchTripClasses: () => of(undefined),
                         fetchTripBlocks,
                         fetchItineraryLinks: () => of(undefined),
+                        fetchOperationIds: () => of(undefined),
                         fetchStationAxis: () => of(undefined),
                         fetchMissingOperationSightingTimeCrossSections: () =>
                             of(undefined),
@@ -761,6 +765,7 @@ describe('TrainLocationComponent の投稿後の取り直し', () => {
                         fetchTripClasses: () => of(undefined),
                         fetchTripBlocks,
                         fetchItineraryLinks: () => of(undefined),
+                        fetchOperationIds: () => of(undefined),
                         fetchStationAxis: () => of(undefined),
                         fetchMissingOperationSightingTimeCrossSections:
                             fetchMissing,
@@ -918,6 +923,7 @@ describe('TrainLocationComponent の URL の値が不正なとき', () => {
                         fetchTripClasses,
                         fetchTripBlocks,
                         fetchItineraryLinks,
+                        fetchOperationIds: () => of(undefined),
                         fetchStationAxis,
                         fetchCalendar,
                         fetchMissingOperationSightingTimeCrossSections: () =>

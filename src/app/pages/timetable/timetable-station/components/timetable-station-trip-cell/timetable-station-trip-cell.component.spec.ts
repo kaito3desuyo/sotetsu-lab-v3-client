@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { buildCalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
 import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { TimetableStationTripCellComponent } from './timetable-station-trip-cell.component';
 
@@ -367,5 +368,54 @@ describe('TimetableStationTripCellComponent', () => {
                 'app-special-trip-mark',
             ),
         ).toBeNull();
+    });
+    describe('運用の行の選び方', () => {
+        const scope = buildCalendarOperationScope(
+            'cal-1',
+            new Map([
+                ['cal-1', [{ operationId: 'op-1', operationNumber: '95G' }]],
+                [
+                    'special-1',
+                    [{ operationId: 'op-special', operationNumber: '91K' }],
+                ],
+            ]),
+        );
+        const withLists = (calendarId: string, ids: string[]) =>
+            ({
+                ...(trip6436 as object),
+                calendarId,
+                tripOperationLists: ids.map((operationId) => ({ operationId })),
+            }) as never;
+
+        async function render(trip: never) {
+            const fixture = await createFixture({
+                operations: [{ operationId: 'op-1', operationNumber: '95G' }],
+            });
+            fixture.componentRef.setInput('operationScope', scope);
+            fixture.componentRef.setInput('trip', trip);
+            fixture.detectChanges();
+            return (fixture.nativeElement as HTMLElement).textContent ?? '';
+        }
+
+        it('定期の列車は、臨時の写しが先頭でも定期の運用の番号を出す', async () => {
+            const text = await render(
+                withLists('cal-1', ['op-special', 'op-1']),
+            );
+            expect(text).toContain('95G');
+            expect(text).not.toContain('91K');
+            expect(text).not.toContain('undefined');
+        });
+
+        it('臨時ダイヤの列車は、臨時の運用の番号を出す', async () => {
+            const text = await render(withLists('special-1', ['op-special']));
+            expect(text).toContain('91K');
+            expect(text).not.toContain('undefined');
+        });
+
+        it('番号が引けないときは「undefined」と出さず「不明」にする', async () => {
+            const text = await render(withLists('cal-1', ['op-missing']));
+            expect(text).not.toContain('undefined');
+            expect(text).toContain('不明');
+        });
     });
 });

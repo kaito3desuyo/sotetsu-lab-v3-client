@@ -30,6 +30,7 @@ import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { formatRouteFilterSummary } from 'src/app/shared/control-band/control-band-summary.util';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
@@ -301,12 +302,17 @@ export class TrainDiagramComponent {
     }
 
     readonly #itineraryLinks = this.#store.itineraryLinks;
+    /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行はこの中から選ぶ */
+    readonly #allowedOperationIds = computed<ReadonlySet<string>>(
+        () => new Set(this.#store.operationIds()),
+    );
 
     /** 土台（全列車・方向前のつながりの端・標準の運転時間）。列車データと運用のつながりだけで決まる。 */
     readonly #diagramBase = computed(() =>
         buildDiagramBase({
             tripBlocksByDirection: this.tripBlocksByDirection(),
             itineraryLinks: this.#itineraryLinks(),
+            allowedOperationIds: this.#allowedOperationIds(),
         }),
     );
 
@@ -321,6 +327,7 @@ export class TrainDiagramComponent {
             stationAxis: this.stationAxis(),
             directionFilter: this.directionFilter(),
             itineraryLinks: this.#itineraryLinks(),
+            allowedOperationIds: this.#allowedOperationIds(),
             observationCacheFor: (axisKey) =>
                 this.#observationCacheFor(tripBlocksByDirection, axisKey),
         });
@@ -335,6 +342,7 @@ export class TrainDiagramComponent {
             stationNameById: this.#stationNameById(),
             itineraryLinks: this.#itineraryLinks(),
             specialCalendarIds: this.#specialCalendarIds(),
+            allowedOperationIds: this.#allowedOperationIds(),
             now: new Date(),
         }),
     );
@@ -384,6 +392,7 @@ export class TrainDiagramComponent {
                         this.operationSightingTimeCrossSections(),
                     isTodaySelected: this.isTodaySelected(),
                     calendarId: this.calendarId(),
+                    allowedOperationIds: this.#allowedOperationIds(),
                 },
             ),
     );
@@ -696,8 +705,10 @@ export class TrainDiagramComponent {
         }
 
         const trip = this.#allTrips().find((t) => t.tripId === tripId);
-        const operationNumber =
-            trip?.tripOperationLists?.[0]?.operation?.operationNumber;
+        const operationNumber = pickTripOperationList(
+            trip,
+            this.#allowedOperationIds(),
+        )?.operation?.operationNumber;
 
         if (
             operationNumber &&

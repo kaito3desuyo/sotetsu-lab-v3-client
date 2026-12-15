@@ -187,6 +187,39 @@ export class TrainDiagramService {
     }
 
     /**
+     * 列車の運用の行を選ぶ範囲（見ているダイヤの運用の id）を取る。
+     * ダイヤで開いたときはそのダイヤの運用、日付モードはその日に有効な運用。
+     * 取れなくても空として扱い（先頭の行を使う）、図は止めない。
+     */
+    fetchOperationIds(): Observable<void> {
+        const calendarId = this.#store.calendarId();
+        const date = this.#store.date();
+
+        const operations$ = calendarId
+            ? this.#operationService.findManyByCalendarId({ calendarId })
+            : date
+              ? this.#operationService.findManyActive({ date })
+              : null;
+        if (!operations$) {
+            this.#store.setOperationIds([]);
+            return of(undefined);
+        }
+
+        return operations$.pipe(
+            tap((operations) => {
+                this.#store.setOperationIds(
+                    operations.map((o) => o.operationId),
+                );
+            }),
+            map(() => undefined),
+            catchError(() => {
+                this.#store.setOperationIds([]);
+                return of(undefined);
+            }),
+        );
+    }
+
+    /**
      * 網羅駅（全線時刻表と同一の並び順）を取得する。
      * 単一路線ではなくサービス全体の駅を取得するため、serviceId は変わらず
      * ダイヤ・路線絞り込みが変わっても再取得は不要（初回のみ呼び出せばよい）。
@@ -268,6 +301,8 @@ export class TrainDiagramService {
                         lastValueFrom(this.fetchItineraryLinks()),
                         // ダイヤの存在の確認。失敗は図の失敗にせず、無いと分かったときだけ使う
                         lastValueFrom(this.fetchCalendar()),
+                        // 列車の運用の行を選ぶ範囲。取れなくても先頭の行を使うので、失敗は無視する
+                        lastValueFrom(this.fetchOperationIds()),
                     ]);
                     const calendarResult = results[2];
                     calendarMissing =

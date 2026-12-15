@@ -8,6 +8,7 @@ import {
     StationAxis,
     StationAxisEntry,
 } from 'src/app/shared/diagram-scale';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { findContinuations } from 'src/app/shared/train-position.util';
 import { DiagramStationRow } from '../components/train-diagram-chart/train-diagram-chart.component';
 import { TrainDiagramSelectedTripInfo } from '../interfaces/train-diagram-selected-trip-info.interface';
@@ -82,6 +83,8 @@ export interface DiagramModelInput {
     /** 選んだ calendar が今日のダイヤか（編成・目撃時刻を出すかの判定） */
     isTodaySelected: boolean;
     calendarId: string | null;
+    /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行をこの中から選ぶ。空は先頭の行 */
+    allowedOperationIds?: ReadonlySet<string>;
     /**
      * つながりごとの観測の覚え書きを返す（駅軸の並びの鍵ごと）。観測は列車の times と駅の並び
      * だけで決まるため、方向を切り替えても作り直さずに済む。置き場は呼ぶ側が持つ。
@@ -143,11 +146,16 @@ export type DiagramLayout = Omit<
 export function buildDiagramBase(input: {
     tripBlocksByDirection: Record<number, TripBlockDetailsDto[]>;
     itineraryLinks: readonly OperationItineraryLinkDto[];
+    allowedOperationIds?: ReadonlySet<string>;
 }): DiagramBase {
     const allBlocks = Object.values(input.tripBlocksByDirection).flat();
     const allTrips = allBlocks.flatMap((block) => block.trips ?? []);
     // Task 14: 方向フィルタ前の全 trip block から作ったつながり（findTurnbacks は上り・下り両方が要る）
-    const allChains = buildChains(allBlocks, input.itineraryLinks);
+    const allChains = buildChains(
+        allBlocks,
+        input.itineraryLinks,
+        input.allowedOperationIds,
+    );
     return {
         allTrips,
         chainHeadOf: buildChainEndOf(allChains, 'head'),
@@ -159,6 +167,7 @@ export function buildDiagramBase(input: {
 function buildChains(
     blocks: readonly TripBlockDetailsDto[],
     itineraryLinks: readonly OperationItineraryLinkDto[],
+    allowedOperationIds?: ReadonlySet<string>,
 ): TripDetailsDto[][] {
     const nextByTripId = findContinuations(blocks);
     const prevTripIdByTripId = new Map<string, string>();
@@ -202,7 +211,11 @@ function buildChains(
             }
         }
     }
-    return mergeSameDirectionContinuations(chains, itineraryLinks);
+    return mergeSameDirectionContinuations(
+        chains,
+        itineraryLinks,
+        allowedOperationIds,
+    );
 }
 
 /** tripId → そのつながり（方向フィルタ前）の端の tripId。findTurnbacks 用。 */
@@ -232,6 +245,7 @@ export function buildDiagramPrelude(input: {
     stationAxis: StationAxis | null;
     directionFilter: DiagramDirectionFilter;
     itineraryLinks: readonly OperationItineraryLinkDto[];
+    allowedOperationIds?: ReadonlySet<string>;
     observationCacheFor: DiagramModelInput['observationCacheFor'];
 }): DiagramPrelude {
     const { stationAxis } = input;
@@ -242,6 +256,7 @@ export function buildDiagramPrelude(input: {
     const chains = buildChains(
         Object.values(filteredBlocks).flat(),
         input.itineraryLinks,
+        input.allowedOperationIds,
     );
 
     const tripIdsByChainOf = new Map<string, ReadonlySet<string>>();
@@ -341,6 +356,7 @@ export function buildDiagramLayout(input: {
     itineraryLinks: readonly OperationItineraryLinkDto[];
     /** 臨時ダイヤの calendarId（日付モード）。省略は空 */
     specialCalendarIds?: ReadonlySet<string>;
+    allowedOperationIds?: ReadonlySet<string>;
     now: Date;
 }): DiagramLayout {
     const { base, prelude, stationNameById, itineraryLinks } = input;
@@ -382,6 +398,7 @@ export function buildDiagramLayout(input: {
         chainTailOf: base.chainTailOf,
         axisStationIds,
         itineraryLinks,
+        allowedOperationIds: input.allowedOperationIds,
     });
 
     const baseTime = railwayDayStart(input.now);
@@ -395,6 +412,7 @@ export function buildDiagramLayout(input: {
             standardRunMinutes: base.standardRunMinutes,
             itineraryLinks,
             specialCalendarIds: input.specialCalendarIds,
+            allowedOperationIds: input.allowedOperationIds,
         }),
     );
 
@@ -535,6 +553,7 @@ export function buildSelectedTripInfo(
         | 'operationSightingTimeCrossSections'
         | 'isTodaySelected'
         | 'calendarId'
+        | 'allowedOperationIds'
     >,
 ): TrainDiagramSelectedTripInfo | null {
     const tripId = input.selectedTripId;
@@ -558,7 +577,10 @@ export function buildSelectedTripInfo(
         ? (input.stationNameById.get(destinationStationId) ?? '')
         : '';
 
-    const tripOperationList = trip.tripOperationLists?.[0];
+    const tripOperationList = pickTripOperationList(
+        trip,
+        input.allowedOperationIds,
+    );
     const operationId = tripOperationList?.operationId;
     const operationNumber = tripOperationList?.operation?.operationNumber;
     const expectedSighting = operationNumber

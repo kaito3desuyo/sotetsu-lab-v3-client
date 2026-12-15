@@ -8,10 +8,11 @@ import {
     TransferState,
 } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { map, switchMap, tap } from 'rxjs/operators';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { skipTransferCacheContext } from 'src/app/core/ssr/skip-transfer-cache';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { CalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
 import { SpecialTripNoteService } from 'src/app/shared/special-trip-note/special-trip-note.service';
 import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
@@ -81,6 +82,9 @@ export class TimetableAllLineService {
     /** 臨時の運転日と運休日の文言（◆ と注記の元）。取れていないときは null */
     readonly specialTripContext = signal<SpecialTripContext | null>(null);
 
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。取れていないときは null */
+    readonly operationScope = signal<CalendarOperationScope | null>(null);
+
     /** 今回の `fetchTripBlocks` が、サーバーの削った配列で埋めたか（全量は未取得） */
     #usedTransferredTrips = false;
 
@@ -107,11 +111,26 @@ export class TimetableAllLineService {
         ) {
             this.specialTripContext.set(null);
         }
+        if (this.operationScope()?.openCalendarId !== calendar?.calendarId) {
+            this.operationScope.set(null);
+        }
         if (!calendar) return of(undefined);
         return this.#specialTripNoteService.fetchContext(calendar).pipe(
             tap((context) => {
                 if (calendar.calendarId === this.#store.calendarId()) {
                     this.specialTripContext.set(context);
+                }
+            }),
+            // 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。取れなくても失敗にはしない
+            switchMap((context) =>
+                this.#specialTripNoteService.fetchOperationScope(
+                    calendar.calendarId,
+                    context,
+                ),
+            ),
+            tap((scope) => {
+                if (calendar.calendarId === this.#store.calendarId()) {
+                    this.operationScope.set(scope);
                 }
             }),
             map(() => undefined),

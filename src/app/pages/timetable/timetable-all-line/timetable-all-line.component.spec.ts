@@ -164,6 +164,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                     provide: TimetableAllLineService,
                     useValue: {
                         specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: jest.fn(() => of(undefined)),
                         fetchTripBlocks: jest.fn(() => of(undefined)),
                         fetchSpecialTripContext: jest.fn(() => of(undefined)),
@@ -349,6 +350,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                     {
                         provide: TimetableAllLineService,
                         useValue: {
+                            operationScope: signal(null),
                             specialTripContext: signal({
                                 openCalendarId: contextCalendarId,
                                 specials: [
@@ -460,6 +462,7 @@ describe('TimetableAllLineComponent の URL の値', () => {
                     useValue: {
                         fetchSpecialTripContext: () => of(undefined),
                         specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations,
                         fetchTripBlocks,
                         usedTransferredTrips: () => false,
@@ -774,6 +777,7 @@ describe('TimetableAllLineComponent の読み込み中', () => {
                     useValue: {
                         fetchSpecialTripContext: () => of(undefined),
                         specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: () => stations$,
                         fetchTripBlocks: () => {
                             fetchTripBlocksCalls++;
@@ -1115,6 +1119,7 @@ describe('TimetableAllLineComponent の帯の操作', () => {
                     useValue: {
                         fetchSpecialTripContext: () => of(undefined),
                         specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: jest.fn(() => of(undefined)),
                         fetchTripBlocks: jest.fn(() => of(undefined)),
                         usedTransferredTrips: () => false,
@@ -1287,6 +1292,7 @@ describe('TimetableAllLineComponent の圏外の保存', () => {
                     useValue: {
                         fetchSpecialTripContext: () => of(undefined),
                         specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: () => stations$,
                         fetchTripBlocks,
                         usedTransferredTrips: () => usedTransferred,
@@ -1570,6 +1576,7 @@ describe('TimetableAllLineComponent がストアから読む名前', () => {
                     useValue: {
                         fetchSpecialTripContext: () => of(undefined),
                         specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: () => of(undefined),
                         fetchTripBlocks: () => of(undefined),
                         usedTransferredTrips: () => false,

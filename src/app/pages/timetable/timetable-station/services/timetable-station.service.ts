@@ -8,7 +8,7 @@ import {
     TransferState,
 } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
+import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { skipTransferCacheContext } from 'src/app/core/ssr/skip-transfer-cache';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -110,11 +110,29 @@ export class TimetableStationService {
         ) {
             this.specialTripContext.set(null);
         }
+        if (
+            this.#store.operationScope()?.openCalendarId !==
+            calendar?.calendarId
+        ) {
+            this.#store.setOperationScope(null);
+        }
         if (!calendar) return of(undefined);
         return this.#specialTripNoteService.fetchContext(calendar).pipe(
             tap((context) => {
                 if (calendar.calendarId === this.#store.calendarId()) {
                     this.specialTripContext.set(context);
+                }
+            }),
+            // 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。取れなくても失敗にはしない
+            switchMap((context) =>
+                this.#specialTripNoteService.fetchOperationScope(
+                    calendar.calendarId,
+                    context,
+                ),
+            ),
+            tap((scope) => {
+                if (calendar.calendarId === this.#store.calendarId()) {
+                    this.#store.setOperationScope(scope);
                 }
             }),
             map(() => undefined),
@@ -259,9 +277,20 @@ export class TimetableStationService {
      */
     fetchOperationSightingTimeCrossSections(): Observable<boolean> {
         const operationIds = this.#store.operationIds();
-        const operations = this.#store
-            .operations()
-            .filter((o) => operationIds.includes(o.operationId));
+        // 臨時ダイヤの運用は開いたダイヤの運用に無いので、範囲の運用からも引く（運用番号 100 は休車）
+        const known = new Map<string, string>();
+        for (const o of [
+            ...(this.#store.operationScope()?.operations ?? []),
+            ...this.#store.operations(),
+        ]) {
+            known.set(o.operationId, o.operationNumber);
+        }
+        const operations = operationIds.flatMap((id) => {
+            const operationNumber = known.get(id);
+            return operationNumber && operationNumber !== '100'
+                ? [{ operationId: id, operationNumber }]
+                : [];
+        });
 
         if (operations.length === 0) {
             this.#store.resetOperationSightingTimeCrossSections();

@@ -415,4 +415,42 @@ describe('buildPickableTrains', () => {
             expect(row.destinationName).toBe('羽沢横浜国大');
         });
     });
+    it('通常の行と置き換え日の写しの行があるとき、許す運用の行から番号を選ぶ', () => {
+        const at = new Date('2026-12-15T10:00:00+09:00');
+        const base = departing('t-copy', '10:05:00');
+        const t = {
+            ...base,
+            tripOperationLists: [
+                {
+                    operationId: 'op-copy',
+                    operation: { operationNumber: '91K' },
+                },
+                {
+                    operationId: 'op-regular',
+                    operation: { operationNumber: '95G' },
+                },
+            ],
+        } as unknown as TripDetailsDto;
+        const run = (allowedOperationIds?: ReadonlySet<string>) =>
+            buildPickableTrains({
+                tripBlocks: blocks(t),
+                stationId: 'st-futa',
+                at,
+                minutesBefore: 30,
+                minutesAfter: 30,
+                direction: 'both',
+                stationNameById: NAMES,
+                allowedOperationIds,
+            })[0];
+
+        expect(run(new Set(['op-regular']))).toMatchObject({
+            operationNumber: '95G',
+            operationId: 'op-regular',
+        });
+        expect(run(new Set(['op-copy']))).toMatchObject({
+            operationNumber: '91K',
+        });
+        // 範囲が無ければ先頭の行
+        expect(run()).toMatchObject({ operationNumber: '91K' });
+    });
 });

@@ -4,6 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 
+import { buildCalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
 import { TimetableAllLineTableComponent } from './timetable-all-line-table.component';
 
 describe('TimetableAllLineTableComponent', () => {
@@ -183,5 +184,64 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
                 'app-special-trip-note li',
             ),
         ).toBeNull();
+    });
+    it('運用番号は、列車のダイヤに合う運用の行から出し、「undefined」と出さない', () => {
+        const withLists = (
+            tripId: string,
+            calendarId: string,
+            lists: [string, string][],
+        ) =>
+            ({
+                ...trip,
+                tripId,
+                calendarId,
+                tripOperationLists: lists.map(
+                    ([operationId, operationNumber]) => ({
+                        operationId,
+                        operation: { operationNumber },
+                    }),
+                ),
+            }) as unknown as TripDetailsDto;
+        fixture.componentRef.setInput('trips', [
+            // 臨時の写しが先頭にある定期の列車
+            withLists('regular', 'c1', [
+                ['op-copy', '91K'],
+                ['op-regular', '95G'],
+            ]),
+            // 臨時ダイヤの列車
+            withLists('special', 'sp-1', [
+                ['op-regular', '95G'],
+                ['op-special', '91K'],
+            ]),
+            // 範囲に無い運用
+            withLists('unknown', 'c1', []),
+        ]);
+        fixture.componentRef.setInput(
+            'operationScope',
+            buildCalendarOperationScope(
+                'c1',
+                new Map([
+                    [
+                        'c1',
+                        [{ operationId: 'op-regular', operationNumber: '95G' }],
+                    ],
+                    [
+                        'sp-1',
+                        [{ operationId: 'op-special', operationNumber: '91K' }],
+                    ],
+                ]),
+            ),
+        );
+        fixture.detectChanges();
+
+        const tags = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'app-operation-number-tag',
+            ),
+        ).map((el) => el.textContent?.trim());
+        expect(tags).toEqual(['95G', '91K']);
+        expect(
+            (fixture.nativeElement as HTMLElement).textContent,
+        ).not.toContain('undefined');
     });
 });
