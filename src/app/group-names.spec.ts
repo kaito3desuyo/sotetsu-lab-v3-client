@@ -69,7 +69,7 @@ const SEGMENTS: [string, string[]][] = [
     ],
     [
         'pages/train-diagram/components/train-diagram-controller/train-diagram-controller.component.html',
-        ['方向'],
+        ['ダイヤと日付の切り替え', '方向'],
     ],
     [
         'pages/train-location/components/train-location-controller/train-location-controller.component.html',

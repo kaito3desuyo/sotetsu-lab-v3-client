@@ -1,4 +1,6 @@
-<h2 mat-dialog-title>置き換える列車（{{ data.special.calendarName }}）</h2>
+<h2 mat-dialog-title class="!tw-text-lg !tw-font-bold">
+    置き換える列車（{{ data.special.calendarName }}）
+</h2>
 <mat-dialog-content>
     <div class="tw-flex tw-flex-col tw-gap-3">
         <p class="tw-m-0 tw-text-sm tw-text-muted">
@@ -30,7 +32,7 @@
             @for (parent of visible(); track parent.parentCalendarId) {
                 <section class="tw-flex tw-flex-col">
                     @if (visible().length > 1) {
-                        <h3 class="tw-m-0 tw-text-sm tw-font-bold">
+                        <h3 class="tw-m-0 tw-text-base tw-font-bold">
                             {{ parent.parentName }}
                         </h3>
                     }
