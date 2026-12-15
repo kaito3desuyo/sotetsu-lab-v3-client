@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom';
-import { PLATFORM_ID, Provider, signal, WritableSignal } from '@angular/core';
+import {
+    computed,
+    PLATFORM_ID,
+    Provider,
+    signal,
+    WritableSignal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSelect } from '@angular/material/select';
 import { By } from '@angular/platform-browser';
@@ -69,7 +75,11 @@ describe('TrainPickerComponent', () => {
                 {
                     provide: TodaysCalendarListState,
                     useValue: {
-                        todaysCalendarId: calendarIdSignal,
+                        activeCalendarIds: computed(() =>
+                            calendarIdSignal()
+                                ? [calendarIdSignal() as string]
+                                : [],
+                        ),
                         isForToday: () => true,
                     },
                 },
@@ -83,7 +93,7 @@ describe('TrainPickerComponent', () => {
                 },
                 {
                     provide: TripBlockService,
-                    useValue: { findManyByCalendarId: findMany },
+                    useValue: { findManyByCalendarIds: findMany },
                 },
                 {
                     provide: TripClassService,
@@ -98,7 +108,7 @@ describe('TrainPickerComponent', () => {
 
     beforeEach(() => {
         routes = [];
-        findMany = jest.fn(() => of({ 0: blocks, 1: blocks }));
+        findMany = jest.fn(() => of([...blocks, ...blocks]));
         (buildPickableTrains as jest.Mock).mockReset();
         (buildPickableTrains as jest.Mock).mockReturnValue([TRAIN]);
     });
@@ -210,7 +220,7 @@ describe('TrainPickerComponent', () => {
 
         expect(refreshIfStale).toHaveBeenCalled();
         expect(findMany).toHaveBeenCalledWith(
-            expect.objectContaining({ calendarId: 'cal-new' }),
+            expect.objectContaining({ calendarIds: ['cal-new'] }),
         );
     });
 
@@ -372,13 +382,13 @@ describe('TrainPickerComponent', () => {
             await render();
             list().scrollTop = 7;
 
-            const pending = new Subject<Record<number, unknown[]>>();
+            const pending = new Subject<unknown[]>();
             findMany.mockReturnValueOnce(pending);
             const reloading = fixture.componentInstance.reload();
             fixture.detectChanges();
             // 読み込み中は一覧の枠が無い
             expect(list()).toBeNull();
-            pending.next({ 0: blocks, 1: blocks });
+            pending.next([...blocks, ...blocks]);
             pending.complete();
             await reloading;
             await render();

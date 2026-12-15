@@ -25,6 +25,7 @@ import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
 import { PartialFailureNoticeComponent } from 'src/app/shared/partial-failure-notice/partial-failure-notice.component';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
@@ -152,6 +153,11 @@ export class TrainLocationComponent {
         return this.#now();
     });
 
+    /** 見ているダイヤの運用の id。列車の運用の行はこの中から選ぶ */
+    readonly #allowedOperationIds = computed<ReadonlySet<string>>(
+        () => new Set(this.#store.operationIds()),
+    );
+
     readonly #allTripBlocks = computed(() =>
         Object.values(this.tripBlocksByDirection()).flat(),
     );
@@ -208,6 +214,7 @@ export class TrainLocationComponent {
             this.calendarId() ?? '',
             this.#stationNameById(),
             this.#agencyNameById(),
+            this.#allowedOperationIds(),
         ),
     );
 
@@ -217,6 +224,7 @@ export class TrainLocationComponent {
             this.stationAxisStations(),
             this.at(),
             this.#itineraryLinks(),
+            this.#allowedOperationIds(),
         ),
     );
 
@@ -340,6 +348,7 @@ export class TrainLocationComponent {
             stationNameById: this.#stationNameById(),
             routeNamesByStationId: this.#routeNamesByStationId(),
             limit: STATION_ARRIVALS_LIMIT,
+            allowedOperationIds: this.#allowedOperationIds(),
         });
     });
 
@@ -352,8 +361,10 @@ export class TrainLocationComponent {
                 if (!trip.tripId || !activeTripIds.has(trip.tripId)) {
                     continue;
                 }
-                const operationNumber =
-                    trip.tripOperationLists?.[0]?.operation?.operationNumber;
+                const operationNumber = pickTripOperationList(
+                    trip,
+                    this.#allowedOperationIds(),
+                )?.operation?.operationNumber;
                 if (operationNumber) {
                     numbers.add(operationNumber);
                 }
@@ -604,6 +615,10 @@ export class TrainLocationComponent {
                                   this.#trainLocationService.fetchCalendar(),
                               )
                             : Promise.resolve(true),
+                        // 列車の運用の行を選ぶ範囲。取れなくても先頭の行を使うので、失敗は無視する
+                        lastValueFrom(
+                            this.#trainLocationService.fetchOperationIds(),
+                        ),
                     ]);
                     const calendarResult = results[2];
                     calendarMissing =

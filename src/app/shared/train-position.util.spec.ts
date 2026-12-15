@@ -18,7 +18,10 @@ function trip(tripId: string, times: TimeDetailsDto[]): TripDetailsDto {
 }
 
 function tripBlock(trips: TripDetailsDto[]): TripBlockDetailsDto {
-    return { tripBlockId: `tb-${trips[0]?.tripId ?? 'x'}`, trips } as TripBlockDetailsDto;
+    return {
+        tripBlockId: `tb-${trips[0]?.tripId ?? 'x'}`,
+        trips,
+    } as TripBlockDetailsDto;
 }
 
 const AXIS_ABC = [station('A'), station('B'), station('C')];
@@ -29,8 +32,16 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '10:25:00' }),
-                    time({ stationId: 'B', stopSequence: 2, arrivalTime: '10:35:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '10:25:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '10:35:00',
+                    }),
                 ]),
             ]),
         ];
@@ -46,8 +57,16 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                    time({ stationId: 'B', stopSequence: 2, arrivalTime: '08:10:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '08:10:00',
+                    }),
                 ]),
             ]),
         ];
@@ -55,7 +74,13 @@ describe('estimatePositions', () => {
         const result = estimatePositions(tripBlocks, AXIS_ABC, at);
 
         expect(result).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'A', toStationId: 'B', progress: 0 },
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'A',
+                toStationId: 'B',
+                progress: 0,
+            },
         ]);
     });
 
@@ -64,36 +89,22 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
                     time({
                         stationId: 'B',
                         stopSequence: 2,
                         arrivalTime: '08:10:00',
                         departureTime: '08:12:00',
                     }),
-                    time({ stationId: 'C', stopSequence: 3, arrivalTime: '08:20:00' }),
-                ]),
-            ]),
-        ];
-
-        const result = estimatePositions(tripBlocks, AXIS_ABC, at);
-
-        expect(result).toEqual([{ type: 'stopped', tripId: 'T1', stationId: 'B' }]);
-    });
-
-    it('0 秒停車（着=発）は stopped にならず次区間の between(progress=0) に吸収される', () => {
-        const at = new Date('2026-07-04T08:10:00+09:00');
-        const tripBlocks = [
-            tripBlock([
-                trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
                     time({
-                        stationId: 'B',
-                        stopSequence: 2,
-                        arrivalTime: '08:10:00',
-                        departureTime: '08:10:00',
+                        stationId: 'C',
+                        stopSequence: 3,
+                        arrivalTime: '08:20:00',
                     }),
-                    time({ stationId: 'C', stopSequence: 3, arrivalTime: '08:20:00' }),
                 ]),
             ]),
         ];
@@ -101,7 +112,45 @@ describe('estimatePositions', () => {
         const result = estimatePositions(tripBlocks, AXIS_ABC, at);
 
         expect(result).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'B', toStationId: 'C', progress: 0 },
+            { type: 'stopped', tripId: 'T1', stationId: 'B' },
+        ]);
+    });
+
+    it('0 秒停車（着=発）は stopped にならず次区間の between(progress=0) に吸収される', () => {
+        const at = new Date('2026-07-04T08:10:00+09:00');
+        const tripBlocks = [
+            tripBlock([
+                trip('T1', [
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '08:10:00',
+                        departureTime: '08:10:00',
+                    }),
+                    time({
+                        stationId: 'C',
+                        stopSequence: 3,
+                        arrivalTime: '08:20:00',
+                    }),
+                ]),
+            ]),
+        ];
+
+        const result = estimatePositions(tripBlocks, AXIS_ABC, at);
+
+        expect(result).toEqual([
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'B',
+                toStationId: 'C',
+                progress: 0,
+            },
         ]);
     });
 
@@ -131,7 +180,13 @@ describe('estimatePositions', () => {
 
         // 23:50 -> 24:10（20分）のうち 23:50 -> 23:55（5分）経過 = progress 0.25
         expect(result).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'A', toStationId: 'B', progress: 0.25 },
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'A',
+                toStationId: 'B',
+                progress: 0.25,
+            },
         ]);
     });
 
@@ -161,7 +216,13 @@ describe('estimatePositions', () => {
         const result = estimatePositions(tripBlocks, AXIS_ABC, at);
 
         expect(result).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'A', toStationId: 'B', progress: 0.5 },
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'A',
+                toStationId: 'B',
+                progress: 0.5,
+            },
         ]);
     });
 
@@ -171,14 +232,22 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
                     time({
                         stationId: 'B',
                         stopSequence: 2,
                         arrivalTime: '08:05:00',
                         departureTime: '08:05:00',
                     }),
-                    time({ stationId: 'C', stopSequence: 3, arrivalTime: '08:20:00' }),
+                    time({
+                        stationId: 'C',
+                        stopSequence: 3,
+                        arrivalTime: '08:20:00',
+                    }),
                 ]),
             ]),
         ];
@@ -187,7 +256,13 @@ describe('estimatePositions', () => {
 
         // A(08:00) -> C(08:20) の 20 分のうち 10 分経過 = progress 0.5（B は駅軸に無いため無視される）
         expect(result).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'A', toStationId: 'C', progress: 0.5 },
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'A',
+                toStationId: 'C',
+                progress: 0.5,
+            },
         ]);
     });
 
@@ -196,9 +271,17 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
                     time({ stationId: 'B', stopSequence: 2 }), // 通過駅: 発着時刻なし
-                    time({ stationId: 'C', stopSequence: 3, arrivalTime: '08:20:00' }),
+                    time({
+                        stationId: 'C',
+                        stopSequence: 3,
+                        arrivalTime: '08:20:00',
+                    }),
                 ]),
             ]),
         ];
@@ -206,7 +289,13 @@ describe('estimatePositions', () => {
         const result = estimatePositions(tripBlocks, AXIS_ABC, at);
 
         expect(result).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'A', toStationId: 'C', progress: 0.5 },
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'A',
+                toStationId: 'C',
+                progress: 0.5,
+            },
         ]);
     });
 
@@ -215,8 +304,16 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                    time({ stationId: 'B', stopSequence: 2, arrivalTime: '08:10:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '08:10:00',
+                    }),
                 ]),
             ]),
         ];
@@ -229,8 +326,16 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                    time({ stationId: 'B', stopSequence: 2, arrivalTime: '08:10:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '08:10:00',
+                    }),
                 ]),
             ]),
         ];
@@ -243,21 +348,53 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                    time({ stationId: 'B', stopSequence: 2, arrivalTime: '08:10:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '08:10:00',
+                    }),
                 ]),
                 trip('T2', [
-                    time({ stationId: 'B', stopSequence: 1, departureTime: '08:14:00' }),
-                    time({ stationId: 'C', stopSequence: 2, arrivalTime: '08:20:00' }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 1,
+                        departureTime: '08:14:00',
+                    }),
+                    time({
+                        stationId: 'C',
+                        stopSequence: 2,
+                        arrivalTime: '08:20:00',
+                    }),
                 ]),
             ]),
         ];
 
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T08:12:00+09:00'))).toEqual([
-            { type: 'stopped', tripId: 'T1', stationId: 'B' },
-        ]);
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T08:14:00+09:00'))).toEqual([
-            { type: 'between', tripId: 'T2', fromStationId: 'B', toStationId: 'C', progress: 0 },
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T08:12:00+09:00'),
+            ),
+        ).toEqual([{ type: 'stopped', tripId: 'T1', stationId: 'B' }]);
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T08:14:00+09:00'),
+            ),
+        ).toEqual([
+            {
+                type: 'between',
+                tripId: 'T2',
+                fromStationId: 'B',
+                toStationId: 'C',
+                progress: 0,
+            },
         ]);
     });
 
@@ -288,8 +425,16 @@ describe('estimatePositions', () => {
                         'T1',
                         'O1',
                         [
-                            time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                            time({ stationId: 'C', stopSequence: 2, arrivalTime: '08:10:00' }),
+                            time({
+                                stationId: 'A',
+                                stopSequence: 1,
+                                departureTime: '08:00:00',
+                            }),
+                            time({
+                                stationId: 'C',
+                                stopSequence: 2,
+                                arrivalTime: '08:10:00',
+                            }),
                         ],
                         previousOverrides,
                     ),
@@ -299,8 +444,16 @@ describe('estimatePositions', () => {
                         'T2',
                         nextOperationId,
                         [
-                            time({ stationId: 'C', stopSequence: 1, departureTime: '08:18:00' }),
-                            time({ stationId: 'A', stopSequence: 2, arrivalTime: '08:28:00' }),
+                            time({
+                                stationId: 'C',
+                                stopSequence: 1,
+                                departureTime: '08:18:00',
+                            }),
+                            time({
+                                stationId: 'A',
+                                stopSequence: 2,
+                                arrivalTime: '08:28:00',
+                            }),
                         ],
                         nextOverrides,
                     ),
@@ -308,23 +461,85 @@ describe('estimatePositions', () => {
             ];
         }
 
+        it('写しの行が先頭にあっても、その日の運用の行で折返しを見つける', () => {
+            const blocks = turnaroundBlocks('O1', {
+                tripOperationLists: [
+                    { operationId: 'X-copy' },
+                    { operationId: 'O1' },
+                ],
+            } as Partial<TripDetailsDto>);
+            const at = new Date('2026-07-04T08:12:00+09:00');
+            const expected = [
+                {
+                    type: 'stopped',
+                    tripId: 'T2',
+                    stationId: 'C',
+                    stoppedReason: 'turnaround',
+                },
+            ];
+
+            expect(
+                estimatePositions(blocks, AXIS_ABC, at, [], new Set(['O1'])),
+            ).toEqual(expected);
+            // 範囲が無ければ先頭の行（写し）を読むので、折返しにならない
+            expect(estimatePositions(blocks, AXIS_ABC, at, [])).not.toEqual(
+                expected,
+            );
+        });
+
         it('前の列車が着いてから発時刻までは、これから発つ列車を折返しとして出す', () => {
             expect(
-                estimatePositions(turnaroundBlocks(), AXIS_ABC, new Date('2026-07-04T08:10:00+09:00')),
-            ).toEqual([{ type: 'stopped', tripId: 'T2', stationId: 'C', stoppedReason: 'turnaround' }]);
-            expect(
-                estimatePositions(turnaroundBlocks(), AXIS_ABC, new Date('2026-07-04T08:17:59+09:00')),
-            ).toEqual([{ type: 'stopped', tripId: 'T2', stationId: 'C', stoppedReason: 'turnaround' }]);
-            expect(
-                estimatePositions(turnaroundBlocks(), AXIS_ABC, new Date('2026-07-04T08:18:00+09:00')),
+                estimatePositions(
+                    turnaroundBlocks(),
+                    AXIS_ABC,
+                    new Date('2026-07-04T08:10:00+09:00'),
+                ),
             ).toEqual([
-                { type: 'between', tripId: 'T2', fromStationId: 'C', toStationId: 'A', progress: 0 },
+                {
+                    type: 'stopped',
+                    tripId: 'T2',
+                    stationId: 'C',
+                    stoppedReason: 'turnaround',
+                },
+            ]);
+            expect(
+                estimatePositions(
+                    turnaroundBlocks(),
+                    AXIS_ABC,
+                    new Date('2026-07-04T08:17:59+09:00'),
+                ),
+            ).toEqual([
+                {
+                    type: 'stopped',
+                    tripId: 'T2',
+                    stationId: 'C',
+                    stoppedReason: 'turnaround',
+                },
+            ]);
+            expect(
+                estimatePositions(
+                    turnaroundBlocks(),
+                    AXIS_ABC,
+                    new Date('2026-07-04T08:18:00+09:00'),
+                ),
+            ).toEqual([
+                {
+                    type: 'between',
+                    tripId: 'T2',
+                    fromStationId: 'C',
+                    toStationId: 'A',
+                    progress: 0,
+                },
             ]);
         });
 
         it('前の列車が着く前は出さない', () => {
             expect(
-                estimatePositions(turnaroundBlocks(), AXIS_ABC, new Date('2026-07-04T08:09:59+09:00')),
+                estimatePositions(
+                    turnaroundBlocks(),
+                    AXIS_ABC,
+                    new Date('2026-07-04T08:09:59+09:00'),
+                ),
             ).toEqual([
                 expect.objectContaining({ type: 'between', tripId: 'T1' }),
             ]);
@@ -390,20 +605,31 @@ describe('estimatePositions', () => {
 
             it('決まり 2 でないつながり、つながりが無い場合は従来どおり折返しにする', () => {
                 const expected = [
-                    { type: 'stopped', tripId: 'T2', stationId: 'C', stoppedReason: 'turnaround' },
+                    {
+                        type: 'stopped',
+                        tripId: 'T2',
+                        stationId: 'C',
+                        stoppedReason: 'turnaround',
+                    },
                 ];
                 expect(
                     estimatePositions(turnaroundBlocks(), AXIS_ABC, at, [
                         link('T1', { next: endOf('T2', 1) }),
                     ]),
                 ).toEqual(expected);
-                expect(estimatePositions(turnaroundBlocks(), AXIS_ABC, at, [])).toEqual(expected);
+                expect(
+                    estimatePositions(turnaroundBlocks(), AXIS_ABC, at, []),
+                ).toEqual(expected);
             });
         });
 
         it('運用が違えば出さない', () => {
             expect(
-                estimatePositions(turnaroundBlocks('O2'), AXIS_ABC, new Date('2026-07-04T08:12:00+09:00')),
+                estimatePositions(
+                    turnaroundBlocks('O2'),
+                    AXIS_ABC,
+                    new Date('2026-07-04T08:12:00+09:00'),
+                ),
             ).toEqual([]);
         });
 
@@ -414,7 +640,14 @@ describe('estimatePositions', () => {
                     AXIS_ABC,
                     new Date('2026-07-04T08:12:00+09:00'),
                 ),
-            ).toEqual([{ type: 'stopped', tripId: 'T1', stationId: 'C', stoppedReason: 'depotIn' }]);
+            ).toEqual([
+                {
+                    type: 'stopped',
+                    tripId: 'T1',
+                    stationId: 'C',
+                    stoppedReason: 'depotIn',
+                },
+            ]);
             expect(
                 estimatePositions(
                     turnaroundBlocks('O1', { depotIn: true }),
@@ -440,23 +673,71 @@ describe('estimatePositions', () => {
             tripBlock([
                 {
                     ...trip('T1', [
-                        time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                        time({ stationId: 'C', stopSequence: 2, arrivalTime: '08:10:00' }),
+                        time({
+                            stationId: 'A',
+                            stopSequence: 1,
+                            departureTime: '08:00:00',
+                        }),
+                        time({
+                            stationId: 'C',
+                            stopSequence: 2,
+                            arrivalTime: '08:10:00',
+                        }),
                     ]),
                     depotOut: true,
                 },
             ]),
         ];
 
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T07:56:59+09:00'))).toEqual([]);
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T07:57:00+09:00'))).toEqual([
-            { type: 'stopped', tripId: 'T1', stationId: 'A', stoppedReason: 'depotOut' },
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T07:56:59+09:00'),
+            ),
+        ).toEqual([]);
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T07:57:00+09:00'),
+            ),
+        ).toEqual([
+            {
+                type: 'stopped',
+                tripId: 'T1',
+                stationId: 'A',
+                stoppedReason: 'depotOut',
+            },
         ]);
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T07:59:59+09:00'))).toEqual([
-            { type: 'stopped', tripId: 'T1', stationId: 'A', stoppedReason: 'depotOut' },
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T07:59:59+09:00'),
+            ),
+        ).toEqual([
+            {
+                type: 'stopped',
+                tripId: 'T1',
+                stationId: 'A',
+                stoppedReason: 'depotOut',
+            },
         ]);
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T08:00:00+09:00'))).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'A', toStationId: 'C', progress: 0 },
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T08:00:00+09:00'),
+            ),
+        ).toEqual([
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'A',
+                toStationId: 'C',
+                progress: 0,
+            },
         ]);
     });
 
@@ -465,34 +746,84 @@ describe('estimatePositions', () => {
             tripBlock([
                 {
                     ...trip('T1', [
-                        time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                        time({ stationId: 'C', stopSequence: 2, arrivalTime: '08:10:00' }),
+                        time({
+                            stationId: 'A',
+                            stopSequence: 1,
+                            departureTime: '08:00:00',
+                        }),
+                        time({
+                            stationId: 'C',
+                            stopSequence: 2,
+                            arrivalTime: '08:10:00',
+                        }),
                     ]),
                     depotIn: true,
                 },
             ]),
         ];
 
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T08:10:00+09:00'))).toEqual([
-            { type: 'stopped', tripId: 'T1', stationId: 'C', stoppedReason: 'depotIn' },
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T08:10:00+09:00'),
+            ),
+        ).toEqual([
+            {
+                type: 'stopped',
+                tripId: 'T1',
+                stationId: 'C',
+                stoppedReason: 'depotIn',
+            },
         ]);
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T08:12:59+09:00'))).toEqual([
-            { type: 'stopped', tripId: 'T1', stationId: 'C', stoppedReason: 'depotIn' },
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T08:12:59+09:00'),
+            ),
+        ).toEqual([
+            {
+                type: 'stopped',
+                tripId: 'T1',
+                stationId: 'C',
+                stoppedReason: 'depotIn',
+            },
         ]);
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T08:13:00+09:00'))).toEqual([]);
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T08:13:00+09:00'),
+            ),
+        ).toEqual([]);
     });
 
     it('出庫しない列車は、発時刻の前には出さない', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                    time({ stationId: 'C', stopSequence: 2, arrivalTime: '08:10:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
+                    time({
+                        stationId: 'C',
+                        stopSequence: 2,
+                        arrivalTime: '08:10:00',
+                    }),
                 ]),
             ]),
         ];
 
-        expect(estimatePositions(tripBlocks, AXIS_ABC, new Date('2026-07-04T07:58:00+09:00'))).toEqual([]);
+        expect(
+            estimatePositions(
+                tripBlocks,
+                AXIS_ABC,
+                new Date('2026-07-04T07:58:00+09:00'),
+            ),
+        ).toEqual([]);
     });
 
     it('駅軸の最後の停車駅から他線へ直通する列車は、そこを発つまで停車中として残す', () => {
@@ -501,18 +832,41 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                    time({ stationId: 'B', stopSequence: 2, arrivalTime: '08:10:00', departureTime: '08:12:00' }),
-                    time({ stationId: 'D', stopSequence: 3, arrivalTime: '08:20:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '08:10:00',
+                        departureTime: '08:12:00',
+                    }),
+                    time({
+                        stationId: 'D',
+                        stopSequence: 3,
+                        arrivalTime: '08:20:00',
+                    }),
                 ]),
             ]),
         ];
 
-        expect(estimatePositions(tripBlocks, axisAB, new Date('2026-07-04T08:11:00+09:00'))).toEqual([
-            { type: 'stopped', tripId: 'T1', stationId: 'B' },
-        ]);
+        expect(
+            estimatePositions(
+                tripBlocks,
+                axisAB,
+                new Date('2026-07-04T08:11:00+09:00'),
+            ),
+        ).toEqual([{ type: 'stopped', tripId: 'T1', stationId: 'B' }]);
         // 発ったあとは他線に入るので図から消える
-        expect(estimatePositions(tripBlocks, axisAB, new Date('2026-07-04T08:12:00+09:00'))).toEqual([]);
+        expect(
+            estimatePositions(
+                tripBlocks,
+                axisAB,
+                new Date('2026-07-04T08:12:00+09:00'),
+            ),
+        ).toEqual([]);
     });
 
     it('複数 tripBlock・複数 trip を横断し、該当するものだけを結果にまとめる', () => {
@@ -520,15 +874,31 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
-                    time({ stationId: 'B', stopSequence: 2, arrivalTime: '08:10:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '08:10:00',
+                    }),
                 ]),
             ]),
             tripBlock([
                 trip('T2', [
                     // 未出発（10時発）
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '10:00:00' }),
-                    time({ stationId: 'B', stopSequence: 2, arrivalTime: '10:10:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '10:00:00',
+                    }),
+                    time({
+                        stationId: 'B',
+                        stopSequence: 2,
+                        arrivalTime: '10:10:00',
+                    }),
                 ]),
                 trip('T3', [
                     time({
@@ -537,7 +907,11 @@ describe('estimatePositions', () => {
                         arrivalTime: '08:00:00',
                         departureTime: '08:07:00',
                     }),
-                    time({ stationId: 'C', stopSequence: 2, arrivalTime: '08:20:00' }),
+                    time({
+                        stationId: 'C',
+                        stopSequence: 2,
+                        arrivalTime: '08:20:00',
+                    }),
                 ]),
             ]),
         ];
@@ -545,7 +919,13 @@ describe('estimatePositions', () => {
         const result = estimatePositions(tripBlocks, AXIS_ABC, at);
 
         expect(result).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'A', toStationId: 'B', progress: 0.5 },
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'A',
+                toStationId: 'B',
+                progress: 0.5,
+            },
             { type: 'stopped', tripId: 'T3', stationId: 'B' },
         ]);
     });
@@ -555,7 +935,11 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
                 ]),
             ]),
         ];
@@ -568,7 +952,11 @@ describe('estimatePositions', () => {
         const tripBlocks = [
             tripBlock([
                 trip('T1', [
-                    time({ stationId: 'A', stopSequence: 1, departureTime: '08:00:00' }),
+                    time({
+                        stationId: 'A',
+                        stopSequence: 1,
+                        departureTime: '08:00:00',
+                    }),
                     // 通過駅 B: API は欠落時刻を null で返す（DTO型は string? だが実体は null）
                     time({
                         stationId: 'B',
@@ -576,14 +964,24 @@ describe('estimatePositions', () => {
                         arrivalTime: null as unknown as string,
                         departureTime: null as unknown as string,
                     }),
-                    time({ stationId: 'C', stopSequence: 3, arrivalTime: '08:20:00' }),
+                    time({
+                        stationId: 'C',
+                        stopSequence: 3,
+                        arrivalTime: '08:20:00',
+                    }),
                 ]),
             ]),
         ];
 
         // B は除外され A→C 区間で内分（08:10 は A発08:00〜C着08:20 の中点 = 0.5）
         expect(estimatePositions(tripBlocks, AXIS_ABC, at)).toEqual([
-            { type: 'between', tripId: 'T1', fromStationId: 'A', toStationId: 'C', progress: 0.5 },
+            {
+                type: 'between',
+                tripId: 'T1',
+                fromStationId: 'A',
+                toStationId: 'C',
+                progress: 0.5,
+            },
         ]);
     });
 });

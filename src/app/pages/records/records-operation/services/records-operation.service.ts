@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, finalize, map } from 'rxjs/operators';
+import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -14,6 +16,7 @@ export class RecordsOperationService {
     readonly #operationSightingService = inject(OperationSightingService);
     readonly #operationService = inject(OperationService);
     readonly #calendarDateService = inject(CalendarDateService);
+    readonly #calendarService = inject(CalendarService);
 
     /** ダイヤの運用の一覧を取る。持っているダイヤは取り直さない。取れなければ operationsErrorCalendars に足す */
     fetchOperations(calendarId: string, forceReload = false): Observable<void> {
@@ -36,6 +39,47 @@ export class RecordsOperationService {
                     return of(undefined);
                 }),
             );
+    }
+
+    /** 臨時がありうる日の運用をその日に有効なダイヤの組で取る。持っている日は取り直さない。取れなければ specialErrorDates に足す */
+    fetchSpecialOperations(
+        date: string,
+        forceReload = false,
+    ): Observable<void> {
+        if (!forceReload && this.#store.specialOperationsByDate()[date]) {
+            return of(undefined);
+        }
+        const reload = forceReload ? { forceReload: true } : {};
+        // /operations/active は calendar を結ばないので、その日の有効なダイヤから calendarId で結ぶ。
+        // ダイヤが取れない・組に無いときは、結ばないまま（運用だけ）にする
+        return forkJoin([
+            this.#operationService.findManyActive({ date, ...reload }),
+            this.#calendarService.findManyActive({ date, ...reload }).pipe(
+                catchError((error: unknown) => {
+                    console.error(error);
+                    return of<ActiveCalendarDto[]>([]);
+                }),
+            ),
+        ]).pipe(
+            map(([operations, calendars]) => {
+                this.#store.setSpecialOperations(
+                    date,
+                    operations.map((operation) => {
+                        const calendar = calendars.find(
+                            (c) => c.calendarId === operation.calendarId,
+                        );
+                        return operation.calendar || !calendar
+                            ? operation
+                            : { ...operation, calendar };
+                    }),
+                );
+            }),
+            catchError((error: unknown) => {
+                console.error(error);
+                this.#store.setSpecialError(date);
+                return of(undefined);
+            }),
+        );
     }
 
     /** 月の目撃を取る。取っている間に新しい取得が始まったら、古い結果は捨てる */

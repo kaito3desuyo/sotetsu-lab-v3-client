@@ -259,6 +259,47 @@ describe('TripBlockQuery', () => {
         controller.verify();
     });
 
+    it('includeSpecials を指定したときだけクエリに載せ、キャッシュも分ける', () => {
+        const { query, controller } = setup();
+
+        query
+            .findManyByFilter({ calendarId: 'cal-1', tripDirection: 0 })
+            .subscribe();
+        query
+            .findManyByFilter({
+                calendarId: 'cal-1',
+                tripDirection: 0,
+                includeSpecials: true,
+            })
+            .subscribe();
+
+        const reqs = controller.match(() => true);
+        expect(reqs.length).toBe(2);
+        expect(reqs[0].request.params.has('includeSpecials')).toBe(false);
+        expect(reqs[1].request.params.get('includeSpecials')).toBe('true');
+        reqs.forEach((r) => r.flush([]));
+        controller.verify();
+    });
+
+    it('findManyByCalendarId も includeSpecials を上下の取得に渡す', () => {
+        const { query, controller } = setup();
+
+        query
+            .findManyByCalendarId({
+                calendarId: 'cal-1',
+                includeSpecials: true,
+            })
+            .subscribe();
+
+        const reqs = controller.match(() => true);
+        expect(reqs.length).toBe(2);
+        reqs.forEach((r) => {
+            expect(r.request.params.get('includeSpecials')).toBe('true');
+            r.flush([]);
+        });
+        controller.verify();
+    });
+
     it('findOneById の応答の本文が null のときは、builder に通さず null を返す', () => {
         const { query, controller } = setup();
         let result: unknown = undefined;
@@ -267,5 +308,85 @@ describe('TripBlockQuery', () => {
         controller.expectOne(`${v3ApiUrl}/b1`).flush(null);
 
         expect(result).toBeNull();
+    });
+
+    describe('findManyByCalendarIds', () => {
+        const isCalendarIdsReq =
+            (direction: string, ids = 'a,b') =>
+            (r: {
+                url: string;
+                params: {
+                    get(k: string): string | null;
+                    has(k: string): boolean;
+                };
+            }) =>
+                r.url === v3ApiUrl &&
+                r.params.get('calendarIds') === ids &&
+                r.params.get('tripDirection') === direction &&
+                !r.params.has('calendarId');
+
+        it('id を昇順にして上下 2 本を送り、calendarId は送らない', () => {
+            const { query, controller } = setup();
+            let result: unknown;
+
+            query
+                .findManyByCalendarIds({ calendarIds: ['b', 'a'] })
+                .subscribe((v) => (result = v));
+
+            controller
+                .expectOne(isCalendarIdsReq('0'))
+                .flush([{ tripBlockId: 't0' }]);
+            controller
+                .expectOne(isCalendarIdsReq('1'))
+                .flush([{ tripBlockId: 't1' }]);
+            controller.verify();
+            expect(result).toHaveLength(2);
+        });
+
+        it('空配列なら HTTP を呼ばず [] を返す', () => {
+            const { query, controller } = setup();
+            let result: unknown;
+
+            query
+                .findManyByCalendarIds({ calendarIds: [] })
+                .subscribe((v) => (result = v));
+
+            controller.verify();
+            expect(result).toEqual([]);
+        });
+
+        it("['a','b'] と ['b','a'] は同じキャッシュに当たる", () => {
+            const { query, controller } = setup();
+
+            query
+                .findManyByCalendarIds({ calendarIds: ['a', 'b'] })
+                .subscribe();
+            controller.expectOne(isCalendarIdsReq('0')).flush([]);
+            controller.expectOne(isCalendarIdsReq('1')).flush([]);
+
+            query
+                .findManyByCalendarIds({ calendarIds: ['b', 'a'] })
+                .subscribe();
+            controller.verify();
+        });
+
+        it('timetable の失効で取り直す', () => {
+            const { query, controller, invalidator } = setup();
+
+            query
+                .findManyByCalendarIds({ calendarIds: ['a', 'b'] })
+                .subscribe();
+            controller.expectOne(isCalendarIdsReq('0')).flush([]);
+            controller.expectOne(isCalendarIdsReq('1')).flush([]);
+
+            invalidator.invalidate('timetable');
+            query
+                .findManyByCalendarIds({ calendarIds: ['a', 'b'] })
+                .subscribe();
+
+            controller.expectOne(isCalendarIdsReq('0')).flush([]);
+            controller.expectOne(isCalendarIdsReq('1')).flush([]);
+            controller.verify();
+        });
     });
 });

@@ -14,6 +14,7 @@ import { SecondsToHhmmPipe } from 'src/app/core/pipes/seconds-to-hhmm.pipe';
 import { NextSegmentCandidateDto } from 'src/app/libs/operation/usecase/dtos/next-segment-candidate.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { ITimetableEditFormTrip } from '../../interfaces/timetable-edit-form.interface';
+import { isEditableSegment } from '../../utils/timetable-edit-form-trip-form.util';
 
 /** `HH:mm` を運行日の 0 時からの秒にする。4 時前は 2 日目として 86400 を足す（保存時の 2 日目判定と同じ） */
 export function arrivalTimeToSeconds(time: string): number {
@@ -64,6 +65,8 @@ export class TimetableEditFormNextSegmentComponent {
 
     readonly tripForm = input.required<ITimetableEditFormTrip>();
     /** 終着駅 */
+    /** 運用だけを開いた臨時ダイヤの id。あれば候補はそのダイヤの運用から引く */
+    readonly operationCalendarId = input<string | null>(null);
     readonly stationId = input<string | null>(null);
     /** 終着駅の到着時刻（`HH:mm`） */
     readonly arrivalTime = input<string | null>(null);
@@ -71,14 +74,17 @@ export class TimetableEditFormNextSegmentComponent {
     /** 保存されている「次の運用」（元の区間から読む。選び直しても動かない） */
     readonly currentNext = computed(
         () =>
-            this.tripForm().controls.tripOperationLists.value[0]
-                ?.nextTripOperationListId ?? null,
+            this.tripForm().controls.tripOperationLists.value.find(
+                isEditableSegment,
+            )?.nextTripOperationListId ?? null,
     );
 
     readonly candidates = toSignal(
         toObservable(
             computed(() => ({
-                calendarId: this.tripForm().controls.calendarId.value,
+                calendarId:
+                    this.operationCalendarId() ??
+                    this.tripForm().controls.calendarId.value,
                 stationId: this.stationId(),
                 arrivalTime: this.arrivalTime(),
             })),

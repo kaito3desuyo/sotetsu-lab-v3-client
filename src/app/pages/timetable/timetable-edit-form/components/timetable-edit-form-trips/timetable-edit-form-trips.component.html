@@ -33,6 +33,26 @@
             <p class="tw-m-0 tw-text-xs tw-font-bold tw-text-muted">
                 初期値の取り込み
             </p>
+            @if (copySourceCalendars().length > 1) {
+                <mat-form-field
+                    class="tw-w-full sm:tw-w-72"
+                    subscriptSizing="dynamic"
+                >
+                    <mat-label>コピー元のダイヤ</mat-label>
+                    <mat-select
+                        [value]="copySourceCalendarId()"
+                        (selectionChange)="
+                            onCopySourceCalendarChange($event.value)
+                        "
+                    >
+                        @for (c of copySourceCalendars(); track c.calendarId) {
+                            <mat-option [value]="c.calendarId">{{
+                                c.calendarName
+                            }}</mat-option>
+                        }
+                    </mat-select>
+                </mat-form-field>
+            }
             <div
                 class="tw-flex tw-flex-col tw-gap-4 sm:tw-flex-row sm:tw-items-center"
             >
@@ -192,6 +212,7 @@
             [compact]="isCompact()"
             [operations]="operations()"
             [tripClasses]="tripClasses()"
+            [operationCalendarId]="operationCalendarId()"
             (addTrip)="onClickAdd()"
             (removeTrip)="onClickRemove($event)"
         ></app-timetable-edit-form-grid>

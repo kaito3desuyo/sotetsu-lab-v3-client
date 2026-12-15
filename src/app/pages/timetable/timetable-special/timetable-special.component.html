@@ -1,0 +1,137 @@
+@if (isLoading() || saving()) {
+    <div
+        class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
+    >
+        <mat-progress-bar
+            aria-label="読み込み中"
+            color="accent"
+            mode="indeterminate"
+        ></mat-progress-bar>
+    </div>
+}
+
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    @if (loadError() && !loaded()) {
+        <app-empty-state
+            icon="error_outline"
+            headingLevel="h2"
+            message="データの取得に失敗しました"
+            actionLabel="再読み込み"
+            (actionClick)="reload()"
+        ></app-empty-state>
+    } @else if (loaded()) {
+        <section
+            class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
+            data-testid="special-card"
+        >
+            <div class="tw-flex tw-flex-row tw-justify-end">
+                <button
+                    mat-flat-button
+                    class="app-button app-button-primary"
+                    type="button"
+                    data-testid="special-create"
+                    (click)="openCreate()"
+                >
+                    臨時ダイヤを作成
+                </button>
+            </div>
+
+            @if (specials().length === 0) {
+                <p
+                    class="tw-m-0 tw-text-sm tw-text-muted"
+                    data-testid="special-empty"
+                >
+                    臨時ダイヤはありません
+                </p>
+            } @else {
+                <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0">
+                    @for (special of specials(); track special.calendarId) {
+                        <li
+                            class="tw-flex tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-3 last:tw-border-b-0"
+                            [attr.data-calendar-id]="special.calendarId"
+                            data-testid="special-row"
+                        >
+                            <div
+                                class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-1"
+                            >
+                                <div
+                                    class="tw-flex tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-1"
+                                >
+                                    <span class="tw-text-base tw-font-bold">{{
+                                        special.calendarName
+                                    }}</span>
+                                    <span class="tw-text-sm tw-text-muted">{{
+                                        modeLabel(special)
+                                    }}</span>
+                                </div>
+                                <div class="tw-text-sm tw-text-muted">
+                                    親 {{ parentNames(special) }}・運転日
+                                    {{ special.operatingDates.length }} 日<span
+                                        class="tw-whitespace-nowrap"
+                                        >（{{ dateRange(special) }}）</span
+                                    >・置き換え
+                                    {{ special.replacedTripIds.length }} 本
+                                </div>
+                            </div>
+                            <button
+                                mat-icon-button
+                                type="button"
+                                data-testid="special-menu"
+                                [attr.aria-label]="
+                                    special.calendarName + ' の操作'
+                                "
+                                [matMenuTriggerFor]="actions"
+                            >
+                                <mat-icon>more_vert</mat-icon>
+                            </button>
+                            <mat-menu #actions="matMenu" xPosition="before">
+                                <button
+                                    mat-menu-item
+                                    type="button"
+                                    data-testid="special-edit"
+                                    (click)="openEdit(special)"
+                                >
+                                    <mat-icon>edit</mat-icon>
+                                    <span>編集</span>
+                                </button>
+                                <button
+                                    mat-menu-item
+                                    type="button"
+                                    data-testid="special-replaced"
+                                    (click)="openReplacedTrips(special)"
+                                >
+                                    <mat-icon>swap_horiz</mat-icon>
+                                    <span>置き換える列車</span>
+                                </button>
+                                <button
+                                    mat-menu-item
+                                    type="button"
+                                    data-testid="special-operations"
+                                    (click)="openOperations(special)"
+                                >
+                                    <mat-icon>format_list_numbered</mat-icon>
+                                    <span>運用</span>
+                                </button>
+                                <button
+                                    mat-menu-item
+                                    type="button"
+                                    class="!tw-text-red-800"
+                                    data-testid="special-delete"
+                                    [disabled]="saving()"
+                                    (click)="remove(special)"
+                                >
+                                    <mat-icon class="!tw-text-red-800"
+                                        >delete</mat-icon
+                                    >
+                                    <span>削除</span>
+                                </button>
+                            </mat-menu>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</main>

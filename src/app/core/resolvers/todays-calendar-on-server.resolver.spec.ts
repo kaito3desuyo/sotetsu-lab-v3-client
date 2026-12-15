@@ -77,6 +77,20 @@ describe('todaysCalendarOnServerResolver', () => {
         expect(setCachePolicy).not.toHaveBeenCalled();
     });
 
+    it('サーバーでも date があれば何もしない（列車ダイヤグラムの日付モード）', async () => {
+        setup('server');
+        expect(await run('/train-diagram;date=2027-03-19')).toBe(true);
+        expect(fetch).not.toHaveBeenCalled();
+        expect(setCachePolicy).not.toHaveBeenCalled();
+    });
+
+    it('列車ダイヤグラムを引数なしで開いたときも、今日を取って today にする', async () => {
+        setup('server');
+        expect(await run('/train-diagram')).toBe(true);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(setCachePolicy).toHaveBeenCalledWith('today');
+    });
+
     it('ブラウザでは何もしない', async () => {
         setup('browser');
         expect(await run('/operation/table')).toBe(true);

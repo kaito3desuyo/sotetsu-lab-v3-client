@@ -137,8 +137,15 @@ export function buildRouteRows(params: {
         ]?.find((o) => o.operationNumber === params.operationNumber);
         if (operation) rows.push({ calendar, operation });
     }
-    // 臨時ダイヤは、その日までに始まった一番新しい通常ダイヤの改正の組に入れる
-    const regularStarts = params.calendars
+    return sortRouteRows(rows, params.calendars);
+}
+
+/** 改正の新しい順、同じ改正は元の並び。臨時ダイヤは、その日までに始まった一番新しい通常ダイヤの改正の組に入れる。 */
+export function sortRouteRows<T extends { calendar: CalendarDetailsDto }>(
+    rows: readonly T[],
+    calendars: readonly CalendarDetailsDto[],
+): T[] {
+    const regularStarts = calendars
         .filter(isRegularCalendar)
         .map((c) => c.startDate);
     const revisionOf = (calendar: CalendarDetailsDto): string =>
@@ -157,4 +164,77 @@ export function buildRouteRows(params: {
                 ) || a.index - b.index,
         )
         .map(({ row }) => row);
+}
+
+/**
+ * 臨時がありうる日。月のダイヤの日のうち、定期の一覧に無いカレンダーの type 1 の日。
+ * 取り消せるカレンダーも親の type 1 を写しているので、ふつうの祝日も入る（その日の運用は定期と同じで、余分な 1 回の取得で済む）。
+ */
+export function findSpecialCandidateDates(
+    calendars: readonly CalendarDetailsDto[],
+    calendarDates: readonly CalendarDateDetailsDto[],
+): string[] {
+    if (calendars.length === 0) return [];
+    const known = new Set(calendars.map((c) => c.calendarId));
+    return [
+        ...new Set(
+            calendarDates
+                .filter(
+                    (d) =>
+                        d.exceptionType === 1 &&
+                        !!d.calendarId &&
+                        !known.has(d.calendarId),
+                )
+                .flatMap((d) => (d.date ? [d.date] : [])),
+        ),
+    ].sort();
+}
+
+/** 臨時がありうる日の、その日の運用にその番号があるか。取れた日だけ入れる。 */
+export function buildSpecialNumberDays(
+    specialOperationsByDate: Readonly<
+        Record<string, readonly OperationDetailsDto[]>
+    >,
+    dates: readonly string[],
+    operationNumber: string,
+): Record<string, boolean> {
+    const result: Record<string, boolean> = {};
+    for (const date of dates) {
+        const operations = specialOperationsByDate[date];
+        if (!operations) continue;
+        result[date] = operations.some(
+            (o) => o.operationNumber === operationNumber,
+        );
+    }
+    return result;
+}
+
+/** 臨時がありうる日の運用のうち、その番号で、ダイヤ（運用が持つ calendar）が分かり、まだ行に無いもの。 */
+export function buildSpecialRouteRows(params: {
+    specialOperationsByDate: Readonly<
+        Record<string, readonly OperationDetailsDto[]>
+    >;
+    dates: readonly string[];
+    operationNumber: string;
+    existingOperationIds: readonly string[];
+}): { calendar: CalendarDetailsDto; operation: OperationDetailsDto }[] {
+    const seen = new Set(params.existingOperationIds);
+    const rows: {
+        calendar: CalendarDetailsDto;
+        operation: OperationDetailsDto;
+    }[] = [];
+    for (const date of params.dates) {
+        for (const operation of params.specialOperationsByDate[date] ?? []) {
+            if (
+                operation.operationNumber !== params.operationNumber ||
+                !operation.calendar ||
+                seen.has(operation.operationId)
+            ) {
+                continue;
+            }
+            seen.add(operation.operationId);
+            rows.push({ calendar: operation.calendar, operation });
+        }
+    }
+    return rows;
 }

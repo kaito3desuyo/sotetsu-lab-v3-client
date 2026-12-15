@@ -1,5 +1,9 @@
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { isTransferEnd } from 'src/app/libs/operation/usecase/transfer-marker.util';
+import {
+    pickLastTripOperationList,
+    pickTripOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import {
     resolveArrival,
@@ -28,14 +32,17 @@ export function isTransferOf(
     side: 'in' | 'out',
     trip: TripDetailsDto | undefined,
     links: readonly OperationItineraryLinkDto[],
+    allowedOperationIds?: ReadonlySet<string>,
 ): boolean {
     if (!trip) return false;
     return isTransferEnd({
         side,
         tripOperationListId:
             side === 'in'
-                ? trip.tripOperationLists?.at(-1)?.tripOperationListId
-                : trip.tripOperationLists?.[0]?.tripOperationListId,
+                ? pickLastTripOperationList(trip, allowedOperationIds)
+                      ?.tripOperationListId
+                : pickTripOperationList(trip, allowedOperationIds)
+                      ?.tripOperationListId,
         tripId: trip.tripId,
         links: links as OperationItineraryLinkDto[],
     });
@@ -45,6 +52,7 @@ function toChainInfo(
     chain: readonly TripDetailsDto[],
     index: number,
     links: readonly OperationItineraryLinkDto[],
+    allowedOperationIds?: ReadonlySet<string>,
 ): ChainInfo {
     const headTrip = chain[0];
     const tailTrip = chain[chain.length - 1];
@@ -57,7 +65,8 @@ function toChainInfo(
     const lastArrival = lastStop ? resolveArrival(EPOCH, lastStop) : undefined;
     return {
         index,
-        operationId: headTrip?.tripOperationLists?.[0]?.operationId,
+        operationId: pickTripOperationList(headTrip, allowedOperationIds)
+            ?.operationId,
         direction: headTrip?.tripDirection,
         firstStationId: firstStop?.stationId ?? undefined,
         firstDepartureMs: firstDeparture?.getTime(),
@@ -65,9 +74,11 @@ function toChainInfo(
         lastArrivalMs: lastArrival?.getTime(),
         // 入出庫と、別の運用への運番変更（つながりで見分ける）は、どちらも切れ目
         headDepotOut:
-            headTrip?.depotOut === true || isTransferOf('out', headTrip, links),
+            headTrip?.depotOut === true ||
+            isTransferOf('out', headTrip, links, allowedOperationIds),
         tailDepotIn:
-            tailTrip?.depotIn === true || isTransferOf('in', tailTrip, links),
+            tailTrip?.depotIn === true ||
+            isTransferOf('in', tailTrip, links, allowedOperationIds),
     };
 }
 
@@ -102,9 +113,10 @@ function toChainInfo(
 export function mergeSameDirectionContinuations(
     chains: readonly (readonly TripDetailsDto[])[],
     links: readonly OperationItineraryLinkDto[] = [],
+    allowedOperationIds?: ReadonlySet<string>,
 ): TripDetailsDto[][] {
     const infos = chains.map((chain, index) =>
-        toChainInfo(chain, index, links),
+        toChainInfo(chain, index, links, allowedOperationIds),
     );
 
     const byOperation = new Map<string, ChainInfo[]>();

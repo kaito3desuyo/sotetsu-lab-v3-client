@@ -1,3 +1,4 @@
+import { isCancellableCalendarTrip } from 'src/app/shared/pick-trip-operation-list.util';
 import {
     afterNextRender,
     ChangeDetectionStrategy,
@@ -53,6 +54,7 @@ import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-f
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { buildStationGroups } from 'src/app/shared/station-groups.util';
 import { formatTimetableAllLineSummaryLead } from './utils/timetable-all-line-summary.util';
+import { buildSpecialTripMarks } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { StickyDirectionToggleComponent } from 'src/app/shared/sticky-direction-toggle/sticky-direction-toggle.component';
 import { TodayCalendarButtonComponent } from 'src/app/shared/today-calendar-button/today-calendar-button.component';
 import { TimetableAllLineRouteFilterComponent } from './components/timetable-all-line-route-filter/timetable-all-line-route-filter.component';
@@ -130,6 +132,19 @@ export class TimetableAllLineComponent {
             ? this.#calendarListState.entityMap()[calendarId]
             : undefined;
     });
+
+    /** 表に出ている列車の ◆ と、表の下の注記（臨時の運転日・運休日） */
+    readonly #specialTrips = computed(() =>
+        buildSpecialTripMarks(
+            this.#timetableAllLineService.specialTripContext(),
+            this.trips(),
+            this.calendarId(),
+        ),
+    );
+    readonly specialMarks = computed(() => this.#specialTrips().marks);
+    readonly specialNotes = computed(() => this.#specialTrips().notes);
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用） */
+    readonly operationScope = this.#timetableAllLineService.operationScope;
 
     readonly calendars = this.#calendarListState.calendars;
     readonly #routeStations = this.#routeStationListState.routeStations;
@@ -294,6 +309,11 @@ export class TimetableAllLineComponent {
             const results = await Promise.allSettled([
                 lastValueFrom(this.#timetableAllLineService.fetchStations()),
                 lastValueFrom(this.#timetableAllLineService.fetchTripBlocks()),
+                lastValueFrom(
+                    this.#timetableAllLineService.fetchSpecialTripContext(
+                        this.calendar(),
+                    ),
+                ),
             ]);
             const failure = results.find(
                 (result) => result.status === 'rejected',
@@ -471,8 +491,16 @@ export class TimetableAllLineComponent {
             'timetable',
             'update',
             {
+                // 列車は元のダイヤのまま保存する。運休日つきの列車の運用は、開いた定期の運用で読み書きする
                 calendar_id: trip.calendarId,
                 trip_block_id: trip.tripBlockId,
+                ...(isCancellableCalendarTrip(
+                    trip,
+                    this.operationScope(),
+                    this.calendarId(),
+                )
+                    ? { operation_calendar_id: this.calendarId() }
+                    : {}),
             },
         ]);
     }

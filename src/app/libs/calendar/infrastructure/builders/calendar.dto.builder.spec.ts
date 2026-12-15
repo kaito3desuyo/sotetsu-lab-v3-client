@@ -16,4 +16,20 @@ describe('CalendarDtoBuilder', () => {
         });
         expect(dto).not.toHaveProperty('id');
     });
+
+    it('kind と臨時の項目も、そのまま写す', () => {
+        const dto = CalendarDtoBuilder.buildFromModel({
+            id: 'c-2',
+            kind: 'special',
+            parentCalendarIds: ['c-1'],
+            operationMode: 'append',
+        } as CalendarModel);
+
+        expect(dto).toEqual({
+            calendarId: 'c-2',
+            kind: 'special',
+            parentCalendarIds: ['c-1'],
+            operationMode: 'append',
+        });
+    });
 });

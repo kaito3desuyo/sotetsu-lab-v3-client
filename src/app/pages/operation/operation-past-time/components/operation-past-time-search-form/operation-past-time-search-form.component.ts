@@ -3,13 +3,9 @@ import {
     Component,
     effect,
     inject,
-    Injectable,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-    DateFnsAdapter,
-    MatDateFnsModule,
-} from '@angular/material-date-fns-adapter';
+import { MatDateFnsModule } from '@angular/material-date-fns-adapter';
 import { DateAdapter, MAT_DATE_LOCALE } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -27,13 +23,7 @@ import {
     PAST_TIME_DAYS_MAX,
     PAST_TIME_DAYS_MIN,
 } from '../../utils/past-time-days.util';
-
-@Injectable()
-class CustomDateFnsAdapter extends DateFnsAdapter {
-    override getDateNames(): string[] {
-        return [...Array(31).keys()].map((i) => String(i + 1));
-    }
-}
+import { CustomDateFnsAdapter } from 'src/app/shared/custom-date-fns-adapter';
 
 @Component({
     selector: 'app-operation-past-time-search-form',

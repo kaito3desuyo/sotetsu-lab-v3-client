@@ -1,6 +1,8 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
     Component,
     inject,
+    PLATFORM_ID,
     OnDestroy,
     OnInit,
     ChangeDetectionStrategy,
@@ -28,6 +30,7 @@ import {
 } from './core/services/socket-signal';
 import { SocketService } from './core/services/socket.service';
 import { StaleChunkReload } from './core/services/stale-chunk-reload';
+import { TodaysListsRefresher } from './global-states/todays-lists-refresher';
 import { UserState } from './global-states/user.state';
 import { LayoutComponent } from './layout/layout.component';
 import { LoadingService } from './shared/loading/loading.service';
@@ -51,6 +54,11 @@ export class AppComponent implements OnInit, OnDestroy {
     readonly #staleChunkReload = inject(StaleChunkReload);
 
     constructor() {
+        // 日の途中の臨時ダイヤの書き込みで、今日の組と運用を取り直す購読を始める
+        if (isPlatformBrowser(inject(PLATFORM_ID))) {
+            inject(TodaysListsRefresher);
+        }
+
         // api が保存に成功したら、socket が {"type": …} を送ってくる。その種類の画面内キャッシュを捨てる
         // （古い sendSighting の転送 {action, data} は読み捨てる）
         this.#socketService

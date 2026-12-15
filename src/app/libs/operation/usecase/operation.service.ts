@@ -19,6 +19,13 @@ export class OperationService {
         return this.#operationQuery.findManyByCalendarId(params);
     }
 
+    findManyActive(params: {
+        date: string;
+        forceReload?: boolean;
+    }): Observable<OperationDetailsDto[]> {
+        return this.#operationQuery.findManyActive(params);
+    }
+
     findManyBySpecificPeriod(params: {
         from: string;
         to: string;
@@ -66,10 +73,11 @@ export class OperationService {
         return this.#operationQuery.findManyNextSegmentCandidates(params);
     }
 
-    findManyItineraryLinks(params: {
-        calendarId: string;
-        forceReload?: boolean;
-    }): Observable<OperationItineraryLinkDto[]> {
+    findManyItineraryLinks(
+        params: ({ calendarId: string } | { date: string }) & {
+            forceReload?: boolean;
+        },
+    ): Observable<OperationItineraryLinkDto[]> {
         return this.#operationQuery.findManyItineraryLinks(params);
     }
 }

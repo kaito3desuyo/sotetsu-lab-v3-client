@@ -6,8 +6,10 @@ import {
     buildNumberDays,
     buildRouteRows,
     currentRevisionCalendars,
+    findSpecialCandidateDates,
     numberMonthBounds,
     resolveDayCalendars,
+    sortRouteRows,
 } from './number-calendar.util';
 
 function cal(
@@ -362,5 +364,43 @@ describe('currentRevisionCalendars', () => {
         expect(result.map((c) => c.calendarId).sort()).toEqual(
             ['806ba3c7', 'de94e6b3', 'sp'].sort(),
         );
+    });
+});
+
+describe('findSpecialCandidateDates', () => {
+    const calendars = [cal('a', '平日', 'weekday', '2026-03-14', null)];
+    const row = (calendarId: string, date: string, exceptionType: number) =>
+        ({ calendarId, date, exceptionType }) as CalendarDateDetailsDto;
+
+    it('一覧に無いカレンダーの type 1 の日を、重ねずに日付順で返す', () => {
+        expect(
+            findSpecialCandidateDates(calendars, [
+                row('x', '2026-12-13', 1),
+                row('x', '2026-12-12', 1),
+                row('y', '2026-12-12', 1),
+                row('x', '2026-12-20', 2),
+                row('a', '2026-12-23', 1),
+            ]),
+        ).toEqual(['2026-12-12', '2026-12-13']);
+    });
+
+    it('一覧が空なら何も返さない', () => {
+        expect(
+            findSpecialCandidateDates([], [row('x', '2026-12-12', 1)]),
+        ).toEqual([]);
+    });
+});
+
+describe('sortRouteRows', () => {
+    it('臨時のダイヤの行を、その日までに始まった改正の組に入れて並べる', () => {
+        const old = cal('o', '平日', 'weekday', '2025-03-15', null);
+        const now = cal('n', '平日', 'weekday', '2026-03-14', null);
+        const sp = cal('s', '臨時', 'special', '2025-12-01', '2025-12-01');
+        const row = (calendar: CalendarDetailsDto) => ({ calendar });
+        expect(
+            sortRouteRows([row(old), row(sp), row(now)], [old, now, sp]).map(
+                (r) => r.calendar.calendarId,
+            ),
+        ).toEqual(['n', 'o', 's']);
     });
 });

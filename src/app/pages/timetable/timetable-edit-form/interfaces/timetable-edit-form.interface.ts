@@ -18,7 +18,6 @@ export type ITimetableEditFormTrip = FormGroup<{
     depotIn: FormControl<boolean>;
     depotOut: FormControl<boolean>;
     calendarId: FormControl<string | null>;
-    extraCalendarId: FormControl<string | null>;
     times: FormArray<ITimetableEditFormTripTime>;
     operationId: FormControl<string>;
     tripOperationLists: FormControl<ITimetableEditFormOriginalSegment[]>;
@@ -32,6 +31,8 @@ export interface ITimetableEditFormOriginalSegment {
     startStationId?: string;
     endStationId?: string;
     nextTripOperationListId?: string | null;
+    /** false なら、開いたダイヤの運用ではない割り当て。運番の欄では扱わず、保存でそのまま送り返す（無ければ扱う） */
+    editable?: boolean;
 }
 
 /** 1 列車ぶんのフォームの値（下書きに保存する形） */

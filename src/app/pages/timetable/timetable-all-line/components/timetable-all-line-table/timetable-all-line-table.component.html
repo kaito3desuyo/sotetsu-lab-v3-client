@@ -63,6 +63,17 @@
                                         >
                                             {{ trip.tripNumber }}
                                         </span>
+                                        <!-- ◆ は列車番号の左上の隅に重ねる。番号は 3 文字ぶん（約 27px）に縮めるので、
+                                             40px の列の左右に 6px ほど空く。重ねた枠は幅を持たず、列の幅は変わらない -->
+                                        @if (
+                                            specialMarks().get(trip.tripId);
+                                            as mark
+                                        ) {
+                                            <app-special-trip-mark
+                                                class="tw-absolute tw-left-0 tw-top-0 tw-text-[8px]"
+                                                [mark]="mark"
+                                            ></app-special-trip-mark>
+                                        }
                                     </th>
                                 }
                             </tr>
@@ -78,25 +89,24 @@
                                     <th
                                         class="tw-sticky tw-top-6 tw-z-20 tw-w-[40px] tw-min-w-[40px] tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-bg-white tw-p-0"
                                     >
-                                        @if (trip.tripOperationLists.length) {
+                                        @if (
+                                            operationNumberOf(trip);
+                                            as operationNumber
+                                        ) {
                                             <!-- 段は罫線込みで 24px ちょうど。14px の字のチップ（24px）は収まらないので 13px にする -->
                                             <app-operation-number-tag
                                                 class="!tw-text-[13px]"
                                                 [operationNumber]="
-                                                    trip.tripOperationLists[0]
-                                                        .operation
-                                                        .operationNumber
+                                                    operationNumber
                                                 "
                                                 [link]="
                                                     operationTimetableLink(
-                                                        trip
-                                                            .tripOperationLists[0]
-                                                            .operation
-                                                            .operationNumber,
+                                                        operationNumber,
                                                         {
                                                             calendarId:
-                                                                calendar()
-                                                                    ?.calendarId,
+                                                                operationLinkCalendarIdOf(
+                                                                    trip
+                                                                ),
                                                         }
                                                     )
                                                 "
@@ -679,6 +689,11 @@
                         }
                     </table>
                 </div>
+
+                <app-special-trip-note
+                    class="tw-shrink-0 tw-pt-2"
+                    [notes]="specialNotes()"
+                ></app-special-trip-note>
             } @else {
                 <!-- G12: mockup-07 準拠の3点セット。次アクションは反対方向へ切り替え。 -->
                 <app-empty-state

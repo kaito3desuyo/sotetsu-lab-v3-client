@@ -181,7 +181,10 @@ async function setup(overrides?: {
             // ---- libs モック（初回ロードの実解決順序・非同期性をエミュレート） ----
             {
                 provide: CalendarService,
-                useValue: { findOne: () => of(calendarDto).pipe(delay(1)) },
+                useValue: {
+                    findOne: () => of(calendarDto).pipe(delay(1)),
+                    findManySpecial: () => of([]),
+                },
             },
             {
                 provide: TripClassService,

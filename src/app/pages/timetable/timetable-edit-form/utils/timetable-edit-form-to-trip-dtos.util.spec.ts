@@ -36,7 +36,6 @@ const trip = (
     depotIn: false,
     depotOut: false,
     calendarId: 'calendar',
-    extraCalendarId: null,
     times: [],
     operationId: '',
     tripOperationLists: [],
@@ -261,5 +260,93 @@ describe('区間の送り返し', () => {
         expect(
             (dtos[0].tripOperationLists[0] as { id?: string }).id,
         ).toBeUndefined();
+    });
+});
+
+describe('ほかのダイヤの運用の割り当ての送り返し', () => {
+    const regular = {
+        id: 'list-regular',
+        operationId: 'op-regular',
+        startStationId: 'a',
+        endStationId: 'b',
+        nextTripOperationListId: 'next-regular',
+    };
+    const special = {
+        id: 'list-special',
+        operationId: 'op-special',
+        startStationId: 'a',
+        endStationId: 'b',
+        nextTripOperationListId: 'next-special',
+        editable: false,
+    };
+    const stops = [
+        time('a', STOP, null, '05:01'),
+        time('b', STOP, '05:10', null),
+    ];
+
+    const lists = (
+        overrides: Partial<ITimetableEditFormTripValue>,
+    ): {
+        id?: string;
+        operationId: string;
+        nextTripOperationListId: unknown;
+    }[] =>
+        (
+            toTripDtos(
+                [
+                    trip({
+                        tripId: 'trip-1',
+                        times: stops,
+                        tripOperationLists: [regular, special],
+                        nextTripOperationListId: 'next-regular',
+                        ...overrides,
+                    }),
+                ],
+                ETimetableEditFormMode.UPDATE,
+            )[0] as unknown as {
+                tripOperationLists: {
+                    id?: string;
+                    operationId: string;
+                    nextTripOperationListId: unknown;
+                }[];
+            }
+        ).tripOperationLists;
+
+    it('運番を変えると、開いたダイヤの割り当てだけが変わり、ほかは id とつながりごと同じ', () => {
+        expect(lists({ operationId: 'op-new' })).toEqual([
+            {
+                id: 'list-regular',
+                operationId: 'op-new',
+                startStationId: 'a',
+                endStationId: 'b',
+                nextTripOperationListId: 'next-regular',
+            },
+            {
+                id: 'list-special',
+                operationId: 'op-special',
+                startStationId: 'a',
+                endStationId: 'b',
+                nextTripOperationListId: 'next-special',
+            },
+        ]);
+    });
+
+    it('運番を空にすると、開いたダイヤの割り当てだけが消える', () => {
+        expect(lists({ operationId: '' }).map((o) => o.id)).toEqual([
+            'list-special',
+        ]);
+    });
+
+    it('開いたダイヤの割り当てが無い列車に運番を入れると、新しく足してほかは残す', () => {
+        const result = lists({
+            tripOperationLists: [special],
+            operationId: 'op-new',
+            nextTripOperationListId: null,
+        });
+
+        expect(result.map((o) => [o.id, o.operationId])).toEqual([
+            [undefined, 'op-new'],
+            ['list-special', 'op-special'],
+        ]);
     });
 });

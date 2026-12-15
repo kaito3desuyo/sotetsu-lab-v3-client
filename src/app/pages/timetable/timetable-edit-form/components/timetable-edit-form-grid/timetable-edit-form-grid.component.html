@@ -137,6 +137,7 @@
                             @if (hasSingleSegment(col.tripForm)) {
                                 <app-timetable-edit-form-next-segment
                                     [tripForm]="col.tripForm"
+                                    [operationCalendarId]="operationCalendarId()"
                                     [stationId]="col.endStationId"
                                     [arrivalTime]="col.endArrivalTime"
                                 />

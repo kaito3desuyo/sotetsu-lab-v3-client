@@ -28,14 +28,14 @@ const tripsOf = (operationId: string, tol: string[] = []) =>
 describe('Service: TimetableFormation', () => {
     let service: TimetableFormationService;
     let store: InstanceType<typeof TimetableFormationStore>;
-    const calendarService = { findOneBySpecificDate: jest.fn() };
+    const calendarService = { findManyActive: jest.fn() };
     const formationService = { findManyBySpecificDate: jest.fn() };
     const operationService = {
         findOneWithTrips: jest.fn(),
         findManyItineraryLinks: jest.fn(),
         findOneWithCurrentPosition: jest.fn(),
     };
-    const tripBlockService = { findManyByCalendarId: jest.fn() };
+    const tripBlockService = { findManyByCalendarIds: jest.fn() };
     const sightingService = {
         findManyBySpecificPeriod: jest.fn(),
         findOneTimeCrossSectionByFormationNumber: jest.fn(),
@@ -47,8 +47,8 @@ describe('Service: TimetableFormation', () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
-        calendarService.findOneBySpecificDate.mockReturnValue(
-            of({ calendarId: 'c1' }),
+        calendarService.findManyActive.mockReturnValue(
+            of([{ calendarId: 'c1', kind: 'regular' }]),
         );
         formationService.findManyBySpecificDate.mockReturnValue(
             of([formation]),
@@ -58,7 +58,7 @@ describe('Service: TimetableFormation', () => {
             ({ operationId }: { operationId: string }) =>
                 of(tripsOf(operationId)),
         );
-        tripBlockService.findManyByCalendarId.mockReturnValue(of({}));
+        tripBlockService.findManyByCalendarIds.mockReturnValue(of([]));
         sightingService.findManyBySpecificPeriod.mockReturnValue(of([]));
         sightingService.findOneTimeCrossSectionByFormationNumber.mockReturnValue(
             of({ expectedSighting: null }),
@@ -87,10 +87,41 @@ describe('Service: TimetableFormation', () => {
     ) => lastValueFrom(service.fetchDay({ formationNumber, date, dateKind }));
 
     it('ダイヤが無い日は noCalendar', async () => {
-        calendarService.findOneBySpecificDate.mockReturnValue(of(null));
+        calendarService.findManyActive.mockReturnValue(of([]));
         await run('2026-11-11', 'today');
         expect(store.noCalendar()).toBe(true);
         expect(store.rows()).toEqual([]);
+    });
+
+    it('日付で開くと、つながりを date で、時刻をその日のダイヤの組で取る', async () => {
+        calendarService.findManyActive.mockReturnValue(
+            of([
+                { calendarId: 'c1', kind: 'regular' },
+                { calendarId: 'sp1', kind: 'special' },
+            ]),
+        );
+        await run('2026-11-11', 'past');
+        expect(calendarService.findManyActive).toHaveBeenCalledWith(
+            expect.objectContaining({ date: '2026-11-11' }),
+        );
+        expect(operationService.findManyItineraryLinks).toHaveBeenCalledWith(
+            expect.objectContaining({ date: '2026-11-11' }),
+        );
+        const linkArgs = operationService.findManyItineraryLinks.mock
+            .calls[0][0] as Record<string, unknown>;
+        expect(linkArgs).not.toHaveProperty('calendarId');
+        expect(tripBlockService.findManyByCalendarIds).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarIds: ['c1', 'sp1'] }),
+        );
+        expect(store.calendar()?.calendarId).toBe('c1');
+    });
+
+    it('その日に定期が無ければ noCalendar', async () => {
+        calendarService.findManyActive.mockReturnValue(
+            of([{ calendarId: 'sp1', kind: 'special' }]),
+        );
+        await run('2026-11-11', 'past');
+        expect(store.noCalendar()).toBe(true);
     });
 
     it('その日に有効な編成が無ければ notFound', async () => {
@@ -255,21 +286,19 @@ describe('Service: TimetableFormation', () => {
     it('refetchSightings は今日の目撃だけを取り直す', async () => {
         await run('2026-11-11', 'today');
         sightingService.findManyBySpecificPeriod.mockClear();
-        calendarService.findOneBySpecificDate.mockClear();
         await lastValueFrom(service.refetchSightings());
         expect(sightingService.findManyBySpecificPeriod).toHaveBeenCalledWith(
             expect.objectContaining({ forceReload: true }),
         );
-        expect(calendarService.findOneBySpecificDate).not.toHaveBeenCalled();
     });
 
     it('refetchSightings は列車の時刻を表示中のダイヤのキャッシュから取る（取り直さない）', async () => {
         await run('2026-11-11', 'today');
-        tripBlockService.findManyByCalendarId.mockClear();
+        tripBlockService.findManyByCalendarIds.mockClear();
         await lastValueFrom(service.refetchSightings());
-        expect(tripBlockService.findManyByCalendarId).toHaveBeenCalledWith(
+        expect(tripBlockService.findManyByCalendarIds).toHaveBeenCalledWith(
             expect.objectContaining({
-                calendarId: 'c1',
+                calendarIds: ['c1'],
                 forceReload: undefined,
             }),
         );
@@ -319,7 +348,7 @@ describe('Service: TimetableFormation', () => {
     });
 
     it('ダイヤの取得に失敗したら loadError で noCalendar にしない', async () => {
-        calendarService.findOneBySpecificDate.mockReturnValue(
+        calendarService.findManyActive.mockReturnValue(
             throwError(() => new Error('x')),
         );
         await run('2026-11-11', 'today');
@@ -480,22 +509,19 @@ describe('Service: TimetableFormation', () => {
                 departureDays: 1,
                 departureTime: '06:00:00',
             });
-            tripBlockService.findManyByCalendarId.mockReturnValue(
-                of({
-                    0: [
-                        {
-                            tripBlockId: 'b1',
-                            trips: [
-                                {
-                                    tripId: 't1',
-                                    times: [time(2, 's2'), time(1, 's1')],
-                                },
-                                { tripId: 'other', times: [time(1, 'x')] },
-                            ],
-                        },
-                    ],
-                    1: [],
-                }),
+            tripBlockService.findManyByCalendarIds.mockReturnValue(
+                of([
+                    {
+                        tripBlockId: 'b1',
+                        trips: [
+                            {
+                                tripId: 't1',
+                                times: [time(2, 's2'), time(1, 's1')],
+                            },
+                            { tripId: 'other', times: [time(1, 'x')] },
+                        ],
+                    },
+                ]),
             );
             await run('2026-11-12', 'tomorrow');
             const row = store
@@ -506,14 +532,14 @@ describe('Service: TimetableFormation', () => {
             expect(row.trip.trip.times.map((t) => t.stopSequence)).toEqual([
                 1, 2,
             ]);
-            expect(tripBlockService.findManyByCalendarId).toHaveBeenCalledWith(
-                expect.objectContaining({ calendarId: 'c1' }),
+            expect(tripBlockService.findManyByCalendarIds).toHaveBeenCalledWith(
+                expect.objectContaining({ calendarIds: ['c1'] }),
             );
         });
 
         it('trip-block の取得に失敗したら loadError', async () => {
             setupFirstOperation();
-            tripBlockService.findManyByCalendarId.mockReturnValue(
+            tripBlockService.findManyByCalendarIds.mockReturnValue(
                 throwError(() => new Error('x')),
             );
             await run('2026-11-12', 'tomorrow');

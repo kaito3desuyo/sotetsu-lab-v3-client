@@ -17,10 +17,10 @@ import { map, tap } from 'rxjs/operators';
 import { withAppDevtools } from '../core/store-features/with-app-devtools';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarService } from '../libs/calendar/usecase/calendar.service';
-import { CalendarDetailsDto } from '../libs/calendar/usecase/dtos/calendar-details.dto';
+import { ActiveCalendarDto } from '../libs/calendar/usecase/dtos/active-calendar.dto';
 
 const calendarConfig = entityConfig({
-    entity: type<CalendarDetailsDto>(),
+    entity: type<ActiveCalendarDto>(),
     selectId: (calendar) => calendar.calendarId,
 });
 
@@ -28,12 +28,16 @@ export const TodaysCalendarListState = signalStore(
     { providedIn: 'root' },
     withEntities(calendarConfig),
     /** 取ったときの営業日（yyyy-MM-dd）。4 時をまたいで古くなったかの判定に使う */
-    withState({ fetchedDate: null as string | null }),
+    withState({
+        fetchedDate: null as string | null,
+        /** その日に有効な全ダイヤ（定期・臨時・運休日つき）の id。昇順 */
+        activeCalendarIds: [] as string[],
+    }),
     withComputed(({ entities }) => ({
         todaysCalendarId: () => entities().at(0)?.calendarId,
         /**
          * 「今日有効なダイヤ集合」の calendarId 一覧（B7: 過去ダイヤ判定に使用）。
-         * 現状は 1 件のみ格納されるが、将来の複数ダイヤ共存にも対応できるよう配列で公開する。
+         * 定期ダイヤだけを格納する（臨時・運休日つきを含む組は activeCalendarIds）。
          */
         todaysCalendarIds: () =>
             entities().map((calendar) => calendar.calendarId),
@@ -61,11 +65,19 @@ export const TodaysCalendarListState = signalStore(
              */
             fetch(options: { recordDate?: boolean } = {}): Observable<void> {
                 const date = railwayDateKey();
-                return calendarService.findOneBySpecificDate({ date }).pipe(
-                    tap((data: CalendarDetailsDto) => {
+                return calendarService.findManyActive({ date }).pipe(
+                    tap((data) => {
+                        const regulars = data.filter(
+                            (calendar) => calendar.kind === 'regular',
+                        );
                         patchState(
                             store,
-                            setAllEntities([data], calendarConfig),
+                            setAllEntities(regulars, calendarConfig),
+                            {
+                                activeCalendarIds: data
+                                    .map((calendar) => calendar.calendarId)
+                                    .sort(),
+                            },
                             options.recordDate === false
                                 ? {}
                                 : { fetchedDate: date },

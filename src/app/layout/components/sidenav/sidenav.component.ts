@@ -81,6 +81,9 @@ export class SidenavComponent {
     /** 投稿管理は editor / manager にだけ出す */
     readonly canModerate = this.#userState.canModerate;
 
+    /** 臨時ダイヤ（時刻表の編集）は editor / manager にだけ出す */
+    readonly canEditTimetable = this.#userState.canEditTimetable;
+
     /** マイページ（自分の目撃投稿）は、ログイン中で viewer でない人にだけ出す */
     readonly canShowMyPage = computed(
         () => this.#userState.isLoggedIn() && !this.#userState.isViewer(),

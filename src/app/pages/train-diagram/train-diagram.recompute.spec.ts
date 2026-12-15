@@ -35,6 +35,7 @@ describe('TrainDiagramComponent 図の組み立ての再計算の範囲', () => 
                         fetchTripClasses: () => of(undefined),
                         fetchTripBlocks: () => of(undefined),
                         fetchItineraryLinks: () => of(undefined),
+                        fetchOperationIds: () => of(undefined),
                         fetchCalendar: () => of(true),
                         fetchNetworkStations: () => of(undefined),
                         fetchOperationSightingTimeCrossSection: () =>

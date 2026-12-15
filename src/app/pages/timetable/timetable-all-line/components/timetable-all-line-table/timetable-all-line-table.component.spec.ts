@@ -4,6 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 
+import { buildCalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
 import { TimetableAllLineTableComponent } from './timetable-all-line-table.component';
 
 describe('TimetableAllLineTableComponent', () => {
@@ -146,5 +147,117 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
             'thead app-operation-number-tag',
         );
         expect(tag).toHaveClass('!tw-text-[13px]');
+    });
+    it('臨時の列車は番号の隣に ◆、運休する列車は ◇ を出し、定期の列車には出さない。注記は表の下に出す', () => {
+        fixture.componentRef.setInput('trips', [
+            trip,
+            { ...trip, tripId: 't2', tripNumber: '102' },
+            { ...trip, tripId: 't3', tripNumber: '103' },
+        ]);
+        fixture.componentRef.setInput(
+            'specialMarks',
+            new Map([
+                ['t2', 'special' as const],
+                ['t3', 'cancellable' as const],
+            ]),
+        );
+        fixture.componentRef.setInput('specialNotes', [
+            { key: 'sp', mark: 'special', text: '花博臨: 3/19〜9/26 運転' },
+            { key: 'cancel', mark: 'cancellable', text: '3/19〜9/26 は運休' },
+        ]);
+        fixture.detectChanges();
+
+        const root = fixture.nativeElement as HTMLElement;
+        const headCells = root.querySelectorAll('thead tr:first-child th');
+        // 先頭は「列車番号」の見出し。続く 2 列が t1・t2
+        expect(headCells[1].querySelector('app-special-trip-mark')).toBeNull();
+        expect(headCells[2]).toHaveTextContent('102');
+        expect(
+            headCells[2].querySelector('app-special-trip-mark'),
+        ).toHaveTextContent('◆');
+        expect(
+            headCells[3].querySelector('app-special-trip-mark'),
+        ).toHaveTextContent('◇');
+        const note = root.querySelector('app-special-trip-note');
+        expect(note?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+            '◆ 花博臨: 3/19〜9/26 運転 ◇ 3/19〜9/26 は運休',
+        );
+    });
+
+    it('注記が無ければ何も出さない', () => {
+        fixture.detectChanges();
+
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-special-trip-note li',
+            ),
+        ).toBeNull();
+    });
+    it('運用番号は、列車のダイヤに合う運用の行から出し、「undefined」と出さない', () => {
+        const withLists = (
+            tripId: string,
+            calendarId: string,
+            lists: [string, string][],
+        ) =>
+            ({
+                ...trip,
+                tripId,
+                calendarId,
+                tripOperationLists: lists.map(
+                    ([operationId, operationNumber]) => ({
+                        operationId,
+                        operation: { operationNumber },
+                    }),
+                ),
+            }) as unknown as TripDetailsDto;
+        fixture.componentRef.setInput('trips', [
+            // 臨時の写しが先頭にある定期の列車
+            withLists('regular', 'c1', [
+                ['op-copy', '91K'],
+                ['op-regular', '95G'],
+            ]),
+            // 臨時ダイヤの列車
+            withLists('special', 'sp-1', [
+                ['op-regular', '95G'],
+                ['op-special', '91K'],
+            ]),
+            // 範囲に無い運用
+            withLists('unknown', 'c1', []),
+        ]);
+        fixture.componentRef.setInput(
+            'operationScope',
+            buildCalendarOperationScope(
+                'c1',
+                new Map([
+                    [
+                        'c1',
+                        [{ operationId: 'op-regular', operationNumber: '95G' }],
+                    ],
+                    [
+                        'sp-1',
+                        [{ operationId: 'op-special', operationNumber: '91K' }],
+                    ],
+                ]),
+            ),
+        );
+        fixture.detectChanges();
+
+        const tags = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'app-operation-number-tag',
+            ),
+        ).map((el) => el.textContent?.trim());
+        expect(tags).toEqual(['95G', '91K']);
+        // 臨時の列車の運用番号は、臨時のダイヤの運用表へ結ぶ
+        const links = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'app-operation-number-tag a',
+            ),
+        ) as HTMLAnchorElement[];
+        expect(links[0].href).toContain('c1');
+        expect(links[1].href).toContain('sp-1');
+        expect(fixture.nativeElement as HTMLElement).not.toHaveTextContent(
+            'undefined',
+        );
     });
 });

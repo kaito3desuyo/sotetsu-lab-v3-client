@@ -27,6 +27,7 @@ export function buildTripFormGroup({
     tripDirection,
     mode,
     trip,
+    editableOperationIds,
 }: {
     fb: FormBuilder;
     stations: readonly StationDetailsDto[];
@@ -35,8 +36,27 @@ export function buildTripFormGroup({
     tripDirection: ETripDirection | null;
     mode: ETimetableEditFormMode;
     trip?: TripDetailsDto;
+    /** 運番の欄で扱える運用の id（開いたダイヤの運用）。無ければ、どの割り当ても扱う */
+    editableOperationIds?: ReadonlySet<string>;
 }): ITimetableEditFormTrip {
     if (trip) {
+        const segments = (
+            mode === ETimetableEditFormMode.UPDATE
+                ? (trip.tripOperationLists ?? []).map((o) => ({
+                      id: o.tripOperationListId,
+                      operationId: o.operationId ?? '',
+                      startStationId: o.startStationId,
+                      endStationId: o.endStationId,
+                      nextTripOperationListId:
+                          o.nextTripOperationListId ?? null,
+                      ...(editableOperationIds &&
+                      !editableOperationIds.has(o.operationId ?? '')
+                          ? { editable: false }
+                          : {}),
+                  }))
+                : []
+        ) as ITimetableEditFormOriginalSegment[];
+        const editableSegments = segments.filter(isEditableSegment);
         return fb.group({
             tripId: [trip.tripId],
             serviceId: [serviceId, [Validators.required]],
@@ -48,7 +68,6 @@ export function buildTripFormGroup({
             depotIn: [trip.depotIn],
             depotOut: [trip.depotOut],
             calendarId: [calendarId, [Validators.required]],
-            extraCalendarId: [null],
             times: fb.array(
                 stations.map((station) =>
                     buildTripTimeFormGroup({
@@ -66,35 +85,16 @@ export function buildTripFormGroup({
             ),
             operationId: [
                 {
-                    value:
-                        mode === ETimetableEditFormMode.UPDATE &&
-                        trip.tripOperationLists?.length
-                            ? (trip.tripOperationLists[0].operationId ?? '')
-                            : '',
+                    value: editableSegments[0]?.operationId ?? '',
                     // 区間が 2 つ以上の列車は、ここでは運番を変えない（区間を潰さない）
-                    disabled:
-                        mode === ETimetableEditFormMode.UPDATE &&
-                        (trip.tripOperationLists?.length ?? 0) > 1,
+                    disabled: editableSegments.length > 1,
                 },
             ],
             /** 元の区間（表示しない）。保存で id とつながりを送り返すため */
-            tripOperationLists: [
-                (mode === ETimetableEditFormMode.UPDATE
-                    ? (trip.tripOperationLists ?? []).map((o) => ({
-                          id: o.tripOperationListId,
-                          operationId: o.operationId ?? '',
-                          startStationId: o.startStationId,
-                          endStationId: o.endStationId,
-                          nextTripOperationListId:
-                              o.nextTripOperationListId ?? null,
-                      }))
-                    : []) as ITimetableEditFormOriginalSegment[],
-            ],
+            tripOperationLists: [segments],
             nextTripOperationListId: [
-                (mode === ETimetableEditFormMode.UPDATE &&
-                trip.tripOperationLists?.length === 1
-                    ? (trip.tripOperationLists[0].nextTripOperationListId ??
-                      null)
+                (editableSegments.length === 1
+                    ? (editableSegments[0].nextTripOperationListId ?? null)
                     : null) as string | null,
             ],
         }) as ITimetableEditFormTrip;
@@ -111,7 +111,6 @@ export function buildTripFormGroup({
         depotIn: [false],
         depotOut: [false],
         calendarId: [calendarId, [Validators.required]],
-        extraCalendarId: [null],
         times: fb.array(
             stations.map((station) => buildTripTimeFormGroup({ fb, station })),
             [
@@ -176,4 +175,11 @@ function buildTripTimeFormGroup({
         arrivalTime: [null as string | null],
         departureTime: [null as string | null],
     }) as ITimetableEditFormTripTime;
+}
+
+/** 運番の欄と保存で扱う割り当てか（開いたダイヤの運用のもの） */
+export function isEditableSegment(
+    segment: ITimetableEditFormOriginalSegment,
+): boolean {
+    return segment.editable !== false;
 }

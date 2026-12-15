@@ -15,6 +15,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { lastValueFrom } from 'rxjs';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { TodaysListsRefresher } from 'src/app/global-states/todays-lists-refresher';
+import { TodaysOperationListState } from 'src/app/global-states/todays-operation-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { OperationNumberColorPipe } from 'src/app/core/pipes/operation-number-color.pipe';
 import { AppButtonComponent } from '../app-button/app-button.component';
@@ -52,6 +53,11 @@ export class TrainPickerComponent {
     readonly #listsRefresher = inject(TodaysListsRefresher);
     readonly #routeStations = inject(RouteStationListState).routeStations;
     readonly #agencies = inject(AgencyListState).agencies;
+    readonly #todaysOperations = inject(TodaysOperationListState)
+        .todaysOperations;
+    readonly #todaysOperationIds = computed(
+        () => new Set(this.#todaysOperations().map((o) => o.operationId)),
+    );
 
     readonly picked = output<PickableTrain>();
     readonly cancelled = output<void>();
@@ -97,6 +103,7 @@ export class TrainPickerComponent {
             minutesAfter: this.#store.minutesAfter(),
             direction: this.#store.direction(),
             stationNameById: this.#stationNameById(),
+            allowedOperationIds: this.#todaysOperationIds(),
         });
     });
 

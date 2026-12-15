@@ -7,6 +7,8 @@ import { ETimetableEditFormMode } from '../enums/timetable-edit-form.enum';
 export type TimetableEditFormDraftContext = {
     mode: ETimetableEditFormMode | null;
     calendarId: string | null;
+    /** 運用だけを開いたダイヤ。古い下書きには無い（null 扱い） */
+    operationCalendarId?: string | null;
     tripDirection: ETripDirection | null;
     tripBlockId: string | null;
 };
@@ -35,6 +37,8 @@ export function draftMatchesContext(
     return (
         draft.mode === context.mode &&
         draft.calendarId === context.calendarId &&
+        (draft.operationCalendarId ?? null) ===
+            (context.operationCalendarId ?? null) &&
         draft.tripDirection === context.tripDirection &&
         draft.tripBlockId === context.tripBlockId
     );

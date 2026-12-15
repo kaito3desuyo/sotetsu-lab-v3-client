@@ -81,6 +81,10 @@ export class TimetableEditFormComponent {
     readonly tripClasses = this.#store.tripClasses;
     readonly trips = this.#store.trips;
     readonly copySourceCandidates = this.#store.copySourceCandidates;
+    readonly parentCalendars = this.#store.parentCalendars;
+    readonly copySourceCalendarId = this.#store.copySourceCalendarId;
+    readonly editableOperationIds = this.#store.editableOperationIds;
+    readonly operationCalendarId = this.#store.operationCalendarId;
     readonly selectedTripBlockId = this.#store.tripBlockId;
     readonly isSaveTripsIndividually = this.#store.isSaveTripsIndividually;
     readonly lastSubmittedAt = toSignal(
@@ -118,13 +122,18 @@ export class TimetableEditFormComponent {
                     paramMap.get('trip_block_id'),
                     parseUuid,
                 );
+                const operationCalendarIdParam = readUrlParam(
+                    paramMap.get('operation_calendar_id'),
+                    parseUuid,
+                );
 
                 // 値があるのに不正（"undefined"・"abc" など）なら、見つからない表示にして取得しない。
                 // 下書き・設定は消さない。前の URL の取得の結果が今の URL に効かないよう世代を進める
                 if (
                     calendarIdParam.kind === 'invalid' ||
                     tripDirectionParam.kind === 'invalid' ||
-                    tripBlockIdParam.kind === 'invalid'
+                    tripBlockIdParam.kind === 'invalid' ||
+                    operationCalendarIdParam.kind === 'invalid'
                 ) {
                     this.#store.nextFetchSeq();
                     this.#store.setMode(mode);
@@ -151,6 +160,11 @@ export class TimetableEditFormComponent {
                 this.#store.resetForNewSession();
                 this.#store.setMode(mode);
                 this.#store.setCalendarId(calendarId);
+                this.#store.setOperationCalendarId(
+                    operationCalendarIdParam.kind === 'ok'
+                        ? operationCalendarIdParam.value
+                        : null,
+                );
                 if (tripDirection !== null) {
                     this.#store.setTripDirection(tripDirection);
                 }
@@ -241,6 +255,12 @@ export class TimetableEditFormComponent {
     onSelectCopySource(tripBlockId: string): void {
         lastValueFrom(
             this.#timetableEditFormService.selectCopySource(tripBlockId),
+        );
+    }
+
+    onSelectCopySourceCalendar(calendarId: string): void {
+        lastValueFrom(
+            this.#timetableEditFormService.selectCopySourceCalendar(calendarId),
         );
     }
 

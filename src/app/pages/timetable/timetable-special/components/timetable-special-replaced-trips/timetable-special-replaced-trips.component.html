@@ -1,0 +1,84 @@
+<div class="tw-flex tw-flex-row tw-items-center tw-pr-3">
+    <h2 mat-dialog-title class="tw-flex-1 !tw-text-lg !tw-font-bold">
+        置き換える列車（{{ data.special.calendarName }}）
+    </h2>
+    <button
+        mat-icon-button
+        type="button"
+        mat-dialog-close
+        aria-label="置き換える列車のダイアログを閉じる"
+    >
+        <mat-icon>clear</mat-icon>
+    </button>
+</div>
+<mat-dialog-content>
+    <div class="tw-flex tw-flex-col tw-gap-3">
+        <p class="tw-m-0 tw-text-sm tw-text-muted">
+            運用を写す前に指定してください。この臨時の運用が使用する列車は、置き換えの対象にできません。
+        </p>
+        <app-segment-toggle
+            ariaLabel="上り下り"
+            data-testid="replaced-direction"
+            [options]="directions"
+            [value]="direction()"
+            (valueChange)="direction.set(+$event)"
+        ></app-segment-toggle>
+        <p class="tw-m-0 tw-text-sm" data-testid="replaced-count">
+            選択中 {{ selectedCount() }} 本
+        </p>
+
+        @if (loading()) {
+            <p class="tw-m-0 tw-text-sm tw-text-muted">読み込み中</p>
+        } @else if (loadFailed()) {
+            <p class="tw-m-0 tw-text-sm tw-text-red-800">
+                列車を取得できませんでした
+            </p>
+        } @else {
+            @for (parent of visible(); track parent.parentCalendarId) {
+                <section class="tw-flex tw-flex-col">
+                    @if (visible().length > 1) {
+                        <h3 class="tw-m-0 tw-text-base tw-font-bold">
+                            {{ parent.parentName }}
+                        </h3>
+                    }
+                    @if (parent.rows.length === 0) {
+                        <p class="tw-m-0 tw-text-sm tw-text-muted">
+                            列車はありません
+                        </p>
+                    }
+                    @for (row of parent.rows; track row.tripId) {
+                        <div
+                            class="tw-flex tw-flex-row tw-items-center tw-gap-2"
+                        >
+                            <mat-checkbox
+                                [attr.data-trip-id]="row.tripId"
+                                [checked]="selected().has(row.tripId)"
+                                (change)="toggle(row.tripId, $event.checked)"
+                                >{{ row.label }}</mat-checkbox
+                            >
+                            @if (row.wasReplaced) {
+                                <span
+                                    class="tw-rounded-full tw-bg-paper-3 tw-px-2 tw-text-xs"
+                                    >置き換え中</span
+                                >
+                            }
+                        </div>
+                    }
+                </section>
+            }
+        }
+    </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>キャンセル</button>
+    <button
+        mat-flat-button
+        class="app-button app-button-primary"
+        type="button"
+        data-testid="replaced-save"
+        [disabled]="loading() || loadFailed() || saving()"
+        (click)="save()"
+    >
+        保存
+    </button>
+</mat-dialog-actions>

@@ -1,8 +1,10 @@
 import {
+    makeStateKey,
     NO_ERRORS_SCHEMA,
     PLATFORM_ID,
     Provider,
     signal,
+    TransferState,
     WritableSignal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -89,6 +91,7 @@ describe('TrainDiagramComponent', () => {
                     fetchTripClasses: () => of(undefined),
                     fetchTripBlocks: () => of(undefined),
                     fetchItineraryLinks: () => of(undefined),
+                    fetchOperationIds: () => of(undefined),
                     fetchCalendar: () => of(true),
                     fetchNetworkStations: () => of(undefined),
                     fetchOperationSightingTimeCrossSection: () => of(undefined),
@@ -163,6 +166,79 @@ describe('TrainDiagramComponent', () => {
         store.setPxPerMinute(10);
         component.onZoomStep(-1);
         expect(store.pxPerMinute()).toBe(6);
+    });
+
+    describe('日付モードの運休日つきの列車', () => {
+        const trip = (tripId: string, calendarId: string) => ({
+            tripId,
+            tripNumber: tripId,
+            tripBlockId: 'b1',
+            tripDirection: 0,
+            calendarId,
+            times: [
+                {
+                    stationId: 's1',
+                    stopSequence: 1,
+                    departureTime: '07:00:00',
+                    arrivalDays: 1,
+                    departureDays: 1,
+                },
+                {
+                    stationId: 's2',
+                    stopSequence: 2,
+                    arrivalTime: '07:10:00',
+                    arrivalDays: 1,
+                    departureDays: 1,
+                },
+            ],
+        });
+
+        beforeEach(() => {
+            store.setActiveCalendars([
+                {
+                    calendarId: 'cancel',
+                    kind: 'cancellable',
+                    parentCalendarIds: ['regular'],
+                },
+                {
+                    calendarId: 'regular',
+                    kind: 'regular',
+                    parentCalendarIds: [],
+                },
+            ] as never);
+            store.setTripBlocksByDirection({
+                0: [
+                    {
+                        tripBlockId: 'b1',
+                        trips: [
+                            trip('t-cancel', 'cancel'),
+                            trip('t-reg', 'regular'),
+                        ],
+                    } as never,
+                ],
+            });
+        });
+
+        it('全線時刻表のリンクと情報カードは、運休日つきの列車でも結んだ定期のダイヤを指す', () => {
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+
+            component.onTripSelected('t-cancel');
+            expect(component.infoCalendarId()).toBe('regular');
+
+            component.onTripActivated('t-cancel');
+            expect(navigate.mock.calls[0][0]).toEqual([
+                '/timetable',
+                'all-line',
+                expect.objectContaining({ calendar_id: 'regular' }),
+            ]);
+        });
+
+        it('定期の列車はそのままのダイヤを指す', () => {
+            component.onTripSelected('t-reg');
+            expect(component.infoCalendarId()).toBe('regular');
+        });
     });
 
     it('onTripActivated: 対象 trip が無くても例外を投げない', () => {
@@ -297,7 +373,8 @@ describe('TrainDiagramComponent', () => {
             .fetchData({ refetchTripBlocks: true })
             .catch(() => undefined);
         await flush();
-        expect(calls).toBe(2);
+        // 引数なし（今日の日付モード）は、コンストラクタでも取る（その分 1 回多い）
+        expect(calls).toBe(3);
 
         previousTripBlocks$.next(undefined);
         previousTripBlocks$.complete();
@@ -1061,6 +1138,7 @@ describe('TrainDiagramComponent: URL の解釈（time / window）', () => {
                     fetchTripClasses: () => of(undefined),
                     fetchTripBlocks: () => of(undefined),
                     fetchItineraryLinks: () => of(undefined),
+                    fetchOperationIds: () => of(undefined),
                     fetchCalendar: () => of(true),
                     fetchNetworkStations: () => of(undefined),
                     fetchOperationSightingTimeCrossSection: () => of(undefined),
@@ -1294,6 +1372,7 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
 
     async function create(
         params: Record<string, string>,
+        beforeCreate?: () => void,
     ): Promise<ComponentFixture<TrainDiagramComponent>> {
         params$ = new BehaviorSubject(convertToParamMap(params));
         await TestBed.configureTestingModule({
@@ -1312,6 +1391,7 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
                     fetchTripClasses,
                     fetchTripBlocks,
                     fetchItineraryLinks,
+                    fetchOperationIds: () => of(undefined),
                     fetchNetworkStations,
                     fetchCalendar,
                     fetchOperationSightingTimeCrossSection: () => of(undefined),
@@ -1332,6 +1412,7 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
         navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
+        beforeCreate?.();
         const fixture = TestBed.createComponent(TrainDiagramComponent);
         fixture.detectChanges();
         await flush();
@@ -1454,7 +1535,6 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
     });
 
     it.each([
-        ['calendar_id', {}],
         ['route_ids', {}],
         ['time', {}],
         ['route_ids が空', { route_ids: '' }],
@@ -1464,7 +1544,6 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
         '値が無い（%s）URL は今までどおり補い、見つからない表示にしない',
         async (name, extra) => {
             const base: Record<string, string> = { ...valid };
-            if (name === 'calendar_id') delete base['calendar_id'];
             if (name === 'route_ids') delete base['route_ids'];
             if (name === 'time') delete base['time'];
             const fixture = await create({ ...base, ...extra });
@@ -1479,6 +1558,32 @@ describe('TrainDiagramComponent の URL の値が不正なとき', () => {
             }
         },
     );
+
+    it('calendar_id も date も無い URL は、今日の日付モードとして書き換えずに取得する', async () => {
+        const base: Record<string, string> = { ...valid };
+        delete base['calendar_id'];
+        const fixture = await create(base);
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(fetchTripBlocks).toHaveBeenCalled();
+        expect(TestBed.inject(TrainDiagramStore).calendarId()).toBeNull();
+        expect(TestBed.inject(TrainDiagramStore).date()).toBe(railwayDateKey());
+        expect(hasNotFound(fixture)).toBe(false);
+    });
+
+    it('最初の描画の「今日か」は、サーバーが決めた今日と比べる', async () => {
+        const fixture = await create(
+            { date: '2000-01-01', route_ids: ROUTE_1, time: '0700' },
+            () =>
+                TestBed.inject(TransferState).set(
+                    makeStateKey<string>('train-diagram-today'),
+                    '2000-01-01',
+                ),
+        );
+
+        expect(fixture.componentInstance.isTodaySelected()).toBe(true);
+    });
 
     it('正しい形の古い window は今までどおり time に置き換える', async () => {
         const fixture = await create({
@@ -1735,6 +1840,7 @@ describe('TrainDiagramComponent のサーバー', () => {
                     fetchTripClasses,
                     fetchTripBlocks: () => of(undefined),
                     fetchItineraryLinks: () => of(undefined),
+                    fetchOperationIds: () => of(undefined),
                     fetchCalendar: () => of(true),
                     fetchNetworkStations: () => of(undefined),
                     fetchOperationSightingTimeCrossSection: () => of(undefined),
@@ -1763,12 +1869,47 @@ describe('TrainDiagramComponent のサーバー', () => {
     });
 
     it('サーバーではパラメータの足りない URL を補わず、取りにも行かない', async () => {
-        const router = await setup({});
+        const router = await setup({ calendar_id: CAL_1 });
 
         TestBed.createComponent(TrainDiagramComponent);
 
         expect(router.navigate).not.toHaveBeenCalled();
         expect(fetchTripClasses).not.toHaveBeenCalled();
+    });
+
+    it('サーバーでも、引数なしは今日の日付モードで取りに行く（URL は書き換えない）', async () => {
+        const router = await setup({});
+
+        const component = TestBed.createComponent(
+            TrainDiagramComponent,
+        ).componentInstance;
+
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(fetchTripClasses).toHaveBeenCalled();
+        expect(component.date()).toBe(railwayDateKey());
+        expect(component.calendarId()).toBeNull();
+    });
+
+    it('サーバーでも、date だけで route_ids・time が足りなければ補わず、取りにも行かない', async () => {
+        const router = await setup({ date: '2027-03-19' });
+
+        TestBed.createComponent(TrainDiagramComponent);
+
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(fetchTripClasses).not.toHaveBeenCalled();
+    });
+
+    it('サーバーが決めた今日を TransferState に積む', async () => {
+        await setup({});
+
+        TestBed.createComponent(TrainDiagramComponent);
+
+        expect(
+            TestBed.inject(TransferState).get(
+                makeStateKey<string>('train-diagram-today'),
+                '',
+            ),
+        ).toBe(railwayDateKey());
     });
 
     it('サーバーではダイヤのタグを付ける', async () => {
@@ -1848,15 +1989,17 @@ describe('TrainDiagramComponent の圏外の保存', () => {
                 { provide: Location, useValue: { replaceState: jest.fn() } },
                 {
                     provide: ActivatedRoute,
+                    // route_ids・time が足りないダイヤ指定の URL（補う遷移だけして、コンストラクタでは取らない）
                     useValue: {
-                        paramMap: of(convertToParamMap({})),
-                        snapshot: { params: {} },
+                        paramMap: of(convertToParamMap({ calendar_id: CAL_1 })),
+                        snapshot: { params: { calendar_id: CAL_1 } },
                     },
                 },
                 ...provideTrainDiagramServiceStub({
                     fetchTripClasses,
                     fetchTripBlocks: () => tripBlocks$,
                     fetchItineraryLinks: () => itineraryLinks$,
+                    fetchOperationIds: () => of(undefined),
                     fetchCalendar: () => of(true),
                     fetchNetworkStations,
                     fetchOperationSightingTimeCrossSection: () => sighting$,
@@ -2270,6 +2413,7 @@ describe('TrainDiagramComponent の投稿後の取り直し', () => {
                     fetchTripClasses: () => of(undefined),
                     fetchTripBlocks,
                     fetchItineraryLinks: () => of(undefined),
+                    fetchOperationIds: () => of(undefined),
                     fetchCalendar: () => of(true),
                     fetchNetworkStations: () => of(undefined),
                     fetchOperationSightingTimeCrossSection: fetchSighting,

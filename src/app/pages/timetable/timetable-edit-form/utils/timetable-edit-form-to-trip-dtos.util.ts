@@ -6,6 +6,7 @@ import {
     ETimetableEditFormMode,
     ETimetableEditFormStopType,
 } from '../enums/timetable-edit-form.enum';
+import { isEditableSegment } from './timetable-edit-form-trip-form.util';
 import {
     ITimetableEditFormOriginalSegment,
     ITimetableEditFormTrip,
@@ -79,7 +80,6 @@ export function toTripDtos(
             depotIn: trip.depotIn,
             depotOut: trip.depotOut,
             calendarId: trip.calendarId,
-            extraCalendarId: trip.extraCalendarId,
         };
         const tripOperationLists = buildTripOperationLists(trip, times);
 
@@ -107,7 +107,8 @@ export function toTripDtos(
 }
 
 /**
- * 区間の送り返し。区間が 2 つ以上なら元のまま、1 つなら id とつながりを残して運番・駅を今の値にする。
+ * 区間の送り返し。開いたダイヤの運用の区間が 2 つ以上なら元のまま、1 つなら id とつながりを残して
+ * 運番・駅を今の値にする。ほかのダイヤの運用の区間は、id とつながりごと変えずに送り返す。
  * id を落とすと API は区間を作り直し、つながり（次の運用）が消える
  */
 function buildTripOperationLists(
@@ -118,17 +119,15 @@ function buildTripOperationLists(
     },
     times: { stationId?: string }[],
 ) {
-    const original = trip.tripOperationLists ?? [];
+    const all = trip.tripOperationLists ?? [];
+    const original = all.filter(isEditableSegment);
+    const passThrough = all
+        .filter((o) => !isEditableSegment(o))
+        .map(toPassThrough);
     if (original.length > 1) {
-        return original.map((o) => ({
-            id: o.id,
-            operationId: o.operationId,
-            startStationId: o.startStationId,
-            endStationId: o.endStationId,
-            nextTripOperationListId: o.nextTripOperationListId ?? null,
-        }));
+        return [...original.map(toPassThrough), ...passThrough];
     }
-    if (!trip.operationId) return [];
+    if (!trip.operationId) return passThrough;
     return [
         {
             id: original[0]?.id,
@@ -137,5 +136,16 @@ function buildTripOperationLists(
             endStationId: times[times.length - 1]?.stationId ?? null,
             nextTripOperationListId: trip.nextTripOperationListId ?? null,
         },
+        ...passThrough,
     ];
+}
+
+function toPassThrough(o: ITimetableEditFormOriginalSegment) {
+    return {
+        id: o.id,
+        operationId: o.operationId,
+        startStationId: o.startStationId,
+        endStationId: o.endStationId,
+        nextTripOperationListId: o.nextTripOperationListId ?? null,
+    };
 }

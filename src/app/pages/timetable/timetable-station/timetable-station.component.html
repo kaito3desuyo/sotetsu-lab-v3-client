@@ -205,7 +205,12 @@
         } @else if (calendar()) {
             <app-timetable-station-table
                 [showCurrentFormation]="showCurrentFormation()"
+                [specialMarks]="specialMarks()"
             ></app-timetable-station-table>
+            <app-special-trip-note
+                class="tw-mt-4"
+                [notes]="specialNotes()"
+            ></app-special-trip-note>
         }
     </div>
 </main>

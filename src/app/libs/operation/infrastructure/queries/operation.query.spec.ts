@@ -130,6 +130,55 @@ describe('OperationQuery', () => {
         controller.verify();
     });
 
+    it('findManyActive は日付で /operations/active を呼ぶ', () => {
+        const { query, controller } = setup();
+
+        query.findManyActive({ date: '2026-03-19' }).subscribe();
+        const req = controller.expectOne(
+            (r) =>
+                r.url === `${url}/active` &&
+                r.params.get('date') === '2026-03-19',
+        );
+        expect(req.request.urlWithParams).toBe(`${url}/active?date=2026-03-19`);
+        req.flush([]);
+        controller.verify();
+    });
+
+    it('findManyItineraryLinks は date で ?date= を呼び、calendarId とは別のキャッシュ', () => {
+        const { query, controller } = setup();
+
+        query.findManyItineraryLinks({ date: '2026-03-19' }).subscribe();
+        query.findManyItineraryLinks({ date: '2026-03-19' }).subscribe();
+        query.findManyItineraryLinks({ calendarId: 'cal-1' }).subscribe();
+        const reqs = controller.match(() => true);
+        expect(reqs.map((r) => r.request.urlWithParams).sort()).toEqual([
+            `${url}/itinerary-links?calendarId=cal-1`,
+            `${url}/itinerary-links?date=2026-03-19`,
+        ]);
+        reqs.forEach((r) => r.flush([]));
+        controller.verify();
+    });
+
+    it("'timetable' では findManyActive と date のつながりも reload で取り直す", () => {
+        const { query, controller, invalidator } = setup();
+        query.findManyActive({ date: '2026-03-19' }).subscribe();
+        query.findManyItineraryLinks({ date: '2026-03-19' }).subscribe();
+        controller.match(() => true).forEach((r) => r.flush([]));
+
+        invalidator.invalidate('timetable');
+        query.findManyActive({ date: '2026-03-19' }).subscribe();
+        query.findManyItineraryLinks({ date: '2026-03-19' }).subscribe();
+
+        const reqs = controller.match(() => true);
+        expect(reqs.map((r) => r.request.url).sort()).toEqual([
+            `${url}/active`,
+            `${url}/itinerary-links`,
+        ]);
+        expect(reqs.every((r) => r.request.cache === 'reload')).toBe(true);
+        reqs.forEach((r) => r.flush([]));
+        controller.verify();
+    });
+
     it("'sighting' では現在位置だけを取り直し、時刻表系は捨てない", () => {
         const { query, controller, invalidator } = setup();
         loadAll(query, controller);

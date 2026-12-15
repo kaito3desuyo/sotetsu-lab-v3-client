@@ -7,6 +7,8 @@ import {
     ETimetableEditFormMode,
     ETimetableEditFormStopType,
 } from '../../enums/timetable-edit-form.enum';
+import { ReplaceTripDto } from 'src/app/libs/trip/usecase/dtos/replace-trip.dto';
+import { toTripDtos } from '../../utils/timetable-edit-form-to-trip-dtos.util';
 import { TimetableEditFormTripsComponent } from './timetable-edit-form-trips.component';
 
 function makeStation(stationId: string): any {
@@ -200,6 +202,100 @@ describe('TimetableEditFormTripsComponent', () => {
 
             expect(form.getRawValue().tripOperationLists.length).toBe(2);
             expect(form.controls.operationId.disabled).toBe(true);
+        });
+
+        it('別のモードで保存した下書きの扱える印は信じず、今の運用で付け直す', () => {
+            fixture.componentRef.setInput(
+                'mode',
+                ETimetableEditFormMode.UPDATE,
+            );
+            // operation_calendar_id=special: 扱えるのは臨時の運用だけ
+            fixture.componentRef.setInput('editableOperationIds', ['op-sp']);
+            fixture.componentRef.setInput('trips', []);
+            fixture.detectChanges();
+            // 定期のモードで保存した下書き: 定期が扱える（印なし）・臨時が扱えない
+            fixture.componentRef.setInput('restoreTrips', [
+                {
+                    tripId: 'trip-1',
+                    tripNumber: '1',
+                    operationId: 'op-reg',
+                    times: [],
+                    tripOperationLists: [
+                        {
+                            id: 'l-reg',
+                            operationId: 'op-reg',
+                            nextTripOperationListId: 'n-reg',
+                        },
+                        {
+                            id: 'l-sp',
+                            operationId: 'op-sp',
+                            nextTripOperationListId: 'n-sp',
+                            editable: false,
+                        },
+                    ],
+                },
+            ]);
+            fixture.detectChanges();
+
+            const form = component.tripsForm.controls[0];
+            expect(
+                form
+                    .getRawValue()
+                    .tripOperationLists.map((o) => [o.id, o.editable]),
+            ).toEqual([
+                ['l-reg', false],
+                ['l-sp', undefined],
+            ]);
+
+            // 運番を臨時の運用に変えて保存しても、定期の割り当ては変わらない
+            form.patchValue({ operationId: 'op-sp-new' });
+            // toTripDtos を通して送り返しを確かめる
+            const dto = toTripDtos(
+                [form.getRawValue()],
+                ETimetableEditFormMode.UPDATE,
+            )[0] as ReplaceTripDto;
+            expect(
+                dto.tripOperationLists?.map((o) => [
+                    o.id,
+                    o.operationId,
+                    o.nextTripOperationListId,
+                ]),
+            ).toEqual([
+                ['l-sp', 'op-sp-new', 'n-sp'],
+                ['l-reg', 'op-reg', 'n-reg'],
+            ]);
+        });
+
+        it('扱える区間の組が変わらない下書きは、選び直した「次の運用」を残す', () => {
+            fixture.componentRef.setInput(
+                'mode',
+                ETimetableEditFormMode.UPDATE,
+            );
+            fixture.componentRef.setInput('editableOperationIds', ['op-reg']);
+            fixture.componentRef.setInput('trips', []);
+            fixture.detectChanges();
+            fixture.componentRef.setInput('restoreTrips', [
+                {
+                    tripId: 'trip-1',
+                    tripNumber: '1',
+                    operationId: 'op-reg',
+                    nextTripOperationListId: 'picked',
+                    times: [],
+                    tripOperationLists: [
+                        {
+                            id: 'l-reg',
+                            operationId: 'op-reg',
+                            nextTripOperationListId: 'saved',
+                        },
+                    ],
+                },
+            ]);
+            fixture.detectChanges();
+
+            expect(
+                component.tripsForm.controls[0].getRawValue()
+                    .nextTripOperationListId,
+            ).toBe('picked');
         });
 
         it('読み込んだ列車に合う tripId がなければそのまま', () => {

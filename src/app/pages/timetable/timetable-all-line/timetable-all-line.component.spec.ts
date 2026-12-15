@@ -38,6 +38,7 @@ import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip
 import { TimetableAllLineService } from './services/timetable-all-line.service';
 import { TimetableAllLineStore } from './stores/timetable-all-line.store';
 import { TimetableAllLineComponent } from './timetable-all-line.component';
+import { buildCalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
 
 describe('TimetableAllLineComponent', () => {
@@ -163,8 +164,11 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: jest.fn(() => of(undefined)),
                         fetchTripBlocks: jest.fn(() => of(undefined)),
+                        fetchSpecialTripContext: jest.fn(() => of(undefined)),
                         usedTransferredTrips: () => false,
                         publishFirstPage: jest.fn(),
                     },
@@ -205,6 +209,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             service: TestBed.inject(TimetableAllLineService) as unknown as {
                 fetchStations: jest.Mock;
                 fetchTripBlocks: jest.Mock;
+                fetchSpecialTripContext: jest.Mock;
             },
         };
     };
@@ -321,9 +326,120 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             ],
         );
 
+        // 臨時の書き込みは親の定期のタグも捨てるので、臨時のタグは足さない
+        expect(addCacheTags).toHaveBeenCalledTimes(1);
         expect(addCacheTags).toHaveBeenCalledWith([
             'calendar:00000000-0000-4000-8000-000000000001',
         ]);
+    });
+
+    describe('編集リンク', () => {
+        const CAL = '00000000-0000-4000-8000-000000000001';
+        const trip = (tripId: string, calendarId: string) =>
+            ({
+                tripId,
+                tripBlockId: `b-${tripId}`,
+                calendarId,
+                tripNumber: '1',
+                times: [],
+            }) as never;
+
+        const open = async (calendarId: string, contextCalendarId = CAL) => {
+            const { navigate } = await setUp(
+                { calendar_id: CAL, trip_direction: '0' },
+                [
+                    {
+                        provide: TimetableAllLineService,
+                        useValue: {
+                            operationScope: signal(
+                                buildCalendarOperationScope(
+                                    CAL,
+                                    new Map([
+                                        [CAL, []],
+                                        ['sp-1', []],
+                                    ]),
+                                ),
+                            ),
+                            specialTripContext: signal({
+                                openCalendarId: contextCalendarId,
+                                specials: [
+                                    {
+                                        calendarId: 'sp-1',
+                                        calendarName: '花博臨',
+                                        dates: '3/19',
+                                    },
+                                ],
+                                cancelDates: '9/19',
+                            }),
+                            fetchStations: () => of(undefined),
+                            fetchTripBlocks: () => of(undefined),
+                            fetchSpecialTripContext: () => of(undefined),
+                            usedTransferredTrips: () => false,
+                            publishFirstPage: jest.fn(),
+                        },
+                    },
+                ],
+            );
+            navigate.mockClear();
+            const store = TestBed.inject(TimetableAllLineStore);
+            store.setTripBlocks([
+                {
+                    tripBlockId: 'b-t',
+                    trips: [trip('t', calendarId)],
+                },
+            ] as never);
+            const fixture = TestBed.createComponent(TimetableAllLineComponent);
+            fixture.componentInstance.onClickedEditButton(
+                trip('t', calendarId),
+            );
+            return navigate;
+        };
+
+        it('運休日つきの列車は、列車のダイヤのまま開き、運用は開いた定期のものにする', async () => {
+            const navigate = await open('cancel-1');
+
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'update',
+                {
+                    calendar_id: 'cancel-1',
+                    trip_block_id: 'b-t',
+                    operation_calendar_id: CAL,
+                },
+            ]);
+        });
+
+        it('臨時の運転日の文脈がまだ無い・古いときも、運休日つきの列車には operation_calendar_id を付ける', async () => {
+            const navigate = await open('cancel-1', 'previous-calendar');
+
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'update',
+                {
+                    calendar_id: 'cancel-1',
+                    trip_block_id: 'b-t',
+                    operation_calendar_id: CAL,
+                },
+            ]);
+        });
+
+        it('臨時の列車と定期の列車には operation_calendar_id を付けない', async () => {
+            for (const calendarId of ['sp-1', CAL]) {
+                TestBed.resetTestingModule();
+                const navigate = await open(calendarId);
+                expect(navigate).toHaveBeenCalledWith([
+                    'timetable',
+                    'update',
+                    { calendar_id: calendarId, trip_block_id: 'b-t' },
+                ]);
+            }
+        });
+    });
+
+    it('列車と一緒に、臨時の運転日（◆ と注記の元）も取る', async () => {
+        const { service } = await setUp({});
+
+        expect(service.fetchSpecialTripContext).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -357,6 +473,9 @@ describe('TimetableAllLineComponent の URL の値', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations,
                         fetchTripBlocks,
                         usedTransferredTrips: () => false,
@@ -669,6 +788,9 @@ describe('TimetableAllLineComponent の読み込み中', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: () => stations$,
                         fetchTripBlocks: () => {
                             fetchTripBlocksCalls++;
@@ -1008,6 +1130,9 @@ describe('TimetableAllLineComponent の帯の操作', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: jest.fn(() => of(undefined)),
                         fetchTripBlocks: jest.fn(() => of(undefined)),
                         usedTransferredTrips: () => false,
@@ -1178,6 +1303,9 @@ describe('TimetableAllLineComponent の圏外の保存', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: () => stations$,
                         fetchTripBlocks,
                         usedTransferredTrips: () => usedTransferred,
@@ -1459,6 +1587,9 @@ describe('TimetableAllLineComponent がストアから読む名前', () => {
                 {
                     provide: TimetableAllLineService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
+                        operationScope: signal(null),
                         fetchStations: () => of(undefined),
                         fetchTripBlocks: () => of(undefined),
                         usedTransferredTrips: () => false,

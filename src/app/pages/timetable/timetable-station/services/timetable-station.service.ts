@@ -4,10 +4,11 @@ import {
     Injectable,
     makeStateKey,
     PLATFORM_ID,
+    signal,
     TransferState,
 } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
+import { catchError, map, shareReplay, tap } from 'rxjs/operators';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { skipTransferCacheContext } from 'src/app/core/ssr/skip-transfer-cache';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -20,6 +21,8 @@ import {
     TRIP_BLOCK_TIMELINE_FIELDS,
     TripBlockFields,
 } from 'src/app/libs/trip-block/usecase/trip-block-fields';
+import { SpecialTripNoteService } from 'src/app/shared/special-trip-note/special-trip-note.service';
+import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
@@ -34,6 +37,8 @@ import { stationTrips } from '../utils/station-trips.util';
  */
 const TIMETABLE_STATION_FIELDS: TripBlockFields = {
     ...TRIP_BLOCK_TIMELINE_FIELDS,
+    // 臨時の列車と運休日つきの列車に ◆ を付けるために、列車のダイヤを取る
+    trip: [...TRIP_BLOCK_TIMELINE_FIELDS['trip'], 'calendarId'],
     time: [...TRIP_BLOCK_TIMELINE_FIELDS['time'], 'pickupType', 'dropoffType'],
 };
 
@@ -63,7 +68,11 @@ export class TimetableStationService {
     readonly #store = inject(TimetableStationStore);
     readonly #transferState = inject(TransferState);
     readonly #queryInvalidator = inject(QueryInvalidator);
+    readonly #specialTripNoteService = inject(SpecialTripNoteService);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
+
+    /** 臨時の運転日と運休日の文言（◆ と注記の元）。取れていないときは null */
+    readonly specialTripContext = signal<SpecialTripContext | null>(null);
 
     /** 今回の `fetchTrips` が、サーバーの削った配列で埋めたか（全量は未取得） */
     #usedTransferredTrips = false;
@@ -86,6 +95,50 @@ export class TimetableStationService {
             }),
             map((data) => data !== null && data !== undefined),
         );
+    }
+
+    /**
+     * 開いた定期ダイヤに結んだ臨時の運転日を取る（◆ と注記）。取れなくても失敗にはしない。
+     * 取り直しの間に別のダイヤへ替わったら、古い中身は入れない。
+     */
+    fetchSpecialTripContext(
+        calendar: CalendarDetailsDto | undefined,
+    ): Observable<void> {
+        // 別のダイヤへ替わったときだけ、前のダイヤの文脈を捨てる（同じダイヤの取り直しで ◆ をちらつかせない）
+        if (
+            this.specialTripContext()?.openCalendarId !== calendar?.calendarId
+        ) {
+            this.specialTripContext.set(null);
+        }
+        if (
+            this.#store.operationScope()?.openCalendarId !==
+            calendar?.calendarId
+        ) {
+            this.#store.setOperationScope(null);
+        }
+        if (!calendar) return of(undefined);
+        const context$ = this.#specialTripNoteService
+            .fetchContext(calendar)
+            .pipe(
+                tap((context) => {
+                    if (calendar.calendarId === this.#store.calendarId()) {
+                        this.specialTripContext.set(context);
+                    }
+                }),
+                shareReplay(1),
+            );
+        // 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。
+        // 開いたダイヤの運用は臨時の一覧を待たずに取り始める。取れなくても失敗にはしない
+        return this.#specialTripNoteService
+            .fetchOperationScope(calendar.calendarId, context$)
+            .pipe(
+                tap((scope) => {
+                    if (calendar.calendarId === this.#store.calendarId()) {
+                        this.#store.setOperationScope(scope);
+                    }
+                }),
+                map(() => undefined),
+            );
     }
 
     /**
@@ -113,6 +166,7 @@ export class TimetableStationService {
                 calendarId,
                 tripDirection,
                 fields: TIMETABLE_STATION_FIELDS,
+                includeSpecials: true,
                 // 全量は HTML に積まない。描く分だけを下の鍵に積む
                 context: this.#isServer
                     ? skipTransferCacheContext()
@@ -225,9 +279,20 @@ export class TimetableStationService {
      */
     fetchOperationSightingTimeCrossSections(): Observable<boolean> {
         const operationIds = this.#store.operationIds();
-        const operations = this.#store
-            .operations()
-            .filter((o) => operationIds.includes(o.operationId));
+        // 臨時ダイヤの運用は開いたダイヤの運用に無いので、範囲の運用からも引く（運用番号 100 は休車）
+        const known = new Map<string, string>();
+        for (const o of [
+            ...(this.#store.operationScope()?.operations ?? []),
+            ...this.#store.operations(),
+        ]) {
+            known.set(o.operationId, o.operationNumber);
+        }
+        const operations = operationIds.flatMap((id) => {
+            const operationNumber = known.get(id);
+            return operationNumber && operationNumber !== '100'
+                ? [{ operationId: id, operationNumber }]
+                : [];
+        });
 
         if (operations.length === 0) {
             this.#store.resetOperationSightingTimeCrossSections();
