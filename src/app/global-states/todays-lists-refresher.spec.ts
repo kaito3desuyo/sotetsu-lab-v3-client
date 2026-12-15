@@ -83,4 +83,33 @@ describe('TodaysListsRefresher', () => {
         await new Promise((resolve) => setTimeout(resolve));
         expect(operationsFindManyActive).toHaveBeenCalledTimes(1);
     });
+
+    it('失効による取り直しは営業日を記録しない（4 時またぎの編成の取り直しを残す）', async () => {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: CalendarService,
+                    useValue: { findManyActive: () => of([calendar('R1')]) },
+                },
+                {
+                    provide: OperationService,
+                    useValue: { findManyActive: () => of([]) },
+                },
+                {
+                    provide: FormationService,
+                    useValue: { findManyBySpecificDate: () => of([]) },
+                },
+            ],
+        });
+        jest.useFakeTimers({ now: new Date('2026-12-13T03:00:00+09:00') });
+        const state = TestBed.inject(TodaysCalendarListState);
+        const refresher = TestBed.inject(TodaysListsRefresher);
+        state.fetch().subscribe();
+
+        const after = new Date('2026-12-13T04:00:00+09:00');
+        jest.setSystemTime(after);
+        expect(await refresher.refreshTodaysSets()).toBe(true);
+
+        expect(refresher.isStale(after)).toBe(true);
+    });
 });

@@ -35,7 +35,7 @@ export class TodaysListsRefresher {
     /** 今日のダイヤの組と運用を取り直す。取り直せたら true（失敗したら古い一覧のまま） */
     async refreshTodaysSets(): Promise<boolean> {
         try {
-            await lastValueFrom(this.#calendars.fetch());
+            await lastValueFrom(this.#calendars.fetch({ recordDate: false }));
             await lastValueFrom(this.#operations.fetch());
             return true;
         } catch {

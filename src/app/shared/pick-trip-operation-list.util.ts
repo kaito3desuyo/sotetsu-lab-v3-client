@@ -96,7 +96,9 @@ export function operationLinkCalendarId(
 
 /**
  * 運休日つきの列車か。開いた定期ダイヤの列車でも臨時ダイヤの列車でもないものを、そう見なす
- * （臨時の一覧を取れなかったときも判定が変わらない）
+ * （臨時の一覧を取れなかったときも判定が変わらない）。
+ * 運用の取得に失敗して scope が無いときは臨時と見分けられないので false にする
+ * （臨時の列車に定期の運用を割り当てさせない）
  */
 export function isCancellableCalendarTrip(
     trip: { calendarId?: string | null },
@@ -104,9 +106,10 @@ export function isCancellableCalendarTrip(
     openCalendarId: string | null | undefined,
 ): boolean {
     return (
+        !!scope &&
         !!trip.calendarId &&
         trip.calendarId !== openCalendarId &&
-        !scope?.idsByCalendarId.has(trip.calendarId)
+        !scope.idsByCalendarId.has(trip.calendarId)
     );
 }
 

@@ -186,5 +186,9 @@ describe('operationLinkCalendarId / isCancellableCalendarTrip', () => {
         expect(
             isCancellableCalendarTrip({ calendarId: 'open' }, null, 'open'),
         ).toBe(false);
+        // 範囲が無いと臨時と見分けられないので、ほかのダイヤの列車も運休日つきにしない
+        expect(
+            isCancellableCalendarTrip({ calendarId: 'special' }, null, 'open'),
+        ).toBe(false);
     });
 });
