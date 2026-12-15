@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, finalize, map } from 'rxjs/operators';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -56,7 +57,7 @@ export class RecordsOperationService {
             this.#calendarService.findManyActive({ date, ...reload }).pipe(
                 catchError((error: unknown) => {
                     console.error(error);
-                    return of([]);
+                    return of<ActiveCalendarDto[]>([]);
                 }),
             ),
         ]).pipe(
