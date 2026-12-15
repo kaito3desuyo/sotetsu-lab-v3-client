@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { QueryInvalidator } from '../core/query-cache/query-invalidator';
 import { FormationService } from '../libs/formation/usecase/formation.service';
 import { ActiveCalendarDto } from '../libs/calendar/usecase/dtos/active-calendar.dto';
 import { CalendarService } from '../libs/calendar/usecase/calendar.service';
@@ -52,5 +53,34 @@ describe('TodaysListsRefresher', () => {
         expect(state.activeCalendarIds()).toEqual(['C2', 'R2']);
         expect(state.todaysCalendarId()).toBe('R2');
         expect(refresher.isStale(after)).toBe(false);
+    });
+
+    it('timetable の失効で、今日のダイヤの組と運用を取り直す（sighting では取り直さない）', async () => {
+        const calendars = [calendar('R1')];
+        const findManyActive = jest.fn(() => of(calendars));
+        const operationsFindManyActive = jest.fn(() => of([]));
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: CalendarService, useValue: { findManyActive } },
+                {
+                    provide: OperationService,
+                    useValue: { findManyActive: operationsFindManyActive },
+                },
+                {
+                    provide: FormationService,
+                    useValue: { findManyBySpecificDate: () => of([]) },
+                },
+            ],
+        });
+        TestBed.inject(TodaysListsRefresher);
+        const invalidator = TestBed.inject(QueryInvalidator);
+
+        invalidator.invalidateLocal('sighting');
+        expect(findManyActive).not.toHaveBeenCalled();
+
+        invalidator.invalidateLocal('timetable');
+        expect(findManyActive).toHaveBeenCalledTimes(1);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(operationsFindManyActive).toHaveBeenCalledTimes(1);
     });
 });
