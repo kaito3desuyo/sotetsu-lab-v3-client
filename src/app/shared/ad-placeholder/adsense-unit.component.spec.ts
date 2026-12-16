@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { PLATFORM_ID } from '@angular/core';
+import { ErrorHandler, PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdsenseUnitComponent } from './adsense-unit.component';
 
@@ -8,13 +8,19 @@ type AdsWindow = { adsbygoogle?: unknown };
 describe('AdsenseUnitComponent', () => {
     let fixture: ComponentFixture<AdsenseUnitComponent>;
 
+    const handleError = jest.fn();
+
     function setup(platform: 'browser' | 'server' = 'browser'): void {
         TestBed.configureTestingModule({
             imports: [AdsenseUnitComponent],
-            providers: [{ provide: PLATFORM_ID, useValue: platform }],
+            providers: [
+                { provide: PLATFORM_ID, useValue: platform },
+                { provide: ErrorHandler, useValue: { handleError } },
+            ],
         });
         fixture = TestBed.createComponent(AdsenseUnitComponent);
         fixture.componentRef.setInput('adSlot', 12345);
+        fixture.componentRef.setInput('height', 100);
     }
 
     async function render(): Promise<void> {
@@ -23,6 +29,7 @@ describe('AdsenseUnitComponent', () => {
     }
 
     afterEach(() => {
+        handleError.mockClear();
         delete (window as unknown as AdsWindow).adsbygoogle;
     });
 
@@ -36,8 +43,10 @@ describe('AdsenseUnitComponent', () => {
             'ca-pub-8923857677281403',
         );
         expect(ins).toHaveAttribute('data-ad-slot', '12345');
-        expect(ins).toHaveAttribute('data-ad-format', 'auto');
-        expect(ins).toHaveAttribute('data-full-width-responsive', 'false');
+        expect(ins).not.toHaveAttribute('data-ad-format');
+        expect(ins).not.toHaveAttribute('data-full-width-responsive');
+        expect(ins).toHaveStyle({ width: '100%' });
+        expect(ins).toHaveStyle({ height: '100px' });
     });
 
     it('描いたあとに adsbygoogle へ 1 回だけ push する', async () => {
@@ -58,6 +67,14 @@ describe('AdsenseUnitComponent', () => {
         };
         setup();
         await expect(render()).resolves.toBeUndefined();
+        expect(handleError).not.toHaveBeenCalled();
+    });
+
+    it('adsbygoogle が未定義なら配列を作って push する', async () => {
+        delete (window as unknown as AdsWindow).adsbygoogle;
+        setup();
+        await render();
+        expect((window as unknown as AdsWindow).adsbygoogle).toHaveLength(1);
     });
 
     it('サーバーでは push しない', async () => {

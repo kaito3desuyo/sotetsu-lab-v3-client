@@ -16,16 +16,17 @@ import { AD_CLIENT } from './ad-slots';
     template: `
         <ins
             class="adsbygoogle"
-            style="display: block"
+            style="display: block; width: 100%"
+            [style.height.px]="height()"
             [attr.data-ad-client]="adClient"
             [attr.data-ad-slot]="adSlot()"
-            data-ad-format="auto"
-            data-full-width-responsive="false"
         ></ins>
     `,
 })
 export class AdsenseUnitComponent {
     readonly adSlot = input.required<number>();
+    /** 広告の高さ（px）。幅は枠いっぱい。AdSense の固定高さの指定に合わせ、ins の style に書く。 */
+    readonly height = input.required<number>();
 
     protected readonly adClient = AD_CLIENT;
     readonly #platformId = inject(PLATFORM_ID);

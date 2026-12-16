@@ -1,4 +1,5 @@
 <div
+    #box
     class="ad-placeholder-stripes tw-relative tw-flex tw-w-full tw-items-center tw-justify-center tw-overflow-hidden tw-border tw-border-dashed tw-border-grey-400 tw-bg-white"
     [class]="
         size() === 'tall' ? 'tw-h-[100px] lg:tw-h-[250px]' : 'tw-h-[100px]'
@@ -13,6 +14,7 @@
             <app-adsense-unit
                 class="tw-absolute tw-inset-0"
                 [adSlot]="adSlot()"
+                [height]="boxHeight()"
             ></app-adsense-unit>
         }
     }

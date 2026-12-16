@@ -8,6 +8,8 @@ import {
     PLATFORM_ID,
     input,
     signal,
+    viewChild,
+    ElementRef,
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -43,12 +45,16 @@ export class AdPlaceholderComponent {
     protected readonly rendered = signal(false);
     /** 増えると app-adsense-unit が作り直され、広告を取り直す。 */
     protected readonly renderKey = signal(0);
+    /** 縞の箱の高さ（px）。描いた時点の値で、画面幅を変えても追従しない。 */
+    protected readonly boxHeight = signal(0);
+    protected readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
 
     constructor() {
         afterNextRender(() => {
             if (!isPlatformBrowser(this.#platformId)) {
                 return;
             }
+            this.boxHeight.set(this.box().nativeElement.clientHeight);
             this.#loader.load();
             this.rendered.set(true);
         });

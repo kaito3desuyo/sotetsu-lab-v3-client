@@ -93,6 +93,17 @@ describe('AdPlaceholderComponent', () => {
             expect(fixture.nativeElement.querySelector('ins')).toBe(before);
         });
 
+        it('描いた時点の箱の高さを app-adsense-unit の height に渡す', async () => {
+            const box: HTMLElement = fixture.nativeElement.querySelector(
+                '.ad-placeholder-stripes',
+            );
+            Object.defineProperty(box, 'clientHeight', { value: 250 });
+            await render();
+
+            const ins: HTMLElement = fixture.nativeElement.querySelector('ins');
+            expect(ins).toHaveStyle({ height: '250px' });
+        });
+
         it('size=tall で lg の高さのクラスを付ける', async () => {
             fixture.componentRef.setInput('size', 'tall');
             await render();
