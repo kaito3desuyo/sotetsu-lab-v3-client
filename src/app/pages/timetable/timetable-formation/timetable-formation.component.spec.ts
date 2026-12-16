@@ -10,6 +10,8 @@ import {
 } from '@angular/router';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
+import { ADSENSE_TOKEN } from 'ng2-adsense';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -71,6 +73,13 @@ function setup(options: {
             provideHttpClient(),
             provideHttpClientTesting(),
             provideRouter([]),
+            {
+                provide: ADSENSE_TOKEN,
+                useValue: {
+                    adClient: 'ca-pub-test',
+                    fullWidthResponsive: false,
+                },
+            },
             { provide: ActivatedRoute, useValue: { paramMap: paramMap$ } },
             {
                 provide: SocketService,
@@ -247,6 +256,24 @@ describe('TimetableFormationComponent', () => {
     });
 
     describe('操作帯', () => {
+        it('操作帯のすぐ下に、このページの広告ユニットの枠を置く', async () => {
+            const { fixture } = setup({
+                params: { formation_number: '8713', date: '2026-11-11' },
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const root = fixture.nativeElement as HTMLElement;
+            const ads = root.querySelectorAll('app-ad-placeholder');
+            expect(ads).toHaveLength(1);
+            expect(ads[0].previousElementSibling?.tagName).toBe(
+                'APP-CONTROL-BAND',
+            );
+            expect(
+                ads[0].querySelector('ins')?.getAttribute('data-ad-slot'),
+            ).toBe(String(AD_SLOTS.timetableFormation));
+        });
+
         it('操作部は操作帯に載せ、要約の行に編成と日付を出す', () => {
             const { fixture } = setup({
                 params: { formation_number: '8713', date: '2026-11-11' },

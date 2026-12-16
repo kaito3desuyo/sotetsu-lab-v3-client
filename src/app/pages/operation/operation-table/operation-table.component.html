@@ -31,6 +31,10 @@
             (calendarChange)="onCalendarChange($event)"
         ></app-operation-table-filter>
     </app-control-band>
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.operationTable"
+    ></app-ad-placeholder>
 
     @if (notFound()) {
         <app-not-found-content></app-not-found-content>

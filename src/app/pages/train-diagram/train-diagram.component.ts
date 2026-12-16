@@ -76,6 +76,8 @@ import {
     formatTrainDiagramSummary,
 } from './utils/train-diagram-summary.util';
 import { buildRouteOptions } from './utils/build-route-options.util';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 /**
  * サーバーが「今日」（引数なしで開いたときの日付モードの日）に使った営業日。
@@ -92,6 +94,7 @@ const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
     styleUrl: './train-diagram.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatProgressBarModule,
         ControlBandComponent,
         EmptyStateComponent,
@@ -105,6 +108,7 @@ const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
     ],
 })
 export class TrainDiagramComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);

@@ -43,6 +43,8 @@ import { buildItineraryLinkLabels } from 'src/app/libs/operation/usecase/build-i
 import { isTransferEnd } from 'src/app/libs/operation/usecase/transfer-marker.util';
 import { formatOperationTableSummary } from './utils/operation-table-summary.util';
 import { SERVER_RENDERED_CARDS } from './utils/prune-operation-trips.util';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 /** 絞り込み無し。fallback を毎回作らないよう 1 つに */
 const NO_GROUP_NAMES: string[] = [];
@@ -52,6 +54,7 @@ const NO_GROUP_NAMES: string[] = [];
     templateUrl: './operation-table.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatProgressBarModule,
         ControlBandComponent,
         EmptyStateComponent,
@@ -62,6 +65,7 @@ const NO_GROUP_NAMES: string[] = [];
     ],
 })
 export class OperationTableComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #injector = inject(Injector);
     readonly #route = inject(ActivatedRoute);
