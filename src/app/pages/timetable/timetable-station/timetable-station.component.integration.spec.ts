@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import {
     Component,
     ChangeDetectionStrategy,
@@ -294,9 +295,12 @@ describe('TimetableStationComponent 統合（初回ロードの表示モデル�
         const ads = root.querySelectorAll('app-ad-placeholder');
         expect(ads).toHaveLength(1);
         expect(ads[0].previousElementSibling?.tagName).toBe('APP-CONTROL-BAND');
-        expect(ads[0].querySelector('ins')?.getAttribute('data-ad-slot')).toBe(
-            String(AD_SLOTS.timetableStation),
-        );
+        // jsdom では枠の高さが 0 なので ins は描かれない。枠に渡した ID を見る
+        expect(
+            fixture.debugElement
+                .query(By.directive(AdPlaceholderComponent))
+                .componentInstance.adSlot(),
+        ).toBe(AD_SLOTS.timetableStation);
     });
 
     it('初回フェッチ解決後、追加操作なしで全セルに充当編成が描画される', async () => {

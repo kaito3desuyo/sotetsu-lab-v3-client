@@ -1,3 +1,5 @@
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { By } from '@angular/platform-browser';
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -261,9 +263,12 @@ describe('TimetableFormationComponent', () => {
             expect(ads[0].previousElementSibling?.tagName).toBe(
                 'APP-CONTROL-BAND',
             );
+            // jsdom では枠の高さが 0 なので ins は描かれない。枠に渡した ID を見る
             expect(
-                ads[0].querySelector('ins')?.getAttribute('data-ad-slot'),
-            ).toBe(String(AD_SLOTS.timetableFormation));
+                fixture.debugElement
+                    .query(By.directive(AdPlaceholderComponent))
+                    .componentInstance.adSlot(),
+            ).toBe(AD_SLOTS.timetableFormation);
         });
 
         it('操作部は操作帯に載せ、要約の行に編成と日付を出す', () => {

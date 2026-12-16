@@ -1,3 +1,5 @@
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { By } from '@angular/platform-browser';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -686,9 +688,12 @@ describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレ
         expect(ads[0].previousElementSibling?.tagName).toBe(
             'APP-OPERATION-ROUTE-DIAGRAM-ROUTE-FILTER',
         );
-        expect(ads[0].querySelector('ins')?.getAttribute('data-ad-slot')).toBe(
-            String(AD_SLOTS.operationRouteDiagram),
-        );
+        // jsdom では枠の高さが 0 なので ins は描かれない。枠に渡した ID を見る
+        expect(
+            fixture.debugElement
+                .query(By.directive(AdPlaceholderComponent))
+                .componentInstance.adSlot(),
+        ).toBe(AD_SLOTS.operationRouteDiagram);
     });
 });
 
