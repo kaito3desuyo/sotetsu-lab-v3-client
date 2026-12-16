@@ -27,6 +27,8 @@ import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-l
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { PartialFailureNoticeComponent } from 'src/app/shared/partial-failure-notice/partial-failure-notice.component';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
@@ -88,6 +90,7 @@ function parseTimeValue(raw: string): string | null {
         EmptyStateComponent,
         NotFoundContentComponent,
         PartialFailureNoticeComponent,
+        AdPlaceholderComponent,
         SkeletonBarComponent,
         TrainLocationControllerComponent,
         TrainLocationLineComponent,
@@ -96,6 +99,7 @@ function parseTimeValue(raw: string): string | null {
     ],
 })
 export class TrainLocationComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
