@@ -1,5 +1,18 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    afterNextRender,
+    inject,
+    PLATFORM_ID,
+    input,
+    signal,
+} from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
 import { AdsenseModule } from 'ng2-adsense';
+import { filter } from 'rxjs';
+import { AdsenseScriptLoader } from './adsense-script-loader';
 
 /**
  * 広告プレースホルダ共通部品（98 G0-9）。
@@ -17,4 +30,43 @@ import { AdsenseModule } from 'ng2-adsense';
 })
 export class AdPlaceholderComponent {
     readonly adSlot = input.required<number>();
+    /** URL が変わる遷移のたびに広告を取り直すか。 */
+    readonly refreshOnNavigation = input<boolean>(true);
+    /** banner は高さ 100px。tall はスマホ 100px・lg 以上 250px。 */
+    readonly size = input<'banner' | 'tall'>('banner');
+
+    readonly #router = inject(Router);
+    readonly #platformId = inject(PLATFORM_ID);
+    readonly #loader = inject(AdsenseScriptLoader);
+
+    /** サーバーとハイドレーション中は false のまま（SSR の HTML と食い違わせない）。 */
+    protected readonly rendered = signal(false);
+    /** 増えると ng-adsense が作り直され、広告を取り直す。 */
+    protected readonly renderKey = signal(0);
+
+    constructor() {
+        afterNextRender(() => {
+            if (!isPlatformBrowser(this.#platformId)) {
+                return;
+            }
+            this.#loader.load();
+            this.rendered.set(true);
+        });
+
+        let lastUrl = this.#router.url;
+        this.#router.events
+            .pipe(
+                filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+                takeUntilDestroyed(),
+            )
+            .subscribe((e) => {
+                if (e.urlAfterRedirects === lastUrl) {
+                    return;
+                }
+                lastUrl = e.urlAfterRedirects;
+                if (this.refreshOnNavigation()) {
+                    this.renderKey.update((k) => k + 1);
+                }
+            });
+    }
 }
