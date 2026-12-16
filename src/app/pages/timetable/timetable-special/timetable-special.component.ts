@@ -11,7 +11,9 @@ import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { Router } from '@angular/router';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
@@ -65,6 +67,7 @@ export class TimetableSpecialComponent {
     readonly #confirm = inject(ConfirmDialogService);
     readonly #notification = inject(NotificationService);
     readonly #injector = inject(Injector);
+    readonly #router = inject(Router);
 
     protected readonly specials = this.#store.specials;
     protected readonly loaded = this.#store.loaded;
@@ -104,6 +107,55 @@ export class TimetableSpecialComponent {
             )
             .filter((name) => name !== '')
             .join('・');
+    }
+
+    /** 「運用を割り当てる」の行き先。親が複数ならそれぞれに 1 項目 */
+    protected assignTargets(
+        special: SpecialCalendarDetailsDto,
+    ): { calendarId: string; label: string }[] {
+        const parents = this.#store.parents();
+        const multiple = special.parentCalendarIds.length > 1;
+        return special.parentCalendarIds.map((calendarId) => {
+            const name =
+                parents.find((p) => p.calendarId === calendarId)
+                    ?.calendarName ?? '';
+            return {
+                calendarId,
+                label:
+                    multiple && name !== ''
+                        ? `運用を割り当てる（${name}）`
+                        : '運用を割り当てる',
+            };
+        });
+    }
+
+    protected addTrip(special: SpecialCalendarDetailsDto): void {
+        notifyNavigationFailure(
+            this.#router.navigate([
+                'timetable',
+                'add',
+                { calendar_id: special.calendarId, trip_direction: 0 },
+            ]),
+            this.#notification,
+        );
+    }
+
+    protected assignOperations(
+        special: SpecialCalendarDetailsDto,
+        parentCalendarId: string,
+    ): void {
+        notifyNavigationFailure(
+            this.#router.navigate([
+                'timetable',
+                'all-line',
+                {
+                    calendar_id: parentCalendarId,
+                    trip_direction: 0,
+                    operation_calendar_id: special.calendarId,
+                },
+            ]),
+            this.#notification,
+        );
     }
 
     protected dateRange(special: SpecialCalendarDetailsDto): string {

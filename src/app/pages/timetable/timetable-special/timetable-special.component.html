@@ -99,6 +99,36 @@
                                 <button
                                     mat-menu-item
                                     type="button"
+                                    data-testid="special-add-trip"
+                                    (click)="addTrip(special)"
+                                >
+                                    <mat-icon>add</mat-icon>
+                                    <span>列車を追加</span>
+                                </button>
+                                @if (special.operationMode !== 'none') {
+                                    @for (
+                                        target of assignTargets(special);
+                                        track target.calendarId
+                                    ) {
+                                        <button
+                                            mat-menu-item
+                                            type="button"
+                                            data-testid="special-assign-operations"
+                                            (click)="
+                                                assignOperations(
+                                                    special,
+                                                    target.calendarId
+                                                )
+                                            "
+                                        >
+                                            <mat-icon>assignment</mat-icon>
+                                            <span>{{ target.label }}</span>
+                                        </button>
+                                    }
+                                }
+                                <button
+                                    mat-menu-item
+                                    type="button"
                                     data-testid="special-replaced"
                                     (click)="openReplacedTrips(special)"
                                 >

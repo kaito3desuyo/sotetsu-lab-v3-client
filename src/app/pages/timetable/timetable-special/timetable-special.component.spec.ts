@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Subject, of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -168,6 +169,8 @@ describe('TimetableSpecialComponent', () => {
     // body に出た項目を押す
     const ROW_ACTIONS = [
         'special-edit',
+        'special-add-trip',
+        'special-assign-operations',
         'special-replaced',
         'special-operations',
         'special-delete',
@@ -520,5 +523,97 @@ describe('TimetableSpecialComponent', () => {
             '臨時ダイヤの列車が残っています',
             'OK',
         );
+    });
+
+    describe('列車の追加と運用の割り当て', () => {
+        let navigate: jest.SpyInstance;
+        beforeEach(() => {
+            navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+        });
+        const openMenu = (): void => {
+            (
+                fixture.nativeElement.querySelector(
+                    '[data-testid="special-menu"]',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+        };
+
+        it('「列車を追加」が臨時ダイヤの追加画面へ移動する', () => {
+            click('special-add-trip', fixture.nativeElement);
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'add',
+                { calendar_id: 'S1', trip_direction: 0 },
+            ]);
+        });
+
+        it('「運用を割り当てる」が親の全線時刻表へ移動する', () => {
+            click('special-assign-operations', fixture.nativeElement);
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'all-line',
+                {
+                    calendar_id: 'R1',
+                    trip_direction: 0,
+                    operation_calendar_id: 'S1',
+                },
+            ]);
+        });
+
+        it('運用なしなら「運用を割り当てる」を表示しない', async () => {
+            calendarService.findManySpecial.mockReturnValue(
+                of([{ ...SPECIAL, operationMode: 'none' }]),
+            );
+            fixture = TestBed.createComponent(TimetableSpecialComponent);
+            fixture.detectChanges();
+            await tick();
+            openMenu();
+            expect(
+                body().querySelector(
+                    '[data-testid="special-assign-operations"]',
+                ),
+            ).toBeNull();
+            expect(
+                body().querySelector('[data-testid="special-add-trip"]'),
+            ).not.toBeNull();
+        });
+
+        it('親が 2 つなら親ごとに項目を表示する', async () => {
+            calendarService.findManySpecial.mockReturnValue(
+                of([
+                    {
+                        ...SPECIAL,
+                        operationMode: 'append',
+                        parentCalendarIds: ['R1', 'R2'],
+                    },
+                ]),
+            );
+            fixture = TestBed.createComponent(TimetableSpecialComponent);
+            fixture.detectChanges();
+            await tick();
+            openMenu();
+            const items = Array.from(
+                body().querySelectorAll(
+                    '[data-testid="special-assign-operations"]',
+                ),
+            ) as HTMLElement[];
+            expect(items.map((i) => i.textContent?.trim())).toEqual([
+                expect.stringContaining('運用を割り当てる（平日）'),
+                expect.stringContaining('運用を割り当てる（土休日）'),
+            ]);
+            items[1].click();
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'all-line',
+                {
+                    calendar_id: 'R2',
+                    trip_direction: 0,
+                    operation_calendar_id: 'S1',
+                },
+            ]);
+        });
     });
 });

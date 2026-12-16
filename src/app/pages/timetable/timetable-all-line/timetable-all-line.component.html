@@ -120,6 +120,23 @@
         ></app-sticky-direction-toggle>
     </div>
 
+    @if (operationCalendarId() && !notFound()) {
+        <div
+            class="tw-flex tw-shrink-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-1 tw-rounded-card tw-bg-white tw-px-4 tw-py-3 tw-text-sm tw-text-ink-2"
+            data-testid="all-line-assign-notice"
+        >
+            <p class="tw-m-0 tw-min-w-0 tw-flex-1">{{ assignNotice() }}</p>
+            <button
+                class="app-link tw-cursor-pointer tw-whitespace-nowrap tw-border-0 tw-p-0 tw-text-sm [background:none]"
+                type="button"
+                data-testid="all-line-assign-stop"
+                (click)="onStopAssigning()"
+            >
+                やめる
+            </button>
+        </div>
+    }
+
     <!-- 表のカード: 高さは画面の残り。縦横スクロールはカードの中の表の箱 -->
     <div class="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">
         @if (notFound()) {
@@ -173,6 +190,7 @@
                 [specialMarks]="specialMarks()"
                 [specialNotes]="specialNotes()"
                 [operationScope]="operationScope()"
+                [assigningCalendarId]="operationCalendarId()"
                 (page)="onPaged($event)"
                 (clickEditButton)="onClickedEditButton($event)"
                 (clickCopyButton)="onClickedCopyButton($event)"
