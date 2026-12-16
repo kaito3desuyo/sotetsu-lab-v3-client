@@ -76,18 +76,19 @@
             </div>
         } @else {
             <div
-                class="tw-grid tw-grid-cols-1 tw-gap-3 lg:tw-grid-cols-[40rem_minmax(0,1fr)] lg:tw-items-start"
+                class="tw-grid tw-grid-cols-1 tw-gap-3 lg:tw-grid-cols-[40rem_minmax(0,1fr)] lg:tw-grid-rows-[auto_1fr] lg:tw-items-start"
             >
+                <!-- 広告枠。スマホでは駅のパネルの上。PC では右の列のパネルの下に置き、貼り付けない -->
+                <app-ad-placeholder
+                    class="tw-block tw-w-full lg:tw-col-start-2 lg:tw-row-start-2"
+                    [adSlot]="adSlots.trainLocation"
+                    [refreshOnNavigation]="false"
+                    size="tall"
+                ></app-ad-placeholder>
+                <!-- 駅のパネルだけが PC で貼り付く。z-20 は広告（z-10）より上に重ねるため -->
                 <div
-                    class="tw-flex tw-flex-col tw-gap-3 lg:tw-sticky lg:tw-top-0 lg:tw-col-start-2 lg:tw-row-start-1"
+                    class="lg:tw-sticky lg:tw-top-0 lg:tw-z-20 lg:tw-col-start-2 lg:tw-row-start-1"
                 >
-                    <!-- 広告枠。スマホでは駅のパネルの上、PC では下（order-last） -->
-                    <app-ad-placeholder
-                        class="tw-block tw-w-full lg:tw-order-last"
-                        [adSlot]="adSlots.trainLocation"
-                        [refreshOnNavigation]="false"
-                        size="tall"
-                    ></app-ad-placeholder>
                     <app-train-location-station-panel
                         [stationId]="selectedStationId()"
                         [stationName]="selectedStationName()"
@@ -99,7 +100,7 @@
                 </div>
 
                 <div
-                    class="tw-rounded-card tw-bg-white lg:tw-col-start-1 lg:tw-row-start-1"
+                    class="tw-rounded-card tw-bg-white lg:tw-col-start-1 lg:tw-row-span-2 lg:tw-row-start-1"
                 >
                     @if (hasNoTrainsInService()) {
                         <app-empty-state

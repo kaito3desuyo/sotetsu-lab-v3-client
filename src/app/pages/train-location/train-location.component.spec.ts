@@ -163,7 +163,7 @@ describe('TrainLocationComponent', () => {
     });
 
     // 子を差し替えた構成なので、枠の中の ins は描かれない。枠の位置と渡した枠 ID を見る
-    it('駅のパネルと同じ列に、取り直さない広告枠を置く', () => {
+    it('広告枠は PC で右の列のパネルの下に置き、貼り付かない。パネルだけが貼り付く', () => {
         store.setHasFetchedTrainLocation(true);
         fixture.detectChanges();
 
@@ -173,9 +173,15 @@ describe('TrainLocationComponent', () => {
             | null;
         const panel = el.querySelector('app-train-location-station-panel');
         expect(ad).not.toBeNull();
-        expect(ad?.parentElement).toBe(panel?.parentElement);
-        expect(ad?.nextElementSibling).toBe(panel);
-        expect(ad?.className).toContain('lg:tw-order-last');
+        const sticky = panel?.parentElement as HTMLElement;
+        // スマホは広告 → パネルの順。広告は貼り付く包みの外にある
+        expect(ad?.nextElementSibling).toBe(sticky);
+        expect(sticky.className).toContain('lg:tw-sticky');
+        expect(ad?.parentElement).toBe(sticky.parentElement);
+        expect(ad?.className).not.toContain('sticky');
+        expect(ad?.className).toContain('lg:tw-col-start-2');
+        expect(ad?.className).toContain('lg:tw-row-start-2');
+        expect(ad?.closest('.lg\\:tw-sticky')).toBeNull();
         expect(ad?.adSlot).toBe(AD_SLOTS.trainLocation);
         expect(ad?.refreshOnNavigation).toBe(false);
     });
