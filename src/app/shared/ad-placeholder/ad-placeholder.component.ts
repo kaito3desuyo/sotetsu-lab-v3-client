@@ -34,7 +34,11 @@ export class AdPlaceholderComponent {
     readonly adSlot = input.required<number>();
     /** URL が変わる遷移のたびに広告を取り直すか。 */
     readonly refreshOnNavigation = input<boolean>(true);
-    /** banner は高さ 100px。tall はスマホ 100px・lg 以上 250px。 */
+    /**
+     * banner は高さ 102px。tall はスマホ 102px・lg 以上 252px。
+     * 縁の 1px（上下 2px）を除いた中身が 100px・250px になり、
+     * 320x100・728x90・300x250 の広告が入る。
+     */
     readonly size = input<'banner' | 'tall'>('banner');
 
     readonly #router = inject(Router);

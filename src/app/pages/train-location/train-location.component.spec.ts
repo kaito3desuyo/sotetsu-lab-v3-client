@@ -199,7 +199,7 @@ describe('TrainLocationComponent', () => {
         expect(
             bars.some(
                 (b) =>
-                    b.className.includes('tw-h-[100px]') &&
+                    b.className.includes('tw-h-[102px]') &&
                     b.className.includes('lg:tw-hidden'),
             ),
         ).toBe(true);

@@ -141,7 +141,7 @@ describe('AdPlaceholderComponent', () => {
             const frame: HTMLElement = fixture.nativeElement.querySelector(
                 '.ad-placeholder-stripes',
             );
-            expect(frame.className).toContain('lg:tw-h-[250px]');
+            expect(frame.className).toContain('lg:tw-h-[252px]');
         });
     });
 
