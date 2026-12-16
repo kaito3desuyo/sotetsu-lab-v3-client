@@ -44,6 +44,8 @@ import {
     TimetableOperationStore,
 } from './stores/timetable-operation.store';
 import { computeOperationProgress } from './utils/operation-progress.util';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -63,6 +65,7 @@ function shiftDate(date: string, days: number): string | null {
     templateUrl: './timetable-operation.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatProgressBarModule,
         ControlBandComponent,
         EmptyStateComponent,
@@ -73,6 +76,7 @@ function shiftDate(date: string, days: number): string | null {
     ],
 })
 export class TimetableOperationComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);

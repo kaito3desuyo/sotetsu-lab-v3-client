@@ -25,6 +25,8 @@ import { UserState } from 'src/app/global-states/user.state';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { PartialFailureNoticeComponent } from 'src/app/shared/partial-failure-notice/partial-failure-notice.component';
 import { OperationRealTimeControllerComponent } from './components/operation-real-time-controller/operation-real-time-controller.component';
 import { OperationRealTimeFilterComponent } from './components/operation-real-time-filter/operation-real-time-filter.component';
@@ -61,9 +63,11 @@ const DESKTOP_QUERY = '(min-width: 768px)';
         OperationRealTimeLegendComponent,
         OperationRealTimeSightingCallComponent,
         PartialFailureNoticeComponent,
+        AdPlaceholderComponent,
     ],
 })
 export class OperationRealTimeComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #socketService = inject(SocketService);
     readonly #notification = inject(NotificationService);

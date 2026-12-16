@@ -1,4 +1,7 @@
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { By } from '@angular/platform-browser';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     ActivatedRoute,
@@ -640,6 +643,57 @@ describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレ
             id: '00000000-0000-4000-8000-000000000111',
             label: '42G',
         });
+    });
+
+    it('操作帯のすぐ下に、このページの広告ユニットの枠を置く', async () => {
+        await TestBed.configureTestingModule({
+            imports: [OperationRouteDiagramComponent],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: OperationRouteDiagramService,
+                    useValue: {
+                        fetchOperationTrips: () => of(undefined),
+                        fetchStations: () => of(undefined),
+                        fetchItineraryLinks: () => of(undefined),
+                    },
+                },
+                {
+                    provide: OperationService,
+                    useValue: { findManyByCalendarId: () => of([]) },
+                },
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        paramMap: of(
+                            convertToParamMap({
+                                operation_id:
+                                    '00000000-0000-4000-8000-000000000102',
+                            }),
+                        ),
+                    },
+                },
+            ],
+        }).compileComponents();
+        setTodaysCalendars(['cal-today']);
+
+        const fixture = TestBed.createComponent(OperationRouteDiagramComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const root = fixture.nativeElement as HTMLElement;
+        const ads = root.querySelectorAll('app-ad-placeholder');
+        expect(ads).toHaveLength(1);
+        expect(ads[0].previousElementSibling?.tagName).toBe(
+            'APP-OPERATION-ROUTE-DIAGRAM-ROUTE-FILTER',
+        );
+        // jsdom では枠の高さが 0 なので ins は描かれない。枠に渡した ID を見る
+        expect(
+            fixture.debugElement
+                .query(By.directive(AdPlaceholderComponent))
+                .componentInstance.adSlot(),
+        ).toBe(AD_SLOTS.operationRouteDiagram);
     });
 });
 

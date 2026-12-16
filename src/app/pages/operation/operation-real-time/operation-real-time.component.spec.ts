@@ -20,6 +20,7 @@ import { SocketService } from 'src/app/core/services/socket.service';
 import { UserState } from 'src/app/global-states/user.state';
 import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { OperationRealTimeService } from './services/operation-real-time.service';
 import { OperationRealTimeComponent } from './operation-real-time.component';
 import {
@@ -85,6 +86,22 @@ describe('OperationRealTimeComponent', () => {
         ) as HTMLButtonElement;
         fab.click();
         expect(open).toHaveBeenCalledWith('realtime_fab');
+    });
+
+    // 子を差し替えた構成なので、枠の中の ins は描かれない。枠の位置と渡した枠 ID を見る
+    it('凡例のすぐ下に、取り直さない広告枠を置く', () => {
+        fixture.detectChanges();
+        const ad = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-ad-placeholder',
+        ) as
+            | (HTMLElement & { adSlot?: number; refreshOnNavigation?: boolean })
+            | null;
+        expect(ad).not.toBeNull();
+        expect(ad?.previousElementSibling?.tagName).toBe(
+            'APP-OPERATION-REAL-TIME-LEGEND',
+        );
+        expect(ad?.adSlot).toBe(AD_SLOTS.realTime);
+        expect(ad?.refreshOnNavigation).toBe(false);
     });
 
     it('投稿カードを出さない', () => {

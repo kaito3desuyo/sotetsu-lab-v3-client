@@ -45,7 +45,6 @@
     "file-saver": "^2.0.5",
     "js-md5": "^0.8.3",
     "localforage": "^1.10.0",
-    "ng2-adsense": "^14.0.0",
     "ngx-logger": "^5.0.12",
     "rxjs": "^7.8.1",
     "ts-custom-error": "^3.3.1",

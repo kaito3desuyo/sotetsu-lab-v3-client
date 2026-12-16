@@ -1,9 +1,12 @@
+import { By } from '@angular/platform-browser';
 import {
     Component,
     ChangeDetectionStrategy,
     input,
     signal,
 } from '@angular/core';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import {
     ComponentFixture,
     ComponentFixtureAutoDetect,
@@ -238,6 +241,7 @@ async function setup(overrides?: {
                     MatProgressBarModule,
                     MatSelectModule,
                     DateFnsPipe,
+                    AdPlaceholderComponent,
                     ControlBandComponent,
                     EmptyStateComponent,
                     LazyOptionsDirective,
@@ -280,6 +284,23 @@ describe('TimetableStationComponent 統合（初回ロードの表示モデル�
     });
     afterAll(() => {
         globalThis.IntersectionObserver = originalObserver;
+    });
+
+    it('操作帯のすぐ下に、このページの広告ユニットの枠を置く', async () => {
+        const fixture = await setup();
+        await waitForRender(fixture, tripsRendered);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const ads = root.querySelectorAll('app-ad-placeholder');
+        expect(ads).toHaveLength(1);
+        expect(ads[0].previousElementSibling?.tagName).toBe('APP-CONTROL-BAND');
+        // jsdom では枠の高さが 0 なので ins は描かれない。枠に渡した ID を見る
+        expect(
+            fixture.debugElement
+                .query(By.directive(AdPlaceholderComponent))
+                .componentInstance.adSlot(),
+        ).toBe(AD_SLOTS.timetableStation);
     });
 
     it('初回フェッチ解決後、追加操作なしで全セルに充当編成が描画される', async () => {

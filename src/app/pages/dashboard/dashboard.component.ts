@@ -8,6 +8,8 @@ import {
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { lastValueFrom } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { DashboardCollapsibleCardsComponent } from './components/dashboard-collapsible-cards/dashboard-collapsible-cards.component';
 import { DashboardLatestSightingsComponent } from './components/dashboard-latest-sightings/dashboard-latest-sightings.component';
 import { DashboardQuickTilesComponent } from './components/dashboard-quick-tiles/dashboard-quick-tiles.component';
@@ -25,6 +27,7 @@ import { DashboardStore } from './stores/dashboard.store';
     host: { ngSkipHydration: 'true' },
     imports: [
         MatProgressBarModule,
+        AdPlaceholderComponent,
         DashboardStatusCardComponent,
         DashboardQuickTilesComponent,
         DashboardLatestSightingsComponent,
@@ -36,6 +39,8 @@ export class DashboardComponent {
     readonly #dashboardService = inject(DashboardService);
     readonly #store = inject(DashboardStore);
     readonly #notification = inject(NotificationService);
+
+    protected readonly adSlots = AD_SLOTS;
 
     readonly isLoading = this.#store.isLoading;
 

@@ -117,11 +117,11 @@
             }
         </div>
     </app-operation-route-diagram-route-filter>
-    <!-- 運用番号を選ぶ手段（検索カード）を広告より前に置く。
-         運用番号が未設定のとき、「運用番号を設定して検索してください」という空状態と
-         実際に設定できるコントロールの間に 280px の広告が挟まっており、
-         このページ上で操作できること自体が見えなかった（audit C6）。
-         2026-10-22 に検索カードを無くし、選択欄は上の帯に寄せた。 -->
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.operationRouteDiagram"
+    ></app-ad-placeholder>
+    <!-- 運用番号の選択欄は上の帯にあり、広告枠はその下に置く（2026-10-22 に検索カードを無くして帯に寄せた）。 -->
     <div class="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">
         @if (notFound()) {
             <!-- URL の運用が不正、または存在しない。帯は残し、図の場所だけ見つからない表示にする -->

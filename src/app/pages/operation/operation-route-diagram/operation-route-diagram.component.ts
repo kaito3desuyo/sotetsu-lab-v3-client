@@ -56,12 +56,15 @@ import {
     withOutsideStationColumns,
 } from './utils/operation-route-diagram-reconnect-trip-operation-lists.util';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 @Component({
     selector: 'app-operation-route-diagram',
     templateUrl: './operation-route-diagram.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatProgressBarModule,
         MatFormFieldModule,
         MatSelectModule,
@@ -77,6 +80,7 @@ import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.d
     ],
 })
 export class OperationRouteDiagramComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);

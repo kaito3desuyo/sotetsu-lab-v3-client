@@ -16,6 +16,7 @@ import { OperationPostCardService } from 'src/app/shared/operation-post-card/ope
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
 import { formatJst } from 'src/app/core/utils/railway-day';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { TrainLocationComponent } from './train-location.component';
 import { TrainLocationService } from './services/train-location.service';
 import { TrainLocationStore } from './stores/train-location.store';
@@ -159,6 +160,49 @@ describe('TrainLocationComponent', () => {
         ).toBeNull();
         expect(el.querySelector('app-train-location-line')).toBeTruthy();
         expect(el.querySelector('mat-progress-bar')).toBeNull();
+    });
+
+    // 子を差し替えた構成なので、枠の中の ins は描かれない。枠の位置と渡した枠 ID を見る
+    it('広告枠は PC で右の列のパネルの下に置き、貼り付かない。パネルだけが貼り付く', () => {
+        store.setHasFetchedTrainLocation(true);
+        fixture.detectChanges();
+
+        const el = fixture.nativeElement as HTMLElement;
+        const ad = el.querySelector('app-ad-placeholder') as
+            | (HTMLElement & { adSlot?: number; refreshOnNavigation?: boolean })
+            | null;
+        const panel = el.querySelector('app-train-location-station-panel');
+        expect(ad).not.toBeNull();
+        const sticky = panel?.parentElement as HTMLElement;
+        // スマホは広告 → パネルの順。広告は貼り付く包みの外にある
+        expect(ad?.nextElementSibling).toBe(sticky);
+        expect(sticky.className).toContain('lg:tw-sticky');
+        expect(ad?.parentElement).toBe(sticky.parentElement);
+        expect(ad?.className).not.toContain('sticky');
+        expect(ad?.className).toContain('lg:tw-col-start-2');
+        expect(ad?.className).toContain('lg:tw-row-start-2');
+        expect(ad?.closest('.lg\\:tw-sticky')).toBeNull();
+        expect(ad?.adSlot).toBe(AD_SLOTS.trainLocation);
+        expect(ad?.refreshOnNavigation).toBe(false);
+    });
+
+    it('骨組みにもスマホの枠の高さを取っておく', () => {
+        store.setHasFetchedTrainLocation(false);
+        fixture.detectChanges();
+
+        const skeleton = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="train-location-skeleton"]',
+        );
+        const bars = Array.from(
+            skeleton?.querySelectorAll('app-skeleton-bar') ?? [],
+        );
+        expect(
+            bars.some(
+                (b) =>
+                    b.className.includes('tw-h-[102px]') &&
+                    b.className.includes('lg:tw-hidden'),
+            ),
+        ).toBe(true);
     });
 
     it('G12: 在線列車が0本のとき、駅ラインを残したまま空文脈メッセージを重ねて表示する', () => {

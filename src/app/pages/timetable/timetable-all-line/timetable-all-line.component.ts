@@ -61,6 +61,8 @@ import { TimetableAllLineRouteFilterComponent } from './components/timetable-all
 import { TimetableAllLineTableComponent } from './components/timetable-all-line-table/timetable-all-line-table.component';
 import { TimetableAllLineService } from './services/timetable-all-line.service';
 import { TimetableAllLineStore } from './stores/timetable-all-line.store';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 @Component({
     selector: 'app-timetable-all-line',
@@ -68,6 +70,7 @@ import { TimetableAllLineStore } from './stores/timetable-all-line.store';
     styleUrl: './timetable-all-line.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatFormFieldModule,
         MatProgressBarModule,
         MatSelectModule,
@@ -82,6 +85,7 @@ import { TimetableAllLineStore } from './stores/timetable-all-line.store';
     ],
 })
 export class TimetableAllLineComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #injector = inject(Injector);
     readonly #route = inject(ActivatedRoute);
