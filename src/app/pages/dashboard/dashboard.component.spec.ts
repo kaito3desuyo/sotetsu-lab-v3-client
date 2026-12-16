@@ -6,6 +6,7 @@ import { of, switchMap, throwError, timer } from 'rxjs';
 import { OfflineSnapshots } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { DashboardComponent } from './dashboard.component';
 import { DashboardService } from './services/dashboard.service';
 import { DashboardSnapshot, DashboardStore } from './stores/dashboard.store';
@@ -83,6 +84,28 @@ describe('DashboardComponent', () => {
         // 16px は Material の画面マージン既定と一致し、gutter の階段が
         // 16 → 24 → 32 → 64 と単調に並ぶ。
         expect(main.classList).not.toContain('max-sm:tw-px-0');
+    });
+
+    it('最新の目撃情報の後ろに、トップの広告ユニットの枠を置く', () => {
+        fixture.detectChanges();
+        const ad: HTMLElement | null =
+            fixture.nativeElement.querySelector('app-ad-placeholder');
+        expect(ad).not.toBeNull();
+        expect(ad?.previousElementSibling?.tagName).toBe(
+            'APP-DASHBOARD-LATEST-SIGHTINGS',
+        );
+        // このspecは子コンポーネントを描かない（NO_ERRORS_SCHEMA）ので、ins ではなく入力値を見る
+        expect((ad as unknown as { adSlot: number }).adSlot).toBe(AD_SLOTS.top);
+    });
+
+    it('4 枚のタイルと同じ列には置かない', () => {
+        fixture.detectChanges();
+        const tiles: HTMLElement = fixture.nativeElement.querySelector(
+            'app-dashboard-quick-tiles',
+        );
+        expect(
+            tiles.parentElement?.querySelector('app-ad-placeholder'),
+        ).toBeNull();
     });
 
     it('fetchData: フェッチが reject しても isLoading が回復する（try/finally）', async () => {
