@@ -174,6 +174,7 @@ describe('TrainLocationComponent', () => {
         const panel = el.querySelector('app-train-location-station-panel');
         expect(ad).not.toBeNull();
         expect(ad?.parentElement).toBe(panel?.parentElement);
+        expect(ad?.nextElementSibling).toBe(panel);
         expect(ad?.className).toContain('lg:tw-order-last');
         expect(ad?.adSlot).toBe(AD_SLOTS.trainLocation);
         expect(ad?.refreshOnNavigation).toBe(false);
