@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { PLATFORM_ID } from '@angular/core';
+import { PLATFORM_ID, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -11,16 +11,21 @@ describe('AdPlaceholderComponent', () => {
     let fixture: ComponentFixture<AdPlaceholderComponent>;
     let events: Subject<unknown>;
     let loadSpy: jest.Mock;
+    let failed: WritableSignal<boolean>;
 
     function setup(platform: 'browser' | 'server' = 'browser'): void {
         events = new Subject<unknown>();
         loadSpy = jest.fn();
+        failed = signal(false);
         TestBed.configureTestingModule({
             imports: [AdPlaceholderComponent],
             providers: [
                 { provide: PLATFORM_ID, useValue: platform },
                 { provide: Router, useValue: { events, url: '/a;x=1' } },
-                { provide: AdsenseScriptLoader, useValue: { load: loadSpy } },
+                {
+                    provide: AdsenseScriptLoader,
+                    useValue: { load: loadSpy, failed },
+                },
             ],
         });
 
@@ -132,6 +137,17 @@ describe('AdPlaceholderComponent', () => {
 
             expect(fixture.nativeElement.querySelector('ins')).toBeNull();
             expect(loadSpy).not.toHaveBeenCalled();
+        });
+
+        it('スクリプトの読み込みに失敗したら枠を畳む', async () => {
+            await render();
+            const host: HTMLElement = fixture.nativeElement;
+            expect(host).not.toHaveStyle({ display: 'none' });
+
+            failed.set(true);
+            fixture.detectChanges();
+
+            expect(host).toHaveStyle({ display: 'none' });
         });
 
         it('size=tall で lg の高さのクラスを付ける', async () => {

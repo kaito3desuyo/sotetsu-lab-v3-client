@@ -29,6 +29,9 @@ import { AdsenseUnitComponent } from './adsense-unit.component';
     styleUrl: './ad-placeholder.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AdsenseUnitComponent],
+    // 広告ブロッカーなどでスクリプトが読めなかったら、空の枠を出し続けず畳む。
+    // ページの class（tw-block など）より強い inline の display で隠す
+    host: { '[style.display]': "failed() ? 'none' : null" },
 })
 export class AdPlaceholderComponent {
     readonly adSlot = input.required<number>();
@@ -44,6 +47,7 @@ export class AdPlaceholderComponent {
     readonly #router = inject(Router);
     readonly #platformId = inject(PLATFORM_ID);
     readonly #loader = inject(AdsenseScriptLoader);
+    protected readonly failed = this.#loader.failed;
 
     /** サーバーとハイドレーション中は false のまま（SSR の HTML と食い違わせない）。 */
     protected readonly rendered = signal(false);
