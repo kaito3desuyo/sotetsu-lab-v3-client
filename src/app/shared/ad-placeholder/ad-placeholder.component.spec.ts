@@ -29,6 +29,17 @@ describe('AdPlaceholderComponent', () => {
         fixture.componentRef.setInput('adSlot', 12345);
     }
 
+    // jsdom は clientHeight が常に 0 なので、箱の高さを与えてから描く
+    function setBoxHeight(height: number): void {
+        jest.spyOn(
+            HTMLElement.prototype,
+            'clientHeight',
+            'get',
+        ).mockReturnValue(height);
+    }
+
+    afterEach(() => jest.restoreAllMocks());
+
     async function render(): Promise<void> {
         fixture.detectChanges();
         await fixture.whenStable();
@@ -41,7 +52,10 @@ describe('AdPlaceholderComponent', () => {
     }
 
     describe('ブラウザ', () => {
-        beforeEach(() => setup());
+        beforeEach(() => {
+            setup();
+            setBoxHeight(100);
+        });
 
         it('should create', async () => {
             await render();
@@ -94,14 +108,30 @@ describe('AdPlaceholderComponent', () => {
         });
 
         it('描いた時点の箱の高さを app-adsense-unit の height に渡す', async () => {
-            const box: HTMLElement = fixture.nativeElement.querySelector(
-                '.ad-placeholder-stripes',
-            );
-            Object.defineProperty(box, 'clientHeight', { value: 250 });
+            setBoxHeight(250);
             await render();
 
             const ins: HTMLElement = fixture.nativeElement.querySelector('ins');
             expect(ins).toHaveStyle({ height: '250px' });
+        });
+
+        it('app-adsense-unit が札より上に重なる（札の span に z-index は無い）', async () => {
+            await render();
+
+            const unit: HTMLElement =
+                fixture.nativeElement.querySelector('app-adsense-unit');
+            const label: HTMLElement =
+                fixture.nativeElement.querySelector('span');
+            expect(unit.className).toContain('tw-z-10');
+            expect(label.className).not.toContain('tw-z-');
+        });
+
+        it('箱の高さが 0 のときは広告を描かず、スクリプトも読まない', async () => {
+            setBoxHeight(0);
+            await render();
+
+            expect(fixture.nativeElement.querySelector('ins')).toBeNull();
+            expect(loadSpy).not.toHaveBeenCalled();
         });
 
         it('size=tall で lg の高さのクラスを付ける', async () => {
@@ -116,7 +146,10 @@ describe('AdPlaceholderComponent', () => {
     });
 
     describe('refreshOnNavigation=false', () => {
-        beforeEach(() => setup());
+        beforeEach(() => {
+            setup();
+            setBoxHeight(100);
+        });
 
         it('URL が変わっても作り直さない', async () => {
             fixture.componentRef.setInput('refreshOnNavigation', false);
