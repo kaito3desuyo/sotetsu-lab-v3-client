@@ -2,7 +2,6 @@ import '@testing-library/jest-dom';
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
-import { ADSENSE_TOKEN } from 'ng2-adsense';
 import { Subject } from 'rxjs';
 import { AdPlaceholderComponent } from './ad-placeholder.component';
 import { AdsenseScriptLoader } from './adsense-script-loader';
@@ -20,13 +19,6 @@ describe('AdPlaceholderComponent', () => {
             imports: [AdPlaceholderComponent],
             providers: [
                 { provide: PLATFORM_ID, useValue: platform },
-                {
-                    provide: ADSENSE_TOKEN,
-                    useValue: {
-                        adClient: 'ca-pub-test',
-                        fullWidthResponsive: false,
-                    },
-                },
                 { provide: Router, useValue: { events, url: '/a;x=1' } },
                 { provide: AdsenseScriptLoader, useValue: { load: loadSpy } },
             ],

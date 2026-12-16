@@ -10,10 +10,10 @@
     >
     @if (rendered()) {
         @for (k of [renderKey()]; track k) {
-            <ng-adsense
+            <app-adsense-unit
                 class="tw-absolute tw-inset-0"
                 [adSlot]="adSlot()"
-            ></ng-adsense>
+            ></app-adsense-unit>
         }
     }
 </div>

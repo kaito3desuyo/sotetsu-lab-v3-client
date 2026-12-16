@@ -10,9 +10,9 @@ import {
     signal,
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { AdsenseModule } from 'ng2-adsense';
 import { filter } from 'rxjs';
 import { AdsenseScriptLoader } from './adsense-script-loader';
+import { AdsenseUnitComponent } from './adsense-unit.component';
 
 /**
  * 広告プレースホルダ共通部品（98 G0-9）。
@@ -26,7 +26,7 @@ import { AdsenseScriptLoader } from './adsense-script-loader';
     templateUrl: './ad-placeholder.component.html',
     styleUrl: './ad-placeholder.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AdsenseModule],
+    imports: [AdsenseUnitComponent],
 })
 export class AdPlaceholderComponent {
     readonly adSlot = input.required<number>();
@@ -41,7 +41,7 @@ export class AdPlaceholderComponent {
 
     /** サーバーとハイドレーション中は false のまま（SSR の HTML と食い違わせない）。 */
     protected readonly rendered = signal(false);
-    /** 増えると ng-adsense が作り直され、広告を取り直す。 */
+    /** 増えると app-adsense-unit が作り直され、広告を取り直す。 */
     protected readonly renderKey = signal(0);
 
     constructor() {

@@ -1,3 +1,6 @@
+/** AdSense のパブリッシャー ID。 */
+export const AD_CLIENT = 'ca-pub-8923857677281403';
+
 /** 広告ユニットの ID（AdSense の管理画面で作ったもの）。 */
 export const AD_SLOTS = {
     top: 7813861593,

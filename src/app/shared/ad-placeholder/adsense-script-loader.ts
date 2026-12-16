@@ -1,8 +1,9 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import { AD_CLIENT } from './ad-slots';
 
-const ADSENSE_SCRIPT_SRC =
-    'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8923857677281403';
+const ADSENSE_SCRIPT_BASE =
+    'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
 
 /** AdSense のスクリプトをブラウザでだけ、一度だけ head に足す。 */
 @Injectable({ providedIn: 'root' })
@@ -15,14 +16,14 @@ export class AdsenseScriptLoader {
             return;
         }
         const exists = this.#document.head.querySelector(
-            'script[src^="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
+            `script[src^="${ADSENSE_SCRIPT_BASE}"]`,
         );
         if (exists) {
             return;
         }
         const script = this.#document.createElement('script');
         script.async = true;
-        script.src = ADSENSE_SCRIPT_SRC;
+        script.src = `${ADSENSE_SCRIPT_BASE}?client=${AD_CLIENT}`;
         script.crossOrigin = 'anonymous';
         this.#document.head.appendChild(script);
     }

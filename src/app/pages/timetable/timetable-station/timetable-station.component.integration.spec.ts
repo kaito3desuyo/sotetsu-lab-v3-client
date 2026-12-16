@@ -5,7 +5,6 @@ import {
     signal,
 } from '@angular/core';
 import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
-import { ADSENSE_TOKEN } from 'ng2-adsense';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import {
     ComponentFixture,
@@ -152,13 +151,6 @@ async function setup(overrides?: {
         imports: [TimetableStationComponent],
         providers: [
             provideRouter([]),
-            {
-                provide: ADSENSE_TOKEN,
-                useValue: {
-                    adClient: 'ca-pub-test',
-                    fullWidthResponsive: false,
-                },
-            },
             { provide: ComponentFixtureAutoDetect, useValue: true },
             TimetableStationService,
             {

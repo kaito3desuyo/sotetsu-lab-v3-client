@@ -1,5 +1,4 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { ADSENSE_TOKEN } from 'ng2-adsense';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -576,13 +575,6 @@ describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレ
             providers: [
                 provideRouter([]),
                 {
-                    provide: ADSENSE_TOKEN,
-                    useValue: {
-                        adClient: 'ca-pub-test',
-                        fullWidthResponsive: false,
-                    },
-                },
-                {
                     provide: OperationRouteDiagramService,
                     useValue: {
                         fetchOperationTrips: () => of(undefined),
@@ -656,13 +648,6 @@ describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレ
             imports: [OperationRouteDiagramComponent],
             providers: [
                 provideRouter([]),
-                {
-                    provide: ADSENSE_TOKEN,
-                    useValue: {
-                        adClient: 'ca-pub-test',
-                        fullWidthResponsive: false,
-                    },
-                },
                 {
                     provide: OperationRouteDiagramService,
                     useValue: {

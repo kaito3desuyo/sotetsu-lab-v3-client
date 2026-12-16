@@ -9,7 +9,6 @@ import {
 } from '@angular/router';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
-import { ADSENSE_TOKEN } from 'ng2-adsense';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
@@ -94,13 +93,6 @@ function setup(options: {
             provideHttpClient(),
             provideHttpClientTesting(),
             provideRouter([]),
-            {
-                provide: ADSENSE_TOKEN,
-                useValue: {
-                    adClient: 'ca-pub-test',
-                    fullWidthResponsive: false,
-                },
-            },
             { provide: ActivatedRoute, useValue: { paramMap: paramMap$ } },
             {
                 provide: SocketService,
