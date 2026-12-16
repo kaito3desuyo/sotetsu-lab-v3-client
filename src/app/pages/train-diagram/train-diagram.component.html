@@ -37,10 +37,6 @@
             (zoomStep)="onZoomStep($event)"
         ></app-train-diagram-controller>
     </app-control-band>
-    <app-ad-placeholder
-        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
-        [adSlot]="adSlots.trainDiagram"
-    ></app-ad-placeholder>
 
     @if (notFound()) {
         <app-not-found-content></app-not-found-content>
@@ -55,7 +51,13 @@
             [loading]="!hasFetchedTrainDiagram()"
         ></app-train-diagram-legend>
 
-        <!-- 一部の取得に失敗したときの知らせ（docs/design.md「一部取れなかったとき」）。凡例の真下・左右は図のカードと同じ 12px -->
+        <!-- 広告枠は凡例の下・図のカードの上。左右は図のカードの包み（tw-p-3）と同じ 12px にそろえる -->
+        <app-ad-placeholder
+            class="tw-block tw-w-full tw-shrink-0 tw-px-3 tw-pt-3 lg:tw-mx-auto lg:tw-max-w-[728px] lg:tw-px-0"
+            [adSlot]="adSlots.trainDiagram"
+        ></app-ad-placeholder>
+
+        <!-- 一部の取得に失敗したときの知らせ（docs/design.md「一部取れなかったとき」）。広告枠の下・左右は図のカードと同じ 12px -->
         @if (partialFailure()) {
             <app-partial-failure-notice
                 class="tw-block tw-shrink-0 tw-px-3 tw-pb-1 tw-pt-4"
