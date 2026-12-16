@@ -6,7 +6,7 @@
 
 **Architecture:** 今ある `shared/ad-placeholder` を広告枠の唯一の部品に育てる。枠は SSR では縞の下地だけを描き、ブラウザで描いたあとに `ng-adsense` を差し込む。`adsbygoogle.js` は枠が初めて描かれたときに 1 回だけ足す。URL が変わる遷移で `ng-adsense` を作り直して広告を取り直し、リアルタイム運用情報と列車位置情報ではそれを止める。
 
-**Tech Stack:** Angular 22（standalone・OnPush・SSR）、ng2-adsense v14、Tailwind（`tw-` 接頭辞）、Jest
+**Tech Stack:** Angular 22（standalone・OnPush・SSR）、Tailwind（`tw-` 接頭辞）、Jest
 
 **Spec:** `docs/superpowers/specs/2026-12-04-restore-adsense-design.md`
 
@@ -179,6 +179,54 @@ Expected: PASS
 - [ ] **Step 5: コミット**
 
 `feat: :sparkles: リアルタイム運用情報と列車位置情報に広告枠を置く`
+
+---
+
+### Task 3b: ng2-adsense をやめ、自前の広告の要素にする（2026-12-16 ユーザー了承「置き換えてよい」）
+
+ng2-adsense は 14.0.0（2024-04-18）から更新が無く、Angular 17 の頃の作り（`NgModule.forRoot`・コンストラクタの `@Inject`）のまま。使っているのは `<ins>` を描いて `adsbygoogle.push({})` を 1 回呼ぶ所だけなので、自前にする。
+
+**Files:**
+- Create: `src/app/shared/ad-placeholder/adsense-unit.component.ts`（テンプレートはインラインでよい）
+- Test: `src/app/shared/ad-placeholder/adsense-unit.component.spec.ts`
+- Modify: `src/app/shared/ad-placeholder/ad-slots.ts`（`export const AD_CLIENT = 'ca-pub-8923857677281403'` を足す）
+- Modify: `src/app/shared/ad-placeholder/adsense-script-loader.ts`（`AD_CLIENT` を使う。script の URL の前半を定数 1 つにまとめ、src と重複の確かめの両方で使う）
+- Modify: `src/app/shared/ad-placeholder/ad-placeholder.component.ts`・`.html`（`ng-adsense` を `app-adsense-unit` に替える。`AdsenseModule` の import を消す。コメントの「ng-adsense」も直す）
+- Modify: `src/app/shared/ad-placeholder/ad-placeholder.component.spec.ts`（`ADSENSE_TOKEN` を消す）
+- Modify: `src/app/app.config.ts`（`AdsenseModule.forRoot(...)` と import を消す。`importProvidersFrom` に残る `LoggerModule.forRoot` はそのまま）
+- Modify: `package.json`・`package-lock.json`（`npm uninstall ng2-adsense --package-lock-only`。node_modules は本体の作業場所へのリンクなので、node_modules を触る形で流さない）
+- Modify: Task 2 で `ADSENSE_TOKEN` を足した spec 4 本（`operation-route-diagram.component.spec.ts`・`timetable-formation.component.spec.ts`・`timetable-operation.component.spec.ts`・`timetable-station.component.integration.spec.ts`）から providers と import を消す
+- `src/styles.scss` の `.adsbygoogle { text-align: center; }` は残す（自前の `ins` にも同じクラスを付ける）
+
+**Interfaces:**
+- Produces: `AdsenseUnitComponent`（selector `app-adsense-unit`、OnPush・standalone）。input `adSlot = input.required<number>()`。描くのは `<ins class="adsbygoogle" style="display:block" [attr.data-ad-client]="AD_CLIENT" [attr.data-ad-slot]="adSlot()" data-ad-format="auto" data-full-width-responsive="false">`（今の forRoot の `fullWidthResponsive: false` と ng2-adsense の既定 `adFormat: 'auto'`・`display: 'block'` に合わせる）
+- `AdPlaceholderComponent` の input（`adSlot`・`refreshOnNavigation`・`size`）と外から見える動きは変えない。`@if (rendered())` と `@for (k of [renderKey()]; track k)` の中身を `app-adsense-unit` に替えるだけ
+
+- [ ] **Step 1: 失敗する spec を書く**
+
+`adsense-unit.component.spec.ts`:
+- `it('ins に広告クライアントとユニットの ID を付ける')`: `adSlot` 12345 で、`ins.adsbygoogle` の `data-ad-client` が `ca-pub-8923857677281403`、`data-ad-slot` が `12345`、`data-ad-format` が `auto`、`data-full-width-responsive` が `false`
+- `it('描いたあとに adsbygoogle へ 1 回だけ push する')`: `window.adsbygoogle` を空配列にしてから描き、`whenStable` 後に長さ 1。もう一度 `detectChanges` しても 1 のまま
+- `it('push が投げても部品は壊れない')`: `window.adsbygoogle = { push: () => { throw new Error('blocked'); } }` で描いても例外が外に出ない（広告ブロッカーで push が投げることがある）
+- `it('サーバーでは push しない')`: PLATFORM_ID `'server'` で `window.adsbygoogle` が増えない
+
+- [ ] **Step 2: 流して落ちることを見る**
+
+Run: `npx jest --testPathPatterns=src/app/shared/ad-placeholder`
+Expected: 新しい spec が FAIL（部品が無い）
+
+- [ ] **Step 3: 実装する**
+
+`afterNextRender` の中で、ブラウザのときだけ `(window.adsbygoogle = window.adsbygoogle || []).push({})` を `try` で包んで呼ぶ。`catch` では何もしないが、理由（広告ブロッカー）をコメントに書く。`window.adsbygoogle` の型は、このファイルの中で `declare global` するか、局所の型で受ける。そのあと上の Files のとおりに差し替え、依存を外す。
+
+- [ ] **Step 4: 流して通ることを見る**
+
+Run: `npx jest --testPathPatterns=src/app/shared/ad-placeholder src/app/pages/operation/operation-route-diagram src/app/pages/timetable/timetable-formation src/app/pages/timetable/timetable-operation src/app/pages/timetable/timetable-station`
+Expected: PASS。`grep -rn "ng2-adsense\|ADSENSE_TOKEN\|AdsenseModule" src` が何も返さない。`npx tsc -p tsconfig.app.json --noEmit` が通る
+
+- [ ] **Step 5: コミット**
+
+`refactor: :recycle: ng2-adsense をやめ、広告の要素を自前で描く`
 
 ---
 
