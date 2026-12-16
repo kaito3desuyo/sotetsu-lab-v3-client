@@ -224,6 +224,19 @@ html {
     text-align: center;
 }
 
+// 広告が入ったら、縞の下地・点線の枠・「広告」の札を隠す。
+// 枠より小さい広告のまわりに下地が見えないようにする。
+// data-ad-status は AdSense が ins に付ける（filled / unfilled。ヘルプ answer/10762946）。
+// ins は子の部品の中にあり、AdSense が後から属性を付けるので、全体のスタイルに置く。
+.ad-placeholder-stripes:has(ins.adsbygoogle[data-ad-status='filled']) {
+    border-color: transparent;
+    background-image: none;
+
+    > span {
+        visibility: hidden;
+    }
+}
+
 // R-8: :focus-visible の可視化（キーボード操作時のフォーカスリングを保証する）。
 // Material コンポーネントが :focus 系セレクタで outline: none を返す場合があるため
 // !important で確実に上書きする。

@@ -31,4 +31,16 @@ describe('AdsenseScriptLoader', () => {
 
         expect(document.head.querySelectorAll(SELECTOR)).toHaveLength(0);
     });
+
+    it('読み込みに失敗すると failed が true になる', () => {
+        const loader = TestBed.inject(AdsenseScriptLoader);
+        loader.load();
+        expect(loader.failed()).toBe(false);
+
+        document.head
+            .querySelector<HTMLScriptElement>(SELECTOR)
+            ?.dispatchEvent(new Event('error'));
+
+        expect(loader.failed()).toBe(true);
+    });
 });
