@@ -169,7 +169,8 @@ describe('TimetableSpecialComponent', () => {
     // body に出た項目を押す
     const ROW_ACTIONS = [
         'special-edit',
-        'special-add-trip',
+        'special-add-trip-inbound',
+        'special-add-trip-outbound',
         'special-assign-operations',
         'special-replaced',
         'special-operations',
@@ -541,12 +542,21 @@ describe('TimetableSpecialComponent', () => {
             fixture.detectChanges();
         };
 
-        it('「列車を追加」が臨時ダイヤの追加画面へ移動する', () => {
-            click('special-add-trip', fixture.nativeElement);
+        it('「上りの列車を追加」が臨時ダイヤの上りの追加画面へ移動する', () => {
+            click('special-add-trip-inbound', fixture.nativeElement);
             expect(navigate).toHaveBeenCalledWith([
                 'timetable',
                 'add',
                 { calendar_id: 'S1', trip_direction: 0 },
+            ]);
+        });
+
+        it('「下りの列車を追加」が臨時ダイヤの下りの追加画面へ移動する', () => {
+            click('special-add-trip-outbound', fixture.nativeElement);
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'add',
+                { calendar_id: 'S1', trip_direction: 1 },
             ]);
         });
 
@@ -577,7 +587,9 @@ describe('TimetableSpecialComponent', () => {
                 ),
             ).toBeNull();
             expect(
-                body().querySelector('[data-testid="special-add-trip"]'),
+                body().querySelector(
+                    '[data-testid="special-add-trip-outbound"]',
+                ),
             ).not.toBeNull();
         });
 

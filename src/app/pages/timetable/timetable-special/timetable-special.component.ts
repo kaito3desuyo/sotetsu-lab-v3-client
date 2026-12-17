@@ -14,6 +14,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router } from '@angular/router';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
+import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
@@ -72,6 +73,7 @@ export class TimetableSpecialComponent {
     protected readonly specials = this.#store.specials;
     protected readonly loaded = this.#store.loaded;
     protected readonly loadError = this.#store.loadError;
+    protected readonly tripDirection = ETripDirection;
     protected readonly isLoading = this.#store.isLoading;
     protected readonly saving = this.#store.saving;
 
@@ -129,12 +131,18 @@ export class TimetableSpecialComponent {
         });
     }
 
-    protected addTrip(special: SpecialCalendarDetailsDto): void {
+    protected addTrip(
+        special: SpecialCalendarDetailsDto,
+        tripDirection: ETripDirection,
+    ): void {
         notifyNavigationFailure(
             this.#router.navigate([
                 'timetable',
                 'add',
-                { calendar_id: special.calendarId, trip_direction: 0 },
+                {
+                    calendar_id: special.calendarId,
+                    trip_direction: tripDirection,
+                },
             ]),
             this.#notification,
         );
