@@ -99,11 +99,24 @@
                                 <button
                                     mat-menu-item
                                     type="button"
-                                    data-testid="special-add-trip"
-                                    (click)="addTrip(special)"
+                                    data-testid="special-add-trip-inbound"
+                                    (click)="
+                                        addTrip(special, tripDirection.INBOUND)
+                                    "
                                 >
                                     <mat-icon>add</mat-icon>
-                                    <span>列車を追加</span>
+                                    <span>上りの列車を追加</span>
+                                </button>
+                                <button
+                                    mat-menu-item
+                                    type="button"
+                                    data-testid="special-add-trip-outbound"
+                                    (click)="
+                                        addTrip(special, tripDirection.OUTBOUND)
+                                    "
+                                >
+                                    <mat-icon>add</mat-icon>
+                                    <span>下りの列車を追加</span>
                                 </button>
                                 @if (special.operationMode !== 'none') {
                                     @for (
