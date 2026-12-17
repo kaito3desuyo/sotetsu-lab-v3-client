@@ -42,7 +42,7 @@ describe('PageMeta', () => {
             `${environment.siteUrl}/operation/table;calendar_id=x`,
         );
         expect(meta('property="og:image"')).toBe(
-            `${environment.siteUrl}/assets/icons/android-chrome-512x512.png`,
+            `${environment.siteUrl}/assets/icons/maskable-icon-512x512.png`,
         );
         expect(meta('property="og:type"')).toBe('website');
         expect(meta('property="og:site_name"')).toBe('Sotetsu Lab. v3');
