@@ -4,7 +4,7 @@
 
 ## 何をするか
 
-editor と manager が使う画面を、URL もソースの置き場所も `/admin` の下にそろえる。ナビの「管理」の見出しの下には、管理の画面をすべて並べる。トップにある「時刻表を投稿する」のパネルは外し、同じ中身を管理の「列車の追加」のページに移す。
+editor と manager が使う画面を、URL もソースの置き場所も `/admin` の下にそろえる。ナビの「管理」の見出しの下には、管理の画面をすべて並べる。トップにある「時刻表を投稿する」のパネルは外す。ダイヤと上り下りは、列車の入力の画面（`/admin/timetable/add`）の中で選べるようにする。
 
 これは管理の画面を充実させる仕事の 1 つ目にあたる。このあと、2 つ目に定期ダイヤと運用の画面、3 つ目に編成と車両の画面を、それぞれ別の設計で作る。どちらも `/admin` の下に足す。
 
@@ -25,7 +25,7 @@ editor と manager が使う画面を、URL もソースの置き場所も `/adm
 
 - 定期ダイヤ・運用・編成・車両の新しい画面は作らない。2 つ目と 3 つ目の設計で扱う。
 - API は変えない。
-- 画面の見た目と動きは変えない。変わるのは URL と、ナビ・トップ・「列車の追加」のページだけ。
+- 画面の見た目と動きは変えない。変わるのは URL と、ナビ・トップと、列車の入力の画面の追加のときの操作帯だけ。
 - 全線時刻表の列車ごとのボタン（編集・コピー・削除・グループ）は消さない。押した先の URL が変わるだけ。
 
 ## 失敗とみなすこと
@@ -48,7 +48,7 @@ editor と manager が使う画面を、URL もソースの置き場所も `/adm
 
 `/admin` そのものにはページを置かない。
 
-`/admin/timetable`（列車の追加）も、ほかの管理の画面と同じく `/admin` の親ルートの `editorGuard` で守られる（次の「ガード」）。ガードが先に弾くので、今のカードにある「権限がない人への案内」と「ログインしていない人へのログインの入口」の分岐は消す。ログインしていない人は、ガードがログイン画面へ送る。
+`/admin/timetable/add`（列車の追加）も、ほかの管理の画面と同じく `/admin` の親ルートの `editorGuard` で守られる（次の「ガード」）。トップのカードにあった「権限がない人への案内」と「ログインしていない人へのログインの入口」の分岐は、カードごと無くなる。ログインしていない人は、ガードがログイン画面へ送る。
 
 ### 全線時刻表のボタン
 
@@ -56,7 +56,18 @@ editor と manager が使う画面を、URL もソースの置き場所も `/adm
 
 ### トップのパネル
 
-トップのアコーディオンから「時刻表を投稿する」を外す（ユーザーが了承した）。中身は管理の「列車の追加」のページに移す。ダイヤの選択肢には臨時ダイヤも入れ、臨時ダイヤの上りと下りの列車もここから追加できるようにする。追加画面は臨時ダイヤの `calendar_id` をそのまま受けられる（臨時ダイヤの画面の「上りの列車を追加」「下りの列車を追加」が v2.41.3 からこの形で開いている）ので、追加画面は直さない。
+トップのアコーディオンから「時刻表を投稿する」を外す（ユーザーが了承した）。
+
+### 列車の追加
+
+ダイヤと上り下りを選ぶだけのページは作らず、列車の入力の画面（`/admin/timetable/add`）の中で選ぶ（2026-12-18 にユーザーが決めた）。選ぶだけのページを挟むと、入力までに 1 画面増えるため。
+
+- 追加のときだけ、入力の画面の上に操作帯を置き、ダイヤの選択と上り・下りの切り替えを並べる。形は全線時刻表の操作帯にそろえる。ダイヤの選択肢は「定期ダイヤ」と「臨時ダイヤ」に分ける（臨時ダイヤは `CalendarService.findManySpecial` で取る）。
+- 選び替えると、`/admin/timetable/add` の matrix param（`calendar_id`・`trip_direction`）を書き換える。入力の画面は今も matrix param が変わるたびに読み直すので、その動きを使う。下書きはダイヤと向きの組ごとに見分けているので、元の組に戻れば戻せる。
+- URL に `calendar_id` が無いときは、操作帯だけを出し、入力のフォームは出さない（ユーザーが選んだ）。今日のダイヤを最初から選んでおく案は、違うダイヤに入力してしまうおそれがあるので採らなかった。
+- コピーと編集（`copy`・`update`）には操作帯を置かない。列車が決まっているので、ダイヤと向きは選び替えさせない。
+- `/admin/timetable` にはページを置かず、`/admin/timetable/add` へ転送する。
+- 臨時ダイヤの画面の「上りの列車を追加」「下りの列車を追加」は、今と同じく `calendar_id` 付きで開く。
 
 ### ガード
 
@@ -92,7 +103,7 @@ editor と manager が使う画面を、URL もソースの置き場所も `/adm
 
 | 今 | 新しい URL |
 |---|---|
-| （新） | `/admin/timetable`（列車の追加。ダイヤと上り下りを選ぶ） |
+| （新） | `/admin/timetable`（ページは置かず `/admin/timetable/add` へ転送） |
 | `/timetable/add` | `/admin/timetable/add` |
 | `/timetable/copy` | `/admin/timetable/copy` |
 | `/timetable/update` | `/admin/timetable/update` |
@@ -108,7 +119,7 @@ editor と manager が使う画面を、URL もソースの置き場所も `/adm
 「管理」の見出しの下に、次の順で並べる。
 
 1. 投稿管理（`/admin/moderation`・editor と manager）
-2. 列車の追加（`/admin/timetable`・editor と manager）
+2. 列車の追加（`/admin/timetable/add`・editor と manager）
 3. 臨時ダイヤ（`/admin/special-timetable`・editor と manager）
 4. 改造の記録（`/admin/formation-modifications`・manager だけ）
 
@@ -121,7 +132,7 @@ editor と manager が使う画面を、URL もソースの置き場所も `/adm
 | 今 | 移した先 |
 |---|---|
 | （新） | `pages/admin/admin.route.ts` |
-| （新）`shared/timetable-post-card/` を移す | `pages/admin/admin-timetable/` |
+| `shared/timetable-post-card/` | 消す（「列車の追加」） |
 | `pages/timetable/timetable-edit-form/` | `pages/admin/admin-timetable-edit-form/` |
 | `pages/timetable/timetable-special/` | `pages/admin/admin-special-timetable/` |
 | `pages/moderation/moderation-recent/` | `pages/admin/admin-moderation/` |
@@ -148,7 +159,6 @@ editor と manager が使う画面を、URL もソースの置き場所も `/adm
 ## 作る人に任せること
 
 - 転送のルートをどこに書くか（各ページの route ファイルか `app.route.ts` か）。
-- 「列車の追加」のページで、臨時ダイヤをどう並べるか（定期ダイヤと分けるかどうか）。臨時ダイヤは `calendars` の行で、`calendar_parents` に親がある（本番で確かめた）。今の選択肢の取得（`CalendarListState` の `findMany({ serviceName })`）に臨時ダイヤが入るかは確かめていない。入らないなら `CalendarService.findManySpecial` で足す。
 - 古い URL の `redirectTo` を、`loadChildren` の外の今のルートの位置に置けるか、ルートを分け直すか。
 - PR を分けるかどうかは、着手前にユーザーに聞く。
 
