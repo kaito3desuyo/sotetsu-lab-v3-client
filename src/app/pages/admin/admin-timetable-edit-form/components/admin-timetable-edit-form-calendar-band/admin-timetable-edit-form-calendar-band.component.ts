@@ -22,8 +22,16 @@ import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
-import { joinSummaryParts } from 'src/app/shared/control-band/control-band-summary.util';
+import {
+    formatRouteFilterSummary,
+    joinSummaryParts,
+} from 'src/app/shared/control-band/control-band-summary.util';
 import { EAdminTimetableEditFormMode } from '../../enums/admin-timetable-edit-form.enum';
+import { FilterChipsComponent } from 'src/app/shared/filter-chips/filter-chips.component';
+import {
+    FilterChipOption,
+    FilterChipValue,
+} from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-toggle.component';
 import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggle-option.type';
 
@@ -57,6 +65,7 @@ import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggl
         MatSelectModule,
         DateFnsPipe,
         ControlBandComponent,
+        FilterChipsComponent,
         SegmentToggleComponent,
     ],
     host: { class: 'tw-contents' },
@@ -93,6 +102,10 @@ export class AdminTimetableEditFormCalendarBandComponent {
         }
         return calendar.saturday || calendar.sunday ? 'holiday' : 'weekday';
     });
+    /** 路線チップの選択肢と選択。入力する駅の行を絞る（選択肢が無い間はチップを出さない） */
+    readonly routeOptions = input<FilterChipOption[]>([]);
+    readonly selectedRouteIds = input<string[]>([]);
+    readonly selectedRouteIdsChange = output<FilterChipValue[]>();
     readonly calendarChange = output<string>();
     readonly tripDirectionChange = output<number>();
 
@@ -144,6 +157,16 @@ export class AdminTimetableEditFormCalendarBandComponent {
             .filter((calendar) => !specialIds.has(calendar.calendarId));
     });
 
+    /** 要約の路線の部分。全線時刻表と同じ言い回し。ダイヤが決まる前（入力のフォームが無い間）は出さない */
+    readonly routeSummary = computed(() => {
+        if (!this.calendarId() || this.routeOptions().length === 0) return null;
+        const routes = formatRouteFilterSummary(
+            this.routeOptions(),
+            this.selectedRouteIds(),
+        );
+        return routes === '全路線' ? routes : `路線：${routes}`;
+    });
+
     /** 畳んだ帯の要約。「上り 2026/3/14改正 平日」。ダイヤが決まっていなければ促す */
     readonly summary = computed(() => {
         const calendarId = this.calendarId();
@@ -162,6 +185,7 @@ export class AdminTimetableEditFormCalendarBandComponent {
         return joinSummaryParts([
             this.toggleValue() === ETripDirection.INBOUND ? '上り' : '下り',
             calendarLabel,
+            this.routeSummary(),
         ]);
     });
 

@@ -397,41 +397,6 @@ describe('AdminTimetableEditFormTripsComponent', () => {
         });
     });
 
-    describe('G9: 路線チップ折り畳みの要約テキスト', () => {
-        it('全路線選択時（既定）は「全路線」と表示する', () => {
-            fixture.componentRef.setInput('routes', [
-                { routeId: 'r1', routeName: '本線' },
-                { routeId: 'r2', routeName: 'いずみ野線' },
-            ]);
-            fixture.componentRef.setInput('selectedRouteIds', ['r1', 'r2']);
-            fixture.detectChanges();
-
-            expect(component.routeFilterSummary()).toBe('全路線');
-        });
-
-        it('一部路線のみ選択時は選択路線名を「、」区切りで表示する', () => {
-            fixture.componentRef.setInput('routes', [
-                { routeId: 'r1', routeName: '本線' },
-                { routeId: 'r2', routeName: 'いずみ野線' },
-            ]);
-            fixture.componentRef.setInput('selectedRouteIds', ['r1']);
-            fixture.detectChanges();
-
-            expect(component.routeFilterSummary()).toBe('本線');
-        });
-
-        it('何も選んでいないときは全部出すので「全路線」と表示する', () => {
-            fixture.componentRef.setInput('routes', [
-                { routeId: 'r1', routeName: '本線' },
-                { routeId: 'r2', routeName: 'いずみ野線' },
-            ]);
-            fixture.componentRef.setInput('selectedRouteIds', []);
-            fixture.detectChanges();
-
-            expect(component.routeFilterSummary()).toBe('全路線');
-        });
-    });
-
     describe('格子の組み込み', () => {
         it('PC 幅では全列車を格子に出す', () => {
             component.onClickAdd();

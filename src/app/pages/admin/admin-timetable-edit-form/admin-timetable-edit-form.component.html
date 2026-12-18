@@ -25,6 +25,9 @@
             [calendar]="calendar()"
             [mode]="mode()"
             [tripDirection]="bandTripDirection()"
+            [routeOptions]="routeOptions()"
+            [selectedRouteIds]="selectedRouteIds()"
+            (selectedRouteIdsChange)="onRouteFilterChange($event)"
             (calendarChange)="onBandCalendarChange($event)"
             (tripDirectionChange)="onBandTripDirectionChange($event)"
         ></app-admin-timetable-edit-form-calendar-band>
@@ -38,7 +41,7 @@
                 </p>
             </article>
         } @else if (!hasFetchedEditForm()) {
-            <!-- 取る前は本物のカードと同じ並びで骨組みを出す: 路線で絞り込み 44・
+            <!-- 取る前は本物のカードと同じ並びで骨組みを出す: 
              （登録とコピーは）初期値の取り込み・列車個別保存の行・入力の格子（画面 1 枚分）。
              以前はダイヤの帯が後から上に入り、駅が届くと格子が伸びて下のボタンを押し出していた
              （CLS 0.05〜0.07・2026-10-22） -->
@@ -47,7 +50,6 @@
                 aria-label="読み込み中"
                 data-testid="edit-form-skeleton"
             >
-                <app-skeleton-bar class="tw-h-11 tw-w-full"></app-skeleton-bar>
                 @if (mode() !== EMode.UPDATE) {
                     <app-skeleton-bar
                         data-testid="edit-form-skeleton-initial-value"
@@ -87,8 +89,6 @@
                 [tripDirection]="tripDirection()"
                 [stations]="stations()"
                 [visibleStationIds]="visibleStationIds()"
-                [routes]="routes()"
-                [selectedRouteIds]="selectedRouteIds()"
                 [operations]="operations()"
                 [tripClasses]="tripClasses()"
                 [trips]="trips()"
@@ -104,7 +104,6 @@
                 (toggleIsSaveTripsIndividually)="
                     onToggleIsSaveTripsIndividually($event)
                 "
-                (selectedRouteIdsChange)="onRouteFilterChange($event)"
                 (selectCopySource)="onSelectCopySource($event)"
                 (selectCopySourceCalendar)="onSelectCopySourceCalendar($event)"
                 (formValueChange)="onFormValueChange($event)"

@@ -290,6 +290,8 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
             expect(
                 skeleton?.querySelector('.-tw-mx-4.-tw-mt-4.tw-h-12'),
             ).toBeNull();
+            // 路線で絞り込みの 44px の箱も無い（帯へ移した）
+            expect(skeleton?.querySelector('.tw-h-11.tw-w-full')).toBeNull();
         });
     });
 

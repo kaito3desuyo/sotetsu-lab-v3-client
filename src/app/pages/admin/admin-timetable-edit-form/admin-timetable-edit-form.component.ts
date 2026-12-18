@@ -21,6 +21,9 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { tryCatchAsync } from 'src/app/core/utils/error-handling';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
+import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { sortByThroughServiceAgency } from 'src/app/shared/agencies-in-through-service-order.util';
+import { FilterChipOption } from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { CreateTripDto } from 'src/app/libs/trip/usecase/dtos/create-trip.dto';
@@ -65,6 +68,7 @@ export class AdminTimetableEditFormComponent {
     readonly #error = inject(ErrorHandlerService);
     readonly #notification = inject(NotificationService);
     readonly #serviceListState = inject(ServiceListState);
+    readonly #agencyListState = inject(AgencyListState);
     readonly #timetableEditFormService = inject(AdminTimetableEditFormService);
     readonly #store = inject(AdminTimetableEditFormStore);
     readonly #pageNotFound = inject(PageNotFound);
@@ -116,6 +120,23 @@ export class AdminTimetableEditFormComponent {
      * （今日のダイヤを選んでおくと、違うダイヤに入力するおそれがある）
      */
     readonly awaitingCalendar = signal(false);
+
+    /** 操作帯の路線チップの選択肢。会社ごとにまとめる（全線時刻表と同じ並び） */
+    readonly routeOptions = computed<FilterChipOption[]>(() => {
+        const agencies = this.#agencyListState.agencies();
+        const agencyNames = new Map(
+            agencies.map((agency) => [agency.agencyId, agency.agencyName]),
+        );
+        return sortByThroughServiceAgency(
+            this.routes(),
+            (route) => route.agencyId,
+            agencies,
+        ).map((route) => ({
+            value: route.routeId,
+            label: route.routeName ?? route.routeNickName ?? route.routeId,
+            group: agencyNames.get(route.agencyId) ?? undefined,
+        }));
+    });
 
     private readonly band = viewChild(
         AdminTimetableEditFormCalendarBandComponent,

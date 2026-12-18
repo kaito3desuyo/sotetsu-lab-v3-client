@@ -23,7 +23,7 @@ const CHIPS: [string, string[]][] = [
         ['路線で絞り込み'],
     ],
     [
-        'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-trips/admin-timetable-edit-form-trips.component.html',
+        'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-calendar-band/admin-timetable-edit-form-calendar-band.component.html',
         ['路線で絞り込み'],
     ],
     [

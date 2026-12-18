@@ -1,20 +1,6 @@
 <article
     class="tw-flex tw-flex-col tw-gap-4 tw-overflow-clip tw-rounded-card tw-bg-white tw-p-4"
 >
-    <!-- 路線チップで入力対象駅を絞り込む（既定は自社の路線・折り畳み） -->
-    <app-collapsible-panel
-        label="路線で絞り込み"
-        [summary]="routeFilterSummary()"
-    >
-        <app-filter-chips
-            ariaLabel="路線で絞り込み"
-            mode="multiple"
-            [options]="routeOptions()"
-            [selected]="selectedRouteIds()"
-            (selectedChange)="onRouteFilterChange($event)"
-        ></app-filter-chips>
-    </app-collapsible-panel>
-
     @if (isInitialValueBlockVisible()) {
         <!-- 初期値の取り込み（既存列車からコピー + 一括オフセット + コピー元の説明）。ADD/COPY で表示 -->
         <!-- 小見出し → 入力欄は 16px（outline のラベルが枠の上辺に食い込むため。design.md 操作カード） -->

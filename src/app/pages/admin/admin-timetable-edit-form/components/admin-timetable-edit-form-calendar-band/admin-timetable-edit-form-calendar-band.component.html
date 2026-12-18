@@ -66,5 +66,21 @@
                 (valueChange)="onTripDirectionChange($event)"
             ></app-segment-toggle>
         </div>
+        @if (calendarId() && routeOptions().length) {
+            <!-- 全線時刻表の帯と同じ（路線チップは折返さず横スクロール 1 行） -->
+            <div>
+                <p class="tw-m-0 tw-mb-2 tw-text-xs tw-text-muted">
+                    路線で絞り込み
+                </p>
+                <app-filter-chips
+                    ariaLabel="路線で絞り込み"
+                    mode="multiple"
+                    [scrollMode]="true"
+                    [options]="routeOptions()"
+                    [selected]="selectedRouteIds()"
+                    (selectedChange)="selectedRouteIdsChange.emit($event)"
+                ></app-filter-chips>
+            </div>
+        }
     </div>
 </app-control-band>

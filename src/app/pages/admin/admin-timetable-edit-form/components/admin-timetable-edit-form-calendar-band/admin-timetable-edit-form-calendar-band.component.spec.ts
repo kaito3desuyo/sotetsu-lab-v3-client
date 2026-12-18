@@ -354,4 +354,105 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
             'tw-flex-1',
         );
     });
+
+    describe('路線で絞り込み', () => {
+        const OPTIONS = [
+            { value: 'r1', label: '本線', group: '相鉄' },
+            { value: 'r2', label: 'いずみ野線', group: '相鉄' },
+            { value: 'r3', label: '東横線', group: '東急' },
+        ];
+        const chips = (f: ComponentFixture<unknown>) =>
+            f.nativeElement.querySelector('app-filter-chips');
+        const summary = (f: ComponentFixture<unknown>) =>
+            f.nativeElement.querySelector(
+                '[data-testid="control-band-summary"]',
+            );
+
+        it('ダイヤが決まっていて選択肢があれば、路線のチップを出す', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.componentRef.setInput('routeOptions', OPTIONS);
+            fixture.detectChanges();
+
+            expect(chips(fixture)).not.toBeNull();
+            expect(fixture.nativeElement).toHaveTextContent('路線で絞り込み');
+        });
+
+        it('ダイヤが無い間（入力のフォームが無い間）は出さず、要約にも入れない', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('routeOptions', OPTIONS);
+            fixture.detectChanges();
+
+            expect(chips(fixture)).toBeNull();
+            expect(fixture.componentInstance.routeSummary()).toBeNull();
+        });
+
+        it('選択肢がまだ無い間は出さない', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.detectChanges();
+
+            expect(chips(fixture)).toBeNull();
+        });
+
+        it('全部選んでいるときの要約は「全路線」', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.componentRef.setInput('routeOptions', OPTIONS);
+            fixture.componentRef.setInput('selectedRouteIds', [
+                'r1',
+                'r2',
+                'r3',
+            ]);
+            fixture.detectChanges();
+
+            expect(summary(fixture)).toHaveTextContent(
+                '上り 2024/3/16改正 平日ダイヤ 全路線',
+            );
+        });
+
+        it('会社の路線を全部選んでいれば「路線：相鉄の 2 路線」にまとめる', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.componentRef.setInput('routeOptions', OPTIONS);
+            fixture.componentRef.setInput('selectedRouteIds', ['r1', 'r2']);
+            fixture.detectChanges();
+
+            expect(summary(fixture)).toHaveTextContent(
+                '上り 2024/3/16改正 平日ダイヤ 路線：相鉄の 2 路線',
+            );
+        });
+
+        it('チップの選択を selectedRouteIdsChange で出す', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.componentRef.setInput('routeOptions', OPTIONS);
+            fixture.detectChanges();
+            const emitted: unknown[] = [];
+            fixture.componentInstance.selectedRouteIdsChange.subscribe((v) =>
+                emitted.push(v),
+            );
+
+            fixture.debugElement
+                .query(By.css('app-filter-chips'))
+                .triggerEventHandler('selectedChange', ['r1']);
+
+            expect(emitted).toEqual([['r1']]);
+        });
+
+        it.each(['add', 'copy', 'update'] as const)(
+            '%s でもチップは押せる（表示する行を絞るだけ）',
+            (mode) => {
+                const { fixture } = setup();
+                fixture.componentRef.setInput('mode', mode);
+                fixture.componentRef.setInput('calendarId', 'cal-regular');
+                fixture.componentRef.setInput('routeOptions', OPTIONS);
+                fixture.detectChanges();
+
+                expect(
+                    chips(fixture).querySelectorAll('button[disabled]'),
+                ).toHaveLength(0);
+            },
+        );
+    });
 });

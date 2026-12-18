@@ -32,7 +32,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { map } from 'rxjs/operators';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
-import { RouteDetailsDto } from 'src/app/libs/route/usecase/dtos/route-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
@@ -41,12 +40,6 @@ import { CreateTripDto } from 'src/app/libs/trip/usecase/dtos/create-trip.dto';
 import { ReplaceTripDto } from 'src/app/libs/trip/usecase/dtos/replace-trip.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { AppButtonComponent } from 'src/app/shared/app-button/app-button.component';
-import { CollapsiblePanelComponent } from 'src/app/shared/collapsible-panel/collapsible-panel.component';
-import {
-    FilterChipOption,
-    FilterChipValue,
-} from 'src/app/shared/filter-chips/filter-chip-option.type';
-import { FilterChipsComponent } from 'src/app/shared/filter-chips/filter-chips.component';
 import {
     IAdminTimetableEditForm,
     IAdminTimetableEditFormTrip,
@@ -82,8 +75,6 @@ import { AdminTimetableEditFormGridComponent } from '../admin-timetable-edit-for
         MatSlideToggleModule,
         MatTooltipModule,
         MatIconModule,
-        FilterChipsComponent,
-        CollapsiblePanelComponent,
         AppButtonComponent,
         AdminTimetableEditFormGridComponent,
     ],
@@ -116,8 +107,6 @@ export class AdminTimetableEditFormTripsComponent {
     readonly tripDirection = input<ETripDirection | null>(null);
     readonly stations = input.required<StationDetailsDto[]>();
     readonly visibleStationIds = input<string[]>([]);
-    readonly routes = input<RouteDetailsDto[]>([]);
-    readonly selectedRouteIds = input<string[]>([]);
     readonly operations = input.required<OperationDetailsDto[]>();
     readonly tripClasses = input.required<TripClassDetailsDto[]>();
     readonly trips = input<TripDetailsDto[]>([]);
@@ -136,7 +125,6 @@ export class AdminTimetableEditFormTripsComponent {
 
     readonly clickSubmit = output<CreateTripDto[] | ReplaceTripDto[]>();
     readonly toggleIsSaveTripsIndividually = output<MatSlideToggleChange>();
-    readonly selectedRouteIdsChange = output<FilterChipValue[]>();
     readonly selectCopySource = output<string>();
     readonly selectCopySourceCalendar = output<string>();
     readonly formValueChange = output<unknown[]>();
@@ -170,13 +158,6 @@ export class AdminTimetableEditFormTripsComponent {
         const visibleIds = new Set(this.visibleStationIds());
         return this.stations().filter((s) => visibleIds.has(s.stationId));
     });
-
-    readonly routeOptions = computed<FilterChipOption[]>(() =>
-        this.routes().map((route) => ({
-            value: route.routeId,
-            label: route.routeName ?? route.routeNickName ?? route.routeId,
-        })),
-    );
 
     /** コピー元の絞り込みに打った文字 */
     readonly copySourceQuery = signal('');
@@ -220,24 +201,6 @@ export class AdminTimetableEditFormTripsComponent {
             ? '更新する'
             : '登録する',
     );
-
-    /** G9: 路線チップ折り畳み時のヘッダー要約（全部選んでいるときも、何も選んでいない＝全部出すときも「全路線」） */
-    readonly routeFilterSummary = computed(() => {
-        const options = this.routeOptions();
-        const selected = this.selectedRouteIds();
-        if (
-            !options.length ||
-            selected.length === 0 ||
-            selected.length === options.length
-        ) {
-            return '全路線';
-        }
-        const selectedSet = new Set<FilterChipValue>(selected);
-        return options
-            .filter((o) => selectedSet.has(o.value))
-            .map((o) => o.label)
-            .join('、');
-    });
 
     /** G9: 初期値取り込みブロックのプリフィル説明行に使うコピー元ラベル */
     readonly selectedCopySourceLabel = computed(() => {
@@ -287,10 +250,6 @@ export class AdminTimetableEditFormTripsComponent {
             if (!this.form.dirty) return;
             this.formValueChange.emit(this.tripsForm.getRawValue());
         });
-    }
-
-    onRouteFilterChange(values: FilterChipValue[]): void {
-        this.selectedRouteIdsChange.emit(values);
     }
 
     /** 選んだあとは入力欄を空に戻す（選んだ列車はその下の「コピー元:」に出る） */
