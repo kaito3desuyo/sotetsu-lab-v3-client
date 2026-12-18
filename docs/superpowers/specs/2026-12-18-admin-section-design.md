@@ -123,6 +123,22 @@ editor と manager が使う画面を、URL もソースの置き場所も `/adm
 
 ナビの「管理」の下には、その人が開ける画面だけを出す。今回の 4 行のうち、改造の記録は manager にだけ出る。
 
+#### 2026-12-18 の追記（2 つ目の設計で直したこと）
+
+2 つ目の設計（`docs/superpowers/specs/2026-12-18-admin-regular-timetable-design.md`・api の `docs/superpowers/specs/2026-12-18-regular-timetables-design.md`）で、ユーザーが次のように決めた。上の表と段落は、この追記のとおりに読む。
+
+- 臨時ダイヤの行を 2 つに分ける。
+
+  | 書き換えるもの | editor | manager | 状態 |
+  |---|---|---|---|
+  | 臨時ダイヤの作成・編集・削除・運転日・差し替える列車 | × | ○ | 2 つ目で変える（今は editor も） |
+  | 臨時ダイヤと定期ダイヤの運用番号 | ○ | ○ | 臨時は今のまま・定期は 2 つ目で作る |
+
+- 祝日を含むダイヤの日付（定期の祝日・臨時の運転日）は manager だけが書く。
+- 上の「祝日の登録に使う `POST /calendar-dates` は、臨時ダイヤの運転日と同じ口なので、今の API では editor にも開いている」は、API のコードと合っていなかった。`/v3/calendar-dates` の書き込みは定期にしか効かず、臨時・運休日つきには 422 を返していた（api `src/libs/calendar/usecase/calendar-date.v3.service.ts:180-199`）。臨時の運転日は `PATCH /v3/calendars/:id` の `operatingDates` で書いていた。これからは `/v3/calendar-dates` の書き込みの口を消し、日付は定期も臨時も `POST`・`DELETE /v3/calendars/:id/dates`（manager だけ）で書く。
+- 臨時ダイヤ・定期ダイヤの一覧のページは editor にも見せ、manager だけの操作のボタンは manager にだけ出す。
+- ナビの「管理」には、定期ダイヤ（editor と manager）と祝日（manager だけ）が加わる。
+
 ### URL
 
 | 今 | 新しい URL |
