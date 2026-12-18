@@ -1,0 +1,132 @@
+# 管理の画面を /admin にまとめる 設計
+
+2026-12-18
+
+## 何をするか
+
+editor と manager が使う画面を、URL もソースの置き場所も `/admin` の下にそろえる。ナビの「管理」の見出しの下には、管理の画面をすべて並べる。トップにある「時刻表を投稿する」のパネルは外し、同じ中身を管理の「列車の追加」のページに移す。
+
+これは管理の画面を充実させる仕事の 1 つ目にあたる。このあと、2 つ目に定期ダイヤと運用の画面、3 つ目に編成と車両の画面を、それぞれ別の設計で作る。どちらも `/admin` の下に足す。
+
+## なぜやるか
+
+- 管理の操作が散らばっている。ナビにあるのは投稿管理と臨時ダイヤだけで、列車の追加・コピー・編集は `/timetable/add` などの閲覧用の時刻表の並びに、改造の記録の編集は `/records/formation/edit` に、目撃を投稿者ごとに見る画面は `/moderation/users/:userId` にある。
+- これから定期ダイヤと編成の画面を足す。その前に置き場所を決めておかないと、散らばり方がひどくなる。
+- トップの「時刻表を投稿する」のパネルは、ログインしていない人も含めて全員に出ている。ところが、押した先の追加画面は `timetableEditGuard` で editor と manager しか通さない。2026-10-23 に時刻表を書ける人を編集者に絞ってからは、ほとんどの人にとって押しても進めないボタンになっている。
+
+## 目標
+
+- 管理の画面の URL は、すべて `/admin/...` になる。
+- 管理の画面のソースは、すべて `src/app/pages/admin/` の下にあり、ディレクトリ名・ファイル名・クラス名が URL と対応する。
+- ナビの「管理」の下から、管理の画面すべてに 1 回で行ける。
+- 古い URL を開くと新しい URL に転送され、matrix param と query param も引き継がれる。ブックマークや開いたままのタブが切れない。
+
+## しないこと
+
+- 定期ダイヤ・運用・編成・車両の新しい画面は作らない。2 つ目と 3 つ目の設計で扱う。
+- API は変えない。
+- 画面の見た目と動きは変えない。変わるのは URL と、ナビ・トップ・「列車の追加」のページだけ。
+- 全線時刻表の列車ごとのボタン（編集・コピー・削除・グループ）は消さない。押した先の URL が変わるだけ。
+
+## 失敗とみなすこと
+
+- 古い URL のブックマークや、編集者が開いたままのタブが 404 になる。
+- 列車の入力の下書きが消える。下書きは localforage の `TimetableEditFormDraftStore` のキーで保存しているので、クラス名を変えてもこのキーは変えない。ほかに `withSettingsStorage` や `withOfflineSnapshots` のキーがあれば、同じく変えない。
+- editor でも manager でもない人が、新しい URL から管理の画面に入れる。
+
+## 決めたこと
+
+### 入口の並べ方
+
+3 つの案から B を選んだ（ユーザーが選んだ）。
+
+| 案 | 中身 | 選ばなかった理由 |
+|---|---|---|
+| A | ナビには「管理」を 1 行だけ置き、まとめのページにカードで並べる | 毎日使う画面まで 2 回押すことになる |
+| **B** | ナビの「管理」の見出しの下に全部並べる。まとめのページは作らない | （選んだ） |
+| C | まとめのページを作り、よく使う 2 つだけナビにも残す | ユーザーが B を選んだ |
+
+`/admin` そのものにはページを置かない。
+
+`/admin/timetable`（列車の追加）には、追加画面と同じ `timetableEditGuard` を付ける（私の判断）。ガードが先に弾くので、今のカードにある「権限がない人への案内」と「ログインしていない人へのログインの入口」の分岐は消す。ログインしていない人は、ガードがログイン画面へ送る。
+
+### 全線時刻表のボタン
+
+全線時刻表の列車ごとのボタンは残し、押した先だけを `/admin/timetable/...` に変える（ユーザーが選んだ）。直したい列車を時刻表で見つけて、その場で押せる流れを残すため。管理の側に列車を探す一覧を作る案は採らなかった。
+
+### トップのパネル
+
+トップのアコーディオンから「時刻表を投稿する」を外す（ユーザーが了承した）。中身は管理の「列車の追加」のページに移す。ダイヤの選択肢には臨時ダイヤも入れ、臨時ダイヤの上りと下りの列車もここから追加できるようにする。追加画面は臨時ダイヤの `calendar_id` をそのまま受けられる（臨時ダイヤの画面の「上りの列車を追加」「下りの列車を追加」が v2.41.3 からこの形で開いている）ので、追加画面は直さない。
+
+### URL
+
+| 今 | 新しい URL |
+|---|---|
+| （新） | `/admin/timetable`（列車の追加。ダイヤと上り下りを選ぶ） |
+| `/timetable/add` | `/admin/timetable/add` |
+| `/timetable/copy` | `/admin/timetable/copy` |
+| `/timetable/update` | `/admin/timetable/update` |
+| `/timetable/special` | `/admin/special-timetable` |
+| `/moderation` | `/admin/moderation` |
+| `/moderation/users/:userId` | `/admin/moderation/users/:userId` |
+| `/records/formation/edit` | `/admin/formation-modifications` |
+
+`calendar_id`・`trip_direction`・`trip_block_id` は今と同じく matrix param で受ける。
+
+### ナビ
+
+「管理」の見出しの下に、次の順で並べる。
+
+1. 投稿管理（`/admin/moderation`・editor と manager）
+2. 列車の追加（`/admin/timetable`・editor と manager）
+3. 臨時ダイヤ（`/admin/special-timetable`・editor と manager）
+4. 改造の記録（`/admin/formation-modifications`・manager だけ）
+
+改造の記録は、今は編成の記録のページのボタンからしか行けない。ナビに足しても、編成の記録のページのボタンは残す。
+
+### ソースの置き場所と名前
+
+ユーザーの指示で、URL に合わせてディレクトリとクラスの名前も変える。`pages/<feature>/<feature>-<sub>/` という今の並べ方に合わせ、次のようにする。
+
+| 今 | 移した先 |
+|---|---|
+| （新） | `pages/admin/admin.route.ts` |
+| （新）`shared/timetable-post-card/` を移す | `pages/admin/admin-timetable/` |
+| `pages/timetable/timetable-edit-form/` | `pages/admin/admin-timetable-edit-form/` |
+| `pages/timetable/timetable-special/` | `pages/admin/admin-special-timetable/` |
+| `pages/moderation/moderation-recent/` | `pages/admin/admin-moderation/` |
+| `pages/moderation/moderation-user/` | `pages/admin/admin-moderation-user/` |
+| `pages/records/records-formation-edit/` | `pages/admin/admin-formation-modifications/` |
+| `pages/moderation/guards/`・`utils/` | `pages/admin/` の下の同じ名前のディレクトリ |
+
+中のファイル・クラス・セレクタ・ストアの名前も、ディレクトリ名に合わせて付け替える（例: `TimetableSpecialComponent` → `AdminSpecialTimetableComponent`、`app-timetable-special` → `app-admin-special-timetable`）。保存のキーだけは変えない（「失敗とみなすこと」）。動かす画面で localforage のキーを持つのは、列車の入力の下書き（`TimetableEditFormDraftStore`）だけだった（2026-12-18 に `key: '` を検索して確かめた）。名前を付け替えたあとも、キーの文字列がこの値のままであることを spec で確かめる。
+
+### 古い URL の転送
+
+古い URL は、それぞれの今のルートの位置に `redirectTo` を置いて新しい URL へ送る。matrix param と query param を落とさないよう、関数の `redirectTo`（Angular の `RedirectFunction`）で組み直す。`/timetable/add;calendar_id=…;trip_direction=1` は `/admin/timetable/add;calendar_id=…;trip_direction=1` に、`/moderation/users/abc` は `/admin/moderation/users/abc` に着く。
+
+### SSR とヘッダー
+
+`app.routes.server.ts` の管理の行（`timetable/add` など）を `admin/**` の 1 行（`RenderMode.Client`・`NO_STORE`）にまとめる。古い URL の行も `RenderMode.Client`・`NO_STORE` のまま残し、転送はブラウザの中の `redirectTo` に任せる（私の判断）。サーバーは 200 で殻を返し、ブラウザで新しい URL に移る。管理の画面は sitemap に無く、検索に出す必要も無いので、サーバーから 301 や 302 を返す作りにはしない。
+
+### そのほか直す所
+
+- `layout/page-help/page-help.ts` のパスのキーを新しい URL にする。
+- 使い方（`pages/guide/`）の `/timetable/special` へのリンクと、トップの「時刻表を投稿する」に触れた文があれば直す。
+- 全線時刻表・臨時ダイヤ・過去の運用情報など、管理の画面へ遷移しているコードの行き先を新しい URL にする。
+
+## 作る人に任せること
+
+- ガードの置き場所（`pages/admin/guards/` か `core/guards/` か）と、`moderationGuard` と `timetableEditGuard` を 1 つにまとめるかどうか。まとめるなら、通す人（editor と manager）が同じであることを spec で確かめる。
+- 転送のルートをどこに書くか（各ページの route ファイルか `app.route.ts` か）。
+- 「列車の追加」のページで、臨時ダイヤをどう並べるか（定期ダイヤと分けるかどうか）。臨時ダイヤは `calendars` の行で、`calendar_parents` に親がある（本番で確かめた）。今の選択肢の取得（`CalendarListState` の `findMany({ serviceName })`）に臨時ダイヤが入るかは確かめていない。入らないなら `CalendarService.findManySpecial` で足す。
+- 古い URL の `redirectTo` を、`loadChildren` の外の今のルートの位置に置けるか、ルートを分け直すか。
+- PR を分けるかどうかは、着手前にユーザーに聞く。
+
+## 確かめ方
+
+- 動かしたファイルに対応する spec だけを流す（client の jest は全体を流さない）。
+- 古い URL 7 つそれぞれについて、matrix param か query param を付けて開き、新しい URL に同じ値で着くことを spec で確かめる。
+- editor・manager・一般の利用者・ログインしていない人で、ナビの「管理」の並びと、新しい URL に入れるかどうかを確かめる。
+- 手元の画面で、列車の追加・コピー・更新・臨時ダイヤ・投稿管理・改造の記録を一通り開き、下書きが前と同じように戻ることを確かめる。
+- `npm run lint` と `npm run build:prod` が通る。
