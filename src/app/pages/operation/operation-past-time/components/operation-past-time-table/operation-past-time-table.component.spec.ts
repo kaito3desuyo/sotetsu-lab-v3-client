@@ -415,7 +415,7 @@ describe('OperationPastTimeTableComponent', () => {
 
                 expect(findAuthor).toHaveBeenCalledWith('s-1');
                 expect(navigate).toHaveBeenCalledWith([
-                    '/moderation/users',
+                    '/admin/moderation/users',
                     'u-9',
                 ]);
             });

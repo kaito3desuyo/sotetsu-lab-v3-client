@@ -5,14 +5,14 @@ import { InvalidateManyOperationSightingsResultDto } from 'src/app/libs/operatio
 import { UserSummaryDto } from 'src/app/libs/user/usecase/dtos/user-summary.dto';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { UserService } from 'src/app/libs/user/usecase/user.service';
-import { ModerationUserStore } from '../stores/moderation-user.store';
+import { AdminModerationUserStore } from '../stores/admin-moderation-user.store';
 
 /** 1 回の取得で頼む件数。これに満たなければ、もう古い目撃は無い */
 export const MODERATION_USER_PAGE_SIZE = 100;
 
 @Injectable()
-export class ModerationUserService {
-    readonly #store = inject(ModerationUserStore);
+export class AdminModerationUserService {
+    readonly #store = inject(AdminModerationUserStore);
     readonly #userService = inject(UserService);
     readonly #operationSightingService = inject(OperationSightingService);
 

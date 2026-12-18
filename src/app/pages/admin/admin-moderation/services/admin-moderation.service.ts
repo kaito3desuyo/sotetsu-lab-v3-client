@@ -2,14 +2,14 @@ import { inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
-import { ModerationRecentStore } from '../stores/moderation-recent.store';
+import { AdminModerationStore } from '../stores/admin-moderation.store';
 
 /** 1 回の取得で頼む件数。これに満たなければ、もう古い投稿は無い */
 export const MODERATION_RECENT_PAGE_SIZE = 100;
 
 @Injectable()
-export class ModerationRecentService {
-    readonly #store = inject(ModerationRecentStore);
+export class AdminModerationService {
+    readonly #store = inject(AdminModerationStore);
     readonly #operationSightingService = inject(OperationSightingService);
 
     /** 新しい順の先頭 1 ページを取り直し、一覧を入れ替える */

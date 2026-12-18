@@ -12,9 +12,9 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import {
-    ModerationConfirmDialogData,
-    ModerationConfirmDialogResult,
-} from './moderation-confirm-dialog.type';
+    AdminModerationConfirmDialogData,
+    AdminModerationConfirmDialogResult,
+} from './admin-moderation-confirm-dialog.type';
 
 /** 理由の長さ（api の 1〜200 字）。前後の空白は送る前に除くので、除いたあとで数える */
 export const MODERATION_REASON_MAX_LENGTH = 200;
@@ -30,8 +30,8 @@ function reasonValidator(required: boolean): ValidatorFn {
 }
 
 @Component({
-    selector: 'app-moderation-confirm-dialog',
-    templateUrl: './moderation-confirm-dialog.component.html',
+    selector: 'app-admin-moderation-confirm-dialog',
+    templateUrl: './admin-moderation-confirm-dialog.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ReactiveFormsModule,
@@ -41,15 +41,15 @@ function reasonValidator(required: boolean): ValidatorFn {
         MatIconModule,
     ],
 })
-export class ModerationConfirmDialogComponent {
+export class AdminModerationConfirmDialogComponent {
     readonly #dialogRef =
         inject<
             MatDialogRef<
-                ModerationConfirmDialogComponent,
-                ModerationConfirmDialogResult | undefined
+                AdminModerationConfirmDialogComponent,
+                AdminModerationConfirmDialogResult | undefined
             >
         >(MatDialogRef);
-    readonly data = inject<ModerationConfirmDialogData>(MAT_DIALOG_DATA);
+    readonly data = inject<AdminModerationConfirmDialogData>(MAT_DIALOG_DATA);
     readonly #fb = inject(FormBuilder);
 
     readonly maxLength = MODERATION_REASON_MAX_LENGTH;

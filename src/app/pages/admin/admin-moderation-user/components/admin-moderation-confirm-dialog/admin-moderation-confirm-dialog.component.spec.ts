@@ -1,20 +1,20 @@
 import '@testing-library/jest-dom';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { ModerationConfirmDialogData } from './moderation-confirm-dialog.type';
-import { ModerationConfirmDialogComponent } from './moderation-confirm-dialog.component';
+import { AdminModerationConfirmDialogData } from './admin-moderation-confirm-dialog.type';
+import { AdminModerationConfirmDialogComponent } from './admin-moderation-confirm-dialog.component';
 
-describe('ModerationConfirmDialogComponent', () => {
-    let fixture: ComponentFixture<ModerationConfirmDialogComponent>;
-    let component: ModerationConfirmDialogComponent;
+describe('AdminModerationConfirmDialogComponent', () => {
+    let fixture: ComponentFixture<AdminModerationConfirmDialogComponent>;
+    let component: AdminModerationConfirmDialogComponent;
     let close: jest.Mock;
 
     async function render(
-        overrides: Partial<ModerationConfirmDialogData> = {},
+        overrides: Partial<AdminModerationConfirmDialogData> = {},
     ) {
         close = jest.fn();
         await TestBed.configureTestingModule({
-            imports: [ModerationConfirmDialogComponent],
+            imports: [AdminModerationConfirmDialogComponent],
             providers: [
                 {
                     provide: MAT_DIALOG_DATA,
@@ -24,12 +24,14 @@ describe('ModerationConfirmDialogComponent', () => {
                         reasonRequired: true,
                         confirmLabel: '無効にする',
                         ...overrides,
-                    } satisfies ModerationConfirmDialogData,
+                    } satisfies AdminModerationConfirmDialogData,
                 },
                 { provide: MatDialogRef, useValue: { close } },
             ],
         }).compileComponents();
-        fixture = TestBed.createComponent(ModerationConfirmDialogComponent);
+        fixture = TestBed.createComponent(
+            AdminModerationConfirmDialogComponent,
+        );
         component = fixture.componentInstance;
         fixture.detectChanges();
     }

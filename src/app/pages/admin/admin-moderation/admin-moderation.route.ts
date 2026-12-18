@@ -1,15 +1,15 @@
 import { Route } from '@angular/router';
 import { pageResolver } from 'src/app/core/resolvers/page.resolver';
-import { ModerationRecentService } from './services/moderation-recent.service';
+import { AdminModerationService } from './services/admin-moderation.service';
 
-export const MODERATION_RECENT_ROUTES: Route[] = [
+export const ADMIN_MODERATION_ROUTES: Route[] = [
     {
         path: '',
         loadComponent: () =>
-            import('./moderation-recent.component').then(
-                (mod) => mod.ModerationRecentComponent,
+            import('./admin-moderation.component').then(
+                (mod) => mod.AdminModerationComponent,
             ),
-        providers: [ModerationRecentService],
+        providers: [AdminModerationService],
         resolve: {
             from: pageResolver(),
         },

@@ -5,8 +5,8 @@ import { of, throwError } from 'rxjs';
 import { OperationSightingRecentDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-recent.dto';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { NotificationService } from 'src/app/core/services/notification.service';
-import { ModerationRecentComponent } from './moderation-recent.component';
-import { ModerationRecentService } from './services/moderation-recent.service';
+import { AdminModerationComponent } from './admin-moderation.component';
+import { AdminModerationService } from './services/admin-moderation.service';
 
 type Author = NonNullable<OperationSightingRecentDto['author']>;
 
@@ -39,8 +39,8 @@ function author(overrides: Partial<Author> = {}): Author {
     };
 }
 
-describe('ModerationRecentComponent', () => {
-    let fixture: ComponentFixture<ModerationRecentComponent>;
+describe('AdminModerationComponent', () => {
+    let fixture: ComponentFixture<AdminModerationComponent>;
     let findManyRecent: jest.Mock;
     let notificationOpen: jest.Mock;
 
@@ -52,10 +52,10 @@ describe('ModerationRecentComponent', () => {
             );
         notificationOpen = jest.fn();
         await TestBed.configureTestingModule({
-            imports: [ModerationRecentComponent],
+            imports: [AdminModerationComponent],
             providers: [
                 provideRouter([]),
-                ModerationRecentService,
+                AdminModerationService,
                 {
                     provide: OperationSightingService,
                     useValue: { findManyRecent },
@@ -66,7 +66,7 @@ describe('ModerationRecentComponent', () => {
                 },
             ],
         }).compileComponents();
-        fixture = TestBed.createComponent(ModerationRecentComponent);
+        fixture = TestBed.createComponent(AdminModerationComponent);
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -100,7 +100,7 @@ describe('ModerationRecentComponent', () => {
     it('投稿者の名前は投稿者のページへのリンクになる', async () => {
         await render([sighting('s1', { author: author() })]);
 
-        const link = el().querySelector('a[href="/moderation/users/u1"]');
+        const link = el().querySelector('a[href="/admin/moderation/users/u1"]');
         expect(link).toHaveTextContent('taro');
     });
 

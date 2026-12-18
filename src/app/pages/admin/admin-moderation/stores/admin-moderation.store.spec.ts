@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { OperationSightingRecentDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-recent.dto';
-import { ModerationRecentStore } from './moderation-recent.store';
+import { AdminModerationStore } from './admin-moderation.store';
 
 function row(id: string): OperationSightingRecentDto {
     return {
@@ -15,11 +15,11 @@ function row(id: string): OperationSightingRecentDto {
     };
 }
 
-describe('ModerationRecentStore', () => {
-    let store: InstanceType<typeof ModerationRecentStore>;
+describe('AdminModerationStore', () => {
+    let store: InstanceType<typeof AdminModerationStore>;
 
     beforeEach(() => {
-        store = TestBed.inject(ModerationRecentStore);
+        store = TestBed.inject(AdminModerationStore);
     });
 
     it('replaceSightings は中身を入れ替え、取得済みにする', () => {

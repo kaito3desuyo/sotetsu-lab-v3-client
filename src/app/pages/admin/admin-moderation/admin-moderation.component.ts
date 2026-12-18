@@ -13,13 +13,13 @@ import { AppButtonComponent } from 'src/app/shared/app-button/app-button.compone
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { formatTokyoDateTime } from '../utils/format-tokyo-date-time.util';
-import { ModerationRecentService } from './services/moderation-recent.service';
-import { ModerationRecentStore } from './stores/moderation-recent.store';
+import { AdminModerationService } from './services/admin-moderation.service';
+import { AdminModerationStore } from './stores/admin-moderation.store';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
 @Component({
-    selector: 'app-moderation-recent',
-    templateUrl: './moderation-recent.component.html',
+    selector: 'app-admin-moderation',
+    templateUrl: './admin-moderation.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         FormationNumberLinkComponent,
@@ -30,9 +30,9 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
         SkeletonBarComponent,
     ],
 })
-export class ModerationRecentComponent implements OnInit {
-    readonly #store = inject(ModerationRecentStore);
-    readonly #service = inject(ModerationRecentService);
+export class AdminModerationComponent implements OnInit {
+    readonly #store = inject(AdminModerationStore);
+    readonly #service = inject(AdminModerationService);
     readonly #notification = inject(NotificationService);
 
     readonly sightings = this.#store.sightings;
@@ -71,7 +71,7 @@ export class ModerationRecentComponent implements OnInit {
     }
 
     async #run(
-        fetch$: ReturnType<ModerationRecentService['fetchFirstPage']>,
+        fetch$: ReturnType<AdminModerationService['fetchFirstPage']>,
         isFirst = false,
     ) {
         this.#store.enableLoading();

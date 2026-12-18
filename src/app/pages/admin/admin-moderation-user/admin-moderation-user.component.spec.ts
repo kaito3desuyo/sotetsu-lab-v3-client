@@ -19,8 +19,8 @@ import { UserAccessTraceDto } from 'src/app/libs/user/usecase/dtos/user-access-t
 import { UserSummaryDto } from 'src/app/libs/user/usecase/dtos/user-summary.dto';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { UserService } from 'src/app/libs/user/usecase/user.service';
-import { ModerationUserComponent } from './moderation-user.component';
-import { ModerationUserService } from './services/moderation-user.service';
+import { AdminModerationUserComponent } from './admin-moderation-user.component';
+import { AdminModerationUserService } from './services/admin-moderation-user.service';
 
 const U1 = '11111111-1111-4111-8111-111111111111';
 const U2 = '22222222-2222-4222-8222-222222222222';
@@ -82,8 +82,8 @@ type Options = {
     dialogResult?: { reason: string } | undefined;
 };
 
-describe('ModerationUserComponent', () => {
-    let fixture: ComponentFixture<ModerationUserComponent>;
+describe('AdminModerationUserComponent', () => {
+    let fixture: ComponentFixture<AdminModerationUserComponent>;
     let params: BehaviorSubject<ParamMap>;
     let userApi: {
         findSummary: jest.Mock;
@@ -126,10 +126,10 @@ describe('ModerationUserComponent', () => {
                 ),
         });
         await TestBed.configureTestingModule({
-            imports: [ModerationUserComponent],
+            imports: [AdminModerationUserComponent],
             providers: [
                 provideRouter([]),
-                ModerationUserService,
+                AdminModerationUserService,
                 { provide: ActivatedRoute, useValue: { paramMap: params } },
                 { provide: UserService, useValue: userApi },
                 {
@@ -147,7 +147,7 @@ describe('ModerationUserComponent', () => {
             userId: options.me ?? 'me',
             role: options.role ?? 'editor',
         });
-        fixture = TestBed.createComponent(ModerationUserComponent);
+        fixture = TestBed.createComponent(AdminModerationUserComponent);
         await settle();
     }
 
@@ -251,8 +251,12 @@ describe('ModerationUserComponent', () => {
         });
 
         const section = byId('moderation-traces-section') as HTMLElement;
-        const banned = section.querySelector('a[href="/moderation/users/u8"]');
-        const normal = section.querySelector('a[href="/moderation/users/u9"]');
+        const banned = section.querySelector(
+            'a[href="/admin/moderation/users/u8"]',
+        );
+        const normal = section.querySelector(
+            'a[href="/admin/moderation/users/u9"]',
+        );
         expect(banned).toHaveTextContent('tetsu_y');
         expect(banned?.parentElement).toHaveTextContent('BAN 中');
         expect(normal?.parentElement).not.toHaveTextContent('BAN 中');

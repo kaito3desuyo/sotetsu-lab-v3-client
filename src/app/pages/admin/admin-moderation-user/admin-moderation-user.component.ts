@@ -23,16 +23,16 @@ import {
     formatTokyoDateTime,
     formatTokyoDateTimeWithYear,
 } from '../utils/format-tokyo-date-time.util';
-import { ModerationConfirmDialogComponent } from './components/moderation-confirm-dialog/moderation-confirm-dialog.component';
+import { AdminModerationConfirmDialogComponent } from './components/admin-moderation-confirm-dialog/admin-moderation-confirm-dialog.component';
 import {
-    ModerationConfirmDialogData,
-    ModerationConfirmDialogResult,
-} from './components/moderation-confirm-dialog/moderation-confirm-dialog.type';
-import { ModerationUserService } from './services/moderation-user.service';
+    AdminModerationConfirmDialogData,
+    AdminModerationConfirmDialogResult,
+} from './components/admin-moderation-confirm-dialog/admin-moderation-confirm-dialog.type';
+import { AdminModerationUserService } from './services/admin-moderation-user.service';
 import {
     MODERATION_INVALIDATE_MAX_IDS,
-    ModerationUserStore,
-} from './stores/moderation-user.store';
+    AdminModerationUserStore,
+} from './stores/admin-moderation-user.store';
 import { buildInvalidateResultMessage } from './utils/invalidate-result-message.util';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
@@ -47,8 +47,8 @@ const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Component({
-    selector: 'app-moderation-user',
-    templateUrl: './moderation-user.component.html',
+    selector: 'app-admin-moderation-user',
+    templateUrl: './admin-moderation-user.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         FormationNumberLinkComponent,
@@ -61,9 +61,9 @@ const UUID_PATTERN =
         SkeletonBarComponent,
     ],
 })
-export class ModerationUserComponent {
-    readonly #store = inject(ModerationUserStore);
-    readonly #service = inject(ModerationUserService);
+export class AdminModerationUserComponent {
+    readonly #store = inject(AdminModerationUserStore);
+    readonly #service = inject(AdminModerationUserService);
     readonly #notification = inject(NotificationService);
     readonly #userState = inject(UserState);
     readonly #dialog = inject(MatDialog);
@@ -318,15 +318,15 @@ export class ModerationUserComponent {
     }
 
     #confirm(
-        data: ModerationConfirmDialogData,
-    ): Promise<ModerationConfirmDialogResult | undefined> {
+        data: AdminModerationConfirmDialogData,
+    ): Promise<AdminModerationConfirmDialogResult | undefined> {
         return firstValueFrom(
             this.#dialog
                 .open<
-                    ModerationConfirmDialogComponent,
-                    ModerationConfirmDialogData,
-                    ModerationConfirmDialogResult | undefined
-                >(ModerationConfirmDialogComponent, {
+                    AdminModerationConfirmDialogComponent,
+                    AdminModerationConfirmDialogData,
+                    AdminModerationConfirmDialogResult | undefined
+                >(AdminModerationConfirmDialogComponent, {
                     width: '360px',
                     autoFocus: false,
                     disableClose: true,
@@ -377,7 +377,7 @@ export class ModerationUserComponent {
     }
 
     async #run(
-        fetch$: ReturnType<ModerationUserService['fetchUser']>,
+        fetch$: ReturnType<AdminModerationUserService['fetchUser']>,
         failureMessage: string,
         userId: string,
     ): Promise<void> {

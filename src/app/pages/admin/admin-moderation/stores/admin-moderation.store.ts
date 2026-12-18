@@ -27,7 +27,7 @@ const initialState: StoreProps = {
     loadingQueue: [],
 };
 
-export const ModerationRecentStore = signalStore(
+export const AdminModerationStore = signalStore(
     { providedIn: 'root' },
     withState<StoreProps>(initialState),
     withComputed(({ loadingQueue }) => ({
@@ -78,5 +78,5 @@ export const ModerationRecentStore = signalStore(
             },
         };
     }),
-    withAppDevtools('ModerationRecentStore'),
+    withAppDevtools('AdminModerationStore'),
 );

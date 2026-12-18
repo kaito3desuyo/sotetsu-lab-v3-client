@@ -2,11 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { lastValueFrom, of } from 'rxjs';
 import { OperationSightingRecentDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-recent.dto';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
-import { ModerationRecentStore } from '../stores/moderation-recent.store';
+import { AdminModerationStore } from '../stores/admin-moderation.store';
 import {
     MODERATION_RECENT_PAGE_SIZE,
-    ModerationRecentService,
-} from './moderation-recent.service';
+    AdminModerationService,
+} from './admin-moderation.service';
 
 function rows(count: number, from = 0): OperationSightingRecentDto[] {
     return Array.from({ length: count }, (_, i) => ({
@@ -21,24 +21,24 @@ function rows(count: number, from = 0): OperationSightingRecentDto[] {
     }));
 }
 
-describe('ModerationRecentService', () => {
-    let service: ModerationRecentService;
-    let store: InstanceType<typeof ModerationRecentStore>;
+describe('AdminModerationService', () => {
+    let service: AdminModerationService;
+    let store: InstanceType<typeof AdminModerationStore>;
     let findManyRecent: jest.Mock;
 
     beforeEach(() => {
         findManyRecent = jest.fn();
         TestBed.configureTestingModule({
             providers: [
-                ModerationRecentService,
+                AdminModerationService,
                 {
                     provide: OperationSightingService,
                     useValue: { findManyRecent },
                 },
             ],
         });
-        service = TestBed.inject(ModerationRecentService);
-        store = TestBed.inject(ModerationRecentStore);
+        service = TestBed.inject(AdminModerationService);
+        store = TestBed.inject(AdminModerationStore);
     });
 
     it('最初の取得は 100 件を頼み、満ちていれば hasMore にする', async () => {

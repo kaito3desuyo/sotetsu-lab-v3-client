@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { OperationSightingSummaryDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-summary.dto';
-import { ModerationUserStore } from './moderation-user.store';
+import { AdminModerationUserStore } from './admin-moderation-user.store';
 
 function row(
     id: string,
@@ -18,11 +18,11 @@ function row(
     };
 }
 
-describe('ModerationUserStore', () => {
-    let store: InstanceType<typeof ModerationUserStore>;
+describe('AdminModerationUserStore', () => {
+    let store: InstanceType<typeof AdminModerationUserStore>;
 
     beforeEach(() => {
-        store = TestBed.inject(ModerationUserStore);
+        store = TestBed.inject(AdminModerationUserStore);
     });
 
     it('beginUser は前の人の中身を捨て、投稿者の id を入れる', () => {

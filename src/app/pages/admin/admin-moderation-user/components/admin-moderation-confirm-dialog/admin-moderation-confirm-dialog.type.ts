@@ -1,4 +1,4 @@
-export type ModerationConfirmDialogData = {
+export type AdminModerationConfirmDialogData = {
     title: string;
     /** 件数と対象の名前など、確認として読ませる行 */
     lines: string[];
@@ -7,4 +7,4 @@ export type ModerationConfirmDialogData = {
     confirmLabel: string;
 };
 
-export type ModerationConfirmDialogResult = { reason: string };
+export type AdminModerationConfirmDialogResult = { reason: string };

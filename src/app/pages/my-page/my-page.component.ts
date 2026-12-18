@@ -7,7 +7,7 @@ import { AppButtonComponent } from 'src/app/shared/app-button/app-button.compone
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
-import { formatTokyoDateTime } from '../moderation/utils/format-tokyo-date-time.util';
+import { formatTokyoDateTime } from '../admin/utils/format-tokyo-date-time.util';
 import { MyPageService } from './services/my-page.service';
 import { MyPageStore } from './stores/my-page.store';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
