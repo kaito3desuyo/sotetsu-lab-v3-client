@@ -154,25 +154,42 @@
             </a>
         }
 
-        @if (canModerate() || canEditTimetable()) {
+        @if (canOpenAdmin()) {
             <h2 matSubheader>管理</h2>
         }
         @if (canModerate()) {
             <a
                 mat-list-item
-                routerLink="/moderation"
+                routerLink="/admin/moderation"
                 routerLinkActive="is-active"
             >
                 <span matListItemTitle>投稿管理</span>
             </a>
         }
         @if (canEditTimetable()) {
+            <!-- /admin/timetable/add などの下でも現在地にする（部分一致） -->
             <a
                 mat-list-item
-                routerLink="/timetable/special"
+                routerLink="/admin/timetable"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>列車の追加</span>
+            </a>
+            <a
+                mat-list-item
+                routerLink="/admin/special-timetable"
                 routerLinkActive="is-active"
             >
                 <span matListItemTitle>臨時ダイヤ</span>
+            </a>
+        }
+        @if (isManager()) {
+            <a
+                mat-list-item
+                routerLink="/admin/formation-modifications"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>改造の記録</span>
             </a>
         }
 

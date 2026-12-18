@@ -81,8 +81,16 @@ export class SidenavComponent {
     /** 投稿管理は editor / manager にだけ出す */
     readonly canModerate = this.#userState.canModerate;
 
-    /** 臨時ダイヤ（時刻表の編集）は editor / manager にだけ出す */
+    /** 列車の追加・臨時ダイヤ（時刻表の編集）は editor / manager にだけ出す */
     readonly canEditTimetable = this.#userState.canEditTimetable;
+
+    /** 改造の記録は manager にだけ出す */
+    readonly isManager = this.#userState.isManager;
+
+    /** 「管理」の見出しは、開ける画面が 1 つでもある人にだけ出す */
+    readonly canOpenAdmin = computed(
+        () => this.canModerate() || this.canEditTimetable() || this.isManager(),
+    );
 
     /** マイページ（自分の目撃投稿）は、ログイン中で viewer でない人にだけ出す */
     readonly canShowMyPage = computed(

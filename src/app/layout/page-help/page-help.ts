@@ -69,9 +69,9 @@ export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
             '「?」付きの編成番号は、目撃情報に基づかない推定です。運用の途中で編成が差し替えられた場合は、その箇所に「… に差し替え」の行を表示します。',
         ],
     },
-    '/timetable/add': TIMETABLE_EDIT,
-    '/timetable/update': TIMETABLE_EDIT,
-    '/timetable/copy': TIMETABLE_EDIT,
+    '/admin/timetable/add': TIMETABLE_EDIT,
+    '/admin/timetable/update': TIMETABLE_EDIT,
+    '/admin/timetable/copy': TIMETABLE_EDIT,
     '/train-diagram': {
         lines: [
             '横が時刻、縦が駅の図で、1 本の線が 1 本の列車です。',
@@ -143,14 +143,14 @@ export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
             '上のまとめで、投稿の件数と裏付けありの件数が分かります。2026/10/24 以降のログイン中の投稿が対象です。',
         ],
     },
-    '/timetable/special': {
+    '/admin/special-timetable': {
         lines: [
             '臨時列車や、特定の日のみ変更される運用を入力する臨時ダイヤを、作成・編集するページです。編集の権限を持つ利用者のみが利用できます。',
             '各行右端の「⋮」から、列車の追加、運用の割り当て、置き換える列車の指定、運用の追加、臨時ダイヤの削除を行います。',
             '詳細な手順は、使い方の「臨時ダイヤを入力する」に記載しています。',
         ],
     },
-    '/moderation': {
+    '/admin/moderation': {
         lines: [
             '投稿を管理するページです。投稿の管理を行う権限を持つ利用者のみが開けます。',
             '投稿が新しい順に並びます。',
@@ -193,7 +193,7 @@ export function findPageHelp(path: string): PageHelp | null {
     if (found) {
         return found;
     }
-    if (path.startsWith('/moderation/users/')) {
+    if (path.startsWith('/admin/moderation/users/')) {
         return MODERATION_USER;
     }
     return null;
@@ -214,8 +214,8 @@ export function toHelpPage(path: string): string {
     if (path in PAGE_HELP_TABLE || KNOWN_PAGES_WITHOUT_HELP.has(path)) {
         return path;
     }
-    if (path.startsWith('/moderation/users/')) {
-        return '/moderation/users/:userId';
+    if (path.startsWith('/admin/moderation/users/')) {
+        return '/admin/moderation/users/:userId';
     }
     return '(not-found)';
 }

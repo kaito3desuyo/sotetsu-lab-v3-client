@@ -34,6 +34,14 @@ export const ADMIN_ROUTES: Routes = [
                     ),
             },
             {
+                path: 'timetable',
+                pathMatch: 'full',
+                loadChildren: () =>
+                    import('./admin-timetable/admin-timetable.route').then(
+                        (mod) => mod.ADMIN_TIMETABLE_ROUTES,
+                    ),
+            },
+            {
                 path: 'moderation/users/:userId',
                 loadChildren: () =>
                     import('./admin-moderation-user/admin-moderation-user.route').then(

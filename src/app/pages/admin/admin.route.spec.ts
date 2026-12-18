@@ -166,6 +166,37 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
         );
     });
 
+    describe('列車の追加', () => {
+        it('editor は /admin/timetable を開ける', async () => {
+            setup('editor');
+
+            await router.navigateByUrl('/admin/timetable');
+
+            expect(router.url).toBe('/admin/timetable');
+            expect(notificationOpen).not.toHaveBeenCalled();
+        });
+
+        it('/admin/timetable;... は列車の追加の子と取り違えない', async () => {
+            setup('editor');
+
+            await router.navigateByUrl('/admin/timetable/add;calendar_id=c1');
+
+            expect(router.url).toBe('/admin/timetable/add;calendar_id=c1');
+        });
+
+        it('reporter が /admin/timetable を開くと / に戻り、案内を出す', async () => {
+            setup('reporter');
+
+            await router.navigateByUrl('/admin/timetable');
+
+            expect(router.url).toBe('/');
+            expect(notificationOpen).toHaveBeenCalledWith(
+                '管理の画面を開く権限がありません',
+                'OK',
+            );
+        });
+    });
+
     describe('改造の記録の編集', () => {
         it('古い /records/formation/edit を、マトリックスパラメータを引き継いで /admin/formation-modifications へ送る', async () => {
             setup('manager');

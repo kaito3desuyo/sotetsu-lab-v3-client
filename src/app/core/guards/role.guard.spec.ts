@@ -13,7 +13,7 @@ import { UserState } from 'src/app/global-states/user.state';
 import { UserService } from 'src/app/libs/user/usecase/user.service';
 import { editorGuard, managerGuard } from './role.guard';
 
-const URL = '/records/formation/edit;formation_number=10701';
+const URL = '/admin/formation-modifications;formation_number=10701';
 
 const cases = [
     {
@@ -98,7 +98,7 @@ describe.each(cases)(
             expect(
                 decodeURIComponent(router.serializeUrl(result as UrlTree)),
             ).toBe(
-                '/login?return_to=/records/formation/edit;formation_number=10701',
+                '/login?return_to=/admin/formation-modifications;formation_number=10701',
             );
             expect(notificationOpen).not.toHaveBeenCalled();
         });
@@ -110,7 +110,7 @@ describe.each(cases)(
             expect(
                 decodeURIComponent(router.serializeUrl(result as UrlTree)),
             ).toBe(
-                '/login?return_to=/records/formation/edit;formation_number=10701',
+                '/login?return_to=/admin/formation-modifications;formation_number=10701',
             );
             expect(notificationOpen).not.toHaveBeenCalled();
         });

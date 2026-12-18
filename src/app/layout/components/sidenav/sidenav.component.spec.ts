@@ -99,43 +99,7 @@ describe('SidenavComponent', () => {
         expect(link?.textContent).toContain('運用の記録');
     });
 
-    describe('投稿管理のリンク', () => {
-        function linkTexts(): string {
-            fixture.detectChanges();
-            return (fixture.nativeElement as HTMLElement).textContent ?? '';
-        }
-
-        function setRole(role: string | null): void {
-            patchState(unprotected(TestBed.inject(UserState)), {
-                userId: role ? 'u1' : null,
-                role,
-            });
-        }
-
-        it('ゲストには出さない', () => {
-            setRole(null);
-            expect(linkTexts()).not.toContain('投稿管理');
-        });
-
-        it('reporter・viewer には出さない', () => {
-            setRole('reporter');
-            expect(linkTexts()).not.toContain('投稿管理');
-            setRole('viewer');
-            expect(linkTexts()).not.toContain('投稿管理');
-        });
-
-        it.each(['editor', 'manager'])('%s には出す', (role) => {
-            setRole(role);
-            expect(linkTexts()).toContain('投稿管理');
-            expect(
-                (fixture.nativeElement as HTMLElement).querySelector(
-                    'a[href="/moderation"]',
-                ),
-            ).not.toBeNull();
-        });
-    });
-
-    describe('臨時ダイヤのリンク', () => {
+    describe('管理のリンク', () => {
         function render(role: string | null): HTMLElement {
             patchState(unprotected(TestBed.inject(UserState)), {
                 userId: role ? 'u1' : null,
@@ -145,23 +109,56 @@ describe('SidenavComponent', () => {
             return fixture.nativeElement as HTMLElement;
         }
 
-        it.each([null, 'reporter', 'viewer'])('%s には出さない', (role) => {
-            expect(
-                render(role).querySelector('a[href="/timetable/special"]'),
-            ).toBeNull();
-        });
+        /** 「管理」の見出しより後ろにある、管理の行（見出し「このサイトについて」の前まで） */
+        function adminRows(element: HTMLElement): [string, string][] {
+            const links = Array.from(
+                element.querySelectorAll<HTMLAnchorElement>(
+                    'a[href^="/admin"]',
+                ),
+            );
+            return links.map((a) => [
+                a.textContent?.trim() ?? '',
+                a.getAttribute('href') ?? '',
+            ]);
+        }
 
-        it.each(['editor', 'manager'])('%s には「管理」の下に出す', (role) => {
-            const element = render(role);
-            expect(
-                element
-                    .querySelector('a[href="/timetable/special"]')
-                    ?.textContent?.trim(),
-            ).toBe('臨時ダイヤ');
+        function headings(element: HTMLElement): (string | undefined)[] {
+            return Array.from(element.querySelectorAll('h2'), (h) =>
+                h.textContent?.trim(),
+            );
+        }
+
+        it.each([null, 'reporter', 'viewer'])(
+            '%s には「管理」の見出しも行も出さない',
+            (role) => {
+                const element = render(role);
+                expect(headings(element)).not.toContain('管理');
+                expect(adminRows(element)).toEqual([]);
+            },
+        );
+
+        it('editor には「管理」の下に投稿管理・列車の追加・臨時ダイヤの 3 行を出す', () => {
+            const element = render('editor');
+            expect(headings(element)).toContain('管理');
+            expect(adminRows(element)).toEqual([
+                ['投稿管理', '/admin/moderation'],
+                ['列車の追加', '/admin/timetable'],
+                ['臨時ダイヤ', '/admin/special-timetable'],
+            ]);
             const text = element.textContent ?? '';
             expect(text.indexOf('管理')).toBeLessThan(
-                text.indexOf('臨時ダイヤ'),
+                text.indexOf('列車の追加'),
             );
+        });
+
+        it('manager には改造の記録を足した 4 行を出す', () => {
+            const element = render('manager');
+            expect(adminRows(element)).toEqual([
+                ['投稿管理', '/admin/moderation'],
+                ['列車の追加', '/admin/timetable'],
+                ['臨時ダイヤ', '/admin/special-timetable'],
+                ['改造の記録', '/admin/formation-modifications'],
+            ]);
         });
     });
 

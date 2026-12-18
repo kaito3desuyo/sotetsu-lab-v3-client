@@ -1,0 +1,70 @@
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    <app-panel-card class="tw-max-w-xl" heading="列車の追加">
+        <form class="tw-flex tw-flex-col tw-gap-4" [formGroup]="form">
+            <mat-form-field>
+                <mat-label>ダイヤ</mat-label>
+                <mat-select
+                    formControlName="calendarId"
+                    appLazyOptions
+                    #lazyCalendar="appLazyOptions"
+                >
+                    @if (lazyCalendar.ready()) {
+                        <mat-optgroup label="定期ダイヤ">
+                            @for (
+                                calendar of regularCalendars();
+                                track calendar.calendarId
+                            ) {
+                                <mat-option [value]="calendar.calendarId">
+                                    {{
+                                        calendar.startDate
+                                            | dateFns
+                                                : {
+                                                      format: 'yyyy/M/d改正',
+                                                      parseFormat: 'yyyy-MM-dd',
+                                                  }
+                                    }}
+                                    {{ calendar.calendarName }}
+                                </mat-option>
+                            }
+                        </mat-optgroup>
+                        <mat-optgroup label="臨時ダイヤ">
+                            @for (
+                                calendar of specialCalendars();
+                                track calendar.calendarId
+                            ) {
+                                <mat-option [value]="calendar.calendarId">
+                                    {{ calendar.calendarName }}
+                                </mat-option>
+                            }
+                        </mat-optgroup>
+                    } @else if (selectedCalendar(); as selected) {
+                        <mat-option [value]="selected.calendarId">
+                            {{ selected.calendarName }}
+                        </mat-option>
+                    }
+                </mat-select>
+                @if (form.controls.calendarId.hasError('required')) {
+                    <mat-error> <strong>必須項目</strong>です </mat-error>
+                }
+            </mat-form-field>
+
+            <app-segment-toggle
+                ariaLabel="方向"
+                [options]="tripDirectionOptions"
+                [value]="tripDirection()"
+                (valueChange)="onTripDirectionChange($event)"
+            ></app-segment-toggle>
+        </form>
+        <footer class="tw-flex tw-flex-col">
+            <app-button
+                variant="primary"
+                [disabled]="form.invalid"
+                (buttonClick)="submit()"
+            >
+                列車情報入力へ移動する
+            </app-button>
+        </footer>
+    </app-panel-card>
+</main>

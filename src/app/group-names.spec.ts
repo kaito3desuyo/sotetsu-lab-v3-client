@@ -62,7 +62,7 @@ const SEGMENTS: [string, string[]][] = [
         'shared/sticky-direction-toggle/sticky-direction-toggle.component.ts',
         ['方向'],
     ],
-    ['shared/timetable-post-card/timetable-post-card.component.html', ['方向']],
+    ['pages/admin/admin-timetable/admin-timetable.component.html', ['方向']],
     [
         'shared/timetable-search-card/timetable-search-card.component.html',
         ['方向'],
