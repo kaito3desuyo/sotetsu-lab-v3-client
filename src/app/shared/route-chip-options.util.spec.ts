@@ -35,11 +35,15 @@ describe('buildRouteChipOptions', () => {
 
     it('入力の並びが違っても、同じ系統順なら同じ並びになる', () => {
         const order = ['r-main', 'r-izumino', 'r-jr'];
-        const a = buildRouteChipOptions(routes, AGENCIES, order);
-        const b = buildRouteChipOptions([...routes].reverse(), AGENCIES, order);
-
-        expect(b.slice(0, 2).map((o) => o.value)).toEqual(
-            a.slice(0, 2).map((o) => o.value),
+        const ordered = routes.filter((r) => order.includes(r.routeId));
+        const a = buildRouteChipOptions(ordered, AGENCIES, order);
+        const b = buildRouteChipOptions(
+            [...ordered].reverse(),
+            AGENCIES,
+            order,
         );
+
+        expect(b.map((o) => o.value)).toEqual(a.map((o) => o.value));
+        expect(a.map((o) => o.value)).toEqual(['r-main', 'r-izumino', 'r-jr']);
     });
 });

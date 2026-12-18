@@ -150,15 +150,20 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
         ]);
     });
 
-    it('臨時ダイヤの要約は名前だけにする', () => {
+    it('臨時ダイヤの要約は名前だけにし、狭い幅では「ダイヤ」を落とす', () => {
         const { fixture } = setup();
         fixture.componentRef.setInput('calendarId', 'cal-special');
         fixture.detectChanges();
 
         expect(fixture.componentInstance.summary()).toEqual([
-            { text: '花博臨ダイヤ' },
+            { text: '花博臨ダイヤ', short: '花博臨' },
             { text: '上り' },
         ]);
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-testid="control-band-summary"]',
+            ),
+        ).toHaveTextContent('花博臨ダイヤ');
     });
 
     it('向きが無いときの切り替えの表示は上り', () => {

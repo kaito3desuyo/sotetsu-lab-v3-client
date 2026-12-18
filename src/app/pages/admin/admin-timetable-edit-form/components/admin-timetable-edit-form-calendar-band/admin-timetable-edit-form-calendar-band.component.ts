@@ -178,7 +178,10 @@ export class AdminTimetableEditFormCalendarBandComponent {
             (calendar) => calendar.calendarId === calendarId,
         );
         const calendarPart = special
-            ? { text: special.calendarName }
+            ? // 臨時ダイヤは startDate を渡さず、ダイヤ名だけにする（ほかのページと同じ）
+              formatCalendarSummaryPart({
+                  calendarName: special.calendarName,
+              })
             : regular
               ? formatCalendarSummaryPart(regular)
               : null;
