@@ -36,13 +36,11 @@ import { RouteDetailsDto } from 'src/app/libs/route/usecase/dtos/route-details.d
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
-import { tripDirectionLabel } from 'src/app/libs/trip/usecase/constants/trip.constant';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { CreateTripDto } from 'src/app/libs/trip/usecase/dtos/create-trip.dto';
 import { ReplaceTripDto } from 'src/app/libs/trip/usecase/dtos/replace-trip.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { AppButtonComponent } from 'src/app/shared/app-button/app-button.component';
-import { CalendarBandComponent } from 'src/app/shared/calendar-band/calendar-band.component';
 import { CollapsiblePanelComponent } from 'src/app/shared/collapsible-panel/collapsible-panel.component';
 import {
     FilterChipOption,
@@ -87,7 +85,6 @@ import { AdminTimetableEditFormGridComponent } from '../admin-timetable-edit-for
         FilterChipsComponent,
         CollapsiblePanelComponent,
         AppButtonComponent,
-        CalendarBandComponent,
         AdminTimetableEditFormGridComponent,
     ],
 })
@@ -98,7 +95,6 @@ export class AdminTimetableEditFormTripsComponent {
 
     readonly modeEnum = EAdminTimetableEditFormMode;
     readonly tripDirectionEnum = ETripDirection;
-    readonly tripDirectionLabel = tripDirectionLabel;
 
     /** 列車個別保存モードの説明の全文（ⓘ のツールチップ。以前の 4 行の説明を削らずに移した） */
     readonly saveTripsIndividuallyHelp =
@@ -116,7 +112,6 @@ export class AdminTimetableEditFormTripsComponent {
 
     readonly serviceId = input.required<string>();
     readonly calendarId = input.required<string>();
-    readonly calendar = input<CalendarDetailsDto | null>(null);
     readonly mode = input.required<EAdminTimetableEditFormMode>();
     readonly tripDirection = input<ETripDirection | null>(null);
     readonly stations = input.required<StationDetailsDto[]>();

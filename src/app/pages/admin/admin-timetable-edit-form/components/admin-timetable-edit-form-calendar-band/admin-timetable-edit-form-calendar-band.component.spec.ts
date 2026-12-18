@@ -192,4 +192,106 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
 
         expect(emitted).toEqual(['cal-special']);
     });
+
+    describe('モードごとの押せる範囲', () => {
+        function states(
+            fixture: ComponentFixture<AdminTimetableEditFormCalendarBandComponent>,
+        ) {
+            return {
+                select: fixture.nativeElement.querySelector(
+                    'mat-select',
+                ) as HTMLElement,
+                toggle: fixture.nativeElement.querySelector(
+                    'mat-button-toggle-group',
+                ) as HTMLElement,
+            };
+        }
+
+        it.each([
+            ['add', false, false],
+            ['copy', false, true],
+            ['update', true, true],
+        ] as const)(
+            '%s: ダイヤの選択 disabled=%s・向きの切り替え disabled=%s',
+            (mode, selectDisabled, toggleDisabled) => {
+                const { fixture } = setup();
+                fixture.componentRef.setInput('mode', mode);
+                fixture.componentRef.setInput('calendarId', 'cal-regular');
+                fixture.componentRef.setInput('tripDirection', 1);
+                fixture.detectChanges();
+
+                const { select, toggle } = states(fixture);
+                expect(select.getAttribute('aria-disabled') === 'true').toBe(
+                    selectDisabled,
+                );
+                expect(
+                    Array.from(toggle.querySelectorAll('button')).every(
+                        (b) => b.disabled,
+                    ),
+                ).toBe(toggleDisabled);
+            },
+        );
+
+        it('copy・update は calendar が分かっていれば帯を畳んだまま始める', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('mode', 'copy');
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.detectChanges();
+
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-testid="control-band-toggle"]',
+                ),
+            ).toHaveTextContent('開く');
+        });
+    });
+
+    describe('色の印', () => {
+        const bandOf = (f: ComponentFixture<unknown>) =>
+            f.nativeElement.querySelector('app-control-band') as HTMLElement;
+
+        it('平日のダイヤは marker-weekday', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.componentRef.setInput('calendar', {
+                calendarId: 'cal-regular',
+                saturday: false,
+                sunday: false,
+            });
+            fixture.detectChanges();
+
+            expect(bandOf(fixture)).toHaveClass('marker-weekday');
+            expect(bandOf(fixture)).not.toHaveClass('marker-holiday');
+        });
+
+        it.each([
+            { saturday: true, sunday: false },
+            { saturday: false, sunday: true },
+        ])('土休日のダイヤ %o は marker-holiday', (days) => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.componentRef.setInput('calendar', {
+                calendarId: 'cal-regular',
+                ...days,
+            });
+            fixture.detectChanges();
+
+            expect(bandOf(fixture)).toHaveClass('marker-holiday');
+            expect(bandOf(fixture)).not.toHaveClass('marker-weekday');
+        });
+
+        it('取れているダイヤが選んでいるダイヤと食い違うとき（前のダイヤ）は、印を出さない', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.componentRef.setInput('calendar', {
+                calendarId: 'cal-other',
+                saturday: true,
+                sunday: true,
+            });
+            fixture.detectChanges();
+
+            expect(bandOf(fixture)).not.toHaveClass('marker-holiday');
+            expect(bandOf(fixture)).not.toHaveClass('marker-weekday');
+        });
+    });
 });

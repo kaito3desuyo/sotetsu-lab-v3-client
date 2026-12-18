@@ -210,6 +210,21 @@ export class AdminTimetableEditFormComponent {
             });
     }
 
+    /**
+     * 操作帯でダイヤを選んだとき。追加は向きも URL に書く（切り替えの表示と URL をそろえる）。
+     * コピーは向きがコピー元で決まり URL に無いので、calendar_id だけ書き換える（trip_block_id は保つ）
+     */
+    onBandCalendarChange(calendarId: string): void {
+        this.onBandChange(
+            this.mode() === EAdminTimetableEditFormMode.ADD
+                ? {
+                      calendar_id: calendarId,
+                      trip_direction: this.bandTripDirection(),
+                  }
+                : { calendar_id: calendarId },
+        );
+    }
+
     /** 操作帯の選び替え。今の matrix param を保ち、片方だけ書き換えて同じ画面を開き直す */
     onBandChange(change: {
         calendar_id?: string;
@@ -220,7 +235,7 @@ export class AdminTimetableEditFormComponent {
         notifyNavigationFailure(
             this.#router.navigate([
                 '/admin/timetable',
-                'add',
+                this.mode() ?? EAdminTimetableEditFormMode.ADD,
                 { ...this.#route.snapshot.params, ...change },
             ]),
             this.#notification,

@@ -240,15 +240,96 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
     ])('%s モードの値が無い URL', (mode) => {
         beforeEach(() => setup(mode));
 
-        it('今までどおり取得してフォームを出し、操作帯は出さない', async () => {
+        it('今までどおり取得してフォームを出す（操作帯は追加と同じく出る）', async () => {
             await open({});
 
             expect(notFoundShown()).toBe(false);
             expect(mark).not.toHaveBeenCalled();
             expect(service.fetchCalendar).toHaveBeenCalled();
             expect(formShown()).toBe(true);
-            expect(bandShown()).toBe(false);
+            expect(bandShown()).toBe(true);
             expect(selectCalendarShown()).toBe(false);
+        });
+    });
+
+    describe.each(modes)('%s モードの色の帯', (mode) => {
+        beforeEach(() => setup(mode));
+
+        it('入力のカードの上の色の帯（app-calendar-band）は出さない', async () => {
+            await open({
+                calendar_id: CALENDAR,
+                trip_direction: '0',
+                trip_block_id: BLOCK_A,
+            });
+
+            expect(bandShown()).toBe(true);
+            expect(el().querySelector('app-calendar-band')).toBeNull();
+        });
+
+        it('骨組みにも色の帯の分の 48px の箱は無い', async () => {
+            service.fetchCalendar.mockReturnValue(new Subject());
+            await open({
+                calendar_id: CALENDAR,
+                trip_direction: '0',
+                trip_block_id: BLOCK_A,
+            });
+
+            const skeleton = el().querySelector(
+                '[data-testid="edit-form-skeleton"]',
+            );
+            expect(skeleton).not.toBeNull();
+            expect(
+                skeleton?.querySelector('.-tw-mx-4.-tw-mt-4.tw-h-12'),
+            ).toBeNull();
+        });
+    });
+
+    describe('copy モードの操作帯', () => {
+        beforeEach(() => setup(EAdminTimetableEditFormMode.COPY));
+
+        it('ダイヤを選び替えると、コピー元（trip_block_id）などを保ち calendar_id だけ書き換えて /copy へ遷移する', async () => {
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+            await open({ calendar_id: CALENDAR, trip_block_id: BLOCK_A });
+
+            fixture.debugElement
+                .query(By.css('app-admin-timetable-edit-form-calendar-band'))
+                .triggerEventHandler('calendarChange', OTHER_CALENDAR);
+
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'copy',
+                { calendar_id: OTHER_CALENDAR, trip_block_id: BLOCK_A },
+            ]);
+        });
+
+        it('帯には copy モードを渡す（ダイヤは選べて、向きは押せない）', async () => {
+            await open({ calendar_id: CALENDAR, trip_block_id: BLOCK_A });
+
+            expect(
+                fixture.debugElement.query(
+                    By.css('app-admin-timetable-edit-form-calendar-band'),
+                ).properties['mode'],
+            ).toBe(EAdminTimetableEditFormMode.COPY);
+        });
+    });
+
+    describe('update モードの操作帯', () => {
+        beforeEach(() => setup(EAdminTimetableEditFormMode.UPDATE));
+
+        it('帯には update モードを渡す', async () => {
+            await open({
+                calendar_id: CALENDAR,
+                trip_direction: '1',
+                trip_block_id: BLOCK_A,
+            });
+
+            expect(
+                fixture.debugElement.query(
+                    By.css('app-admin-timetable-edit-form-calendar-band'),
+                ).properties['mode'],
+            ).toBe(EAdminTimetableEditFormMode.UPDATE);
         });
     });
 

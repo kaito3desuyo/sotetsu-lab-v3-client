@@ -1,4 +1,8 @@
-<app-control-band [summary]="summary()">
+<app-control-band
+    [summary]="summary()"
+    [class.marker-weekday]="markerKind() === 'weekday'"
+    [class.marker-holiday]="markerKind() === 'holiday'"
+>
     <div class="tw-flex tw-flex-col tw-gap-4 md:tw-max-w-[48rem]">
         @if (!calendarId()) {
             <p
@@ -12,6 +16,7 @@
             <mat-label>ダイヤ</mat-label>
             <mat-select
                 [value]="calendarId()"
+                [disabled]="calendarDisabled()"
                 (valueChange)="onCalendarChange($event)"
             >
                 <mat-optgroup label="定期ダイヤ">
@@ -48,6 +53,7 @@
             ariaLabel="方向"
             [options]="tripDirectionOptions"
             [value]="toggleValue()"
+            [disabled]="tripDirectionDisabled()"
             (valueChange)="onTripDirectionChange($event)"
         ></app-segment-toggle>
     </div>
