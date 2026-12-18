@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { managerGuard } from 'src/app/core/guards/manager.guard';
+import { managerGuard } from 'src/app/core/guards/role.guard';
 import { unsavedChangesGuard } from 'src/app/core/guards/unsaved-changes.guard';
 import { pageResolver } from 'src/app/core/resolvers/page.resolver';
 import { RecordsFormationEditService } from './services/records-formation-edit.service';

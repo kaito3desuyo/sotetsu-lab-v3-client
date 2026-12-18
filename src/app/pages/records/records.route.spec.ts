@@ -1,4 +1,4 @@
-import { managerGuard } from 'src/app/core/guards/manager.guard';
+import { managerGuard } from 'src/app/core/guards/role.guard';
 import { unsavedChangesGuard } from 'src/app/core/guards/unsaved-changes.guard';
 import { RECORDS_FORMATION_EDIT_ROUTES } from './records-formation-edit/records-formation-edit.route';
 import { RECORDS_OPERATION_ROUTES } from './records-operation/records-operation.route';
