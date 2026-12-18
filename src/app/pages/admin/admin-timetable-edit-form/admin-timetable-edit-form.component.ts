@@ -22,7 +22,8 @@ import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/con
 import { tryCatchAsync } from 'src/app/core/utils/error-handling';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
-import { sortByThroughServiceAgency } from 'src/app/shared/agencies-in-through-service-order.util';
+import { buildRouteChipOptions } from 'src/app/shared/route-chip-options.util';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { FilterChipOption } from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
@@ -69,6 +70,7 @@ export class AdminTimetableEditFormComponent {
     readonly #notification = inject(NotificationService);
     readonly #serviceListState = inject(ServiceListState);
     readonly #agencyListState = inject(AgencyListState);
+    readonly #routeStationListState = inject(RouteStationListState);
     readonly #timetableEditFormService = inject(AdminTimetableEditFormService);
     readonly #store = inject(AdminTimetableEditFormStore);
     readonly #pageNotFound = inject(PageNotFound);
@@ -121,22 +123,21 @@ export class AdminTimetableEditFormComponent {
      */
     readonly awaitingCalendar = signal(false);
 
-    /** 操作帯の路線チップの選択肢。会社ごとにまとめる（全線時刻表と同じ並び） */
-    readonly routeOptions = computed<FilterChipOption[]>(() => {
-        const agencies = this.#agencyListState.agencies();
-        const agencyNames = new Map(
-            agencies.map((agency) => [agency.agencyId, agency.agencyName]),
-        );
-        return sortByThroughServiceAgency(
-            this.routes(),
-            (route) => route.agencyId,
-            agencies,
-        ).map((route) => ({
-            value: route.routeId,
-            label: route.routeName ?? route.routeNickName ?? route.routeId,
-            group: agencyNames.get(route.agencyId) ?? undefined,
-        }));
-    });
+    /** 操作帯の路線チップの選択肢。並びは全線時刻表と同じ関数で決める */
+    readonly routeOptions = computed<FilterChipOption[]>(() =>
+        buildRouteChipOptions(
+            this.routes().map((route) => ({
+                routeId: route.routeId,
+                routeName:
+                    route.routeName ?? route.routeNickName ?? route.routeId,
+                agencyId: route.agencyId,
+            })),
+            this.#agencyListState.agencies(),
+            this.#routeStationListState
+                .routeStations()
+                .map((route) => route.routeId),
+        ),
+    );
 
     private readonly band = viewChild(
         AdminTimetableEditFormCalendarBandComponent,

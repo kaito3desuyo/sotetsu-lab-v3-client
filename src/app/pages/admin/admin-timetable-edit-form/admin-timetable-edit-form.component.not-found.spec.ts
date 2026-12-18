@@ -23,6 +23,7 @@ import {
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { ErrorHandlerService } from 'src/app/core/services/error-handler.service';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { LoadingService } from 'src/app/shared/loading/loading.service';
@@ -110,6 +111,16 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                     },
                 },
                 { provide: PageNotFound, useValue: { mark, clear } },
+                {
+                    // 系統順（全線時刻表の路線チップと同じ並びの元）
+                    provide: RouteStationListState,
+                    useValue: {
+                        routeStations: () => [
+                            { routeId: 'r2' },
+                            { routeId: 'r1' },
+                        ],
+                    },
+                },
                 {
                     provide: ConfirmDialogService,
                     useValue: { open: confirmOpen },
@@ -341,6 +352,21 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                     By.css('app-admin-timetable-edit-form-calendar-band'),
                 ).properties['mode'],
             ).toBe(EAdminTimetableEditFormMode.UPDATE);
+        });
+    });
+
+    describe('操作帯の路線チップの並び', () => {
+        it('全線時刻表と同じ関数で、系統順（RouteStationListState）に並べ、順に無い路線は後ろに付ける', async () => {
+            await setup(EAdminTimetableEditFormMode.ADD);
+            store.setRoutes([
+                { routeId: 'r1', routeName: '本線' },
+                { routeId: 'r3', routeName: '厚木線' },
+                { routeId: 'r2', routeName: 'いずみ野線' },
+            ] as never);
+
+            expect(
+                fixture.componentInstance.routeOptions().map((o) => o.value),
+            ).toEqual(['r2', 'r1', 'r3']);
         });
     });
 
