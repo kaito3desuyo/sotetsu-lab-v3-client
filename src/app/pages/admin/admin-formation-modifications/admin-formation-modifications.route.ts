@@ -16,7 +16,7 @@ export const ADMIN_FORMATION_MODIFICATIONS_ROUTES: Routes = [
             from: pageResolver(),
         },
         data: {
-            title: '改造の記録の編集',
+            title: '改造の記録',
             description: '編成ごとに、車両の改造の記録を編集します。',
         },
     },

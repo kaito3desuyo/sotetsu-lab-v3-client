@@ -163,6 +163,28 @@ describe('AdminFormationModificationsComponent', () => {
         },
     );
 
+    it('カードの上に説明文を出し、記録を追加はカードの右上の期間の左に置く', () => {
+        const { fixture } = setup();
+
+        const main = q(fixture, 'main') as HTMLElement;
+        const note = main.firstElementChild as HTMLElement;
+        expect(note.tagName).toBe('P');
+        expect(note.className).toContain('tw-text-muted');
+        expect(note).toHaveTextContent(/改造の記録を追加・修正/);
+        const add = q(fixture, '[data-testid="add-button"]') as HTMLElement;
+        const period = q(
+            fixture,
+            '[data-testid="period-select"]',
+        ) as HTMLElement;
+        const header = add.closest('[data-testid="edit-header"]');
+        expect(header).not.toBeNull();
+        expect(header?.contains(period)).toBe(true);
+        expect(
+            add.compareDocumentPosition(period) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
     it('変更が無いうちは保存できない', () => {
         const { fixture } = setup();
 

@@ -202,6 +202,20 @@ describe('AdminSpecialTimetableComponent', () => {
         expect(fixture.nativeElement.querySelector('h1')).toBeNull();
     });
 
+    it('カードの上に説明文を 1 行出し、作成ボタンはカードの中の右上に置く', () => {
+        const main = fixture.nativeElement.querySelector('main') as HTMLElement;
+        const note = main.firstElementChild as HTMLElement;
+        expect(note.tagName).toBe('P');
+        expect(note.className).toContain('tw-text-muted');
+        expect(note).toHaveTextContent(/臨時ダイヤを作成し/);
+        const card = fixture.nativeElement.querySelector(
+            '[data-testid="special-card"]',
+        ) as HTMLElement;
+        expect(
+            card.querySelector('[data-testid="special-create"]'),
+        ).not.toBeNull();
+    });
+
     it('作成ダイアログが 4 項目を送る', async () => {
         click('special-create', fixture.nativeElement);
         await tick();

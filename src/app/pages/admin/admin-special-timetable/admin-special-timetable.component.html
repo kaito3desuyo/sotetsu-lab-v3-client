@@ -13,6 +13,10 @@
 <main
     class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
 >
+    <p class="tw-m-0 tw-text-sm tw-text-muted">
+        臨時ダイヤを作成し、運転日の設定、運用の割り当て、列車の追加や置き換えを行います。
+    </p>
+
     @if (loadError() && !loaded()) {
         <app-empty-state
             icon="error_outline"

@@ -36,7 +36,7 @@ const CALENDAR = '00000000-0000-4000-8000-000000000001';
 const OTHER_CALENDAR = '00000000-0000-4000-8000-000000000002';
 const BLOCK_A = '00000000-0000-4000-8000-0000000000a1';
 const BLOCK_B = '00000000-0000-4000-8000-0000000000b2';
-const ROUTE_TITLE = '列車を編集する';
+const ROUTE_TITLE = '列車の編集';
 
 const flush = async () => {
     for (let i = 0; i < 50; i++) await Promise.resolve();

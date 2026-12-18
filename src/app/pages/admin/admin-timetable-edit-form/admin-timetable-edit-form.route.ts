@@ -32,15 +32,15 @@ function buildRoutes(mode: EAdminTimetableEditFormMode, title: string): Routes {
 
 export const ADMIN_TIMETABLE_EDIT_FORM_ADD_ROUTES: Routes = buildRoutes(
     EAdminTimetableEditFormMode.ADD,
-    '列車を追加する',
+    '列車の追加',
 );
 
 export const ADMIN_TIMETABLE_EDIT_FORM_COPY_ROUTES: Routes = buildRoutes(
     EAdminTimetableEditFormMode.COPY,
-    '列車をコピーして追加する',
+    '列車のコピー',
 );
 
 export const ADMIN_TIMETABLE_EDIT_FORM_UPDATE_ROUTES: Routes = buildRoutes(
     EAdminTimetableEditFormMode.UPDATE,
-    '列車を編集する',
+    '列車の編集',
 );
