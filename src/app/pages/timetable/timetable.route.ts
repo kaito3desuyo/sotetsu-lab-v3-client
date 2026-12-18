@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { editorGuard } from 'src/app/core/guards/role.guard';
+import { legacyRedirect } from 'src/app/core/routing/legacy-redirect';
 
 export const TIMETABLE_ROUTES: Routes = [
     {
@@ -31,30 +32,17 @@ export const TIMETABLE_ROUTES: Routes = [
             ),
     },
     {
-        // calendar_id / trip_direction / trip_block_id は matrix param で受ける
-        // （timetable-station 等アプリ全体の慣習に合わせる。path param にしない）。
+        // calendar_id / trip_direction / trip_block_id は matrix param なので、そのまま引き継ぐ
         path: 'add',
-        canActivate: [editorGuard],
-        loadChildren: () =>
-            import('./timetable-edit-form/timetable-edit-form.route').then(
-                (mod) => mod.TIMETABLE_EDIT_FORM_ADD_ROUTES,
-            ),
+        redirectTo: legacyRedirect((p) => ['/admin/timetable/add', p]),
     },
     {
         path: 'copy',
-        canActivate: [editorGuard],
-        loadChildren: () =>
-            import('./timetable-edit-form/timetable-edit-form.route').then(
-                (mod) => mod.TIMETABLE_EDIT_FORM_COPY_ROUTES,
-            ),
+        redirectTo: legacyRedirect((p) => ['/admin/timetable/copy', p]),
     },
     {
         path: 'update',
-        canActivate: [editorGuard],
-        loadChildren: () =>
-            import('./timetable-edit-form/timetable-edit-form.route').then(
-                (mod) => mod.TIMETABLE_EDIT_FORM_UPDATE_ROUTES,
-            ),
+        redirectTo: legacyRedirect((p) => ['/admin/timetable/update', p]),
     },
     {
         path: 'special',

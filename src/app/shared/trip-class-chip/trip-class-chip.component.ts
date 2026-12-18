@@ -22,7 +22,7 @@ const BASE_CLASS =
  *
  * **セレクトボックスの選択肢はチップにしない**（ユーザー指示 2026-08-22）。
  * 選択肢は系統付きの正式名（例: 特急（SO→TY））が必要で、チップ化すると窮屈になる。
- * 該当箇所は timetable-edit-form-trips の mat-option / mat-select-trigger。
+ * 該当箇所は admin-timetable-edit-form-trips の mat-option / mat-select-trigger。
  */
 @Component({
     selector: 'app-trip-class-chip',

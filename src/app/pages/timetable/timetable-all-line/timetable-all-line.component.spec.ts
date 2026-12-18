@@ -401,7 +401,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             const navigate = await open('cancel-1');
 
             expect(navigate).toHaveBeenCalledWith([
-                'timetable',
+                '/admin/timetable',
                 'update',
                 {
                     calendar_id: 'cancel-1',
@@ -415,7 +415,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             const navigate = await open('cancel-1', 'previous-calendar');
 
             expect(navigate).toHaveBeenCalledWith([
-                'timetable',
+                '/admin/timetable',
                 'update',
                 {
                     calendar_id: 'cancel-1',
@@ -430,7 +430,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                 TestBed.resetTestingModule();
                 const navigate = await open(calendarId);
                 expect(navigate).toHaveBeenCalledWith([
-                    'timetable',
+                    '/admin/timetable',
                     'update',
                     { calendar_id: calendarId, trip_block_id: 'b-t' },
                 ]);
@@ -1828,7 +1828,7 @@ describe('TimetableAllLineComponent の運用の割り当て', () => {
         });
         fixture.componentInstance.onClickedEditButton(trip('t', CAL));
         expect(navigate).toHaveBeenCalledWith([
-            'timetable',
+            '/admin/timetable',
             'update',
             {
                 calendar_id: CAL,
@@ -1846,7 +1846,7 @@ describe('TimetableAllLineComponent の運用の割り当て', () => {
         });
         fixture.componentInstance.onClickedEditButton(trip('t', SPECIAL));
         expect(navigate).toHaveBeenCalledWith([
-            'timetable',
+            '/admin/timetable',
             'update',
             { calendar_id: SPECIAL, trip_block_id: 'b-t' },
         ]);

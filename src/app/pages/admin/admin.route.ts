@@ -13,6 +13,27 @@ export const ADMIN_ROUTES: Routes = [
         runGuardsAndResolvers: 'always',
         children: [
             {
+                path: 'timetable/add',
+                loadChildren: () =>
+                    import('./admin-timetable-edit-form/admin-timetable-edit-form.route').then(
+                        (mod) => mod.ADMIN_TIMETABLE_EDIT_FORM_ADD_ROUTES,
+                    ),
+            },
+            {
+                path: 'timetable/copy',
+                loadChildren: () =>
+                    import('./admin-timetable-edit-form/admin-timetable-edit-form.route').then(
+                        (mod) => mod.ADMIN_TIMETABLE_EDIT_FORM_COPY_ROUTES,
+                    ),
+            },
+            {
+                path: 'timetable/update',
+                loadChildren: () =>
+                    import('./admin-timetable-edit-form/admin-timetable-edit-form.route').then(
+                        (mod) => mod.ADMIN_TIMETABLE_EDIT_FORM_UPDATE_ROUTES,
+                    ),
+            },
+            {
                 path: 'moderation/users/:userId',
                 loadChildren: () =>
                     import('./admin-moderation-user/admin-moderation-user.route').then(

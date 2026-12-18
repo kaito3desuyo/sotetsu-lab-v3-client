@@ -137,7 +137,7 @@ export class TimetableSpecialComponent {
     ): void {
         notifyNavigationFailure(
             this.#router.navigate([
-                'timetable',
+                '/admin/timetable',
                 'add',
                 {
                     calendar_id: special.calendarId,

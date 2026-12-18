@@ -6,12 +6,13 @@ import { APP_ROUTES } from 'src/app/app.route';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { TokenState } from 'src/app/global-states/token.state';
 import { UserService } from 'src/app/libs/user/usecase/user.service';
+import { TIMETABLE_ROUTES } from 'src/app/pages/timetable/timetable.route';
 import { ADMIN_ROUTES } from './admin.route';
 
 @Component({ template: '' })
 class DummyComponent {}
 
-describe('ADMIN_ROUTES と古い /moderation の転送', () => {
+describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
     let router: Router;
     let notificationOpen: jest.Mock;
 
@@ -29,7 +30,25 @@ describe('ADMIN_ROUTES と古い /moderation の転送', () => {
                         path: 'moderation',
                         children: moderation?.children,
                     },
-                    { path: 'admin', children: ADMIN_ROUTES },
+                    {
+                        path: 'timetable',
+                        children: TIMETABLE_ROUTES.filter((r) =>
+                            ['add', 'copy', 'update'].includes(r.path ?? ''),
+                        ),
+                    },
+                    {
+                        path: 'admin',
+                        // 遷移先の画面そのものは読み込まず、親の守りだけを本物のまま使う
+                        children: ADMIN_ROUTES.map((r) => ({
+                            ...r,
+                            children: r.children?.map(
+                                ({ loadChildren, ...child }) => ({
+                                    ...child,
+                                    component: DummyComponent,
+                                }),
+                            ),
+                        })),
+                    },
                     { path: 'login', component: DummyComponent },
                     { path: '', component: DummyComponent },
                 ]),
@@ -96,6 +115,32 @@ describe('ADMIN_ROUTES と古い /moderation の転送', () => {
         expect(notificationOpen).toHaveBeenCalledWith(
             '管理の画面を開く権限がありません',
             'OK',
+        );
+    });
+
+    describe.each(['add', 'copy', 'update'])('古い /timetable/%s', (name) => {
+        it(`マトリックスパラメータを引き継いで /admin/timetable/${name} へ送る`, async () => {
+            setup('editor');
+
+            await router.navigateByUrl(
+                `/timetable/${name};calendar_id=c1;trip_block_id=b1`,
+            );
+
+            expect(router.url).toBe(
+                `/admin/timetable/${name};calendar_id=c1;trip_block_id=b1`,
+            );
+        });
+    });
+
+    it('ゲストが /admin/timetable/update を開くと /login へ行く', async () => {
+        setup(null);
+
+        await router.navigateByUrl(
+            '/timetable/update;calendar_id=c1;trip_block_id=b1',
+        );
+
+        expect(decodeURIComponent(router.url)).toBe(
+            '/login?return_to=/admin/timetable/update;calendar_id=c1;trip_block_id=b1',
         );
     });
 });

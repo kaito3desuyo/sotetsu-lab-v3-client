@@ -544,7 +544,7 @@ export class TimetableAllLineComponent {
             operationCalendarId = this.calendarId();
         }
         this.#router.navigate([
-            'timetable',
+            '/admin/timetable',
             'update',
             {
                 // 列車は元のダイヤのまま保存する。運休日つきの列車の運用は、開いた定期の運用で読み書きする
@@ -563,7 +563,7 @@ export class TimetableAllLineComponent {
         dialogRef.afterClosed().subscribe((calendarId) => {
             if (!calendarId) return;
             this.#router.navigate([
-                'timetable',
+                '/admin/timetable',
                 'copy',
                 { calendar_id: calendarId, trip_block_id: trip.tripBlockId },
             ]);
