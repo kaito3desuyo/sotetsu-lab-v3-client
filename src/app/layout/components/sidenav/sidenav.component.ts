@@ -5,6 +5,7 @@ import {
     inject,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,6 +13,8 @@ import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
 import {
     IsActiveMatchOptions,
+    NavigationEnd,
+    Router,
     RouterLink,
     RouterLinkActive,
 } from '@angular/router';
@@ -53,6 +56,25 @@ export class SidenavComponent {
     readonly #agencyListState = inject(AgencyListState);
     readonly #userState = inject(UserState);
     readonly #ga = inject(GoogleAnalyticsService);
+    readonly #router = inject(Router);
+
+    /**
+     * 列車の追加・コピー・編集（/admin/timetable/**）のどれを開いていても「列車の追加」を現在地にする。
+     * リンク先は add だけなので、routerLinkActive の部分一致では copy・update に付かない
+     */
+    readonly isTimetableEditUrl = toSignal(
+        this.#router.events.pipe(
+            filter((event) => event instanceof NavigationEnd),
+            map((event) =>
+                /^\/admin\/timetable(?:[/;?#]|$)/.test(event.urlAfterRedirects),
+            ),
+        ),
+        {
+            initialValue: /^\/admin\/timetable(?:[/;?#]|$)/.test(
+                this.#router.url,
+            ),
+        },
+    );
 
     readonly supportUrl = SUPPORT_URL;
 

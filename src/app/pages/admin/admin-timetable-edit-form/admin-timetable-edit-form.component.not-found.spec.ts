@@ -26,10 +26,12 @@ import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { LoadingService } from 'src/app/shared/loading/loading.service';
 import { AdminTimetableEditFormService } from './services/admin-timetable-edit-form.service';
 import { EAdminTimetableEditFormMode } from './enums/admin-timetable-edit-form.enum';
+import { AdminTimetableEditFormDraftStore } from './stores/admin-timetable-edit-form-draft.store';
 import { AdminTimetableEditFormStore } from './stores/admin-timetable-edit-form.store';
 import { AdminTimetableEditFormComponent } from './admin-timetable-edit-form.component';
 
 const CALENDAR = '00000000-0000-4000-8000-000000000001';
+const OTHER_CALENDAR = '00000000-0000-4000-8000-000000000002';
 const BLOCK_A = '00000000-0000-4000-8000-0000000000a1';
 const BLOCK_B = '00000000-0000-4000-8000-0000000000b2';
 const ROUTE_TITLE = '列車を編集する';
@@ -315,6 +317,54 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                 '/admin/timetable',
                 'add',
                 { calendar_id: 'new-id', trip_direction: '1' },
+            ]);
+        });
+
+        it('入力中に選び替えても、下書きは元のダイヤと向きのまま残り、遷移先には他の param を保って渡す', async () => {
+            const draftStore = TestBed.inject(AdminTimetableEditFormDraftStore);
+            // 本物の AdminTimetableEditFormService.saveDraft と同じ文脈で、本物の下書き store に書く
+            service.saveDraft.mockImplementation((trips: unknown[]) =>
+                draftStore.saveDraft(
+                    {
+                        mode: store.mode(),
+                        calendarId: store.calendarId(),
+                        operationCalendarId: store.operationCalendarId(),
+                        tripDirection: store.tripDirection(),
+                        tripBlockId: store.tripBlockId(),
+                    },
+                    trips,
+                ),
+            );
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+            await open({
+                calendar_id: CALENDAR,
+                trip_direction: '1',
+                operation_calendar_id: OTHER_CALENDAR,
+            });
+
+            const trips = [{ tripNumber: '101' }];
+            fixture.componentInstance.onFormValueChange(trips);
+            fixture.componentInstance.onBandChange({
+                calendar_id: OTHER_CALENDAR,
+                trip_direction: 0,
+            });
+
+            expect(draftStore.draft()).toMatchObject({
+                mode: EAdminTimetableEditFormMode.ADD,
+                calendarId: CALENDAR,
+                tripDirection: 1,
+                trips,
+            });
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                {
+                    calendar_id: OTHER_CALENDAR,
+                    trip_direction: 0,
+                    operation_calendar_id: OTHER_CALENDAR,
+                },
             ]);
         });
 

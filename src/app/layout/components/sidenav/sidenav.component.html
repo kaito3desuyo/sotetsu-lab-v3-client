@@ -170,7 +170,7 @@
             <a
                 mat-list-item
                 routerLink="/admin/timetable/add"
-                routerLinkActive="is-active"
+                [class.is-active]="isTimetableEditUrl()"
             >
                 <span matListItemTitle>列車の追加</span>
             </a>

@@ -151,10 +151,34 @@ describe('SidenavComponent', () => {
             );
         });
 
-        it('/admin/timetable/add を開くと「列車の追加」が現在地（is-active）になる', async () => {
+        it.each([
+            '/admin/timetable/add;calendar_id=c1;trip_direction=0',
+            '/admin/timetable/copy;calendar_id=c1;trip_block_id=b1',
+            '/admin/timetable/update;calendar_id=c1;trip_block_id=b1',
+        ])(
+            '%s を開くと「列車の追加」が現在地（is-active）になる',
+            async (url) => {
+                const element = render('editor');
+                await TestBed.inject(Router).navigateByUrl(url);
+                fixture.detectChanges();
+                await fixture.whenStable();
+                fixture.detectChanges();
+
+                const link = element.querySelector(
+                    'a[href="/admin/timetable/add"]',
+                );
+                expect(link).toHaveClass('is-active');
+                expect(link).toHaveAttribute('href', '/admin/timetable/add');
+                expect(
+                    element.querySelector('a[href="/admin/moderation"]'),
+                ).not.toHaveClass('is-active');
+            },
+        );
+
+        it('/admin/timetable-xxx では「列車の追加」を現在地にしない', async () => {
             const element = render('editor');
             await TestBed.inject(Router).navigateByUrl(
-                '/admin/timetable/add;calendar_id=c1;trip_direction=0',
+                '/admin/special-timetable',
             );
             fixture.detectChanges();
             await fixture.whenStable();
@@ -162,9 +186,6 @@ describe('SidenavComponent', () => {
 
             expect(
                 element.querySelector('a[href="/admin/timetable/add"]'),
-            ).toHaveClass('is-active');
-            expect(
-                element.querySelector('a[href="/admin/moderation"]'),
             ).not.toHaveClass('is-active');
         });
 
