@@ -41,14 +41,39 @@ describe('toHelpPage（GA に送るパスの型）', () => {
     });
 
     it('投稿者ページは id を送らずに型に丸める', () => {
-        expect(toHelpPage('/moderation/users/abc-123')).toBe(
-            '/moderation/users/:userId',
+        expect(toHelpPage('/admin/moderation/users/abc-123')).toBe(
+            '/admin/moderation/users/:userId',
         );
     });
 
     it('説明の無い既知のページはそのパス', () => {
         expect(toHelpPage('/login')).toBe('/login');
         expect(toHelpPage('/maintenance')).toBe('/maintenance');
+    });
+
+    it('改造の記録は説明のあるページとして扱う', () => {
+        expect(toHelpPage('/admin/formation-modifications')).toBe(
+            '/admin/formation-modifications',
+        );
+        const text =
+            PAGE_HELP_TABLE['/admin/formation-modifications'].lines.join('');
+        expect(text).toContain('manager 権限を持つ利用者のみ');
+        expect(text).toContain('「保存」を選択するまで反映されません');
+    });
+
+    it('列車の入力のヘルプに、帯でダイヤと向きを選ぶことを書く', () => {
+        const text = PAGE_HELP_TABLE['/admin/timetable/add'].lines.join('');
+        expect(text).toContain('上部の帯で、ダイヤと上り・下りを指定します');
+        expect(text).toContain('向きはコピー元の列車で決まります');
+        expect(text).toContain('ダイヤと向きは変更できません');
+        expect(text).toContain('確認が表示されます');
+        expect(text).toContain('路線による絞り込み');
+    });
+
+    it('投稿管理のヘルプに、新しい順と投稿者の選択を書く', () => {
+        const text = PAGE_HELP_TABLE['/admin/moderation'].lines.join('');
+        expect(text).toContain('新しい順');
+        expect(text).toContain('投稿者の名前を選択すると');
     });
 
     it('どのページにも当たらない URL は 1 つの値にまとめる', () => {
@@ -83,14 +108,14 @@ describe('findPageHelp', () => {
     });
 
     it('時刻表の追加・編集・コピーは同じ説明を共有する', () => {
-        const add = findPageHelp('/timetable/add');
+        const add = findPageHelp('/admin/timetable/add');
         expect(add).not.toBeNull();
-        expect(findPageHelp('/timetable/update')).toEqual(add);
-        expect(findPageHelp('/timetable/copy')).toEqual(add);
+        expect(findPageHelp('/admin/timetable/update')).toEqual(add);
+        expect(findPageHelp('/admin/timetable/copy')).toEqual(add);
     });
 
     it('投稿者ページは id に関わらず説明がある', () => {
-        expect(findPageHelp('/moderation/users/abc')).not.toBeNull();
+        expect(findPageHelp('/admin/moderation/users/abc')).not.toBeNull();
     });
 
     it('表に無いページは null', () => {

@@ -8,7 +8,8 @@ import {
 import { FilterChipValue } from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import {
-    formatRouteFilterSummary,
+    ControlBandSummaryPart,
+    formatRouteFilterPart,
     isRouteFilterActive,
     joinSummaryParts,
 } from 'src/app/shared/control-band/control-band-summary.util';
@@ -36,8 +37,8 @@ import { TimetableAllLineStore } from '../../stores/timetable-all-line.store';
 export class TimetableAllLineRouteFilterComponent {
     /** ページが帯に選択欄を差し込むときは、取る前やチップが無いときも帯を出す（2026-10-22） */
     readonly alwaysVisible = input(false);
-    /** 要約の頭（ダイヤと方向）。路線の要約の前に付ける */
-    readonly summaryLead = input('');
+    /** 要約の頭（ダイヤと向き）の項目。路線の項目の前に付ける */
+    readonly summaryLead = input<readonly ControlBandSummaryPart[]>([]);
 
     readonly #store = inject(TimetableAllLineStore);
 
@@ -47,18 +48,14 @@ export class TimetableAllLineRouteFilterComponent {
     readonly filterActive = computed(() =>
         isRouteFilterActive(this.routeOptions(), this.selectedRouteIds()),
     );
-    readonly bandSummary = computed(() => {
-        const routes = formatRouteFilterSummary(
-            this.routeOptions(),
-            this.selectedRouteIds(),
-        );
-        return routes === '全路線' ? routes : `路線：${routes}`;
-    });
+    readonly bandSummary = computed(() =>
+        formatRouteFilterPart(this.routeOptions(), this.selectedRouteIds()),
+    );
     readonly isAwaitingTripBlocks = this.#store.isAwaitingTripBlocks;
     /** 取る前は要約を出さない（「全路線」と出してから「路線：…」に変わらないように） */
     readonly bandSummaryOrEmpty = computed(() =>
         joinSummaryParts([
-            this.summaryLead(),
+            ...this.summaryLead(),
             this.isAwaitingTripBlocks() ? null : this.bandSummary(),
         ]),
     );

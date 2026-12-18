@@ -1,3 +1,4 @@
+import { summaryPartsText } from 'src/app/shared/control-band/control-band-summary.util';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA, PLATFORM_ID, signal } from '@angular/core';
@@ -1060,7 +1061,9 @@ describe('OperationRealTimeComponent の操作帯の要約（ストアの並べ�
         ] as never);
         store.setSelectedGroupNames(['1群']);
 
-        expect(fixture.componentInstance.bandSummary()).toContain('1/2 運用');
+        expect(
+            summaryPartsText(fixture.componentInstance.bandSummary()),
+        ).toContain('1/2 運用');
     });
 
     it('2026-10-06 より前に保存した群名は、今の名前にして要約に出す', () => {
@@ -1070,10 +1073,9 @@ describe('OperationRealTimeComponent の操作帯の要約（ストアの並べ�
         store.setSelectedGroupNames(['3G群']);
 
         expect(fixture.componentInstance.filterActive()).toBe(true);
-        expect(fixture.componentInstance.bandSummary()).toContain(
-            'G群（目黒線）',
-        );
-        expect(fixture.componentInstance.bandSummary()).not.toContain('3G群');
+        const text = summaryPartsText(fixture.componentInstance.bandSummary());
+        expect(text).toContain('G群（目黒線）');
+        expect(text).not.toContain('3G群');
     });
 });
 

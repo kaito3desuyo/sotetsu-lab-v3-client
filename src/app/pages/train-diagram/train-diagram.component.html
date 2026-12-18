@@ -19,7 +19,11 @@
         </div>
     }
 
-    <app-control-band collapse="box" [flush]="true" [summary]="bandSummary()">
+    <app-control-band
+        collapse="box"
+        [flush]="true"
+        [summaryParts]="bandSummary()"
+    >
         <app-train-diagram-controller
             [calendarId]="calendarId()"
             [date]="date()"

@@ -1,0 +1,642 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { Subject, of, throwError } from 'rxjs';
+import { NotificationService } from 'src/app/core/services/notification.service';
+import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
+import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
+import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
+import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
+import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
+import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
+import { AdminSpecialTimetableDatesHelperComponent } from './components/admin-special-timetable-dates-helper/admin-special-timetable-dates-helper.component';
+import { AdminSpecialTimetableFormComponent } from './components/admin-special-timetable-form/admin-special-timetable-form.component';
+import { AdminSpecialTimetableOperationsComponent } from './components/admin-special-timetable-operations/admin-special-timetable-operations.component';
+import { AdminSpecialTimetableReplacedTripsComponent } from './components/admin-special-timetable-replaced-trips/admin-special-timetable-replaced-trips.component';
+import { AdminSpecialTimetableService } from './services/admin-special-timetable.service';
+import { AdminSpecialTimetableComponent } from './admin-special-timetable.component';
+
+const WEEKDAY: CalendarDetailsDto = {
+    calendarId: 'R1',
+    serviceId: 'sv',
+    calendarName: '平日',
+    sunday: false,
+    monday: true,
+    tuesday: true,
+    wednesday: true,
+    thursday: true,
+    friday: true,
+    saturday: false,
+    startDate: '2026-01-01',
+    endDate: null,
+    createdAt: '',
+    updatedAt: '',
+};
+const HOLIDAY: CalendarDetailsDto = {
+    ...WEEKDAY,
+    calendarId: 'R2',
+    calendarName: '土休日',
+    sunday: true,
+    monday: false,
+    tuesday: false,
+    wednesday: false,
+    thursday: false,
+    friday: false,
+    saturday: true,
+};
+const SPECIAL: SpecialCalendarDetailsDto = {
+    calendarId: 'S1',
+    serviceId: 'sv',
+    calendarName: '花博臨',
+    startDate: '2026-01-01',
+    endDate: null,
+    parentCalendarIds: ['R1'],
+    operationMode: 'replace',
+    operatingDates: ['2027-03-19', '2027-03-22'],
+    replacedTripIds: ['T1'],
+};
+
+describe('AdminSpecialTimetableComponent', () => {
+    let fixture: ComponentFixture<AdminSpecialTimetableComponent>;
+    let dialog: MatDialog;
+    const calendarService = {
+        findMany: jest.fn(),
+        findManySpecial: jest.fn(),
+        findOneSpecial: jest.fn(),
+        createSpecial: jest.fn(),
+        updateSpecial: jest.fn(),
+        deleteSpecial: jest.fn(),
+        setReplacedTrips: jest.fn(),
+        addOperations: jest.fn(),
+        removeOperation: jest.fn(),
+        copyOperationsFromParent: jest.fn(),
+    };
+    const calendarDateService = { findMany: jest.fn() };
+    const operationService = { findManyByCalendarId: jest.fn() };
+    const tripBlockService = { findManyByFilter: jest.fn() };
+    const confirmService = { open: jest.fn() };
+    const notification = { open: jest.fn() };
+
+    const tick = async (): Promise<void> => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+    };
+    const instance = <T>(): T => dialog.openDialogs[0].componentInstance as T;
+    const body = (): HTMLElement => document.body;
+
+    beforeEach(async () => {
+        jest.clearAllMocks();
+        calendarService.findMany.mockReturnValue(of([WEEKDAY, HOLIDAY]));
+        calendarService.findManySpecial.mockReturnValue(of([SPECIAL]));
+        calendarService.findOneSpecial.mockReturnValue(of(SPECIAL));
+        calendarService.createSpecial.mockReturnValue(of(SPECIAL));
+        calendarService.updateSpecial.mockReturnValue(of(SPECIAL));
+        calendarService.deleteSpecial.mockReturnValue(of(undefined));
+        calendarService.setReplacedTrips.mockReturnValue(of(SPECIAL));
+        calendarService.addOperations.mockReturnValue(of([]));
+        calendarService.removeOperation.mockReturnValue(of(undefined));
+        calendarService.copyOperationsFromParent.mockReturnValue(of([]));
+        calendarDateService.findMany.mockReturnValue(of([]));
+        operationService.findManyByCalendarId.mockReturnValue(of([]));
+        tripBlockService.findManyByFilter.mockImplementation(
+            (p: { tripDirection: number }) =>
+                of(
+                    p.tripDirection === 0
+                        ? [
+                              {
+                                  tripBlockId: 'B1',
+                                  trips: [
+                                      {
+                                          tripId: 'T1',
+                                          tripNumber: '101A',
+                                          tripDirection: 0,
+                                          times: [
+                                              {
+                                                  stationId: 's1',
+                                                  stopSequence: 1,
+                                                  departureDays: 0,
+                                                  departureTime: '06:00:00',
+                                              },
+                                          ],
+                                      },
+                                      {
+                                          tripId: 'T2',
+                                          tripNumber: '103A',
+                                          tripDirection: 0,
+                                          times: [
+                                              {
+                                                  stationId: 's1',
+                                                  stopSequence: 1,
+                                                  departureDays: 0,
+                                                  departureTime: '07:00:00',
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                          ]
+                        : [],
+                ),
+        );
+        confirmService.open.mockReturnValue({ afterClosed: () => of(true) });
+
+        await TestBed.configureTestingModule({
+            imports: [AdminSpecialTimetableComponent, NoopAnimationsModule],
+            providers: [
+                AdminSpecialTimetableService,
+                { provide: CalendarService, useValue: calendarService },
+                { provide: CalendarDateService, useValue: calendarDateService },
+                { provide: OperationService, useValue: operationService },
+                { provide: TripBlockService, useValue: tripBlockService },
+                { provide: ConfirmDialogService, useValue: confirmService },
+                { provide: NotificationService, useValue: notification },
+            ],
+        }).compileComponents();
+        dialog = TestBed.inject(MatDialog);
+        fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
+        fixture.detectChanges();
+        await tick();
+    });
+
+    afterEach(() => {
+        dialog.closeAll();
+    });
+
+    // 行の操作は ⋮ のメニューの中にある。メニューを開いてから、
+    // body に出た項目を押す
+    const ROW_ACTIONS = [
+        'special-edit',
+        'special-add-trip-inbound',
+        'special-add-trip-outbound',
+        'special-assign-operations',
+        'special-replaced',
+        'special-operations',
+        'special-delete',
+    ];
+    const click = (testId: string, scope: ParentNode = body()): void => {
+        if (ROW_ACTIONS.includes(testId)) {
+            (
+                scope.querySelector(
+                    '[data-testid="special-menu"]',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            scope = body();
+        }
+        (
+            scope.querySelector(`[data-testid="${testId}"]`) as HTMLElement
+        ).click();
+    };
+
+    it('一覧が出る', () => {
+        const rows = fixture.nativeElement.querySelectorAll(
+            '[data-testid="special-row"]',
+        );
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toHaveTextContent(/花博臨/);
+        expect(rows[0]).toHaveTextContent(/置き換え/);
+        expect(rows[0]).toHaveTextContent(/2 日/);
+        expect(fixture.nativeElement.querySelector('h1')).toBeNull();
+    });
+
+    it('説明文は置かず、作成ボタンはカードの中の右上に置く', () => {
+        const main = fixture.nativeElement.querySelector('main') as HTMLElement;
+        expect(main.firstElementChild?.tagName).not.toBe('P');
+        const card = fixture.nativeElement.querySelector(
+            '[data-testid="special-card"]',
+        ) as HTMLElement;
+        expect(
+            card.querySelector('[data-testid="special-create"]'),
+        ).not.toBeNull();
+    });
+
+    it('作成ダイアログが 4 項目を送る', async () => {
+        click('special-create', fixture.nativeElement);
+        await tick();
+        const form = instance<AdminSpecialTimetableFormComponent>();
+        form.form.patchValue({
+            calendarName: '  新規臨  ',
+            parentCalendarIds: ['R1'],
+            operationMode: 'append',
+        });
+        form.addDates(['2027-04-02', '2027-04-01']);
+        await tick();
+        click('form-save');
+        expect(calendarService.createSpecial).toHaveBeenCalledWith({
+            calendarName: '新規臨',
+            parentCalendarIds: ['R1'],
+            operationMode: 'append',
+            operatingDates: ['2027-04-01', '2027-04-02'],
+        });
+        await tick();
+        expect(dialog.openDialogs).toHaveLength(0);
+        expect(calendarService.findManySpecial).toHaveBeenCalledTimes(2);
+    });
+
+    it('置き換えで親が 2 つなら保存できない', async () => {
+        click('special-create', fixture.nativeElement);
+        await tick();
+        const form = instance<AdminSpecialTimetableFormComponent>();
+        form.form.patchValue({
+            calendarName: 'x',
+            parentCalendarIds: ['R1', 'R2'],
+            operationMode: 'replace',
+        });
+        form.addDates(['2027-04-01']);
+        await tick();
+        expect(
+            body().querySelector('[data-testid="parent-error"]'),
+        ).not.toBeNull();
+        click('form-save');
+        expect(calendarService.createSpecial).not.toHaveBeenCalled();
+    });
+
+    it('編集ダイアログが 4 項目を送る', async () => {
+        click('special-edit', fixture.nativeElement);
+        await tick();
+        const form = instance<AdminSpecialTimetableFormComponent>();
+        expect(form.form.getRawValue().calendarName).toBe('花博臨');
+        form.form.patchValue({ calendarName: '花博臨2' });
+        form.removeDate('2027-03-22');
+        await tick();
+        click('form-save');
+        expect(calendarService.updateSpecial).toHaveBeenCalledWith('S1', {
+            calendarName: '花博臨2',
+            parentCalendarIds: ['R1'],
+            operationMode: 'replace',
+            operatingDates: ['2027-03-19'],
+        });
+    });
+
+    it('運転日の補助が、親の走る日だけを入れる', async () => {
+        click('special-create', fixture.nativeElement);
+        await tick();
+        const form = instance<AdminSpecialTimetableFormComponent>();
+        form.form.patchValue({
+            calendarName: 'x',
+            parentCalendarIds: ['R1', 'R2'],
+            operationMode: 'append',
+        });
+        await tick();
+        const helperInstance =
+            form.helper() as AdminSpecialTimetableDatesHelperComponent;
+        // 2027-03-20（土）〜03-24（水）の土休日 = 土日
+        helperInstance.from.setValue(new Date(2027, 2, 20));
+        helperInstance.to.setValue(new Date(2027, 2, 24));
+        helperInstance.kind.setValue('holiday');
+        helperInstance.add();
+        await tick();
+        expect(form.operatingDates()).toEqual(['2027-03-20', '2027-03-21']);
+    });
+
+    it('置き換える列車を選んで保存する', async () => {
+        click('special-replaced', fixture.nativeElement);
+        await tick();
+        await tick();
+        const checkboxes = body().querySelectorAll('mat-checkbox');
+        expect(checkboxes).toHaveLength(2);
+        expect(body()).toHaveTextContent(/置き換え中/);
+        const second = instance<AdminSpecialTimetableReplacedTripsComponent>();
+        second.toggle('T2', true);
+        second.toggle('T1', false);
+        await tick();
+        click('replaced-save');
+        expect(calendarService.setReplacedTrips).toHaveBeenCalledWith('S1', [
+            'T2',
+        ]);
+    });
+
+    describe('運用', () => {
+        const OP = {
+            operationId: 'O1',
+            calendarId: 'S1',
+            operationNumber: '91K',
+            createdAt: '',
+            updatedAt: '',
+        };
+        const unprocessable = (message: string): HttpErrorResponse =>
+            new HttpErrorResponse({
+                status: 422,
+                error: { message, statusCode: 422 },
+            });
+
+        beforeEach(async () => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            click('special-operations', fixture.nativeElement);
+            await tick();
+        });
+
+        it('足す・消す・写す', async () => {
+            // 運用が無いので写せる
+            click('operation-copy');
+            expect(
+                calendarService.copyOperationsFromParent,
+            ).toHaveBeenCalledWith('S1');
+            await tick();
+
+            // 写したあとの取り直しで運用が出る
+            operationService.findManyByCalendarId.mockReturnValue(of([OP]));
+            const ops = instance<AdminSpecialTimetableOperationsComponent>();
+            ops.numbers.setValue('91K, 92K');
+            click('operation-add');
+            expect(calendarService.addOperations).toHaveBeenCalledWith('S1', [
+                '91K',
+                '92K',
+            ]);
+            await tick();
+
+            click('operation-remove');
+            expect(calendarService.removeOperation).toHaveBeenCalledWith(
+                'S1',
+                'O1',
+            );
+        });
+
+        it('送信中は、押せず、もう一度押しても送らない', async () => {
+            const pending = new Subject<never[]>();
+            calendarService.copyOperationsFromParent.mockReturnValue(pending);
+            click('operation-copy');
+            await tick();
+            const button = body().querySelector(
+                '[data-testid="operation-copy"]',
+            ) as HTMLButtonElement;
+            expect(button.disabled).toBe(true);
+            button.click();
+            click('operation-add');
+            expect(
+                calendarService.copyOperationsFromParent,
+            ).toHaveBeenCalledTimes(1);
+            expect(calendarService.addOperations).not.toHaveBeenCalled();
+
+            pending.next([]);
+            pending.complete();
+            await tick();
+            expect(
+                (
+                    body().querySelector(
+                        '[data-testid="operation-add"]',
+                    ) as HTMLButtonElement
+                ).disabled,
+            ).toBe(false);
+        });
+
+        it('足す・写すが 422 なら、本文を通知に出す', async () => {
+            calendarService.addOperations.mockReturnValue(
+                throwError(() => unprocessable('運用番号が重なっています')),
+            );
+            instance<AdminSpecialTimetableOperationsComponent>().numbers.setValue(
+                '91K',
+            );
+            click('operation-add');
+            expect(notification.open).toHaveBeenCalledWith(
+                '運用番号が重なっています',
+                'OK',
+            );
+
+            calendarService.copyOperationsFromParent.mockReturnValue(
+                throwError(() => unprocessable('すでに運用があります')),
+            );
+            click('operation-copy');
+            expect(notification.open).toHaveBeenCalledWith(
+                'すでに運用があります',
+                'OK',
+            );
+        });
+
+        it('消すが 422 なら、本文を通知に出す', async () => {
+            operationService.findManyByCalendarId.mockReturnValue(of([OP]));
+            instance<AdminSpecialTimetableOperationsComponent>().numbers.setValue(
+                '91K',
+            );
+            click('operation-add');
+            await tick();
+            calendarService.removeOperation.mockReturnValue(
+                throwError(() => unprocessable('運用が使われています')),
+            );
+            click('operation-remove');
+            expect(notification.open).toHaveBeenCalledWith(
+                '運用が使われています',
+                'OK',
+            );
+        });
+    });
+
+    describe('保存の失敗', () => {
+        beforeEach(() => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        });
+
+        it('作成ダイアログの保存が 422 なら、本文を通知に出し、閉じない', async () => {
+            calendarService.createSpecial.mockReturnValue(
+                throwError(
+                    () =>
+                        new HttpErrorResponse({
+                            status: 422,
+                            error: { message: '日付が親の期間の外です' },
+                        }),
+                ),
+            );
+            click('special-create', fixture.nativeElement);
+            await tick();
+            const form = instance<AdminSpecialTimetableFormComponent>();
+            form.form.patchValue({
+                calendarName: 'x',
+                parentCalendarIds: ['R1'],
+                operationMode: 'none',
+            });
+            form.addDates(['2027-04-01']);
+            await tick();
+            click('form-save');
+            expect(notification.open).toHaveBeenCalledWith(
+                '日付が親の期間の外です',
+                'OK',
+            );
+            expect(dialog.openDialogs).toHaveLength(1);
+        });
+
+        it('置き換える列車の保存が失敗したら、通知し、閉じない', async () => {
+            calendarService.setReplacedTrips.mockReturnValue(
+                throwError(
+                    () =>
+                        new HttpErrorResponse({
+                            status: 422,
+                            error: { message: '列車が運用で使われています' },
+                        }),
+                ),
+            );
+            click('special-replaced', fixture.nativeElement);
+            await tick();
+            await tick();
+            click('replaced-save');
+            expect(notification.open).toHaveBeenCalledWith(
+                '列車が運用で使われています',
+                'OK',
+            );
+            expect(dialog.openDialogs).toHaveLength(1);
+        });
+
+        it('書いたあとの一覧の取り直しに失敗したら、通知する', async () => {
+            click('special-create', fixture.nativeElement);
+            await tick();
+            const form = instance<AdminSpecialTimetableFormComponent>();
+            form.form.patchValue({
+                calendarName: 'x',
+                parentCalendarIds: ['R1'],
+                operationMode: 'none',
+            });
+            form.addDates(['2027-04-01']);
+            await tick();
+            calendarService.findManySpecial.mockReturnValue(
+                throwError(() => new Error('network')),
+            );
+            click('form-save');
+            expect(notification.open).toHaveBeenCalledWith(
+                '一覧の更新に失敗しました。再読み込みしてください',
+                'OK',
+            );
+        });
+    });
+
+    it('削除は確認のあとに送る', async () => {
+        confirmService.open.mockReturnValueOnce({
+            afterClosed: () => of(false),
+        });
+        click('special-delete', fixture.nativeElement);
+        expect(calendarService.deleteSpecial).not.toHaveBeenCalled();
+
+        click('special-delete', fixture.nativeElement);
+        expect(confirmService.open).toHaveBeenCalledTimes(2);
+        expect(calendarService.deleteSpecial).toHaveBeenCalledWith('S1');
+        expect(notification.open).toHaveBeenCalledWith(
+            '臨時ダイヤを削除しました',
+            'OK',
+        );
+    });
+
+    it('422 の本文を通知にそのまま出す', async () => {
+        calendarService.deleteSpecial.mockReturnValue(
+            throwError(
+                () =>
+                    new HttpErrorResponse({
+                        status: 422,
+                        error: {
+                            message: '臨時ダイヤの列車が残っています',
+                            statusCode: 422,
+                        },
+                    }),
+            ),
+        );
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        click('special-delete', fixture.nativeElement);
+        expect(notification.open).toHaveBeenCalledWith(
+            '臨時ダイヤの列車が残っています',
+            'OK',
+        );
+    });
+
+    describe('列車の追加と運用の割り当て', () => {
+        let navigate: jest.SpyInstance;
+        beforeEach(() => {
+            navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+        });
+        const openMenu = (): void => {
+            (
+                fixture.nativeElement.querySelector(
+                    '[data-testid="special-menu"]',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+        };
+
+        it('「上りの列車を追加」が臨時ダイヤの上りの追加画面へ移動する', () => {
+            click('special-add-trip-inbound', fixture.nativeElement);
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: 'S1', trip_direction: 0 },
+            ]);
+        });
+
+        it('「下りの列車を追加」が臨時ダイヤの下りの追加画面へ移動する', () => {
+            click('special-add-trip-outbound', fixture.nativeElement);
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: 'S1', trip_direction: 1 },
+            ]);
+        });
+
+        it('「運用を割り当てる」が親の全線時刻表へ移動する', () => {
+            click('special-assign-operations', fixture.nativeElement);
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'all-line',
+                {
+                    calendar_id: 'R1',
+                    trip_direction: 0,
+                    operation_calendar_id: 'S1',
+                },
+            ]);
+        });
+
+        it('運用なしなら「運用を割り当てる」を表示しない', async () => {
+            calendarService.findManySpecial.mockReturnValue(
+                of([{ ...SPECIAL, operationMode: 'none' }]),
+            );
+            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
+            fixture.detectChanges();
+            await tick();
+            openMenu();
+            expect(
+                body().querySelector(
+                    '[data-testid="special-assign-operations"]',
+                ),
+            ).toBeNull();
+            expect(
+                body().querySelector(
+                    '[data-testid="special-add-trip-outbound"]',
+                ),
+            ).not.toBeNull();
+        });
+
+        it('親が 2 つなら親ごとに項目を表示する', async () => {
+            calendarService.findManySpecial.mockReturnValue(
+                of([
+                    {
+                        ...SPECIAL,
+                        operationMode: 'append',
+                        parentCalendarIds: ['R1', 'R2'],
+                    },
+                ]),
+            );
+            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
+            fixture.detectChanges();
+            await tick();
+            openMenu();
+            const items = Array.from(
+                body().querySelectorAll(
+                    '[data-testid="special-assign-operations"]',
+                ),
+            ) as HTMLElement[];
+            expect(items.map((i) => i.textContent?.trim())).toEqual([
+                expect.stringContaining('運用を割り当てる（平日）'),
+                expect.stringContaining('運用を割り当てる（土休日）'),
+            ]);
+            items[1].click();
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'all-line',
+                {
+                    calendar_id: 'R2',
+                    trip_direction: 0,
+                    operation_calendar_id: 'S1',
+                },
+            ]);
+        });
+    });
+});

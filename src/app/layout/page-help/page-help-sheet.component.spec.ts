@@ -68,13 +68,13 @@ describe('PageHelpSheetComponent', () => {
     it('投稿者ページでは help_link に投稿者の id を送らない', () => {
         const el = render({
             pageTitle: '投稿者',
-            path: '/moderation/users/abc-123',
+            path: '/admin/moderation/users/abc-123',
         });
         links(el)
             .find((a) => a.getAttribute('href') === '/guide')
             ?.click();
         expect(sendEvent).toHaveBeenCalledWith('help_link', {
-            page: '/moderation/users/:userId',
+            page: '/admin/moderation/users/:userId',
             to: '/guide',
         });
     });

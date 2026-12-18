@@ -1,3 +1,4 @@
+import { summaryPartsText } from 'src/app/shared/control-band/control-band-summary.util';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -127,7 +128,9 @@ describe('TrainDiagramComponent の日付モード', () => {
         const component = await create({ date: '2027-03-19' });
 
         expect(component.dateLabel()).toBe('2027/3/19（金）');
-        expect(component.bandSummary()).toContain('2027/3/19（金）');
+        expect(summaryPartsText(component.bandSummary())).toContain(
+            '2027/3/19（金）',
+        );
         expect(component.pageTitle()).toContain('2027/3/19（金）');
     });
 

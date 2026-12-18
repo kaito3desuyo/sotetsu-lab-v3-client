@@ -161,7 +161,10 @@ export class OperationPastTimeTableComponent {
             .subscribe({
                 next: ({ userId }) => {
                     if (userId) {
-                        this.#router.navigate(['/moderation/users', userId]);
+                        this.#router.navigate([
+                            '/admin/moderation/users',
+                            userId,
+                        ]);
                     } else {
                         this.#notificationService.open(
                             'ゲストの投稿です',

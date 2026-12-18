@@ -282,7 +282,9 @@ describe('TimetableFormationComponent', () => {
                 band?.querySelector('[data-testid="formation-number-input"]'),
             ).not.toBeNull();
             expect(
-                q(fixture, '[data-testid="control-band-summary"]')?.textContent,
+                q(fixture, '[data-testid="control-band-summary"]')
+                    ?.textContent?.replace(/\s+/g, ' ')
+                    .trim(),
             ).toBe('8713 11/11（今日） 絞り込み：なし');
         });
 

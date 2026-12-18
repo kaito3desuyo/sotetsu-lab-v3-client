@@ -109,7 +109,7 @@ const PATHS = [
     { path: '/register', kind: 'client', cache: NO_STORE },
     { path: '/maintenance', kind: 'client', cache: NO_STORE },
     {
-        path: `/timetable/add;calendar_id=${CALENDAR};trip_direction=0`,
+        path: `/admin/timetable/add;calendar_id=${CALENDAR};trip_direction=0`,
         kind: 'client',
         cache: NO_STORE,
     },

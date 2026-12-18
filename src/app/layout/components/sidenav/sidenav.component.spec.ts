@@ -99,43 +99,7 @@ describe('SidenavComponent', () => {
         expect(link?.textContent).toContain('運用の記録');
     });
 
-    describe('投稿管理のリンク', () => {
-        function linkTexts(): string {
-            fixture.detectChanges();
-            return (fixture.nativeElement as HTMLElement).textContent ?? '';
-        }
-
-        function setRole(role: string | null): void {
-            patchState(unprotected(TestBed.inject(UserState)), {
-                userId: role ? 'u1' : null,
-                role,
-            });
-        }
-
-        it('ゲストには出さない', () => {
-            setRole(null);
-            expect(linkTexts()).not.toContain('投稿管理');
-        });
-
-        it('reporter・viewer には出さない', () => {
-            setRole('reporter');
-            expect(linkTexts()).not.toContain('投稿管理');
-            setRole('viewer');
-            expect(linkTexts()).not.toContain('投稿管理');
-        });
-
-        it.each(['editor', 'manager'])('%s には出す', (role) => {
-            setRole(role);
-            expect(linkTexts()).toContain('投稿管理');
-            expect(
-                (fixture.nativeElement as HTMLElement).querySelector(
-                    'a[href="/moderation"]',
-                ),
-            ).not.toBeNull();
-        });
-    });
-
-    describe('臨時ダイヤのリンク', () => {
+    describe('管理のリンク', () => {
         function render(role: string | null): HTMLElement {
             patchState(unprotected(TestBed.inject(UserState)), {
                 userId: role ? 'u1' : null,
@@ -145,23 +109,94 @@ describe('SidenavComponent', () => {
             return fixture.nativeElement as HTMLElement;
         }
 
-        it.each([null, 'reporter', 'viewer'])('%s には出さない', (role) => {
-            expect(
-                render(role).querySelector('a[href="/timetable/special"]'),
-            ).toBeNull();
-        });
+        /** 「管理」の見出しより後ろにある、管理の行（見出し「このサイトについて」の前まで） */
+        function adminRows(element: HTMLElement): [string, string][] {
+            const links = Array.from(
+                element.querySelectorAll<HTMLAnchorElement>(
+                    'a[href^="/admin"]',
+                ),
+            );
+            return links.map((a) => [
+                a.textContent?.trim() ?? '',
+                a.getAttribute('href') ?? '',
+            ]);
+        }
 
-        it.each(['editor', 'manager'])('%s には「管理」の下に出す', (role) => {
-            const element = render(role);
-            expect(
-                element
-                    .querySelector('a[href="/timetable/special"]')
-                    ?.textContent?.trim(),
-            ).toBe('臨時ダイヤ');
+        function headings(element: HTMLElement): (string | undefined)[] {
+            return Array.from(element.querySelectorAll('h2'), (h) =>
+                h.textContent?.trim(),
+            );
+        }
+
+        it.each([null, 'reporter', 'viewer'])(
+            '%s には「管理」の見出しも行も出さない',
+            (role) => {
+                const element = render(role);
+                expect(headings(element)).not.toContain('管理');
+                expect(adminRows(element)).toEqual([]);
+            },
+        );
+
+        it('editor には「管理」の下に投稿管理・列車の追加・臨時ダイヤの 3 行を出す', () => {
+            const element = render('editor');
+            expect(headings(element)).toContain('管理');
+            expect(adminRows(element)).toEqual([
+                ['投稿管理', '/admin/moderation'],
+                ['列車の追加', '/admin/timetable/add'],
+                ['臨時ダイヤ', '/admin/special-timetable'],
+            ]);
             const text = element.textContent ?? '';
             expect(text.indexOf('管理')).toBeLessThan(
-                text.indexOf('臨時ダイヤ'),
+                text.indexOf('列車の追加'),
             );
+        });
+
+        it.each([
+            '/admin/timetable/add;calendar_id=c1;trip_direction=0',
+            '/admin/timetable/copy;calendar_id=c1;trip_block_id=b1',
+            '/admin/timetable/update;calendar_id=c1;trip_block_id=b1',
+        ])(
+            '%s を開くと「列車の追加」が現在地（is-active）になる',
+            async (url) => {
+                const element = render('editor');
+                await TestBed.inject(Router).navigateByUrl(url);
+                fixture.detectChanges();
+                await fixture.whenStable();
+                fixture.detectChanges();
+
+                const link = element.querySelector(
+                    'a[href="/admin/timetable/add"]',
+                );
+                expect(link).toHaveClass('is-active');
+                expect(link).toHaveAttribute('href', '/admin/timetable/add');
+                expect(
+                    element.querySelector('a[href="/admin/moderation"]'),
+                ).not.toHaveClass('is-active');
+            },
+        );
+
+        it('/admin/timetable-xxx では「列車の追加」を現在地にしない', async () => {
+            const element = render('editor');
+            await TestBed.inject(Router).navigateByUrl(
+                '/admin/special-timetable',
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(
+                element.querySelector('a[href="/admin/timetable/add"]'),
+            ).not.toHaveClass('is-active');
+        });
+
+        it('manager には改造の記録を足した 4 行を出す', () => {
+            const element = render('manager');
+            expect(adminRows(element)).toEqual([
+                ['投稿管理', '/admin/moderation'],
+                ['列車の追加', '/admin/timetable/add'],
+                ['臨時ダイヤ', '/admin/special-timetable'],
+                ['改造の記録', '/admin/formation-modifications'],
+            ]);
         });
     });
 

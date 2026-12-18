@@ -23,7 +23,7 @@ const CHIPS: [string, string[]][] = [
         ['路線で絞り込み'],
     ],
     [
-        'pages/timetable/timetable-edit-form/components/timetable-edit-form-trips/timetable-edit-form-trips.component.html',
+        'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-calendar-band/admin-timetable-edit-form-calendar-band.component.html',
         ['路線で絞り込み'],
     ],
     [
@@ -62,7 +62,10 @@ const SEGMENTS: [string, string[]][] = [
         'shared/sticky-direction-toggle/sticky-direction-toggle.component.ts',
         ['方向'],
     ],
-    ['shared/timetable-post-card/timetable-post-card.component.html', ['方向']],
+    [
+        'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-calendar-band/admin-timetable-edit-form-calendar-band.component.html',
+        ['方向'],
+    ],
     [
         'shared/timetable-search-card/timetable-search-card.component.html',
         ['方向'],

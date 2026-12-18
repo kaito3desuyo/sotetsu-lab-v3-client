@@ -14,7 +14,7 @@
     class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
 >
     <app-control-band
-        [summary]="bandSummary()"
+        [summaryParts]="bandSummary()"
         [filterActive]="showDay() && selectedStationId() !== null"
         [clearable]="true"
         (clear)="onStationChange(null)"

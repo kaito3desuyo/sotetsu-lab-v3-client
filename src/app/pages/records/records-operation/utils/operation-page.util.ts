@@ -1,3 +1,4 @@
+import { ControlBandSummaryPart } from 'src/app/shared/control-band/control-band-summary.util';
 import { getDaysInMonth } from 'date-fns';
 import { toRailwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
@@ -232,12 +233,15 @@ export function buildSummaryEntries(state: {
     };
 }
 
-/** 操作帯の要約。「70運 2026年12月」 */
+/** 操作帯の要約。「70運」「2026年12月」 */
 export function buildBandSummary(
     operationNumber: string | null,
     month: string,
-): string {
-    if (!operationNumber) return '運用番号を選んでください';
+): ControlBandSummaryPart[] {
+    if (!operationNumber) return [{ text: '運用番号を選んでください' }];
     const [year, monthNumber] = month.split('-');
-    return `${operationNumber}運 ${year}年${Number(monthNumber)}月`;
+    return [
+        { text: `${operationNumber}運` },
+        { text: `${year}年${Number(monthNumber)}月` },
+    ];
 }

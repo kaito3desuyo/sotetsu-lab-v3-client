@@ -3,6 +3,7 @@ import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { ControlBandSummaryPart } from './control-band-summary.util';
 import {
     ControlBandCollapse,
     ControlBandComponent,
@@ -43,7 +44,7 @@ function installGlobals(): void {
     template: `
         @if (shown()) {
             <app-control-band
-                [summary]="summary()"
+                [summaryParts]="summaryParts()"
                 [filterActive]="filterActive()"
                 [clearable]="clearable()"
                 [collapse]="collapse()"
@@ -63,13 +64,75 @@ function installGlobals(): void {
 })
 class HostComponent {
     shown = signal(true);
-    summary = signal('絞り込み中：東急 3/10 運用');
+    summaryParts = signal<ControlBandSummaryPart[]>([
+        { text: '絞り込み中：東急' },
+        { text: '3/10 運用' },
+    ]);
     filterActive = signal(true);
     clearable = signal(true);
     collapse = signal<ControlBandCollapse>('page');
     flush = signal(false);
     cleared = 0;
 }
+
+describe('ControlBandComponent の要約の行', () => {
+    let fixture: ComponentFixture<HostComponent>;
+    const q = (id: string): HTMLElement | null =>
+        fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+
+    async function setup(parts: ControlBandSummaryPart[]): Promise<void> {
+        installGlobals();
+        await TestBed.configureTestingModule({
+            imports: [HostComponent, NoopAnimationsModule],
+        }).compileComponents();
+        fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.summaryParts.set(parts);
+        fixture.detectChanges();
+        await fixture.whenStable();
+    }
+
+    it('項目の間にだけ、読み上げない区切りを置く', async () => {
+        await setup([{ text: 'A' }, { text: 'B' }, { text: 'C' }]);
+        const separators = fixture.nativeElement.querySelectorAll(
+            '[data-testid="control-band-summary-separator"]',
+        );
+        expect(separators).toHaveLength(2);
+        separators.forEach((el: HTMLElement) =>
+            expect(el).toHaveAttribute('aria-hidden', 'true'),
+        );
+        expect(q('control-band-summary')).toHaveTextContent('A B C');
+    });
+
+    it('項目が 1 つなら区切りは無い', async () => {
+        await setup([{ text: 'A' }]);
+        expect(q('control-band-summary-separator')).toBeNull();
+    });
+
+    it('short がある項目は、通常の幅と狭い幅の 2 通りを出し分ける', async () => {
+        await setup([
+            { text: '2026/3/14改正 土休日', short: '3/14改正 土休日' },
+            { text: '下り' },
+        ]);
+        const spans = q('control-band-summary')!.querySelectorAll('span');
+        const long = Array.from(spans).find(
+            (el) => el.textContent === '2026/3/14改正 土休日',
+        )!;
+        const short = Array.from(spans).find(
+            (el) => el.textContent === '3/14改正 土休日',
+        )!;
+        expect(long).toHaveClass('tw-hidden', 'sm:tw-inline');
+        expect(short).toHaveClass('sm:tw-hidden');
+        // short の無い項目は 1 つだけ出す
+        expect(
+            Array.from(spans).filter((el) => el.textContent === '下り'),
+        ).toHaveLength(1);
+    });
+
+    it('項目が空なら何も出さない', async () => {
+        await setup([]);
+        expect(q('control-band-summary')!.textContent!.trim()).toBe('');
+    });
+});
 
 describe('ControlBandComponent', () => {
     let fixture: ComponentFixture<HostComponent>;

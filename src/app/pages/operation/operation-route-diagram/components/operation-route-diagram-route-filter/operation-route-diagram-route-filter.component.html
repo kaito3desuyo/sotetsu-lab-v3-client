@@ -8,7 +8,7 @@
 ) {
     <app-control-band
         collapse="box"
-        [summary]="summary()"
+        [summaryParts]="summary()"
         [filterActive]="!isAwaitingOperationTrips() && filterActive()"
     >
         <ng-content select="[bandLead]"></ng-content>
