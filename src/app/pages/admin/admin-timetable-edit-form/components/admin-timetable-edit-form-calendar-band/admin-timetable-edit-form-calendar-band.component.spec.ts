@@ -334,4 +334,24 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
             );
         });
     });
+
+    it('ダイヤの選択と向きの切り替えは、全線時刻表の帯と同じ 2 列の並びに置く', () => {
+        const { fixture } = setup();
+        fixture.componentRef.setInput('calendarId', 'cal-regular');
+        fixture.detectChanges();
+
+        const toggle = fixture.nativeElement.querySelector(
+            'app-segment-toggle',
+        ) as HTMLElement;
+        const grid = toggle.parentElement as HTMLElement;
+        expect(grid).toHaveClass('tw-grid');
+        expect(grid).toHaveClass(
+            'sm:tw-grid-cols-[minmax(0,1fr)_minmax(0,1fr)]',
+        );
+        expect(grid).toHaveClass('md:tw-max-w-[48rem]');
+        expect(grid.querySelector('mat-form-field')).toHaveClass(
+            'tw-min-w-0',
+            'tw-flex-1',
+        );
+    });
 });
