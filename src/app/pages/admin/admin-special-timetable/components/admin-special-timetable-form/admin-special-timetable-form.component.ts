@@ -36,14 +36,14 @@ import {
     SpecialCalendarDetailsDto,
     SpecialOperationMode,
 } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
-import { TimetableSpecialService } from '../../services/timetable-special.service';
-import { TimetableSpecialStore } from '../../stores/timetable-special.store';
+import { AdminSpecialTimetableService } from '../../services/admin-special-timetable.service';
+import { AdminSpecialTimetableStore } from '../../stores/admin-special-timetable.store';
 import { mergeOperatingDates } from '../../utils/expand-operating-dates.util';
 import { specialErrorMessage } from '../../utils/special-error-message.util';
-import { TimetableSpecialDatesHelperComponent } from '../timetable-special-dates-helper/timetable-special-dates-helper.component';
+import { AdminSpecialTimetableDatesHelperComponent } from '../admin-special-timetable-dates-helper/admin-special-timetable-dates-helper.component';
 import { CustomDateFnsAdapter } from 'src/app/shared/custom-date-fns-adapter';
 
-export interface TimetableSpecialFormData {
+export interface AdminSpecialTimetableFormData {
     /** 編集するときの臨時。作るときは null */
     special: SpecialCalendarDetailsDto | null;
 }
@@ -68,8 +68,8 @@ export const OPERATION_MODE_OPTIONS: {
 
 /** 臨時ダイヤの作成・編集ダイアログ。名前・親・運用の持ち方・運転日の 4 項目を送る */
 @Component({
-    selector: 'app-timetable-special-form',
-    templateUrl: './timetable-special-form.component.html',
+    selector: 'app-admin-special-timetable-form',
+    templateUrl: './admin-special-timetable-form.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ReactiveFormsModule,
@@ -83,22 +83,23 @@ export const OPERATION_MODE_OPTIONS: {
         MatInputModule,
         MatRadioModule,
         MatSelectModule,
-        TimetableSpecialDatesHelperComponent,
+        AdminSpecialTimetableDatesHelperComponent,
     ],
     providers: [
         { provide: MAT_DATE_LOCALE, useValue: ja },
         { provide: DateAdapter, useClass: CustomDateFnsAdapter },
     ],
 })
-export class TimetableSpecialFormComponent {
+export class AdminSpecialTimetableFormComponent {
     readonly #dialogRef =
-        inject<MatDialogRef<TimetableSpecialFormComponent, boolean>>(
+        inject<MatDialogRef<AdminSpecialTimetableFormComponent, boolean>>(
             MatDialogRef,
         );
-    readonly #service = inject(TimetableSpecialService);
-    readonly #store = inject(TimetableSpecialStore);
+    readonly #service = inject(AdminSpecialTimetableService);
+    readonly #store = inject(AdminSpecialTimetableStore);
     readonly #notification = inject(NotificationService);
-    protected readonly data = inject<TimetableSpecialFormData>(MAT_DIALOG_DATA);
+    protected readonly data =
+        inject<AdminSpecialTimetableFormData>(MAT_DIALOG_DATA);
 
     protected readonly modeOptions = OPERATION_MODE_OPTIONS;
     protected readonly parents = this.#store.parents;
@@ -123,7 +124,7 @@ export class TimetableSpecialFormComponent {
         this.data.special?.operatingDates ?? [],
     );
     readonly singleDate = new FormControl<Date | null>(null);
-    readonly helper = viewChild(TimetableSpecialDatesHelperComponent);
+    readonly helper = viewChild(AdminSpecialTimetableDatesHelperComponent);
 
     readonly #value = toSignal(
         this.form.valueChanges.pipe(startWith(this.form.getRawValue())),

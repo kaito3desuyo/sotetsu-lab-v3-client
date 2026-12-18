@@ -16,17 +16,17 @@ import { MatInputModule } from '@angular/material/input';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
-import { TimetableSpecialService } from '../../services/timetable-special.service';
+import { AdminSpecialTimetableService } from '../../services/admin-special-timetable.service';
 import { specialErrorMessage } from '../../utils/special-error-message.util';
 
-export interface TimetableSpecialOperationsData {
+export interface AdminSpecialTimetableOperationsData {
     special: SpecialCalendarDetailsDto;
 }
 
 /** 臨時ダイヤの運用を、足す・消す・親の運用を写す */
 @Component({
-    selector: 'app-timetable-special-operations',
-    templateUrl: './timetable-special-operations.component.html',
+    selector: 'app-admin-special-timetable-operations',
+    templateUrl: './admin-special-timetable-operations.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ReactiveFormsModule,
@@ -37,11 +37,11 @@ export interface TimetableSpecialOperationsData {
         MatInputModule,
     ],
 })
-export class TimetableSpecialOperationsComponent implements OnInit {
-    readonly #service = inject(TimetableSpecialService);
+export class AdminSpecialTimetableOperationsComponent implements OnInit {
+    readonly #service = inject(AdminSpecialTimetableService);
     readonly #notification = inject(NotificationService);
     protected readonly data =
-        inject<TimetableSpecialOperationsData>(MAT_DIALOG_DATA);
+        inject<AdminSpecialTimetableOperationsData>(MAT_DIALOG_DATA);
 
     protected readonly operations = signal<OperationDetailsDto[]>([]);
     protected readonly loading = signal(true);

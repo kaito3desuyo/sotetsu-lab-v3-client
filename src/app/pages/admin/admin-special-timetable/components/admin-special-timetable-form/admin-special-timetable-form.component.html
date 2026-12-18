@@ -70,10 +70,10 @@
             <span class="tw-text-sm tw-text-muted"
                 >運転日（{{ operatingDates().length }} 日）</span
             >
-            <app-timetable-special-dates-helper
+            <app-admin-special-timetable-dates-helper
                 [parents]="selectedParents()"
                 (datesAdded)="addDates($event)"
-            ></app-timetable-special-dates-helper>
+            ></app-admin-special-timetable-dates-helper>
             <mat-form-field subscriptSizing="dynamic" class="tw-w-48">
                 <mat-label>1 日ずつ追加</mat-label>
                 <input

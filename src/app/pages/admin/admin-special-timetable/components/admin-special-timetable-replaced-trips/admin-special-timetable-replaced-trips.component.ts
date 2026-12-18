@@ -23,11 +23,11 @@ import { RouteStationListState } from 'src/app/global-states/route-station-list.
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
-import { TimetableSpecialService } from '../../services/timetable-special.service';
-import { TimetableSpecialStore } from '../../stores/timetable-special.store';
+import { AdminSpecialTimetableService } from '../../services/admin-special-timetable.service';
+import { AdminSpecialTimetableStore } from '../../stores/admin-special-timetable.store';
 import { specialErrorMessage } from '../../utils/special-error-message.util';
 
-export interface TimetableSpecialReplacedTripsData {
+export interface AdminSpecialTimetableReplacedTripsData {
     special: SpecialCalendarDetailsDto;
 }
 
@@ -48,8 +48,8 @@ interface ParentTrips {
 
 /** 置き換える列車を、親の定期ダイヤの列車から、上り下りごとに選ぶ */
 @Component({
-    selector: 'app-timetable-special-replaced-trips',
-    templateUrl: './timetable-special-replaced-trips.component.html',
+    selector: 'app-admin-special-timetable-replaced-trips',
+    templateUrl: './admin-special-timetable-replaced-trips.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatButtonModule,
@@ -59,18 +59,18 @@ interface ParentTrips {
         MatDialogModule,
     ],
 })
-export class TimetableSpecialReplacedTripsComponent implements OnInit {
+export class AdminSpecialTimetableReplacedTripsComponent implements OnInit {
     readonly #dialogRef =
-        inject<MatDialogRef<TimetableSpecialReplacedTripsComponent, boolean>>(
-            MatDialogRef,
-        );
-    readonly #service = inject(TimetableSpecialService);
-    readonly #store = inject(TimetableSpecialStore);
+        inject<
+            MatDialogRef<AdminSpecialTimetableReplacedTripsComponent, boolean>
+        >(MatDialogRef);
+    readonly #service = inject(AdminSpecialTimetableService);
+    readonly #store = inject(AdminSpecialTimetableStore);
     readonly #notification = inject(NotificationService);
     readonly #stations = inject(RouteStationListState).stations;
     readonly #destroyRef = inject(DestroyRef);
     protected readonly data =
-        inject<TimetableSpecialReplacedTripsData>(MAT_DIALOG_DATA);
+        inject<AdminSpecialTimetableReplacedTripsData>(MAT_DIALOG_DATA);
 
     protected readonly directions = [
         { value: ETripDirection.INBOUND, label: '上り' },

@@ -12,12 +12,12 @@ import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/sp
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
-import { TimetableSpecialDatesHelperComponent } from './components/timetable-special-dates-helper/timetable-special-dates-helper.component';
-import { TimetableSpecialFormComponent } from './components/timetable-special-form/timetable-special-form.component';
-import { TimetableSpecialOperationsComponent } from './components/timetable-special-operations/timetable-special-operations.component';
-import { TimetableSpecialReplacedTripsComponent } from './components/timetable-special-replaced-trips/timetable-special-replaced-trips.component';
-import { TimetableSpecialService } from './services/timetable-special.service';
-import { TimetableSpecialComponent } from './timetable-special.component';
+import { AdminSpecialTimetableDatesHelperComponent } from './components/admin-special-timetable-dates-helper/admin-special-timetable-dates-helper.component';
+import { AdminSpecialTimetableFormComponent } from './components/admin-special-timetable-form/admin-special-timetable-form.component';
+import { AdminSpecialTimetableOperationsComponent } from './components/admin-special-timetable-operations/admin-special-timetable-operations.component';
+import { AdminSpecialTimetableReplacedTripsComponent } from './components/admin-special-timetable-replaced-trips/admin-special-timetable-replaced-trips.component';
+import { AdminSpecialTimetableService } from './services/admin-special-timetable.service';
+import { AdminSpecialTimetableComponent } from './admin-special-timetable.component';
 
 const WEEKDAY: CalendarDetailsDto = {
     calendarId: 'R1',
@@ -59,8 +59,8 @@ const SPECIAL: SpecialCalendarDetailsDto = {
     replacedTripIds: ['T1'],
 };
 
-describe('TimetableSpecialComponent', () => {
-    let fixture: ComponentFixture<TimetableSpecialComponent>;
+describe('AdminSpecialTimetableComponent', () => {
+    let fixture: ComponentFixture<AdminSpecialTimetableComponent>;
     let dialog: MatDialog;
     const calendarService = {
         findMany: jest.fn(),
@@ -144,9 +144,9 @@ describe('TimetableSpecialComponent', () => {
         confirmService.open.mockReturnValue({ afterClosed: () => of(true) });
 
         await TestBed.configureTestingModule({
-            imports: [TimetableSpecialComponent, NoopAnimationsModule],
+            imports: [AdminSpecialTimetableComponent, NoopAnimationsModule],
             providers: [
-                TimetableSpecialService,
+                AdminSpecialTimetableService,
                 { provide: CalendarService, useValue: calendarService },
                 { provide: CalendarDateService, useValue: calendarDateService },
                 { provide: OperationService, useValue: operationService },
@@ -156,7 +156,7 @@ describe('TimetableSpecialComponent', () => {
             ],
         }).compileComponents();
         dialog = TestBed.inject(MatDialog);
-        fixture = TestBed.createComponent(TimetableSpecialComponent);
+        fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
         fixture.detectChanges();
         await tick();
     });
@@ -205,7 +205,7 @@ describe('TimetableSpecialComponent', () => {
     it('作成ダイアログが 4 項目を送る', async () => {
         click('special-create', fixture.nativeElement);
         await tick();
-        const form = instance<TimetableSpecialFormComponent>();
+        const form = instance<AdminSpecialTimetableFormComponent>();
         form.form.patchValue({
             calendarName: '  新規臨  ',
             parentCalendarIds: ['R1'],
@@ -228,7 +228,7 @@ describe('TimetableSpecialComponent', () => {
     it('置き換えで親が 2 つなら保存できない', async () => {
         click('special-create', fixture.nativeElement);
         await tick();
-        const form = instance<TimetableSpecialFormComponent>();
+        const form = instance<AdminSpecialTimetableFormComponent>();
         form.form.patchValue({
             calendarName: 'x',
             parentCalendarIds: ['R1', 'R2'],
@@ -246,7 +246,7 @@ describe('TimetableSpecialComponent', () => {
     it('編集ダイアログが 4 項目を送る', async () => {
         click('special-edit', fixture.nativeElement);
         await tick();
-        const form = instance<TimetableSpecialFormComponent>();
+        const form = instance<AdminSpecialTimetableFormComponent>();
         expect(form.form.getRawValue().calendarName).toBe('花博臨');
         form.form.patchValue({ calendarName: '花博臨2' });
         form.removeDate('2027-03-22');
@@ -263,7 +263,7 @@ describe('TimetableSpecialComponent', () => {
     it('運転日の補助が、親の走る日だけを入れる', async () => {
         click('special-create', fixture.nativeElement);
         await tick();
-        const form = instance<TimetableSpecialFormComponent>();
+        const form = instance<AdminSpecialTimetableFormComponent>();
         form.form.patchValue({
             calendarName: 'x',
             parentCalendarIds: ['R1', 'R2'],
@@ -271,7 +271,7 @@ describe('TimetableSpecialComponent', () => {
         });
         await tick();
         const helperInstance =
-            form.helper() as TimetableSpecialDatesHelperComponent;
+            form.helper() as AdminSpecialTimetableDatesHelperComponent;
         // 2027-03-20（土）〜03-24（水）の土休日 = 土日
         helperInstance.from.setValue(new Date(2027, 2, 20));
         helperInstance.to.setValue(new Date(2027, 2, 24));
@@ -288,7 +288,7 @@ describe('TimetableSpecialComponent', () => {
         const checkboxes = body().querySelectorAll('mat-checkbox');
         expect(checkboxes).toHaveLength(2);
         expect(body()).toHaveTextContent(/置き換え中/);
-        const second = instance<TimetableSpecialReplacedTripsComponent>();
+        const second = instance<AdminSpecialTimetableReplacedTripsComponent>();
         second.toggle('T2', true);
         second.toggle('T1', false);
         await tick();
@@ -328,7 +328,7 @@ describe('TimetableSpecialComponent', () => {
 
             // 写したあとの取り直しで運用が出る
             operationService.findManyByCalendarId.mockReturnValue(of([OP]));
-            const ops = instance<TimetableSpecialOperationsComponent>();
+            const ops = instance<AdminSpecialTimetableOperationsComponent>();
             ops.numbers.setValue('91K, 92K');
             click('operation-add');
             expect(calendarService.addOperations).toHaveBeenCalledWith('S1', [
@@ -376,7 +376,7 @@ describe('TimetableSpecialComponent', () => {
             calendarService.addOperations.mockReturnValue(
                 throwError(() => unprocessable('運用番号が重なっています')),
             );
-            instance<TimetableSpecialOperationsComponent>().numbers.setValue(
+            instance<AdminSpecialTimetableOperationsComponent>().numbers.setValue(
                 '91K',
             );
             click('operation-add');
@@ -397,7 +397,7 @@ describe('TimetableSpecialComponent', () => {
 
         it('消すが 422 なら、本文を通知に出す', async () => {
             operationService.findManyByCalendarId.mockReturnValue(of([OP]));
-            instance<TimetableSpecialOperationsComponent>().numbers.setValue(
+            instance<AdminSpecialTimetableOperationsComponent>().numbers.setValue(
                 '91K',
             );
             click('operation-add');
@@ -430,7 +430,7 @@ describe('TimetableSpecialComponent', () => {
             );
             click('special-create', fixture.nativeElement);
             await tick();
-            const form = instance<TimetableSpecialFormComponent>();
+            const form = instance<AdminSpecialTimetableFormComponent>();
             form.form.patchValue({
                 calendarName: 'x',
                 parentCalendarIds: ['R1'],
@@ -470,7 +470,7 @@ describe('TimetableSpecialComponent', () => {
         it('書いたあとの一覧の取り直しに失敗したら、通知する', async () => {
             click('special-create', fixture.nativeElement);
             await tick();
-            const form = instance<TimetableSpecialFormComponent>();
+            const form = instance<AdminSpecialTimetableFormComponent>();
             form.form.patchValue({
                 calendarName: 'x',
                 parentCalendarIds: ['R1'],
@@ -577,7 +577,7 @@ describe('TimetableSpecialComponent', () => {
             calendarService.findManySpecial.mockReturnValue(
                 of([{ ...SPECIAL, operationMode: 'none' }]),
             );
-            fixture = TestBed.createComponent(TimetableSpecialComponent);
+            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
             fixture.detectChanges();
             await tick();
             openMenu();
@@ -603,7 +603,7 @@ describe('TimetableSpecialComponent', () => {
                     },
                 ]),
             );
-            fixture = TestBed.createComponent(TimetableSpecialComponent);
+            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
             fixture.detectChanges();
             await tick();
             openMenu();

@@ -17,7 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { format } from 'date-fns';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
-import { TimetableSpecialService } from '../../services/timetable-special.service';
+import { AdminSpecialTimetableService } from '../../services/admin-special-timetable.service';
 import {
     expandOperatingDates,
     OperatingDayKind,
@@ -25,8 +25,8 @@ import {
 
 /** 期間と「平日・土休日・毎日」を選んで、運転日をまとめて入れる補助。保存はせず、日付を親へ返す */
 @Component({
-    selector: 'app-timetable-special-dates-helper',
-    templateUrl: './timetable-special-dates-helper.component.html',
+    selector: 'app-admin-special-timetable-dates-helper',
+    templateUrl: './admin-special-timetable-dates-helper.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ReactiveFormsModule,
@@ -37,8 +37,8 @@ import {
         MatInputModule,
     ],
 })
-export class TimetableSpecialDatesHelperComponent {
-    readonly #service = inject(TimetableSpecialService);
+export class AdminSpecialTimetableDatesHelperComponent {
+    readonly #service = inject(AdminSpecialTimetableService);
     readonly #notification = inject(NotificationService);
     readonly #destroyRef = inject(DestroyRef);
 

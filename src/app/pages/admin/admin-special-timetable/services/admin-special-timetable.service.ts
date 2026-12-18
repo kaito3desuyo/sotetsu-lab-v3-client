@@ -14,7 +14,7 @@ import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operati
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
-import { TimetableSpecialStore } from '../stores/timetable-special.store';
+import { AdminSpecialTimetableStore } from '../stores/admin-special-timetable.store';
 import { OperatingDatesParent } from '../utils/expand-operating-dates.util';
 
 export type FetchResult = 'loaded' | 'failed' | 'stale';
@@ -34,8 +34,8 @@ const REPLACED_TRIP_FIELDS = {
 
 /** 臨時ダイヤの管理画面の取得と書き込み。 */
 @Injectable()
-export class TimetableSpecialService {
-    readonly #store = inject(TimetableSpecialStore);
+export class AdminSpecialTimetableService {
+    readonly #store = inject(AdminSpecialTimetableStore);
     readonly #notification = inject(NotificationService);
     readonly #calendarService = inject(CalendarService);
     readonly #calendarDateService = inject(CalendarDateService);

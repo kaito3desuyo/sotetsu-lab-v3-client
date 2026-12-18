@@ -33,7 +33,9 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
                     {
                         path: 'timetable',
                         children: TIMETABLE_ROUTES.filter((r) =>
-                            ['add', 'copy', 'update'].includes(r.path ?? ''),
+                            ['add', 'copy', 'update', 'special'].includes(
+                                r.path ?? '',
+                            ),
                         ),
                     },
                     {
@@ -130,6 +132,24 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
                 `/admin/timetable/${name};calendar_id=c1;trip_block_id=b1`,
             );
         });
+    });
+
+    it('古い /timetable/special を /admin/special-timetable へ送る', async () => {
+        setup('editor');
+
+        await router.navigateByUrl('/timetable/special');
+
+        expect(router.url).toBe('/admin/special-timetable');
+    });
+
+    it('ゲストが /timetable/special を開くと、/admin/special-timetable を戻り先にして /login へ行く', async () => {
+        setup(null);
+
+        await router.navigateByUrl('/timetable/special');
+
+        expect(decodeURIComponent(router.url)).toBe(
+            '/login?return_to=/admin/special-timetable',
+        );
     });
 
     it('ゲストが /admin/timetable/update を開くと /login へ行く', async () => {

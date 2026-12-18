@@ -1,15 +1,15 @@
 import { Routes } from '@angular/router';
 import { pageResolver } from 'src/app/core/resolvers/page.resolver';
-import { TimetableSpecialService } from './services/timetable-special.service';
+import { AdminSpecialTimetableService } from './services/admin-special-timetable.service';
 
-export const TIMETABLE_SPECIAL_ROUTES: Routes = [
+export const ADMIN_SPECIAL_TIMETABLE_ROUTES: Routes = [
     {
         path: '',
         loadComponent: () =>
-            import('./timetable-special.component').then(
-                (mod) => mod.TimetableSpecialComponent,
+            import('./admin-special-timetable.component').then(
+                (mod) => mod.AdminSpecialTimetableComponent,
             ),
-        providers: [TimetableSpecialService],
+        providers: [AdminSpecialTimetableService],
         resolve: {
             from: pageResolver(),
         },

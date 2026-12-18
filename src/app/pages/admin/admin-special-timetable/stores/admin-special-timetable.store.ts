@@ -29,7 +29,7 @@ const initialState: StoreProps = {
     loadingQueue: [],
 };
 
-export const TimetableSpecialStore = signalStore(
+export const AdminSpecialTimetableStore = signalStore(
     { providedIn: 'root' },
     withState<StoreProps>(initialState),
     withComputed(({ loadingQueue }) => ({
@@ -72,5 +72,5 @@ export const TimetableSpecialStore = signalStore(
             },
         };
     }),
-    withAppDevtools('TimetableSpecialStore'),
+    withAppDevtools('AdminSpecialTimetableStore'),
 );

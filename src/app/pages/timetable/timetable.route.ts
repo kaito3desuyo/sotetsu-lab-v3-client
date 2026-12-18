@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { editorGuard } from 'src/app/core/guards/role.guard';
 import { legacyRedirect } from 'src/app/core/routing/legacy-redirect';
 
 export const TIMETABLE_ROUTES: Routes = [
@@ -46,10 +45,6 @@ export const TIMETABLE_ROUTES: Routes = [
     },
     {
         path: 'special',
-        canActivate: [editorGuard],
-        loadChildren: () =>
-            import('./timetable-special/timetable-special.route').then(
-                (mod) => mod.TIMETABLE_SPECIAL_ROUTES,
-            ),
+        redirectTo: legacyRedirect((p) => ['/admin/special-timetable', p]),
     },
 ];

@@ -20,19 +20,19 @@ import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/con
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import {
     OPERATION_MODE_OPTIONS,
-    TimetableSpecialFormComponent,
-    TimetableSpecialFormData,
-} from './components/timetable-special-form/timetable-special-form.component';
+    AdminSpecialTimetableFormComponent,
+    AdminSpecialTimetableFormData,
+} from './components/admin-special-timetable-form/admin-special-timetable-form.component';
 import {
-    TimetableSpecialOperationsComponent,
-    TimetableSpecialOperationsData,
-} from './components/timetable-special-operations/timetable-special-operations.component';
+    AdminSpecialTimetableOperationsComponent,
+    AdminSpecialTimetableOperationsData,
+} from './components/admin-special-timetable-operations/admin-special-timetable-operations.component';
 import {
-    TimetableSpecialReplacedTripsComponent,
-    TimetableSpecialReplacedTripsData,
-} from './components/timetable-special-replaced-trips/timetable-special-replaced-trips.component';
-import { TimetableSpecialService } from './services/timetable-special.service';
-import { TimetableSpecialStore } from './stores/timetable-special.store';
+    AdminSpecialTimetableReplacedTripsComponent,
+    AdminSpecialTimetableReplacedTripsData,
+} from './components/admin-special-timetable-replaced-trips/admin-special-timetable-replaced-trips.component';
+import { AdminSpecialTimetableService } from './services/admin-special-timetable.service';
+import { AdminSpecialTimetableStore } from './stores/admin-special-timetable.store';
 import { specialErrorMessage } from './utils/special-error-message.util';
 
 const DIALOG_CONFIG: MatDialogConfig = {
@@ -50,8 +50,8 @@ const escapeHtml = (text: string): string =>
 
 /** 臨時ダイヤの管理（編集者・管理者向け）。一覧と、作成・編集・置き換える列車・運用のダイアログ */
 @Component({
-    selector: 'app-timetable-special',
-    templateUrl: './timetable-special.component.html',
+    selector: 'app-admin-special-timetable',
+    templateUrl: './admin-special-timetable.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatButtonModule,
@@ -61,9 +61,9 @@ const escapeHtml = (text: string): string =>
         EmptyStateComponent,
     ],
 })
-export class TimetableSpecialComponent {
-    readonly #store = inject(TimetableSpecialStore);
-    readonly #service = inject(TimetableSpecialService);
+export class AdminSpecialTimetableComponent {
+    readonly #store = inject(AdminSpecialTimetableStore);
+    readonly #service = inject(AdminSpecialTimetableService);
     readonly #dialog = inject(MatDialog);
     readonly #confirm = inject(ConfirmDialogService);
     readonly #notification = inject(NotificationService);
@@ -184,31 +184,31 @@ export class TimetableSpecialComponent {
     }
 
     protected openCreate(): void {
-        this.#open<TimetableSpecialFormComponent, TimetableSpecialFormData>(
-            TimetableSpecialFormComponent,
-            { special: null },
-        );
+        this.#open<
+            AdminSpecialTimetableFormComponent,
+            AdminSpecialTimetableFormData
+        >(AdminSpecialTimetableFormComponent, { special: null });
     }
 
     protected openEdit(special: SpecialCalendarDetailsDto): void {
-        this.#open<TimetableSpecialFormComponent, TimetableSpecialFormData>(
-            TimetableSpecialFormComponent,
-            { special },
-        );
+        this.#open<
+            AdminSpecialTimetableFormComponent,
+            AdminSpecialTimetableFormData
+        >(AdminSpecialTimetableFormComponent, { special });
     }
 
     protected openReplacedTrips(special: SpecialCalendarDetailsDto): void {
         this.#open<
-            TimetableSpecialReplacedTripsComponent,
-            TimetableSpecialReplacedTripsData
-        >(TimetableSpecialReplacedTripsComponent, { special });
+            AdminSpecialTimetableReplacedTripsComponent,
+            AdminSpecialTimetableReplacedTripsData
+        >(AdminSpecialTimetableReplacedTripsComponent, { special });
     }
 
     protected openOperations(special: SpecialCalendarDetailsDto): void {
         this.#open<
-            TimetableSpecialOperationsComponent,
-            TimetableSpecialOperationsData
-        >(TimetableSpecialOperationsComponent, { special });
+            AdminSpecialTimetableOperationsComponent,
+            AdminSpecialTimetableOperationsData
+        >(AdminSpecialTimetableOperationsComponent, { special });
     }
 
     protected remove(special: SpecialCalendarDetailsDto): void {
