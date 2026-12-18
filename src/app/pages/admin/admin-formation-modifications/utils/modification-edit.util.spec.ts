@@ -3,7 +3,7 @@ import {
     VehicleFormationDto,
     VehicleModificationDto,
 } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
-import { LIVERIES } from '../../shared/livery';
+import { LIVERIES } from 'src/app/pages/records/shared/livery';
 import {
     EditRow,
     expandToRecords,

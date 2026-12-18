@@ -6,6 +6,7 @@ import { APP_ROUTES } from 'src/app/app.route';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { TokenState } from 'src/app/global-states/token.state';
 import { UserService } from 'src/app/libs/user/usecase/user.service';
+import { RECORDS_ROUTES } from 'src/app/pages/records/records.route';
 import { TIMETABLE_ROUTES } from 'src/app/pages/timetable/timetable.route';
 import { ADMIN_ROUTES } from './admin.route';
 
@@ -51,6 +52,7 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
                             ),
                         })),
                     },
+                    { path: 'records', children: RECORDS_ROUTES },
                     { path: 'login', component: DummyComponent },
                     { path: '', component: DummyComponent },
                 ]),
@@ -162,5 +164,52 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
         expect(decodeURIComponent(router.url)).toBe(
             '/login?return_to=/admin/timetable/update;calendar_id=c1;trip_block_id=b1',
         );
+    });
+
+    describe('改造の記録の編集', () => {
+        it('古い /records/formation/edit を、マトリックスパラメータを引き継いで /admin/formation-modifications へ送る', async () => {
+            setup('manager');
+
+            await router.navigateByUrl(
+                '/records/formation/edit;formation_number=4114;formation_id=f1',
+            );
+
+            expect(router.url).toBe(
+                '/admin/formation-modifications;formation_number=4114;formation_id=f1',
+            );
+        });
+
+        it('編成番号だけの古い URL も引き継ぐ', async () => {
+            setup('manager');
+
+            await router.navigateByUrl(
+                '/records/formation/edit;formation_number=4114',
+            );
+
+            expect(router.url).toBe(
+                '/admin/formation-modifications;formation_number=4114',
+            );
+        });
+
+        it('manager は /admin/formation-modifications を開ける', async () => {
+            setup('manager');
+
+            await router.navigateByUrl('/admin/formation-modifications');
+
+            expect(router.url).toBe('/admin/formation-modifications');
+            expect(notificationOpen).not.toHaveBeenCalled();
+        });
+
+        it('editor が /admin/formation-modifications を開くと / に戻り、案内を出す', async () => {
+            setup('editor');
+
+            await router.navigateByUrl('/admin/formation-modifications');
+
+            expect(router.url).toBe('/');
+            expect(notificationOpen).toHaveBeenCalledWith(
+                'この画面を開く権限がありません',
+                'OK',
+            );
+        });
     });
 });

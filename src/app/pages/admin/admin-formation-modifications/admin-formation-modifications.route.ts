@@ -1,19 +1,17 @@
 import { Routes } from '@angular/router';
-import { managerGuard } from 'src/app/core/guards/role.guard';
 import { unsavedChangesGuard } from 'src/app/core/guards/unsaved-changes.guard';
 import { pageResolver } from 'src/app/core/resolvers/page.resolver';
-import { RecordsFormationEditService } from './services/records-formation-edit.service';
+import { AdminFormationModificationsService } from './services/admin-formation-modifications.service';
 
-export const RECORDS_FORMATION_EDIT_ROUTES: Routes = [
+export const ADMIN_FORMATION_MODIFICATIONS_ROUTES: Routes = [
     {
         path: '',
-        canActivate: [managerGuard],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
-            import('./records-formation-edit.component').then(
-                (mod) => mod.RecordsFormationEditComponent,
+            import('./admin-formation-modifications.component').then(
+                (mod) => mod.AdminFormationModificationsComponent,
             ),
-        providers: [RecordsFormationEditService],
+        providers: [AdminFormationModificationsService],
         resolve: {
             from: pageResolver(),
         },

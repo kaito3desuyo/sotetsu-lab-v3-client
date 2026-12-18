@@ -3,15 +3,15 @@ import { Observable, defer, of } from 'rxjs';
 import { catchError, finalize, map, tap } from 'rxjs/operators';
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
-import { RecordsFormationEditStore } from '../stores/records-formation-edit.store';
+import { AdminFormationModificationsStore } from '../stores/admin-formation-modifications.store';
 import { expandToRecords } from '../utils/modification-edit.util';
 
 export type FetchResult = 'loaded' | 'failed' | 'stale';
 
 /** 改造の記録を直す画面の取得と保存。 */
 @Injectable()
-export class RecordsFormationEditService {
-    readonly #store = inject(RecordsFormationEditStore);
+export class AdminFormationModificationsService {
+    readonly #store = inject(AdminFormationModificationsStore);
     readonly #formationService = inject(FormationService);
 
     /** 編成の全期間（号車・車両・車両の改造の記録つき）を取る。結果を返す（取っている間に新しい取得が始まったら、古い結果は捨てて 'stale'） */

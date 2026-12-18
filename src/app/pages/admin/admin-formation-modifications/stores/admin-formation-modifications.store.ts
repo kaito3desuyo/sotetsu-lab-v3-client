@@ -47,7 +47,7 @@ const initialState: StoreProps = {
     loadingQueue: [],
 };
 
-export const RecordsFormationEditStore = signalStore(
+export const AdminFormationModificationsStore = signalStore(
     { providedIn: 'root' },
     withState<StoreProps>(initialState),
     withComputed(({ loadingQueue, selected, editRows, initialRows }) => ({
@@ -148,5 +148,5 @@ export const RecordsFormationEditStore = signalStore(
             },
         };
     }),
-    withAppDevtools('RecordsFormationEditStore'),
+    withAppDevtools('AdminFormationModificationsStore'),
 );

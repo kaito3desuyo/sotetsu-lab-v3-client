@@ -10,9 +10,9 @@ import {
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
-import { RecordsFormationEditComponent } from './records-formation-edit.component';
-import { RecordsFormationEditService } from './services/records-formation-edit.service';
-import { RecordsFormationEditStore } from './stores/records-formation-edit.store';
+import { AdminFormationModificationsComponent } from './admin-formation-modifications.component';
+import { AdminFormationModificationsService } from './services/admin-formation-modifications.service';
+import { AdminFormationModificationsStore } from './stores/admin-formation-modifications.store';
 
 const mod = (
     modifiedOn: string | null,
@@ -86,7 +86,7 @@ function setup(
         replaceModifications: jest.fn(options.replace ?? (() => of(SAVED))),
     };
     TestBed.configureTestingModule({
-        imports: [RecordsFormationEditComponent],
+        imports: [AdminFormationModificationsComponent],
         providers: [
             provideRouter([]),
             { provide: ActivatedRoute, useValue: { paramMap: paramMap$ } },
@@ -94,13 +94,15 @@ function setup(
             { provide: NotificationService, useValue: { open } },
         ],
     });
-    TestBed.overrideComponent(RecordsFormationEditComponent, {
-        add: { providers: [RecordsFormationEditService] },
+    TestBed.overrideComponent(AdminFormationModificationsComponent, {
+        add: { providers: [AdminFormationModificationsService] },
     });
     const navigate = jest
         .spyOn(TestBed.inject(Router), 'navigate')
         .mockResolvedValue(true);
-    const fixture = TestBed.createComponent(RecordsFormationEditComponent);
+    const fixture = TestBed.createComponent(
+        AdminFormationModificationsComponent,
+    );
     fixture.detectChanges();
     return {
         fixture,
@@ -108,7 +110,7 @@ function setup(
         open,
         navigate,
         paramMap$,
-        store: TestBed.inject(RecordsFormationEditStore),
+        store: TestBed.inject(AdminFormationModificationsStore),
     };
 }
 
@@ -126,7 +128,7 @@ const deleteFirst = (f: ComponentFixture<unknown>) => {
     f.detectChanges();
 };
 
-describe('RecordsFormationEditComponent', () => {
+describe('AdminFormationModificationsComponent', () => {
     it('選んだ行の車両の記録を出す', () => {
         const { fixture, formationApi } = setup();
 

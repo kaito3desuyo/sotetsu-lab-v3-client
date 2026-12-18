@@ -1,11 +1,11 @@
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import { ReplaceModificationRecordDto } from 'src/app/libs/formation/usecase/dtos/replace-modification-record.dto';
-import { LIVERIES } from '../../shared/livery';
+import { LIVERIES } from 'src/app/pages/records/shared/livery';
 import {
     ModificationRecord,
     VehicleModifications,
     buildModificationHistory,
-} from '../../shared/modification-history.util';
+} from 'src/app/pages/records/shared/modification-history.util';
 
 export interface EditCar {
     vehicleId: string;

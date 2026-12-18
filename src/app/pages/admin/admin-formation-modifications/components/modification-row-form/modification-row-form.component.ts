@@ -11,8 +11,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { AppButtonComponent } from 'src/app/shared/app-button/app-button.component';
-import { LIVERY_LABELS, toLivery } from '../../../shared/livery';
-import { MODIFICATION_KIND_LABELS } from '../../../shared/modification-history.util';
+import { LIVERY_LABELS, toLivery } from 'src/app/pages/records/shared/livery';
+import { MODIFICATION_KIND_LABELS } from 'src/app/pages/records/shared/modification-history.util';
 import {
     EditCar,
     EditRow,

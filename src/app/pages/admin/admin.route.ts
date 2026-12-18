@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { editorGuard } from 'src/app/core/guards/role.guard';
+import { editorGuard, managerGuard } from 'src/app/core/guards/role.guard';
 
 /**
  * 管理の画面は editor / manager だけ（editorGuard）。
@@ -52,6 +52,14 @@ export const ADMIN_ROUTES: Routes = [
                 loadChildren: () =>
                     import('./admin-special-timetable/admin-special-timetable.route').then(
                         (mod) => mod.ADMIN_SPECIAL_TIMETABLE_ROUTES,
+                    ),
+            },
+            {
+                path: 'formation-modifications',
+                canActivate: [managerGuard],
+                loadChildren: () =>
+                    import('./admin-formation-modifications/admin-formation-modifications.route').then(
+                        (mod) => mod.ADMIN_FORMATION_MODIFICATIONS_ROUTES,
                     ),
             },
         ],

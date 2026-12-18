@@ -26,13 +26,13 @@ import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.comp
 import {
     formatSlashDate,
     toModificationRow,
-} from '../shared/modification-history.util';
+} from 'src/app/pages/records/shared/modification-history.util';
 import {
     ModificationDraft,
     ModificationRowFormComponent,
 } from './components/modification-row-form/modification-row-form.component';
-import { RecordsFormationEditService } from './services/records-formation-edit.service';
-import { RecordsFormationEditStore } from './stores/records-formation-edit.store';
+import { AdminFormationModificationsService } from './services/admin-formation-modifications.service';
+import { AdminFormationModificationsStore } from './stores/admin-formation-modifications.store';
 import { EditRow, selectPeriodRow } from './utils/modification-edit.util';
 
 type FormState = { mode: 'add' } | { mode: 'edit'; key: string } | null;
@@ -60,8 +60,8 @@ const periodLabel = (row: FormationDetailsDto): string => {
  * その期間の行の全車の記録を画面の中で足す・直す・消し、保存で 1 回だけ送る。
  */
 @Component({
-    selector: 'app-records-formation-edit',
-    templateUrl: './records-formation-edit.component.html',
+    selector: 'app-admin-formation-modifications',
+    templateUrl: './admin-formation-modifications.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatButtonModule,
@@ -73,13 +73,13 @@ const periodLabel = (row: FormationDetailsDto): string => {
         ModificationRowFormComponent,
     ],
 })
-export class RecordsFormationEditComponent {
+export class AdminFormationModificationsComponent {
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
     readonly #notification = inject(NotificationService);
-    readonly #store = inject(RecordsFormationEditStore);
-    readonly #service = inject(RecordsFormationEditService);
+    readonly #store = inject(AdminFormationModificationsStore);
+    readonly #service = inject(AdminFormationModificationsService);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
 
     protected readonly formationNumber = signal<string | null>(null);
