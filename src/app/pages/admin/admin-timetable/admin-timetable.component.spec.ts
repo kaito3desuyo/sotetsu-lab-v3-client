@@ -86,6 +86,24 @@ describe('AdminTimetableComponent', () => {
         expect(groups[1].options).toEqual(['花博臨ダイヤ']);
     });
 
+    it('選択肢を作る前の表示は、定期ダイヤには「改正」の日付を付け、臨時ダイヤには付けない', async () => {
+        component.form.controls.calendarId.setValue('cal-regular');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(el().querySelector('mat-select')).toHaveTextContent(
+            '2024/3/16改正 平日ダイヤ',
+        );
+
+        component.form.controls.calendarId.setValue('cal-special');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const text = el().querySelector('mat-select')?.textContent ?? '';
+        expect(text).toContain('花博臨ダイヤ');
+        expect(text).not.toContain('改正');
+    });
+
     it('臨時ダイヤと下りを選んで進むと、列車の追加へ matrix param で渡す', () => {
         const navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')

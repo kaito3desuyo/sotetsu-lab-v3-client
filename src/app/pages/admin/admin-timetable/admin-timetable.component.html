@@ -39,7 +39,19 @@
                                 </mat-option>
                             }
                         </mat-optgroup>
-                    } @else if (selectedCalendar(); as selected) {
+                    } @else if (selectedRegularCalendar(); as selected) {
+                        <mat-option [value]="selected.calendarId">
+                            {{
+                                selected.startDate
+                                    | dateFns
+                                        : {
+                                              format: 'yyyy/M/d改正',
+                                              parseFormat: 'yyyy-MM-dd',
+                                          }
+                            }}
+                            {{ selected.calendarName }}
+                        </mat-option>
+                    } @else if (selectedSpecialCalendar(); as selected) {
                         <mat-option [value]="selected.calendarId">
                             {{ selected.calendarName }}
                         </mat-option>

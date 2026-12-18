@@ -51,6 +51,13 @@ describe('toHelpPage（GA に送るパスの型）', () => {
         expect(toHelpPage('/maintenance')).toBe('/maintenance');
     });
 
+    it('説明の無い管理のページも、そのパスのまま送る', () => {
+        expect(toHelpPage('/admin/timetable')).toBe('/admin/timetable');
+        expect(toHelpPage('/admin/formation-modifications')).toBe(
+            '/admin/formation-modifications',
+        );
+    });
+
     it('どのページにも当たらない URL は 1 つの値にまとめる', () => {
         expect(toHelpPage('/no-such-page/xyz')).toBe('(not-found)');
     });

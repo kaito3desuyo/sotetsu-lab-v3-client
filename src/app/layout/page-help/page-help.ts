@@ -205,6 +205,8 @@ const KNOWN_PAGES_WITHOUT_HELP = new Set([
     '/maintenance',
     '/privacy-policy',
     '/disclaimer',
+    '/admin/timetable',
+    '/admin/formation-modifications',
 ]);
 
 /**

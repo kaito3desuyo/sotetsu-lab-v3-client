@@ -98,13 +98,16 @@ export class AdminTimetableComponent {
         this.form.controls.calendarId.valueChanges,
         { initialValue: this.form.controls.calendarId.value },
     );
-    readonly selectedCalendar = computed(() => {
-        const id = this.#selectedCalendarId();
-        return (
-            this.regularCalendars().find((c) => c.calendarId === id) ??
-            this.specialCalendars().find((c) => c.calendarId === id)
-        );
-    });
+    readonly selectedRegularCalendar = computed(() =>
+        this.regularCalendars().find(
+            (c) => c.calendarId === this.#selectedCalendarId(),
+        ),
+    );
+    readonly selectedSpecialCalendar = computed(() =>
+        this.specialCalendars().find(
+            (c) => c.calendarId === this.#selectedCalendarId(),
+        ),
+    );
 
     onTripDirectionChange(value: number): void {
         this.form.controls.tripDirection.setValue(value);
