@@ -300,9 +300,12 @@ describe('buildSummaryEntries / buildBandSummary', () => {
         });
     });
     it('操作帯の要約は番号が無ければ案内', () => {
-        expect(buildBandSummary(null, '2026-12')).toBe(
-            '運用番号を選んでください',
-        );
-        expect(buildBandSummary('70', '2026-12')).toBe('70運 2026年12月');
+        expect(buildBandSummary(null, '2026-12')).toEqual([
+            { text: '運用番号を選んでください' },
+        ]);
+        expect(buildBandSummary('70', '2026-12')).toEqual([
+            { text: '70運' },
+            { text: '2026年12月' },
+        ]);
     });
 });

@@ -564,7 +564,9 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
                 startDate: '2026-03-14',
             },
         ] as never);
-        expect(component.summaryLead()).toBe('2026/3/14改正 平日ダイヤ');
+        expect(component.summaryLead()).toEqual([
+            { text: '2026/3/14改正 平日ダイヤ', short: '3/14改正 平日' },
+        ]);
     });
 });
 

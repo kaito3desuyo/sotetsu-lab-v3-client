@@ -15,7 +15,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { catchError, of } from 'rxjs';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { NotificationService } from 'src/app/core/services/notification.service';
-import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
+import { formatCalendarSummaryPart } from 'src/app/core/utils/format-calendar-summary-label.util';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
@@ -23,7 +23,8 @@ import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/sp
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import {
-    formatRouteFilterSummary,
+    ControlBandSummaryPart,
+    formatRouteFilterPart,
     joinSummaryParts,
 } from 'src/app/shared/control-band/control-band-summary.util';
 import { EAdminTimetableEditFormMode } from '../../enums/admin-timetable-edit-form.enum';
@@ -157,34 +158,33 @@ export class AdminTimetableEditFormCalendarBandComponent {
             .filter((calendar) => !specialIds.has(calendar.calendarId));
     });
 
-    /** 要約の路線の部分。全線時刻表と同じ言い回し。ダイヤが決まる前（入力のフォームが無い間）は出さない */
+    /** 要約の路線の項目。全線時刻表と同じ言い回し。ダイヤが決まる前（入力のフォームが無い間）は出さない */
     readonly routeSummary = computed(() => {
         if (!this.calendarId() || this.routeOptions().length === 0) return null;
-        const routes = formatRouteFilterSummary(
+        return formatRouteFilterPart(
             this.routeOptions(),
             this.selectedRouteIds(),
         );
-        return routes === '全路線' ? routes : `路線：${routes}`;
     });
 
-    /** 畳んだ帯の要約。「上り 2026/3/14改正 平日」。ダイヤが決まっていなければ促す */
-    readonly summary = computed(() => {
+    /** 畳んだ帯の要約。「2026/3/14改正 平日」「上り」「路線：本線」。ダイヤが決まっていなければ促す */
+    readonly summary = computed((): ControlBandSummaryPart[] => {
         const calendarId = this.calendarId();
-        if (!calendarId) return 'ダイヤを選択してください';
+        if (!calendarId) return [{ text: 'ダイヤを選択してください' }];
         const special = this.specialCalendars().find(
             (calendar) => calendar.calendarId === calendarId,
         );
         const regular = this.regularCalendars().find(
             (calendar) => calendar.calendarId === calendarId,
         );
-        const calendarLabel = special
-            ? special.calendarName
+        const calendarPart = special
+            ? { text: special.calendarName }
             : regular
-              ? formatCalendarSummaryLabel(regular)
+              ? formatCalendarSummaryPart(regular)
               : null;
         return joinSummaryParts([
+            calendarPart,
             this.toggleValue() === ETripDirection.INBOUND ? '上り' : '下り',
-            calendarLabel,
             this.routeSummary(),
         ]);
     });

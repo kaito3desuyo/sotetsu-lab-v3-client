@@ -27,7 +27,10 @@ import { SsrResponse } from 'src/app/core/ssr/ssr-response';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { NotificationService } from 'src/app/core/services/notification.service';
-import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
+import {
+    formatCalendarSummaryLabel,
+    formatCalendarSummaryPart,
+} from 'src/app/core/utils/format-calendar-summary-label.util';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
@@ -246,7 +249,7 @@ export class OperationRouteDiagramComponent {
             !!this.tripOperationLists(),
     );
 
-    /** 要約の頭「43G運 2026/3/14改正 平日ダイヤ」。運用が無いときは選んでいるダイヤだけ */
+    /** 要約の頭「43G運」「2026/3/14改正 平日」。運用が無いときは選んでいるダイヤだけ */
     readonly summaryLead = computed(() => {
         const operationNumber = this.operation()?.operationNumber;
         const calendar =
@@ -256,7 +259,7 @@ export class OperationRouteDiagramComponent {
             );
         return joinSummaryParts([
             operationNumber ? `${operationNumber}運` : null,
-            calendar ? formatCalendarSummaryLabel(calendar) : null,
+            calendar ? formatCalendarSummaryPart(calendar) : null,
         ]);
     });
 

@@ -1,26 +1,44 @@
+import { summaryPartsText } from 'src/app/shared/control-band/control-band-summary.util';
 import {
     formatDiagramDateLabel,
     formatTrainDiagramSummary,
 } from './train-diagram-summary.util';
 
 describe('formatTrainDiagramSummary', () => {
-    it('路線・方向・ダイヤ名（選んだ主なものを先に。docs/design.md 操作帯）', () => {
+    it('ダイヤ・向き・路線の順（何の表か → 向き → 絞り込み。docs/design.md 操作帯）', () => {
         expect(
             formatTrainDiagramSummary({
-                routes: '本線',
-                calendarName: '平日',
+                routes: { text: '路線：本線' },
+                calendar: { text: '平日' },
                 direction: 'down',
             }),
-        ).toBe('本線 下り 平日');
+        ).toEqual([{ text: '平日' }, { text: '下り' }, { text: '路線：本線' }]);
     });
-    it('両方は「上り・下り」', () => {
+    it('両方は「上り・下り」。日付の文字列も受ける', () => {
+        expect(
+            summaryPartsText(
+                formatTrainDiagramSummary({
+                    routes: { text: '全路線' },
+                    calendar: '2027/3/19（金）',
+                    direction: 'both',
+                }),
+            ),
+        ).toBe('2027/3/19（金） 上り・下り 全路線');
+    });
+    it('ダイヤが無ければ飛ばす。路線の短い書き方は残る', () => {
         expect(
             formatTrainDiagramSummary({
-                routes: '全路線',
-                calendarName: '土休日',
-                direction: 'both',
+                routes: {
+                    text: '路線：相鉄の 4 路線',
+                    short: '路線：相鉄 4 路線',
+                },
+                calendar: { text: '' },
+                direction: 'up',
             }),
-        ).toBe('全路線 上り・下り 土休日');
+        ).toEqual([
+            { text: '上り' },
+            { text: '路線：相鉄の 4 路線', short: '路線：相鉄 4 路線' },
+        ]);
     });
 });
 

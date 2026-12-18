@@ -20,7 +20,10 @@ import { calendarCacheTag } from 'src/app/core/ssr/cache-control';
 import { afterFirstRender } from 'src/app/core/ssr/first-render';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { PageMeta } from 'src/app/core/ssr/page-meta';
-import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
+import {
+    formatCalendarSummaryLabel,
+    formatCalendarSummaryPart,
+} from 'src/app/core/utils/format-calendar-summary-label.util';
 import { formatPageTitle } from 'src/app/core/utils/format-page-title.util';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
 import { transferredToday } from 'src/app/core/ssr/transferred-today';
@@ -31,7 +34,7 @@ import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
-import { formatRouteFilterSummary } from 'src/app/shared/control-band/control-band-summary.util';
+import { formatRouteFilterPart } from 'src/app/shared/control-band/control-band-summary.util';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
 import { PartialFailureNoticeComponent } from 'src/app/shared/partial-failure-notice/partial-failure-notice.component';
@@ -266,18 +269,20 @@ export class TrainDiagramComponent {
         buildRouteOptions(this.#routeStations(), this.#agencies()),
     );
 
-    /** 畳んだ 1 行の要約。例「本線 平日 下り」。 */
+    /** 畳んだ 1 行の要約。例「平日」「下り」「路線：本線」。 */
     readonly bandSummary = computed(() =>
         formatTrainDiagramSummary({
-            routes: formatRouteFilterSummary(
+            routes: formatRouteFilterPart(
                 this.#routeOptions(),
                 this.selectedRouteIds(),
             ),
-            calendarName:
+            calendar:
                 this.dateLabel() ??
-                this.#calendars().find(
-                    (c) => c.calendarId === this.calendarId(),
-                )?.calendarName,
+                formatCalendarSummaryPart({
+                    calendarName: this.#calendars().find(
+                        (c) => c.calendarId === this.calendarId(),
+                    )?.calendarName,
+                }),
             direction: this.directionFilter(),
         }),
     );

@@ -1,3 +1,4 @@
+import { summaryPartsText } from 'src/app/shared/control-band/control-band-summary.util';
 import { signal } from '@angular/core';
 import '@testing-library/jest-dom';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -143,9 +144,10 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
         expect(
             el.querySelector('[data-testid="control-band-toggle"]'),
         ).toHaveTextContent('開く');
-        expect(
-            el.querySelector('[data-testid="control-band-summary"]'),
-        ).toHaveTextContent('下り 2024/3/16改正 平日ダイヤ');
+        expect(fixture.componentInstance.summary()).toEqual([
+            { text: '2024/3/16改正 平日ダイヤ', short: '3/16改正 平日' },
+            { text: '下り' },
+        ]);
     });
 
     it('臨時ダイヤの要約は名前だけにする', () => {
@@ -153,7 +155,10 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
         fixture.componentRef.setInput('calendarId', 'cal-special');
         fixture.detectChanges();
 
-        expect(fixture.componentInstance.summary()).toBe('上り 花博臨ダイヤ');
+        expect(fixture.componentInstance.summary()).toEqual([
+            { text: '花博臨ダイヤ' },
+            { text: '上り' },
+        ]);
     });
 
     it('向きが無いときの切り替えの表示は上り', () => {
@@ -406,8 +411,8 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
             ]);
             fixture.detectChanges();
 
-            expect(summary(fixture)).toHaveTextContent(
-                '上り 2024/3/16改正 平日ダイヤ 全路線',
+            expect(summaryPartsText(fixture.componentInstance.summary())).toBe(
+                '2024/3/16改正 平日ダイヤ 上り 全路線',
             );
         });
 
@@ -418,9 +423,13 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
             fixture.componentRef.setInput('selectedRouteIds', ['r1', 'r2']);
             fixture.detectChanges();
 
-            expect(summary(fixture)).toHaveTextContent(
-                '上り 2024/3/16改正 平日ダイヤ 路線：相鉄の 2 路線',
+            expect(summaryPartsText(fixture.componentInstance.summary())).toBe(
+                '2024/3/16改正 平日ダイヤ 上り 路線：相鉄の 2 路線',
             );
+            expect(fixture.componentInstance.summary().at(-1)).toEqual({
+                text: '路線：相鉄の 2 路線',
+                short: '路線：相鉄 2 路線',
+            });
         });
 
         it('チップの選択を selectedRouteIdsChange で出す', () => {

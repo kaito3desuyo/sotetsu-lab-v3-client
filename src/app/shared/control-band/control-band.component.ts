@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { ControlBandSummaryPart } from './control-band-summary.util';
 
 export type ControlBandCollapse = 'page' | 'box';
 
@@ -82,7 +83,11 @@ export class ControlBandComponent {
     /** サーバーには document が無いので、Angular が渡すものを使う */
     readonly #document = inject(DOCUMENT);
 
-    readonly summary = input('');
+    /**
+     * 要約の行の項目。間に灰色の区切りを置き、sm 未満では short があればそれを出す。
+     * 並べる順は「何の表か → 向き → 絞り込み」
+     */
+    readonly summaryParts = input<readonly ControlBandSummaryPart[]>([]);
     readonly filterActive = input(false);
     readonly clearable = input(false);
     readonly collapse = input<ControlBandCollapse>('page');

@@ -181,7 +181,7 @@ describe('OperationRouteDiagramRouteFilterComponent の細帯要約（Task 8）'
         const band = fixture.debugElement.query(
             By.directive(ControlBandComponent),
         ).componentInstance as ControlBandComponent;
-        expect(band.summary()).toBe('路線：本線');
+        expect(band.summaryParts()).toEqual([{ text: '路線：本線' }]);
         expect(band.filterActive()).toBe(true);
         expect(band.clearable()).toBe(false);
     });
@@ -293,15 +293,13 @@ describe('OperationRouteDiagramRouteFilterComponent の読み込み中', () => {
             OperationRouteDiagramRouteFilterComponent,
         );
         fixture.componentRef.setInput('alwaysVisible', true);
-        fixture.componentRef.setInput(
-            'summaryLead',
-            '2026/3/14改正 平日ダイヤ',
-        );
+        const lead = [
+            { text: '2026/3/14改正 平日ダイヤ', short: '3/14改正 平日' },
+        ];
+        fixture.componentRef.setInput('summaryLead', lead);
         fixture.detectChanges();
 
         expect(fixture.componentInstance.routeOptions()).toEqual([]);
-        expect(fixture.componentInstance.summary()).toBe(
-            '2026/3/14改正 平日ダイヤ',
-        );
+        expect(fixture.componentInstance.summary()).toEqual(lead);
     });
 });

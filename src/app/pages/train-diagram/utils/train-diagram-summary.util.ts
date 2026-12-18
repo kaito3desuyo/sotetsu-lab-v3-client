@@ -1,4 +1,7 @@
-import { joinSummaryParts } from 'src/app/shared/control-band/control-band-summary.util';
+import {
+    ControlBandSummaryPart,
+    joinSummaryParts,
+} from 'src/app/shared/control-band/control-band-summary.util';
 
 const DIRECTION_LABEL = {
     up: '上り',
@@ -6,16 +9,19 @@ const DIRECTION_LABEL = {
     both: '上り・下り',
 } as const;
 
-/** 畳んだ 1 行の要約。例「本線 下り 平日」。選んだ主なもの（路線・方向）を先に、ダイヤを後に並べる（docs/design.md 操作帯） */
+/**
+ * 畳んだ 1 行の要約。例「平日」「下り」「本線」。何の表か（ダイヤ・日付）→ 向き → 路線の絞り込みの順に並べる
+ * （docs/design.md 操作帯）。ダイヤは短い書き方を持てるので、項目のまま受ける
+ */
 export function formatTrainDiagramSummary(params: {
-    routes: string;
-    calendarName: string | null | undefined;
+    routes: ControlBandSummaryPart;
+    calendar: ControlBandSummaryPart | string | null | undefined;
     direction: 'up' | 'down' | 'both';
-}): string {
+}): ControlBandSummaryPart[] {
     return joinSummaryParts([
-        params.routes,
+        params.calendar,
         DIRECTION_LABEL[params.direction],
-        params.calendarName,
+        params.routes,
     ]);
 }
 
