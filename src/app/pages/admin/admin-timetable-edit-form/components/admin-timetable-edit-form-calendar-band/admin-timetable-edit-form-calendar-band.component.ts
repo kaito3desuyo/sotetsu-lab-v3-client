@@ -5,6 +5,7 @@ import {
     effect,
     inject,
     input,
+    linkedSignal,
     output,
     untracked,
     viewChild,
@@ -110,6 +111,13 @@ export class AdminTimetableEditFormCalendarBandComponent {
         () => this.tripDirection() ?? ETripDirection.INBOUND,
     );
 
+    /**
+     * 選択欄・切り替えに出している値。選ぶとすぐ新しい値になり、親が取り消したら revert() で元に戻す
+     * （入力の途中の確認でキャンセルされたとき。入力の値は変わらないので、そのままでは表示が戻らない）
+     */
+    readonly shownCalendarId = linkedSignal(() => this.calendarId());
+    readonly shownToggleValue = linkedSignal(() => this.toggleValue());
+
     /** 臨時ダイヤ。定期ダイヤの一覧（CalendarListState）に入る保証が無いので別に取る */
     readonly specialCalendars = toSignal(
         inject(CalendarService)
@@ -167,13 +175,21 @@ export class AdminTimetableEditFormCalendarBandComponent {
         });
     }
 
+    /** 選び替えを取り消し、選択欄・切り替えを今の値に戻す */
+    revert(): void {
+        this.shownCalendarId.set(this.calendarId());
+        this.shownToggleValue.set(this.toggleValue());
+    }
+
     onCalendarChange(calendarId: string): void {
         if (!calendarId || calendarId === this.calendarId()) return;
+        this.shownCalendarId.set(calendarId);
         this.calendarChange.emit(calendarId);
     }
 
     onTripDirectionChange(value: number): void {
         if (value === this.tripDirection()) return;
+        this.shownToggleValue.set(value);
         this.tripDirectionChange.emit(value);
     }
 }

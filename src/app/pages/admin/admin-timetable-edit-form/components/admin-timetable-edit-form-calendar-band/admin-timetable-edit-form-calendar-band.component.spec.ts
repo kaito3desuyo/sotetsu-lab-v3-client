@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import '@testing-library/jest-dom';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelect } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -292,6 +294,44 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
 
             expect(bandOf(fixture)).not.toHaveClass('marker-holiday');
             expect(bandOf(fixture)).not.toHaveClass('marker-weekday');
+        });
+    });
+
+    describe('選び替えの取り消し', () => {
+        it('revert() で選択欄と切り替えの表示を今の値に戻す', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.componentRef.setInput('tripDirection', 0);
+            fixture.detectChanges();
+            const band = fixture.componentInstance;
+
+            band.onCalendarChange('cal-special');
+            band.onTripDirectionChange(1);
+            expect(band.shownCalendarId()).toBe('cal-special');
+            expect(band.shownToggleValue()).toBe(1);
+
+            band.revert();
+            fixture.detectChanges();
+
+            expect(band.shownCalendarId()).toBe('cal-regular');
+            expect(band.shownToggleValue()).toBe(0);
+            const select = fixture.debugElement.query(By.directive(MatSelect))
+                .componentInstance as MatSelect;
+            expect(select.value).toBe('cal-regular');
+        });
+
+        it('親が URL を変えて入力の値が変わったら、表示もその値に追従する', () => {
+            const { fixture } = setup();
+            fixture.componentRef.setInput('calendarId', 'cal-regular');
+            fixture.detectChanges();
+            fixture.componentInstance.onCalendarChange('cal-special');
+
+            fixture.componentRef.setInput('calendarId', 'cal-special');
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.shownCalendarId()).toBe(
+                'cal-special',
+            );
         });
     });
 });

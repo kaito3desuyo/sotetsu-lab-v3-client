@@ -24,6 +24,7 @@ import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { ErrorHandlerService } from 'src/app/core/services/error-handler.service';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
+import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { LoadingService } from 'src/app/shared/loading/loading.service';
 import { AdminTimetableEditFormService } from './services/admin-timetable-edit-form.service';
 import { EAdminTimetableEditFormMode } from './enums/admin-timetable-edit-form.enum';
@@ -57,6 +58,8 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
     let mark: jest.Mock;
     let clear: jest.Mock;
     let store: InstanceType<typeof AdminTimetableEditFormStore>;
+    let confirmOpen: jest.Mock;
+    let confirmResult: boolean;
     let fixture: ComponentFixture<AdminTimetableEditFormComponent>;
 
     async function setup(mode: EAdminTimetableEditFormMode): Promise<void> {
@@ -78,6 +81,8 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
             getMatchingDraft: jest.fn(() => null),
             selectRoutesTraversedBy: jest.fn(),
         };
+        confirmResult = true;
+        confirmOpen = jest.fn(() => ({ afterClosed: () => of(confirmResult) }));
         mark = jest.fn();
         clear = jest.fn();
         params$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
@@ -105,6 +110,10 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                     },
                 },
                 { provide: PageNotFound, useValue: { mark, clear } },
+                {
+                    provide: ConfirmDialogService,
+                    useValue: { open: confirmOpen },
+                },
                 { provide: AdminTimetableEditFormService, useValue: service },
                 {
                     provide: ServiceListState,
@@ -330,6 +339,120 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                     By.css('app-admin-timetable-edit-form-calendar-band'),
                 ).properties['mode'],
             ).toBe(EAdminTimetableEditFormMode.UPDATE);
+        });
+    });
+
+    describe('入力の途中の切り替えの確認', () => {
+        const band = () =>
+            fixture.debugElement.query(
+                By.css('app-admin-timetable-edit-form-calendar-band'),
+            );
+        let navigate: jest.SpyInstance;
+
+        describe('add モード', () => {
+            beforeEach(async () => {
+                await setup(EAdminTimetableEditFormMode.ADD);
+                navigate = jest
+                    .spyOn(TestBed.inject(Router), 'navigate')
+                    .mockResolvedValue(true);
+                await open({ calendar_id: CALENDAR, trip_direction: '1' });
+            });
+
+            it('入力が無ければ確認を出さず、すぐ遷移する', () => {
+                band().triggerEventHandler('calendarChange', OTHER_CALENDAR);
+                band().triggerEventHandler('tripDirectionChange', 0);
+
+                expect(confirmOpen).not.toHaveBeenCalled();
+                expect(navigate).toHaveBeenCalledTimes(2);
+            });
+
+            it('コピー元や下書きを取り込んだだけ（手で入力していない）なら確認を出さない', () => {
+                fixture.componentInstance.onDraftRestored();
+
+                band().triggerEventHandler('calendarChange', OTHER_CALENDAR);
+
+                expect(confirmOpen).not.toHaveBeenCalled();
+                expect(navigate).toHaveBeenCalledTimes(1);
+            });
+
+            it('入力があるとダイヤの切り替えの確認を出し、確定すると遷移する', () => {
+                fixture.componentInstance.onFormValueChange([{}]);
+
+                band().triggerEventHandler('calendarChange', OTHER_CALENDAR);
+
+                expect(confirmOpen).toHaveBeenCalledTimes(1);
+                const config = confirmOpen.mock.calls[0][0];
+                expect(config.data).toMatchObject({
+                    title: 'ダイヤを切り替えますか？',
+                    cancelButtonText: 'キャンセル',
+                    goButtonText: '切り替える',
+                });
+                expect(config.data.html).toContain(
+                    '入力中の内容は下書きに残ります。ただし、切り替えた先で入力すると消えます。',
+                );
+                expect(navigate).toHaveBeenCalledWith([
+                    '/admin/timetable',
+                    'add',
+                    { calendar_id: OTHER_CALENDAR, trip_direction: 1 },
+                ]);
+            });
+
+            it('向きだけの切り替えは「向きを切り替えますか？」と聞く', () => {
+                fixture.componentInstance.onFormValueChange([{}]);
+
+                band().triggerEventHandler('tripDirectionChange', 0);
+
+                expect(confirmOpen.mock.calls[0][0].data.title).toBe(
+                    '向きを切り替えますか？',
+                );
+                expect(navigate).toHaveBeenCalledWith([
+                    '/admin/timetable',
+                    'add',
+                    { calendar_id: CALENDAR, trip_direction: 0 },
+                ]);
+            });
+
+            it('キャンセルすると遷移しない', () => {
+                confirmResult = false;
+                fixture.componentInstance.onFormValueChange([{}]);
+
+                band().triggerEventHandler('calendarChange', OTHER_CALENDAR);
+
+                expect(confirmOpen).toHaveBeenCalledTimes(1);
+                expect(navigate).not.toHaveBeenCalled();
+            });
+
+            it('別の URL を読み込み直したら、入力ありの状態は下ろす', async () => {
+                fixture.componentInstance.onFormValueChange([{}]);
+                await open({
+                    calendar_id: OTHER_CALENDAR,
+                    trip_direction: '1',
+                });
+
+                band().triggerEventHandler('calendarChange', CALENDAR);
+
+                expect(confirmOpen).not.toHaveBeenCalled();
+            });
+        });
+
+        describe('copy モード', () => {
+            it('入力があるとダイヤの切り替えの確認を出し、確定すると trip_block_id を保って遷移する', async () => {
+                await setup(EAdminTimetableEditFormMode.COPY);
+                navigate = jest
+                    .spyOn(TestBed.inject(Router), 'navigate')
+                    .mockResolvedValue(true);
+                await open({ calendar_id: CALENDAR, trip_block_id: BLOCK_A });
+                fixture.componentInstance.onFormValueChange([{}]);
+
+                band().triggerEventHandler('calendarChange', OTHER_CALENDAR);
+
+                expect(confirmOpen).toHaveBeenCalledTimes(1);
+                expect(navigate).toHaveBeenCalledWith([
+                    '/admin/timetable',
+                    'copy',
+                    { calendar_id: OTHER_CALENDAR, trip_block_id: BLOCK_A },
+                ]);
+            });
         });
     });
 

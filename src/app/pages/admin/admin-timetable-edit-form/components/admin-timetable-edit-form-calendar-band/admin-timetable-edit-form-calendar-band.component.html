@@ -15,7 +15,7 @@
         <mat-form-field class="tw-w-full" subscriptSizing="dynamic">
             <mat-label>ダイヤ</mat-label>
             <mat-select
-                [value]="calendarId()"
+                [value]="shownCalendarId()"
                 [disabled]="calendarDisabled()"
                 (valueChange)="onCalendarChange($event)"
             >
@@ -52,7 +52,7 @@
         <app-segment-toggle
             ariaLabel="方向"
             [options]="tripDirectionOptions"
-            [value]="toggleValue()"
+            [value]="shownToggleValue()"
             [disabled]="tripDirectionDisabled()"
             (valueChange)="onTripDirectionChange($event)"
         ></app-segment-toggle>

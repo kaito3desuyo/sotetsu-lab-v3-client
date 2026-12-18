@@ -6,6 +6,7 @@ import {
     DestroyRef,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -17,6 +18,7 @@ import { map } from 'rxjs/operators';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { ErrorHandlerService } from 'src/app/core/services/error-handler.service';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { tryCatchAsync } from 'src/app/core/utils/error-handling';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
@@ -57,6 +59,7 @@ export class AdminTimetableEditFormComponent {
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
+    readonly #confirmDialog = inject(ConfirmDialogService);
     readonly #snackBar = inject(MatSnackBar);
     readonly #loading = inject(LoadingService);
     readonly #error = inject(ErrorHandlerService);
@@ -114,6 +117,16 @@ export class AdminTimetableEditFormComponent {
      */
     readonly awaitingCalendar = signal(false);
 
+    private readonly band = viewChild(
+        AdminTimetableEditFormCalendarBandComponent,
+    );
+
+    /**
+     * 読み込んでから、利用者が手で入力した内容があるか。取り込んだ初期値（コピー元）や下書きの復元だけでは false。
+     * フォームの dirty のときだけ onFormValueChange が呼ばれるので、そこで立て、読み込み直し・送信で下ろす
+     */
+    readonly hasUserInput = signal(false);
+
     /** 操作帯の上り・下りの表示。URL に向きが無いときは上り */
     readonly bandTripDirection = computed(
         () => this.#store.tripDirection() ?? ETripDirection.INBOUND,
@@ -161,6 +174,7 @@ export class AdminTimetableEditFormComponent {
                     return;
                 }
                 this.#unmarkNotFound();
+                this.hasUserInput.set(false);
 
                 if (
                     mode === EAdminTimetableEditFormMode.ADD &&
@@ -215,14 +229,52 @@ export class AdminTimetableEditFormComponent {
      * コピーは向きがコピー元で決まり URL に無いので、calendar_id だけ書き換える（trip_block_id は保つ）
      */
     onBandCalendarChange(calendarId: string): void {
-        this.onBandChange(
-            this.mode() === EAdminTimetableEditFormMode.ADD
-                ? {
-                      calendar_id: calendarId,
-                      trip_direction: this.bandTripDirection(),
-                  }
-                : { calendar_id: calendarId },
+        this.#confirmSwitch('ダイヤを切り替えますか？', () =>
+            this.onBandChange(
+                this.mode() === EAdminTimetableEditFormMode.ADD
+                    ? {
+                          calendar_id: calendarId,
+                          trip_direction: this.bandTripDirection(),
+                      }
+                    : { calendar_id: calendarId },
+            ),
         );
+    }
+
+    /** 操作帯で向きを選んだとき */
+    onBandTripDirectionChange(tripDirection: number): void {
+        this.#confirmSwitch('向きを切り替えますか？', () =>
+            this.onBandChange({ trip_direction: tripDirection }),
+        );
+    }
+
+    /**
+     * 入力の途中なら確認してから切り替える。確認でキャンセルしたら操作帯の表示を元に戻す。
+     * 下書きは直近の 1 件だけなので、切り替えた先で入力すると今の入力が消える
+     */
+    #confirmSwitch(title: string, run: () => void): void {
+        if (!this.hasUserInput()) {
+            run();
+            return;
+        }
+        this.#confirmDialog
+            .open({
+                width: '480px',
+                data: {
+                    title,
+                    html: '<p>入力中の内容は下書きに残ります。ただし、切り替えた先で入力すると消えます。</p>',
+                    cancelButtonText: 'キャンセル',
+                    goButtonText: '切り替える',
+                },
+            })
+            .afterClosed()
+            .subscribe((done) => {
+                if (done) {
+                    run();
+                } else {
+                    this.band()?.revert();
+                }
+            });
     }
 
     /** 操作帯の選び替え。今の matrix param を保ち、片方だけ書き換えて同じ画面を開き直す */
@@ -339,6 +391,7 @@ export class AdminTimetableEditFormComponent {
     }
 
     onFormValueChange(trips: unknown[]): void {
+        this.hasUserInput.set(true);
         this.#timetableEditFormService.saveDraft(trips);
     }
 
@@ -403,6 +456,7 @@ export class AdminTimetableEditFormComponent {
         this.#draftRestoreRef?.dismiss();
         this.#notification.open(message() ?? '', 'OK');
         this.#timetableEditFormService.clearDraft();
+        this.hasUserInput.set(false);
         this.#timetableEditFormService.emitSubmittedEvent();
     }
 

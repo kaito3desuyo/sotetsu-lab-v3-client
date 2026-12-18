@@ -26,7 +26,7 @@
             [mode]="mode()"
             [tripDirection]="bandTripDirection()"
             (calendarChange)="onBandCalendarChange($event)"
-            (tripDirectionChange)="onBandChange({ trip_direction: $event })"
+            (tripDirectionChange)="onBandTripDirectionChange($event)"
         ></app-admin-timetable-edit-form-calendar-band>
         @if (awaitingCalendar()) {
             <article
