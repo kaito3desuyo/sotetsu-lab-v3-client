@@ -190,6 +190,20 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
         expect(emitted).toEqual([1]);
     });
 
+    it('向きが URL に無いとき、表示中の上りをもう一度押しても出さない', () => {
+        const { fixture } = setup();
+        fixture.componentRef.setInput('calendarId', 'cal-regular');
+        fixture.detectChanges();
+        const emitted: number[] = [];
+        fixture.componentInstance.tripDirectionChange.subscribe((v) =>
+            emitted.push(v),
+        );
+
+        fixture.componentInstance.onTripDirectionChange(0);
+
+        expect(emitted).toEqual([]);
+    });
+
     it('ダイヤを選び替えると calendarChange を出し、同じダイヤでは出さない', () => {
         const { fixture } = setup();
         fixture.componentRef.setInput('calendarId', 'cal-regular');

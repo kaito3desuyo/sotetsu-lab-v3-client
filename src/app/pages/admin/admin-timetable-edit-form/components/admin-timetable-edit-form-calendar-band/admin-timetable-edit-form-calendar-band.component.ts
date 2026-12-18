@@ -215,7 +215,7 @@ export class AdminTimetableEditFormCalendarBandComponent {
     }
 
     onTripDirectionChange(value: number): void {
-        if (value === this.tripDirection()) return;
+        if (value === this.toggleValue()) return;
         this.shownToggleValue.set(value);
         this.tripDirectionChange.emit(value);
     }

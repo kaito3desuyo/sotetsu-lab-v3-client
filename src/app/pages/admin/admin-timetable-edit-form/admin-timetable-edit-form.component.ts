@@ -196,6 +196,8 @@ export class AdminTimetableEditFormComponent {
                     return;
                 }
                 this.#unmarkNotFound();
+                this.#draftRestoreRef?.dismiss();
+                this.restoreTrips.set(null);
                 this.hasUserInput.set(false);
 
                 if (

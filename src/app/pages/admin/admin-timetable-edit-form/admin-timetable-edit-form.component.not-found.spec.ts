@@ -246,6 +246,53 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
             expect(clear).toHaveBeenCalledTimes(1);
         });
 
+        it('ダイヤ A の復元の案内が出たまま B に切り替えたら、案内を閉じて復元の中身も捨てる', async () => {
+            const CAL_B = '33333333-3333-4333-8333-333333333333';
+            const snackBar = TestBed.inject(MatSnackBar) as unknown as {
+                openFromComponent: jest.Mock;
+            };
+            const refs: { dismiss: jest.Mock; action$: Subject<void> }[] = [];
+            snackBar.openFromComponent.mockImplementation(() => {
+                const action$ = new Subject<void>();
+                const ref = {
+                    dismiss: jest.fn(),
+                    onAction: () => action$,
+                    action$,
+                };
+                refs.push(ref);
+                return ref;
+            });
+            service.getMatchingDraft.mockReturnValue({ trips: [{}] });
+
+            await open({ calendar_id: CALENDAR, trip_direction: '0' });
+            expect(refs).toHaveLength(1);
+            // A の復元を押したあと（復元の中身が残っている）でも、B に移れば捨てる
+            refs[0].action$.next();
+            expect(fixture.componentInstance.restoreTrips()).not.toBeNull();
+            service.getMatchingDraft.mockReturnValue(null);
+
+            await open({ calendar_id: CAL_B, trip_direction: '0' });
+            expect(refs[0].dismiss).toHaveBeenCalled();
+            expect(fixture.componentInstance.restoreTrips()).toBeNull();
+        });
+
+        it('B に合う下書きがあれば、B の案内を出す', async () => {
+            const CAL_B = '33333333-3333-4333-8333-333333333333';
+            const snackBar = TestBed.inject(MatSnackBar) as unknown as {
+                openFromComponent: jest.Mock;
+            };
+            snackBar.openFromComponent.mockImplementation(() => ({
+                dismiss: jest.fn(),
+                onAction: () => EMPTY,
+            }));
+            service.getMatchingDraft.mockReturnValue({ trips: [{}] });
+
+            await open({ calendar_id: CALENDAR, trip_direction: '0' });
+            await open({ calendar_id: CAL_B, trip_direction: '0' });
+
+            expect(snackBar.openFromComponent).toHaveBeenCalledTimes(2);
+        });
+
         it('見つからない表示のときは下書きを消さず、復元の案内も出さない', async () => {
             await open({ calendar_id: 'undefined' });
 
