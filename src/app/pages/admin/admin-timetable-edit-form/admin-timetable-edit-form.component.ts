@@ -93,7 +93,9 @@ export class AdminTimetableEditFormComponent {
             .pipe(map(() => new Date().getTime())),
     );
 
-    readonly restoreTrips = signal<IAdminTimetableEditFormTripValue[] | null>(null);
+    readonly restoreTrips = signal<IAdminTimetableEditFormTripValue[] | null>(
+        null,
+    );
 
     /**
      * URL に値があるのに不正、または api が「無い」と返したダイヤ・列車のとき true

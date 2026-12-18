@@ -5,7 +5,9 @@ import { AdminTimetableEditFormValidator } from './admin-timetable-edit-form.val
 const S = EAdminTimetableEditFormStopType;
 const fb = new FormBuilder();
 const times = (
-    rows: Array<[EAdminTimetableEditFormStopType, string | null, string | null]>,
+    rows: Array<
+        [EAdminTimetableEditFormStopType, string | null, string | null]
+    >,
 ) =>
     fb.array(
         rows.map(([stopType, arrivalTime, departureTime]) =>

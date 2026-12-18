@@ -55,8 +55,14 @@ describe('toTripDtos', () => {
             ].map((t, i) => ({ ...t, timeId: `time-${i}`, tripId: 'trip-1' })),
         });
 
-        const [created] = toTripDtos([withIds], EAdminTimetableEditFormMode.COPY);
-        const [replaced] = toTripDtos([withIds], EAdminTimetableEditFormMode.UPDATE);
+        const [created] = toTripDtos(
+            [withIds],
+            EAdminTimetableEditFormMode.COPY,
+        );
+        const [replaced] = toTripDtos(
+            [withIds],
+            EAdminTimetableEditFormMode.UPDATE,
+        );
 
         expect(created).not.toHaveProperty('tripId');
         expect(created.times[0]).not.toHaveProperty('timeId');

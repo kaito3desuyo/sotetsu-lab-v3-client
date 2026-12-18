@@ -22,7 +22,9 @@ export function toTripDtos(
 ): CreateTripDto[] | ReplaceTripDto[] {
     return trips.map((trip) => {
         const times = (trip.times ?? []).filter(
-            (o) => o.stopType !== EAdminTimetableEditFormStopType.NOT_GOING_THROUGH,
+            (o) =>
+                o.stopType !==
+                EAdminTimetableEditFormStopType.NOT_GOING_THROUGH,
         );
         const timeDtos = times.map((time, index, arr) => {
             const arrivalTime =

@@ -221,77 +221,75 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
         });
     });
 
-    describe.each([EAdminTimetableEditFormMode.COPY, EAdminTimetableEditFormMode.UPDATE])(
-        '%s モードの列車の存在',
-        (mode) => {
-            beforeEach(() => setup(mode));
+    describe.each([
+        EAdminTimetableEditFormMode.COPY,
+        EAdminTimetableEditFormMode.UPDATE,
+    ])('%s モードの列車の存在', (mode) => {
+        beforeEach(() => setup(mode));
 
-            it('列車が無いと api が返したら、見つからない表示にする', async () => {
-                service.fetchTargetTripBlock.mockReturnValue(of(false));
-                await open({
-                    calendar_id: CALENDAR,
-                    trip_direction: '0',
-                    trip_block_id: BLOCK_A,
-                });
-
-                expect(notFoundShown()).toBe(true);
-                expect(mark).toHaveBeenCalled();
-                expect(formShown()).toBe(false);
-                expect(
-                    service.fetchCopySourceCandidates,
-                ).not.toHaveBeenCalled();
+        it('列車が無いと api が返したら、見つからない表示にする', async () => {
+            service.fetchTargetTripBlock.mockReturnValue(of(false));
+            await open({
+                calendar_id: CALENDAR,
+                trip_direction: '0',
+                trip_block_id: BLOCK_A,
             });
 
-            it('列車の取得が 5xx なら見つからない表示にしない', async () => {
-                await open({
-                    calendar_id: CALENDAR,
-                    trip_direction: '0',
-                    trip_block_id: BLOCK_A,
-                });
-                service.fetchTargetTripBlock.mockReturnValue(
-                    throwError(() => new Error('500')),
-                );
-                await expect(
-                    fixture.componentInstance.fetchData(),
-                ).rejects.toThrow('500');
+            expect(notFoundShown()).toBe(true);
+            expect(mark).toHaveBeenCalled();
+            expect(formShown()).toBe(false);
+            expect(service.fetchCopySourceCandidates).not.toHaveBeenCalled();
+        });
 
-                expect(notFoundShown()).toBe(false);
-                expect(mark).not.toHaveBeenCalled();
+        it('列車の取得が 5xx なら見つからない表示にしない', async () => {
+            await open({
+                calendar_id: CALENDAR,
+                trip_direction: '0',
+                trip_block_id: BLOCK_A,
+            });
+            service.fetchTargetTripBlock.mockReturnValue(
+                throwError(() => new Error('500')),
+            );
+            await expect(fixture.componentInstance.fetchData()).rejects.toThrow(
+                '500',
+            );
+
+            expect(notFoundShown()).toBe(false);
+            expect(mark).not.toHaveBeenCalled();
+        });
+
+        it('trip_block_id が無いときは今までどおり（列車を取らず、見つからない表示にしない）', async () => {
+            service.fetchTargetTripBlock.mockReturnValue(of(true));
+            await open({ calendar_id: CALENDAR, trip_direction: '0' });
+
+            expect(notFoundShown()).toBe(false);
+            expect(mark).not.toHaveBeenCalled();
+        });
+
+        it('遅れて届いた前の URL の「列車が無い」で、今の URL を見つからない表示にしない', async () => {
+            const late = new Subject<boolean>();
+            service.fetchTargetTripBlock.mockReturnValueOnce(late);
+            await open({
+                calendar_id: CALENDAR,
+                trip_direction: '0',
+                trip_block_id: BLOCK_A,
+            });
+            await open({
+                calendar_id: CALENDAR,
+                trip_direction: '0',
+                trip_block_id: BLOCK_B,
             });
 
-            it('trip_block_id が無いときは今までどおり（列車を取らず、見つからない表示にしない）', async () => {
-                service.fetchTargetTripBlock.mockReturnValue(of(true));
-                await open({ calendar_id: CALENDAR, trip_direction: '0' });
+            late.next(false);
+            late.complete();
+            await flush();
+            fixture.detectChanges();
 
-                expect(notFoundShown()).toBe(false);
-                expect(mark).not.toHaveBeenCalled();
-            });
-
-            it('遅れて届いた前の URL の「列車が無い」で、今の URL を見つからない表示にしない', async () => {
-                const late = new Subject<boolean>();
-                service.fetchTargetTripBlock.mockReturnValueOnce(late);
-                await open({
-                    calendar_id: CALENDAR,
-                    trip_direction: '0',
-                    trip_block_id: BLOCK_A,
-                });
-                await open({
-                    calendar_id: CALENDAR,
-                    trip_direction: '0',
-                    trip_block_id: BLOCK_B,
-                });
-
-                late.next(false);
-                late.complete();
-                await flush();
-                fixture.detectChanges();
-
-                expect(notFoundShown()).toBe(false);
-                expect(mark).not.toHaveBeenCalled();
-                expect(formShown()).toBe(true);
-            });
-        },
-    );
+            expect(notFoundShown()).toBe(false);
+            expect(mark).not.toHaveBeenCalled();
+            expect(formShown()).toBe(true);
+        });
+    });
 
     describe('取得の途中で URL が替わったとき', () => {
         beforeEach(() => setup(EAdminTimetableEditFormMode.UPDATE));

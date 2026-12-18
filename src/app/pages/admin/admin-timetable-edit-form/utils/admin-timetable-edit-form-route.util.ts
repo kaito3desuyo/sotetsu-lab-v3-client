@@ -87,7 +87,9 @@ export function findRouteErrors(
     let prevIndex: number | null = null;
 
     times.forEach((time, index) => {
-        if (time.stopType === EAdminTimetableEditFormStopType.NOT_GOING_THROUGH) {
+        if (
+            time.stopType === EAdminTimetableEditFormStopType.NOT_GOING_THROUGH
+        ) {
             return;
         }
         if (prevIndex !== null && !canReach(prevIndex, index)) {

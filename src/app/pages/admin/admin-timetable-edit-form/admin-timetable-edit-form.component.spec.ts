@@ -176,7 +176,9 @@ describe('AdminTimetableEditFormComponent', () => {
         expect(
             el.querySelector('[data-testid="edit-form-skeleton"]'),
         ).not.toBeNull();
-        expect(el.querySelector('app-admin-timetable-edit-form-trips')).toBeNull();
+        expect(
+            el.querySelector('app-admin-timetable-edit-form-trips'),
+        ).toBeNull();
     });
 
     it('取り終えたら骨組みを消してフォームを出す', async () => {

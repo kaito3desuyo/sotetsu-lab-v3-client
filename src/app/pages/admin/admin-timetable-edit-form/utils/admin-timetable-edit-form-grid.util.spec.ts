@@ -13,7 +13,11 @@ const t = (
     stopType: EAdminTimetableEditFormStopType,
     arrivalTime: string | null = null,
     departureTime: string | null = null,
-): IAdminTimetableEditFormTimeValue => ({ stopType, arrivalTime, departureTime });
+): IAdminTimetableEditFormTimeValue => ({
+    stopType,
+    arrivalTime,
+    departureTime,
+});
 
 describe('nextStopType / timetableEditFormStopTypeMark', () => {
     it('停 → レ → ‖ → 停 と循環する', () => {

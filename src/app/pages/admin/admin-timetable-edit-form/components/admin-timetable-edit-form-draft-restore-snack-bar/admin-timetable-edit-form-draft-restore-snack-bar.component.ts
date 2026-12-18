@@ -13,7 +13,8 @@ import {
  */
 @Component({
     selector: 'app-admin-timetable-edit-form-draft-restore-snack-bar',
-    templateUrl: './admin-timetable-edit-form-draft-restore-snack-bar.component.html',
+    templateUrl:
+        './admin-timetable-edit-form-draft-restore-snack-bar.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatButtonModule,

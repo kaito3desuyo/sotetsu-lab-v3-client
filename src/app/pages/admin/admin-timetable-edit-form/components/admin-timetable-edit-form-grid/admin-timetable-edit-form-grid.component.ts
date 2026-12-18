@@ -82,7 +82,8 @@ const GRID_MOVES: Readonly<Record<string, readonly [number, number]>> = {
 export class AdminTimetableEditFormGridComponent {
     readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-    readonly tripsForm = input.required<FormArray<IAdminTimetableEditFormTrip>>();
+    readonly tripsForm =
+        input.required<FormArray<IAdminTimetableEditFormTrip>>();
     readonly stations = input.required<StationDetailsDto[]>();
     readonly visibleStations = input.required<StationDetailsDto[]>();
     readonly tripIndexes = input.required<number[]>();

@@ -50,7 +50,9 @@ export function findEndpointIndexes(
     let last: number | null = null;
 
     times.forEach((time, index) => {
-        if (time.stopType === EAdminTimetableEditFormStopType.NOT_GOING_THROUGH) {
+        if (
+            time.stopType === EAdminTimetableEditFormStopType.NOT_GOING_THROUGH
+        ) {
             return;
         }
         if (first === null) first = index;
@@ -75,7 +77,9 @@ export function findTimeOrderErrors(
     let prev: { index: number; time: string } | null = null;
 
     times.forEach((time, index) => {
-        if (time.stopType === EAdminTimetableEditFormStopType.NOT_GOING_THROUGH) {
+        if (
+            time.stopType === EAdminTimetableEditFormStopType.NOT_GOING_THROUGH
+        ) {
             return;
         }
 

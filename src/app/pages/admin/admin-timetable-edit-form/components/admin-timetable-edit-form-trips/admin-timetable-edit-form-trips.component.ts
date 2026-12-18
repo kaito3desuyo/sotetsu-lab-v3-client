@@ -135,7 +135,9 @@ export class AdminTimetableEditFormTripsComponent {
     readonly operationCalendarId = input<string | null>(null);
     readonly selectedTripBlockId = input<string | null>(null);
     readonly lastSubmittedAt = input<number | null>(null);
-    readonly restoreTrips = input<IAdminTimetableEditFormTripValue[] | null>(null);
+    readonly restoreTrips = input<IAdminTimetableEditFormTripValue[] | null>(
+        null,
+    );
 
     readonly clickSubmit = output<CreateTripDto[] | ReplaceTripDto[]>();
     readonly toggleIsSaveTripsIndividually = output<MatSlideToggleChange>();
@@ -219,7 +221,9 @@ export class AdminTimetableEditFormTripsComponent {
 
     /** 保存ボタンのモード別ラベル */
     readonly submitButtonLabel = computed(() =>
-        this.mode() === EAdminTimetableEditFormMode.UPDATE ? '更新する' : '登録する',
+        this.mode() === EAdminTimetableEditFormMode.UPDATE
+            ? '更新する'
+            : '登録する',
     );
 
     /** G9: 路線チップ折り畳み時のヘッダー要約（全部選んでいるときも、何も選んでいない＝全部出すときも「全路線」） */

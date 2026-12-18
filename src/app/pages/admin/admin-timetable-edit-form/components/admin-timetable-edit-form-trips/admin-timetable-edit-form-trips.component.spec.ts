@@ -333,11 +333,17 @@ describe('AdminTimetableEditFormTripsComponent', () => {
 
     describe('G9 defect 2: 初期値取り込みブロックの表示と ADD モードのコピー元プリフィル', () => {
         it('isInitialValueBlockVisible は ADD/COPY で true・UPDATE で false（mock06 新規画面で表示）', () => {
-            fixture.componentRef.setInput('mode', EAdminTimetableEditFormMode.ADD);
+            fixture.componentRef.setInput(
+                'mode',
+                EAdminTimetableEditFormMode.ADD,
+            );
             fixture.detectChanges();
             expect(component.isInitialValueBlockVisible()).toBe(true);
 
-            fixture.componentRef.setInput('mode', EAdminTimetableEditFormMode.COPY);
+            fixture.componentRef.setInput(
+                'mode',
+                EAdminTimetableEditFormMode.COPY,
+            );
             fixture.detectChanges();
             expect(component.isInitialValueBlockVisible()).toBe(true);
 
@@ -350,7 +356,10 @@ describe('AdminTimetableEditFormTripsComponent', () => {
         });
 
         it('初期値取り込みブロックが ADD モードの DOM に描画される（既存列車からコピー・一括オフセット）', () => {
-            fixture.componentRef.setInput('mode', EAdminTimetableEditFormMode.ADD);
+            fixture.componentRef.setInput(
+                'mode',
+                EAdminTimetableEditFormMode.ADD,
+            );
             fixture.detectChanges();
 
             const text: string = fixture.nativeElement.textContent;
@@ -360,7 +369,10 @@ describe('AdminTimetableEditFormTripsComponent', () => {
         });
 
         it('ADD モードでコピー元 trips が渡されるとプリフィルされる（従前は空1件で無視していた）', () => {
-            fixture.componentRef.setInput('mode', EAdminTimetableEditFormMode.ADD);
+            fixture.componentRef.setInput(
+                'mode',
+                EAdminTimetableEditFormMode.ADD,
+            );
             fixture.componentRef.setInput('trips', [
                 { tripId: 't1', tripNumber: '2303', times: [] },
                 { tripId: 't2', tripNumber: '2305', times: [] },
@@ -374,7 +386,10 @@ describe('AdminTimetableEditFormTripsComponent', () => {
         });
 
         it('ADD モードでコピー元未選択（trips 空）なら従前どおり空1件で初期化される', () => {
-            fixture.componentRef.setInput('mode', EAdminTimetableEditFormMode.ADD);
+            fixture.componentRef.setInput(
+                'mode',
+                EAdminTimetableEditFormMode.ADD,
+            );
             fixture.componentRef.setInput('trips', []);
             fixture.detectChanges();
 

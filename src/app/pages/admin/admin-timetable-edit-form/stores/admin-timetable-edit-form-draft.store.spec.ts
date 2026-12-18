@@ -99,7 +99,9 @@ describe('TimetableEditFormDraftStore', () => {
     });
 
     it('取る前は null', () => {
-        expect(TestBed.inject(AdminTimetableEditFormDraftStore).draft()).toBeNull();
+        expect(
+            TestBed.inject(AdminTimetableEditFormDraftStore).draft(),
+        ).toBeNull();
     });
 
     it('saveDraft で文脈と時刻つきの下書きを持ち、clearDraft で消える', () => {
