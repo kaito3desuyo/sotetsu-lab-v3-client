@@ -202,12 +202,9 @@ describe('AdminSpecialTimetableComponent', () => {
         expect(fixture.nativeElement.querySelector('h1')).toBeNull();
     });
 
-    it('カードの上に説明文を 1 行出し、作成ボタンはカードの中の右上に置く', () => {
+    it('説明文は置かず、作成ボタンはカードの中の右上に置く', () => {
         const main = fixture.nativeElement.querySelector('main') as HTMLElement;
-        const note = main.firstElementChild as HTMLElement;
-        expect(note.tagName).toBe('P');
-        expect(note.className).toContain('tw-text-muted');
-        expect(note).toHaveTextContent(/臨時ダイヤを作成し/);
+        expect(main.firstElementChild?.tagName).not.toBe('P');
         const card = fixture.nativeElement.querySelector(
             '[data-testid="special-card"]',
         ) as HTMLElement;
