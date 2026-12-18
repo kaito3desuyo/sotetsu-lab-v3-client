@@ -207,9 +207,7 @@ export class AdminFormationModificationsComponent {
         notifyNavigationFailure(
             this.#router
                 .navigate([
-                    'records',
-                    'formation',
-                    'edit',
+                    '/admin/formation-modifications',
                     { formation_number: number, formation_id: formationId },
                 ])
                 .then((ok) => {

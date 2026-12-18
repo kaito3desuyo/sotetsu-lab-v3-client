@@ -26,7 +26,6 @@ import { PanelCardComponent } from 'src/app/shared/panel-card/panel-card.compone
 import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-toggle.component';
 import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggle-option.type';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
-import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
 
 type Form = FormGroup<{
     calendarId: FormControl<string>;
@@ -44,7 +43,6 @@ type Form = FormGroup<{
         AppButtonComponent,
         PanelCardComponent,
         SegmentToggleComponent,
-        LazyOptionsDirective,
     ],
 })
 export class AdminTimetableComponent {
@@ -79,7 +77,15 @@ export class AdminTimetableComponent {
     readonly specialCalendars = toSignal(
         inject(CalendarService)
             .findManySpecial()
-            .pipe(catchError(() => of([] as SpecialCalendarDetailsDto[]))),
+            .pipe(
+                catchError(() => {
+                    this.#notificationService.open(
+                        '臨時ダイヤを読み込めませんでした',
+                        'OK',
+                    );
+                    return of([] as SpecialCalendarDetailsDto[]);
+                }),
+            ),
         { initialValue: [] as SpecialCalendarDetailsDto[] },
     );
 
@@ -92,22 +98,6 @@ export class AdminTimetableComponent {
             .calendars()
             .filter((calendar) => !specialIds.has(calendar.calendarId));
     });
-
-    /** 選んでいるダイヤ。選択肢を作る前（lazy-options）の select の表示に使う。 */
-    readonly #selectedCalendarId = toSignal(
-        this.form.controls.calendarId.valueChanges,
-        { initialValue: this.form.controls.calendarId.value },
-    );
-    readonly selectedRegularCalendar = computed(() =>
-        this.regularCalendars().find(
-            (c) => c.calendarId === this.#selectedCalendarId(),
-        ),
-    );
-    readonly selectedSpecialCalendar = computed(() =>
-        this.specialCalendars().find(
-            (c) => c.calendarId === this.#selectedCalendarId(),
-        ),
-    );
 
     onTripDirectionChange(value: number): void {
         this.form.controls.tripDirection.setValue(value);

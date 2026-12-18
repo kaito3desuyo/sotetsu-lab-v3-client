@@ -3,7 +3,8 @@ import '@testing-library/jest-dom';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
@@ -60,10 +61,8 @@ describe('AdminTimetableComponent', () => {
         expect(component.form.invalid).toBe(true);
     });
 
-    it('ダイヤの選択肢は定期ダイヤと臨時ダイヤの 2 グループに分かれる', () => {
+    it('1 回押すだけで開き、選択肢は定期ダイヤと臨時ダイヤの 2 グループに分かれる', () => {
         const select = el().querySelector('mat-select') as HTMLElement;
-        select.dispatchEvent(new Event('pointerdown'));
-        fixture.detectChanges();
         select.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
         fixture.detectChanges();
 
@@ -81,27 +80,9 @@ describe('AdminTimetableComponent', () => {
             '定期ダイヤ',
             '臨時ダイヤ',
         ]);
-        expect(groups[0].options).toHaveLength(1);
-        expect(groups[0].options[0]).toContain('平日ダイヤ');
+        // 定期は「改正」の日付付き、臨時は名前だけ
+        expect(groups[0].options).toEqual(['2024/3/16改正 平日ダイヤ']);
         expect(groups[1].options).toEqual(['花博臨ダイヤ']);
-    });
-
-    it('選択肢を作る前の表示は、定期ダイヤには「改正」の日付を付け、臨時ダイヤには付けない', async () => {
-        component.form.controls.calendarId.setValue('cal-regular');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        expect(el().querySelector('mat-select')).toHaveTextContent(
-            '2024/3/16改正 平日ダイヤ',
-        );
-
-        component.form.controls.calendarId.setValue('cal-special');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        const text = el().querySelector('mat-select')?.textContent ?? '';
-        expect(text).toContain('花博臨ダイヤ');
-        expect(text).not.toContain('改正');
     });
 
     it('臨時ダイヤと下りを選んで進むと、列車の追加へ matrix param で渡す', () => {
@@ -129,5 +110,36 @@ describe('AdminTimetableComponent', () => {
         expect(el().querySelector('form')).not.toBeNull();
         expect(el()).not.toHaveTextContent('編集者のみです');
         expect(el().querySelectorAll('a')).toHaveLength(0);
+    });
+
+    it('臨時ダイヤを読み込めなかったら知らせ、選択肢は空にする', () => {
+        const open = jest.fn();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [AdminTimetableComponent],
+            providers: [
+                provideRouter([]),
+                provideNoopAnimations(),
+                {
+                    provide: CalendarListState,
+                    useValue: { calendars: signal([REGULAR]) },
+                },
+                {
+                    provide: CalendarService,
+                    useValue: {
+                        findManySpecial: () => throwError(() => new Error('x')),
+                    },
+                },
+                { provide: NotificationService, useValue: { open } },
+            ],
+        });
+        const f = TestBed.createComponent(AdminTimetableComponent);
+        f.detectChanges();
+
+        expect(open).toHaveBeenCalledWith(
+            '臨時ダイヤを読み込めませんでした',
+            'OK',
+        );
+        expect(f.componentInstance.specialCalendars()).toEqual([]);
     });
 });

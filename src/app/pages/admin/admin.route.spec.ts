@@ -100,6 +100,14 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
         );
     });
 
+    it('/moderation;x=1 のマトリックスパラメータを /admin/moderation へ引き継ぐ', async () => {
+        setup('editor');
+
+        await router.navigateByUrl('/moderation;x=1');
+
+        expect(router.url).toBe('/admin/moderation;x=1');
+    });
+
     it('ゲストが /moderation/users/u1 を開くと、/admin/moderation/users/u1 を戻り先にして /login へ行く', async () => {
         setup(null);
 

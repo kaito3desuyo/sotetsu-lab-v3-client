@@ -5,57 +5,35 @@
         <form class="tw-flex tw-flex-col tw-gap-4" [formGroup]="form">
             <mat-form-field>
                 <mat-label>ダイヤ</mat-label>
-                <mat-select
-                    formControlName="calendarId"
-                    appLazyOptions
-                    #lazyCalendar="appLazyOptions"
-                >
-                    @if (lazyCalendar.ready()) {
-                        <mat-optgroup label="定期ダイヤ">
-                            @for (
-                                calendar of regularCalendars();
-                                track calendar.calendarId
-                            ) {
-                                <mat-option [value]="calendar.calendarId">
-                                    {{
-                                        calendar.startDate
-                                            | dateFns
-                                                : {
-                                                      format: 'yyyy/M/d改正',
-                                                      parseFormat: 'yyyy-MM-dd',
-                                                  }
-                                    }}
-                                    {{ calendar.calendarName }}
-                                </mat-option>
-                            }
-                        </mat-optgroup>
-                        <mat-optgroup label="臨時ダイヤ">
-                            @for (
-                                calendar of specialCalendars();
-                                track calendar.calendarId
-                            ) {
-                                <mat-option [value]="calendar.calendarId">
-                                    {{ calendar.calendarName }}
-                                </mat-option>
-                            }
-                        </mat-optgroup>
-                    } @else if (selectedRegularCalendar(); as selected) {
-                        <mat-option [value]="selected.calendarId">
-                            {{
-                                selected.startDate
-                                    | dateFns
-                                        : {
-                                              format: 'yyyy/M/d改正',
-                                              parseFormat: 'yyyy-MM-dd',
-                                          }
-                            }}
-                            {{ selected.calendarName }}
-                        </mat-option>
-                    } @else if (selectedSpecialCalendar(); as selected) {
-                        <mat-option [value]="selected.calendarId">
-                            {{ selected.calendarName }}
-                        </mat-option>
-                    }
+                <mat-select formControlName="calendarId">
+                    <mat-optgroup label="定期ダイヤ">
+                        @for (
+                            calendar of regularCalendars();
+                            track calendar.calendarId
+                        ) {
+                            <mat-option [value]="calendar.calendarId">
+                                {{
+                                    calendar.startDate
+                                        | dateFns
+                                            : {
+                                                  format: 'yyyy/M/d改正',
+                                                  parseFormat: 'yyyy-MM-dd',
+                                              }
+                                }}
+                                {{ calendar.calendarName }}
+                            </mat-option>
+                        }
+                    </mat-optgroup>
+                    <mat-optgroup label="臨時ダイヤ">
+                        @for (
+                            calendar of specialCalendars();
+                            track calendar.calendarId
+                        ) {
+                            <mat-option [value]="calendar.calendarId">
+                                {{ calendar.calendarName }}
+                            </mat-option>
+                        }
+                    </mat-optgroup>
                 </mat-select>
                 @if (form.controls.calendarId.hasError('required')) {
                     <mat-error> <strong>必須項目</strong>です </mat-error>

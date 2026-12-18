@@ -331,9 +331,7 @@ describe('AdminFormationModificationsComponent', () => {
         ).onPeriodChange('f0');
 
         expect(navigate).toHaveBeenCalledWith([
-            'records',
-            'formation',
-            'edit',
+            '/admin/formation-modifications',
             { formation_number: '10701', formation_id: 'f0' },
         ]);
     });
