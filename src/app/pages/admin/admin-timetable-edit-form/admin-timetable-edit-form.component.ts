@@ -11,14 +11,16 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, lastValueFrom, Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { ErrorHandlerService } from 'src/app/core/services/error-handler.service';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { tryCatchAsync } from 'src/app/core/utils/error-handling';
+import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
+import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { CreateTripDto } from 'src/app/libs/trip/usecase/dtos/create-trip.dto';
 import { ReplaceTripDto } from 'src/app/libs/trip/usecase/dtos/replace-trip.dto';
 import { LoadingService } from 'src/app/shared/loading/loading.service';
@@ -27,6 +29,7 @@ import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.uti
 import { parseUuid, readUrlParam } from 'src/app/shared/url-params/url-param';
 import { FilterChipValue } from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
+import { AdminTimetableEditFormCalendarBandComponent } from './components/admin-timetable-edit-form-calendar-band/admin-timetable-edit-form-calendar-band.component';
 import { AdminTimetableEditFormDraftRestoreSnackBarComponent } from './components/admin-timetable-edit-form-draft-restore-snack-bar/admin-timetable-edit-form-draft-restore-snack-bar.component';
 import { AdminTimetableEditFormTripsComponent } from './components/admin-timetable-edit-form-trips/admin-timetable-edit-form-trips.component';
 import { AdminTimetableEditFormService } from './services/admin-timetable-edit-form.service';
@@ -47,11 +50,13 @@ import { AdminTimetableEditFormStore } from './stores/admin-timetable-edit-form.
         NotFoundContentComponent,
         SkeletonBarComponent,
         AdminTimetableEditFormTripsComponent,
+        AdminTimetableEditFormCalendarBandComponent,
     ],
 })
 export class AdminTimetableEditFormComponent {
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
+    readonly #router = inject(Router);
     readonly #snackBar = inject(MatSnackBar);
     readonly #loading = inject(LoadingService);
     readonly #error = inject(ErrorHandlerService);
@@ -103,6 +108,17 @@ export class AdminTimetableEditFormComponent {
      */
     readonly notFound = signal(false);
 
+    /**
+     * 追加で URL に calendar_id が無いとき true。操作帯だけを出し、フォームも骨組みも出さず、取得もしない
+     * （今日のダイヤを選んでおくと、違うダイヤに入力するおそれがある）
+     */
+    readonly awaitingCalendar = signal(false);
+
+    /** 操作帯の上り・下りの表示。URL に向きが無いときは上り */
+    readonly bandTripDirection = computed(
+        () => this.#store.tripDirection() ?? ETripDirection.INBOUND,
+    );
+
     constructor() {
         // ストアは訪問をまたいで残る。前の訪問の「取り終えた」で前のフォームが一瞬出ないようにする
         this.#store.setHasFetchedEditForm(false);
@@ -140,10 +156,26 @@ export class AdminTimetableEditFormComponent {
                     this.#store.nextFetchSeq();
                     this.#store.setMode(mode);
                     this.#draftRestoreRef?.dismiss();
+                    this.awaitingCalendar.set(false);
                     this.#markNotFound();
                     return;
                 }
                 this.#unmarkNotFound();
+
+                if (
+                    mode === EAdminTimetableEditFormMode.ADD &&
+                    calendarIdParam.kind === 'missing'
+                ) {
+                    this.#store.nextFetchSeq();
+                    this.#store.disableLoading();
+                    this.#store.resetForNewSession();
+                    this.#store.setMode(mode);
+                    this.#store.setCalendarId(null);
+                    this.#draftRestoreRef?.dismiss();
+                    this.awaitingCalendar.set(true);
+                    return;
+                }
+                this.awaitingCalendar.set(false);
 
                 // 値が無いものは今までどおり（ダイヤ・向き・列車を決めないまま取得する）
                 const calendarId =
@@ -176,6 +208,23 @@ export class AdminTimetableEditFormComponent {
 
                 this.fetchData();
             });
+    }
+
+    /** 操作帯の選び替え。今の matrix param を保ち、片方だけ書き換えて同じ画面を開き直す */
+    onBandChange(change: {
+        calendar_id?: string;
+        trip_direction?: number;
+    }): void {
+        // 下書きは store の中ですでに最新（withSettingsStorage の debounce は端末への書き出しだけを遅らせ、
+        // store は root なので遷移しても書き出しは走る）。遷移の前に確定させる処理は要らない
+        notifyNavigationFailure(
+            this.#router.navigate([
+                '/admin/timetable',
+                'add',
+                { ...this.#route.snapshot.params, ...change },
+            ]),
+            this.#notification,
+        );
     }
 
     #markNotFound(): void {

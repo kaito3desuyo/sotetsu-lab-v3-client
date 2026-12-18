@@ -119,6 +119,23 @@ describe('TimetableEditFormDraftStore', () => {
         expect(store.draft()).toBeNull();
     });
 
+    it('操作帯でダイヤを選び替えた直後（書き出しの 800ms 前）でも、元の組に戻れば下書きを戻せる', async () => {
+        const store = TestBed.inject(AdminTimetableEditFormDraftStore);
+        await jest.advanceTimersByTimeAsync(0);
+
+        store.saveDraft(context, [{ tripNumber: '1' }]);
+        // 遷移は待たない。下書きは store に入っていて、書き出しは store が生きている間に走る
+        expect(draftMatchesContext(store.draft(), context)).toBe(true);
+        expect(
+            draftMatchesContext(store.draft(), {
+                ...context,
+                calendarId: 'calendar-2',
+            }),
+        ).toBe(false);
+        await jest.advanceTimersByTimeAsync(800);
+        expect(setItem).toHaveBeenCalledTimes(1);
+    });
+
     it('保存済みの下書きを同じキー・同じ項目名で戻し、settingsReady になる', async () => {
         const saved = { ...context, trips: [], savedAt: 5 };
         getItem.mockResolvedValue({ draft: saved });

@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -7,6 +8,7 @@ import {
     convertToParamMap,
     ParamMap,
     provideRouter,
+    Router,
 } from '@angular/router';
 import {
     BehaviorSubject,
@@ -85,7 +87,18 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                     provide: ActivatedRoute,
                     useValue: {
                         paramMap: params$,
-                        snapshot: { data: { mode, title: ROUTE_TITLE } },
+                        snapshot: {
+                            data: { mode, title: ROUTE_TITLE },
+                            get params() {
+                                return params$.value.keys.reduce(
+                                    (all, key) => ({
+                                        ...all,
+                                        [key]: params$.value.get(key),
+                                    }),
+                                    {},
+                                );
+                            },
+                        },
                     },
                 },
                 { provide: PageNotFound, useValue: { mark, clear } },
@@ -127,6 +140,12 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
     const el = () => fixture.nativeElement as HTMLElement;
     const notFoundShown = () =>
         el().querySelector('app-not-found-content') !== null;
+    const bandShown = () =>
+        el().querySelector('app-admin-timetable-edit-form-calendar-band') !==
+        null;
+    const selectCalendarShown = () =>
+        el().querySelector('[data-testid="edit-form-select-calendar"]') !==
+        null;
     const formShown = () =>
         el().querySelector('app-admin-timetable-edit-form-trips') !== null;
     const fetchCount = () =>
@@ -163,15 +182,6 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                 expect(fetchCount()).toBe(0);
             },
         );
-
-        it('値が無い URL は今までどおり取得してフォームを出す', async () => {
-            await open({});
-
-            expect(notFoundShown()).toBe(false);
-            expect(mark).not.toHaveBeenCalled();
-            expect(service.fetchCalendar).toHaveBeenCalled();
-            expect(formShown()).toBe(true);
-        });
 
         it('ダイヤが無いと api が返したら、見つからない表示にする', async () => {
             service.fetchCalendar.mockReturnValue(of(false));
@@ -218,6 +228,109 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
 
             expect(service.clearDraft).not.toHaveBeenCalled();
             expect(service.getMatchingDraft).not.toHaveBeenCalled();
+        });
+    });
+
+    describe.each([
+        EAdminTimetableEditFormMode.COPY,
+        EAdminTimetableEditFormMode.UPDATE,
+    ])('%s モードの値が無い URL', (mode) => {
+        beforeEach(() => setup(mode));
+
+        it('今までどおり取得してフォームを出し、操作帯は出さない', async () => {
+            await open({});
+
+            expect(notFoundShown()).toBe(false);
+            expect(mark).not.toHaveBeenCalled();
+            expect(service.fetchCalendar).toHaveBeenCalled();
+            expect(formShown()).toBe(true);
+            expect(bandShown()).toBe(false);
+            expect(selectCalendarShown()).toBe(false);
+        });
+    });
+
+    describe('add モードの操作帯', () => {
+        beforeEach(() => setup(EAdminTimetableEditFormMode.ADD));
+
+        it('calendar_id が無いと、操作帯と案内だけを出し、フォームも骨組みも出さず、取得もしない', async () => {
+            await open({});
+
+            expect(bandShown()).toBe(true);
+            expect(selectCalendarShown()).toBe(true);
+            expect(el()).toHaveTextContent(
+                'ダイヤを選択すると、列車を入力できます。',
+            );
+            expect(formShown()).toBe(false);
+            expect(
+                el().querySelector('[data-testid="edit-form-skeleton"]'),
+            ).toBeNull();
+            expect(notFoundShown()).toBe(false);
+            expect(fetchCount()).toBe(0);
+            expect(store.calendarId()).toBeNull();
+        });
+
+        it('calendar_id が不正なら、操作帯は出さず見つからない表示のまま', async () => {
+            await open({ calendar_id: 'undefined' });
+
+            expect(notFoundShown()).toBe(true);
+            expect(bandShown()).toBe(false);
+            expect(selectCalendarShown()).toBe(false);
+        });
+
+        it('calendar_id があれば取得してフォームを出し、操作帯も出す', async () => {
+            await open({ calendar_id: CALENDAR, trip_direction: '1' });
+
+            expect(bandShown()).toBe(true);
+            expect(selectCalendarShown()).toBe(false);
+            expect(service.fetchCalendar).toHaveBeenCalled();
+            expect(formShown()).toBe(true);
+        });
+
+        it('calendar_id だけで trip_direction が無くても、今までどおり取得し、切り替えの表示は上りにする', async () => {
+            await open({ calendar_id: CALENDAR });
+
+            expect(service.fetchCalendar).toHaveBeenCalled();
+            expect(formShown()).toBe(true);
+            expect(fixture.componentInstance.bandTripDirection()).toBe(0);
+        });
+
+        it('calendar_id の無い URL から選び直して calendar_id が付いたら、取得してフォームを出す', async () => {
+            await open({});
+            await open({ calendar_id: CALENDAR, trip_direction: '0' });
+
+            expect(selectCalendarShown()).toBe(false);
+            expect(service.fetchCalendar).toHaveBeenCalled();
+            expect(formShown()).toBe(true);
+        });
+
+        it('ダイヤを選び替えると、今の向きを保ったまま calendar_id だけ書き換えて遷移する', async () => {
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+            await open({ calendar_id: CALENDAR, trip_direction: '1' });
+
+            fixture.componentInstance.onBandChange({ calendar_id: 'new-id' });
+
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: 'new-id', trip_direction: '1' },
+            ]);
+        });
+
+        it('向きを選び替えると、今のダイヤを保ったまま trip_direction だけ書き換えて遷移する', async () => {
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+            await open({ calendar_id: CALENDAR, trip_direction: '1' });
+
+            fixture.componentInstance.onBandChange({ trip_direction: 0 });
+
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: CALENDAR, trip_direction: 0 },
+            ]);
         });
     });
 

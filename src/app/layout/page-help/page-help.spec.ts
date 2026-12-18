@@ -52,7 +52,6 @@ describe('toHelpPage（GA に送るパスの型）', () => {
     });
 
     it('説明の無い管理のページも、そのパスのまま送る', () => {
-        expect(toHelpPage('/admin/timetable')).toBe('/admin/timetable');
         expect(toHelpPage('/admin/formation-modifications')).toBe(
             '/admin/formation-modifications',
         );

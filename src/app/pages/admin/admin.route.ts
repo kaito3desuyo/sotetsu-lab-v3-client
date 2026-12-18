@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { legacyRedirect } from 'src/app/core/routing/legacy-redirect';
 import { editorGuard, managerGuard } from 'src/app/core/guards/role.guard';
 
 /**
@@ -36,10 +37,11 @@ export const ADMIN_ROUTES: Routes = [
             {
                 path: 'timetable',
                 pathMatch: 'full',
-                loadChildren: () =>
-                    import('./admin-timetable/admin-timetable.route').then(
-                        (mod) => mod.ADMIN_TIMETABLE_ROUTES,
-                    ),
+                redirectTo: legacyRedirect((p) => [
+                    '/admin/timetable',
+                    'add',
+                    p,
+                ]),
             },
             {
                 path: 'moderation/users/:userId',

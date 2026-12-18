@@ -45,10 +45,13 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
                         children: ADMIN_ROUTES.map((r) => ({
                             ...r,
                             children: r.children?.map(
-                                ({ loadChildren, ...child }) => ({
-                                    ...child,
-                                    component: DummyComponent,
-                                }),
+                                ({ loadChildren, ...child }) =>
+                                    child.redirectTo
+                                        ? child
+                                        : {
+                                              ...child,
+                                              component: DummyComponent,
+                                          },
                             ),
                         })),
                     },
@@ -175,13 +178,33 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
     });
 
     describe('列車の追加', () => {
-        it('editor は /admin/timetable を開ける', async () => {
+        it('editor は /admin/timetable/add を開ける', async () => {
+            setup('editor');
+
+            await router.navigateByUrl('/admin/timetable/add');
+
+            expect(router.url).toBe('/admin/timetable/add');
+            expect(notificationOpen).not.toHaveBeenCalled();
+        });
+
+        it('/admin/timetable は、マトリックスパラメータを引き継いで /admin/timetable/add へ送る', async () => {
+            setup('editor');
+
+            await router.navigateByUrl(
+                '/admin/timetable;calendar_id=c1;trip_direction=1',
+            );
+
+            expect(router.url).toBe(
+                '/admin/timetable/add;calendar_id=c1;trip_direction=1',
+            );
+        });
+
+        it('/admin/timetable は、パラメータが無くても /admin/timetable/add へ送る', async () => {
             setup('editor');
 
             await router.navigateByUrl('/admin/timetable');
 
-            expect(router.url).toBe('/admin/timetable');
-            expect(notificationOpen).not.toHaveBeenCalled();
+            expect(router.url).toBe('/admin/timetable/add');
         });
 
         it('/admin/timetable;... は列車の追加の子と取り違えない', async () => {
@@ -192,10 +215,10 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
             expect(router.url).toBe('/admin/timetable/add;calendar_id=c1');
         });
 
-        it('reporter が /admin/timetable を開くと / に戻り、案内を出す', async () => {
+        it('reporter が /admin/timetable/add を開くと / に戻り、案内を出す', async () => {
             setup('reporter');
 
-            await router.navigateByUrl('/admin/timetable');
+            await router.navigateByUrl('/admin/timetable/add');
 
             expect(router.url).toBe('/');
             expect(notificationOpen).toHaveBeenCalledWith(

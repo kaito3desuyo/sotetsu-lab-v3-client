@@ -20,7 +20,24 @@
     <main
         class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
     >
-        @if (!hasFetchedEditForm()) {
+        @if (mode() === EMode.ADD) {
+            <app-admin-timetable-edit-form-calendar-band
+                [calendarId]="calendarId()"
+                [tripDirection]="bandTripDirection()"
+                (calendarChange)="onBandChange({ calendar_id: $event })"
+                (tripDirectionChange)="onBandChange({ trip_direction: $event })"
+            ></app-admin-timetable-edit-form-calendar-band>
+        }
+        @if (awaitingCalendar()) {
+            <article
+                class="tw-rounded-card tw-bg-white tw-p-4"
+                data-testid="edit-form-select-calendar"
+            >
+                <p class="tw-m-0 tw-text-sm tw-text-ink">
+                    ダイヤを選択すると、列車を入力できます。
+                </p>
+            </article>
+        } @else if (!hasFetchedEditForm()) {
             <!-- 取る前は本物のカードと同じ並びで骨組みを出す: ダイヤの帯 48・路線で絞り込み 44・
              （登録とコピーは）初期値の取り込み・列車個別保存の行・入力の格子（画面 1 枚分）。
              以前はダイヤの帯が後から上に入り、駅が届くと格子が伸びて下のボタンを押し出していた
