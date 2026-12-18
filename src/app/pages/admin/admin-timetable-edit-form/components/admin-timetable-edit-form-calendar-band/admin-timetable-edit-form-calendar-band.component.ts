@@ -114,11 +114,12 @@ export class AdminTimetableEditFormCalendarBandComponent {
     });
 
     constructor() {
-        // ダイヤが決まっていない間は、選べるように帯を開いておく
+        // ダイヤが決まっていない間は選べるように帯を開いておき、決まったら畳む（入力のカードを覆わない）
         effect(() => {
             const band = this.band();
-            if (this.calendarId() || !band) return;
-            untracked(() => band.open.set(true));
+            const hasCalendar = !!this.calendarId();
+            if (!band) return;
+            untracked(() => band.open.set(!hasCalendar));
         });
     }
 

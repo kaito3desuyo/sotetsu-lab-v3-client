@@ -24,7 +24,12 @@
             <app-admin-timetable-edit-form-calendar-band
                 [calendarId]="calendarId()"
                 [tripDirection]="bandTripDirection()"
-                (calendarChange)="onBandChange({ calendar_id: $event })"
+                (calendarChange)="
+                    onBandChange({
+                        calendar_id: $event,
+                        trip_direction: bandTripDirection(),
+                    })
+                "
                 (tripDirectionChange)="onBandChange({ trip_direction: $event })"
             ></app-admin-timetable-edit-form-calendar-band>
         }

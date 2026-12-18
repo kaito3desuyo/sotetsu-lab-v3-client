@@ -1,5 +1,13 @@
 <app-control-band [summary]="summary()">
     <div class="tw-flex tw-flex-col tw-gap-4 md:tw-max-w-[48rem]">
+        @if (!calendarId()) {
+            <p
+                class="tw-m-0 tw-text-sm tw-text-ink"
+                data-testid="calendar-band-guidance"
+            >
+                ダイヤを選択すると、列車を入力できます。
+            </p>
+        }
         <mat-form-field class="tw-w-full" subscriptSizing="dynamic">
             <mat-label>ダイヤ</mat-label>
             <mat-select

@@ -100,6 +100,37 @@ describe('AdminTimetableEditFormCalendarBandComponent', () => {
         ).toHaveTextContent('ダイヤを選択してください');
     });
 
+    it('ダイヤが決まっていないと、帯の中に案内を出す（開いた帯の下のカードに隠れないように）', () => {
+        const { fixture } = setup();
+        fixture.detectChanges();
+
+        const guidance = fixture.nativeElement.querySelector(
+            '[data-testid="calendar-band-guidance"]',
+        );
+        expect(guidance).toHaveTextContent(
+            'ダイヤを選択すると、列車を入力できます。',
+        );
+    });
+
+    it('ダイヤが決まったら帯を畳み、入力のカードを覆わない。案内も消える', () => {
+        const { fixture } = setup();
+        fixture.detectChanges();
+        const el: HTMLElement = fixture.nativeElement;
+        expect(
+            el.querySelector('[data-testid="control-band-toggle"]'),
+        ).toHaveTextContent('畳む');
+
+        fixture.componentRef.setInput('calendarId', 'cal-regular');
+        fixture.detectChanges();
+
+        expect(
+            el.querySelector('[data-testid="control-band-toggle"]'),
+        ).toHaveTextContent('開く');
+        expect(
+            el.querySelector('[data-testid="calendar-band-guidance"]'),
+        ).toBeNull();
+    });
+
     it('ダイヤが決まっていれば帯は畳んだまま、要約に向きとダイヤを出す', () => {
         const { fixture } = setup();
         fixture.componentRef.setInput('calendarId', 'cal-regular');

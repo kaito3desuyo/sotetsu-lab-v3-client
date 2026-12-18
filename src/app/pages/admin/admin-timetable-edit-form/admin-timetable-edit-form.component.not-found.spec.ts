@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     ActivatedRoute,
@@ -365,6 +366,40 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                     trip_direction: 0,
                     operation_calendar_id: OTHER_CALENDAR,
                 },
+            ]);
+        });
+
+        it('calendar_id の無い URL でダイヤを選ぶと、切り替えの表示（上り）の trip_direction も書く', async () => {
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+            await open({});
+
+            fixture.debugElement
+                .query(By.css('app-admin-timetable-edit-form-calendar-band'))
+                .triggerEventHandler('calendarChange', CALENDAR);
+
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: CALENDAR, trip_direction: 0 },
+            ]);
+        });
+
+        it('trip_direction が下りの URL でダイヤを選び替えると、下りのまま書く', async () => {
+            const navigate = jest
+                .spyOn(TestBed.inject(Router), 'navigate')
+                .mockResolvedValue(true);
+            await open({ calendar_id: CALENDAR, trip_direction: '1' });
+
+            fixture.debugElement
+                .query(By.css('app-admin-timetable-edit-form-calendar-band'))
+                .triggerEventHandler('calendarChange', OTHER_CALENDAR);
+
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: OTHER_CALENDAR, trip_direction: 1 },
             ]);
         });
 
