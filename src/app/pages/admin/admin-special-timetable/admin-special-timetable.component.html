@@ -26,17 +26,19 @@
             class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
             data-testid="special-card"
         >
-            <div class="tw-flex tw-flex-row tw-justify-end">
-                <button
-                    mat-flat-button
-                    class="app-button app-button-primary"
-                    type="button"
-                    data-testid="special-create"
-                    (click)="openCreate()"
-                >
-                    臨時ダイヤを作成
-                </button>
-            </div>
+            @if (isManager()) {
+                <div class="tw-flex tw-flex-row tw-justify-end">
+                    <button
+                        mat-flat-button
+                        class="app-button app-button-primary"
+                        type="button"
+                        data-testid="special-create"
+                        (click)="openCreate()"
+                    >
+                        臨時ダイヤを作成
+                    </button>
+                </div>
+            }
 
             @if (specials().length === 0) {
                 <p
@@ -87,15 +89,17 @@
                                 <mat-icon>more_vert</mat-icon>
                             </button>
                             <mat-menu #actions="matMenu" xPosition="before">
-                                <button
-                                    mat-menu-item
-                                    type="button"
-                                    data-testid="special-edit"
-                                    (click)="openEdit(special)"
-                                >
-                                    <mat-icon>edit</mat-icon>
-                                    <span>編集</span>
-                                </button>
+                                @if (isManager()) {
+                                    <button
+                                        mat-menu-item
+                                        type="button"
+                                        data-testid="special-edit"
+                                        (click)="openEdit(special)"
+                                    >
+                                        <mat-icon>edit</mat-icon>
+                                        <span>編集</span>
+                                    </button>
+                                }
                                 <button
                                     mat-menu-item
                                     type="button"
@@ -139,15 +143,17 @@
                                         </button>
                                     }
                                 }
-                                <button
-                                    mat-menu-item
-                                    type="button"
-                                    data-testid="special-replaced"
-                                    (click)="openReplacedTrips(special)"
-                                >
-                                    <mat-icon>swap_horiz</mat-icon>
-                                    <span>置き換える列車</span>
-                                </button>
+                                @if (isManager()) {
+                                    <button
+                                        mat-menu-item
+                                        type="button"
+                                        data-testid="special-replaced"
+                                        (click)="openReplacedTrips(special)"
+                                    >
+                                        <mat-icon>swap_horiz</mat-icon>
+                                        <span>置き換える列車</span>
+                                    </button>
+                                }
                                 <button
                                     mat-menu-item
                                     type="button"
@@ -157,19 +163,21 @@
                                     <mat-icon>format_list_numbered</mat-icon>
                                     <span>運用</span>
                                 </button>
-                                <button
-                                    mat-menu-item
-                                    type="button"
-                                    class="!tw-text-red-800"
-                                    data-testid="special-delete"
-                                    [disabled]="saving()"
-                                    (click)="remove(special)"
-                                >
-                                    <mat-icon class="!tw-text-red-800"
-                                        >delete</mat-icon
+                                @if (isManager()) {
+                                    <button
+                                        mat-menu-item
+                                        type="button"
+                                        class="!tw-text-red-800"
+                                        data-testid="special-delete"
+                                        [disabled]="saving()"
+                                        (click)="remove(special)"
                                     >
-                                    <span>削除</span>
-                                </button>
+                                        <mat-icon class="!tw-text-red-800"
+                                            >delete</mat-icon
+                                        >
+                                        <span>削除</span>
+                                    </button>
+                                }
                             </mat-menu>
                         </li>
                     }

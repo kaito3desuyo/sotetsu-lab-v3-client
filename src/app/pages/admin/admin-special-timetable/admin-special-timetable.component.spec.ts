@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
+import { patchState } from '@ngrx/signals';
+import { unprotected } from '@ngrx/signals/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Subject, of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -11,6 +13,7 @@ import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
+import { UserState } from 'src/app/global-states/user.state';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { AdminSpecialTimetableDatesHelperComponent } from './components/admin-special-timetable-dates-helper/admin-special-timetable-dates-helper.component';
 import { AdminSpecialTimetableFormComponent } from './components/admin-special-timetable-form/admin-special-timetable-form.component';
@@ -158,6 +161,9 @@ describe('AdminSpecialTimetableComponent', () => {
             ],
         }).compileComponents();
         dialog = TestBed.inject(MatDialog);
+        patchState(unprotected(TestBed.inject(UserState)), {
+            role: 'manager',
+        });
         fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
         fixture.detectChanges();
         await tick();
@@ -192,6 +198,45 @@ describe('AdminSpecialTimetableComponent', () => {
             scope.querySelector(`[data-testid="${testId}"]`) as HTMLElement
         ).click();
     };
+
+    const menuItems = (): string[] => {
+        (
+            fixture.nativeElement.querySelector(
+                '[data-testid="special-menu"]',
+            ) as HTMLElement
+        ).click();
+        fixture.detectChanges();
+        return ROW_ACTIONS.filter(
+            (id) => body().querySelector(`[data-testid="${id}"]`) !== null,
+        );
+    };
+
+    it('editor には作成・編集・置き換える列車・削除を出さず、列車の追加・運用の割り当て・運用を出す', async () => {
+        patchState(unprotected(TestBed.inject(UserState)), {
+            role: 'editor',
+        });
+        await tick();
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-testid="special-create"]',
+            ),
+        ).toBeNull();
+        expect(menuItems()).toEqual([
+            'special-add-trip-inbound',
+            'special-add-trip-outbound',
+            'special-assign-operations',
+            'special-operations',
+        ]);
+    });
+
+    it('manager には全部を出す', () => {
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-testid="special-create"]',
+            ),
+        ).not.toBeNull();
+        expect(menuItems()).toEqual(ROW_ACTIONS);
+    });
 
     it('一覧が出る', () => {
         const rows = fixture.nativeElement.querySelectorAll(

@@ -14,6 +14,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router } from '@angular/router';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
+import { UserState } from 'src/app/global-states/user.state';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
@@ -70,6 +71,7 @@ export class AdminSpecialTimetableComponent {
     readonly #injector = inject(Injector);
     readonly #router = inject(Router);
 
+    protected readonly isManager = inject(UserState).isManager;
     protected readonly specials = this.#store.specials;
     protected readonly loaded = this.#store.loaded;
     protected readonly loadError = this.#store.loadError;
