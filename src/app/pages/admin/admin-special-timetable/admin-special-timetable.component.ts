@@ -33,7 +33,7 @@ import {
 } from './components/admin-special-timetable-replaced-trips/admin-special-timetable-replaced-trips.component';
 import { AdminSpecialTimetableService } from './services/admin-special-timetable.service';
 import { AdminSpecialTimetableStore } from './stores/admin-special-timetable.store';
-import { specialErrorMessage } from './utils/special-error-message.util';
+import { adminErrorMessage } from '../utils/admin-error-message.util';
 
 const DIALOG_CONFIG: MatDialogConfig = {
     width: '720px',
@@ -235,7 +235,11 @@ export class AdminSpecialTimetableComponent {
                     error: (error: unknown) => {
                         console.error(error);
                         this.#notification.open(
-                            specialErrorMessage(error, '削除できませんでした'),
+                            adminErrorMessage(error, {
+                                fallback: '削除できませんでした',
+                                forbidden:
+                                    '臨時ダイヤを編集する権限がありません',
+                            }),
                             'OK',
                         );
                     },

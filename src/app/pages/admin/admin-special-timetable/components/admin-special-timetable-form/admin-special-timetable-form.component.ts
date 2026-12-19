@@ -39,7 +39,7 @@ import {
 import { AdminSpecialTimetableService } from '../../services/admin-special-timetable.service';
 import { AdminSpecialTimetableStore } from '../../stores/admin-special-timetable.store';
 import { mergeOperatingDates } from '../../utils/expand-operating-dates.util';
-import { specialErrorMessage } from '../../utils/special-error-message.util';
+import { adminErrorMessage } from '../../../utils/admin-error-message.util';
 import { AdminSpecialTimetableDatesHelperComponent } from '../admin-special-timetable-dates-helper/admin-special-timetable-dates-helper.component';
 import { CustomDateFnsAdapter } from 'src/app/shared/custom-date-fns-adapter';
 
@@ -212,7 +212,10 @@ export class AdminSpecialTimetableFormComponent {
             error: (error: unknown) => {
                 console.error(error);
                 this.#notification.open(
-                    specialErrorMessage(error, '保存できませんでした'),
+                    adminErrorMessage(error, {
+                        fallback: '保存できませんでした',
+                        forbidden: '臨時ダイヤを編集する権限がありません',
+                    }),
                     'OK',
                 );
             },
