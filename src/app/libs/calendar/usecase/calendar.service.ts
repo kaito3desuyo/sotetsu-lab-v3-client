@@ -4,9 +4,8 @@ import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { CalendarQuery } from '../infrastructure/queries/calendar.query';
 import { ActiveCalendarDto } from './dtos/active-calendar.dto';
-import { CalendarDateDetailsDto } from './dtos/calendar-date-details.dto';
 import { CalendarDetailsDto } from './dtos/calendar-details.dto';
-import { AddCalendarDateDto, HolidayDto } from './dtos/holiday.dto';
+import { HolidayDto, PutCalendarDateDto } from './dtos/holiday.dto';
 import { RegularTimetableDto } from './dtos/regular-timetable.dto';
 import { CreateRevisionDto, RevisionResultDto } from './dtos/revision.dto';
 import {
@@ -146,27 +145,23 @@ export class CalendarService {
         return this.#calendarQuery.findHolidays(params);
     }
 
-    addDates(
+    /** そのダイヤの日付を一覧どおりに置き換える（memo を省くか null にすると空になる） */
+    putDates(
         calendarId: string,
-        dates: AddCalendarDateDto[],
-    ): Observable<CalendarDateDetailsDto[]> {
-        return this.#calendarQuery
-            .addDates(calendarId, dates)
-            .pipe(tap(() => this.#invalidate()));
-    }
-
-    removeDates(calendarId: string, dates: string[]): Observable<void> {
-        return this.#calendarQuery
-            .removeDates(calendarId, dates)
-            .pipe(tap(() => this.#invalidate()));
-    }
-
-    removeOperations(
-        calendarId: string,
-        operationIds: string[],
+        dates: PutCalendarDateDto[],
     ): Observable<void> {
         return this.#calendarQuery
-            .removeOperations(calendarId, operationIds)
+            .putDates(calendarId, dates)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    /** そのダイヤの運用を一覧どおりに置き換える */
+    putOperations(
+        calendarId: string,
+        operationNumbers: string[],
+    ): Observable<void> {
+        return this.#calendarQuery
+            .putOperations(calendarId, operationNumbers)
             .pipe(tap(() => this.#invalidate()));
     }
 

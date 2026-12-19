@@ -16,9 +16,8 @@ describe('CalendarService の臨時ダイヤの書き込み', () => {
         createRevision: jest.fn(() => of({})),
         moveRevision: jest.fn(() => of({})),
         cancelRevision: jest.fn(() => of(undefined)),
-        addDates: jest.fn(() => of([])),
-        removeDates: jest.fn(() => of(undefined)),
-        removeOperations: jest.fn(() => of(undefined)),
+        putDates: jest.fn(() => of(undefined)),
+        putOperations: jest.fn(() => of(undefined)),
     };
     const invalidate = jest.fn();
 
@@ -49,13 +48,6 @@ describe('CalendarService の臨時ダイヤの書き込み', () => {
             'copyOperationsFromParent',
             (s: CalendarService) => s.copyOperationsFromParent('S'),
         ],
-    ])('%s は成功したら timetable を失効する', (_name, call) => {
-        const service = TestBed.inject(CalendarService);
-        call(service).subscribe();
-        expect(invalidate).toHaveBeenCalledWith('timetable');
-    });
-
-    it.each<[string, (s: CalendarService) => Observable<unknown>]>([
         [
             'createRevision',
             (s: CalendarService) =>
@@ -74,19 +66,16 @@ describe('CalendarService の臨時ダイヤの書き込み', () => {
             (s: CalendarService) => s.cancelRevision('2027-03-13'),
         ],
         [
-            'addDates',
-            (s: CalendarService) => s.addDates('W1', [{ date: '2027-03-22' }]),
+            'putDates',
+            (s: CalendarService) =>
+                s.putDates('W1', [{ date: '2027-03-22', memo: null }]),
         ],
         [
-            'removeDates',
-            (s: CalendarService) => s.removeDates('W1', ['2027-03-22']),
-        ],
-        [
-            'removeOperations',
-            (s: CalendarService) => s.removeOperations('W1', ['O1']),
+            'putOperations',
+            (s: CalendarService) => s.putOperations('W1', ['91K']),
         ],
     ])(
-        '改正・日付・運用の書き込み %s のあとに timetable を失効させる',
+        '書き込み %s は成功したら timetable を 1 回だけ失効する',
         (_name, call) => {
             const service = TestBed.inject(CalendarService);
             call(service).subscribe();

@@ -68,8 +68,7 @@ describe('AdminSpecialTimetableComponent', () => {
         findOneSpecial: jest.fn(),
         createSpecial: jest.fn(),
         updateSpecial: jest.fn(),
-        addDates: jest.fn(),
-        removeDates: jest.fn(),
+        putDates: jest.fn(),
         deleteSpecial: jest.fn(),
         setReplacedTrips: jest.fn(),
         addOperations: jest.fn(),
@@ -96,8 +95,7 @@ describe('AdminSpecialTimetableComponent', () => {
         calendarService.findOneSpecial.mockReturnValue(of(SPECIAL));
         calendarService.createSpecial.mockReturnValue(of(SPECIAL));
         calendarService.updateSpecial.mockReturnValue(of(SPECIAL));
-        calendarService.addDates.mockReturnValue(of([]));
-        calendarService.removeDates.mockReturnValue(of(undefined));
+        calendarService.putDates.mockReturnValue(of(undefined));
         calendarService.deleteSpecial.mockReturnValue(of(undefined));
         calendarService.setReplacedTrips.mockReturnValue(of(SPECIAL));
         calendarService.addOperations.mockReturnValue(of([]));
@@ -275,19 +273,15 @@ describe('AdminSpecialTimetableComponent', () => {
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
         });
 
-        it('外す・PATCH・足すの順に呼び、PATCH の body に operatingDates が入らない', async () => {
+        it('PATCH のあとに運転日を丸ごと PUT し、PATCH の body に operatingDates が入らない', async () => {
             const calls: string[] = [];
-            calendarService.removeDates.mockImplementation(() => {
-                calls.push('removeDates');
-                return of(undefined);
-            });
             calendarService.updateSpecial.mockImplementation(() => {
                 calls.push('updateSpecial');
                 return of(SPECIAL);
             });
-            calendarService.addDates.mockImplementation(() => {
-                calls.push('addDates');
-                return of([]);
+            calendarService.putDates.mockImplementation(() => {
+                calls.push('putDates');
+                return of(undefined);
             });
             const form = await openEdit();
             form.form.patchValue({ calendarName: '花博臨2' });
@@ -295,10 +289,7 @@ describe('AdminSpecialTimetableComponent', () => {
             form.addDates(['2027-03-25']);
             await tick();
             click('form-save');
-            expect(calls).toEqual(['removeDates', 'updateSpecial', 'addDates']);
-            expect(calendarService.removeDates).toHaveBeenCalledWith('S1', [
-                '2027-03-22',
-            ]);
+            expect(calls).toEqual(['updateSpecial', 'putDates']);
             expect(calendarService.updateSpecial).toHaveBeenCalledWith('S1', {
                 calendarName: '花博臨2',
                 parentCalendarIds: ['R1'],
@@ -308,33 +299,23 @@ describe('AdminSpecialTimetableComponent', () => {
                 'operatingDates' in
                     calendarService.updateSpecial.mock.calls[0][1],
             ).toBe(false);
-            expect(calendarService.addDates).toHaveBeenCalledWith('S1', [
-                { date: '2027-03-25' },
+            expect(calendarService.putDates).toHaveBeenCalledWith('S1', [
+                { date: '2027-03-19', memo: null },
+                { date: '2027-03-25', memo: null },
             ]);
         });
 
-        it('全部の日を外すときは、足す・PATCH・外すの順に呼ぶ', async () => {
-            const calls: string[] = [];
-            calendarService.removeDates.mockImplementation(() => {
-                calls.push('removeDates');
-                return of(undefined);
-            });
-            calendarService.updateSpecial.mockImplementation(() => {
-                calls.push('updateSpecial');
-                return of(SPECIAL);
-            });
-            calendarService.addDates.mockImplementation(() => {
-                calls.push('addDates');
-                return of([]);
-            });
+        it('全部の日を入れ替えても、PATCH のあとに PUT 1 回で送る', async () => {
             const form = await openEdit();
-            form.form.patchValue({ calendarName: '花博臨2' });
             form.removeDate('2027-03-19');
             form.removeDate('2027-03-22');
             form.addDates(['2027-03-25']);
             await tick();
             click('form-save');
-            expect(calls).toEqual(['addDates', 'updateSpecial', 'removeDates']);
+            expect(calendarService.putDates).toHaveBeenCalledTimes(1);
+            expect(calendarService.putDates).toHaveBeenCalledWith('S1', [
+                { date: '2027-03-25', memo: null },
+            ]);
         });
 
         it('運転日だけを変えたときは PATCH を呼ばない', async () => {
@@ -343,8 +324,8 @@ describe('AdminSpecialTimetableComponent', () => {
             await tick();
             click('form-save');
             expect(calendarService.updateSpecial).not.toHaveBeenCalled();
-            expect(calendarService.removeDates).toHaveBeenCalledWith('S1', [
-                '2027-03-22',
+            expect(calendarService.putDates).toHaveBeenCalledWith('S1', [
+                { date: '2027-03-19', memo: null },
             ]);
         });
 
@@ -354,27 +335,29 @@ describe('AdminSpecialTimetableComponent', () => {
             await tick();
             click('form-save');
             expect(calendarService.updateSpecial).toHaveBeenCalled();
-            expect(calendarService.addDates).not.toHaveBeenCalled();
-            expect(calendarService.removeDates).not.toHaveBeenCalled();
+            expect(calendarService.putDates).not.toHaveBeenCalled();
         });
 
-        it('足す日か外す日が 400 を超えたら保存できない', async () => {
+        it('運転日が 1000 日を超えたら保存できない', async () => {
             const form = await openEdit();
-            const many = Array.from({ length: 401 }, (_, i) => {
-                const d = new Date(Date.UTC(2028, 0, 1 + i));
-                return d.toISOString().slice(0, 10);
-            });
-            form.addDates(many);
+            const dates = (n: number): string[] =>
+                Array.from({ length: n }, (_, i) =>
+                    new Date(Date.UTC(2028, 0, 1 + i))
+                        .toISOString()
+                        .slice(0, 10),
+                );
+            const save = (): HTMLButtonElement =>
+                body().querySelector(
+                    '[data-testid="form-save"]',
+                ) as HTMLButtonElement;
+            form.operatingDates.set(dates(1000));
+            await tick();
+            expect(save().disabled).toBe(false);
+            form.operatingDates.set(dates(1001));
             await tick();
             click('form-save');
-            expect(calendarService.addDates).not.toHaveBeenCalled();
-            expect(
-                (
-                    body().querySelector(
-                        '[data-testid="form-save"]',
-                    ) as HTMLButtonElement
-                ).disabled,
-            ).toBe(true);
+            expect(calendarService.putDates).not.toHaveBeenCalled();
+            expect(save().disabled).toBe(true);
         });
 
         it('PATCH が 422 なら、足す口を呼ばず、API の文をダイアログに出して閉じない', async () => {
@@ -387,7 +370,7 @@ describe('AdminSpecialTimetableComponent', () => {
             await tick();
             click('form-save');
             await tick();
-            expect(calendarService.addDates).not.toHaveBeenCalled();
+            expect(calendarService.putDates).not.toHaveBeenCalled();
             const alert = body().querySelector(
                 '[data-testid="special-form-error"]',
             ) as HTMLElement;
@@ -396,7 +379,7 @@ describe('AdminSpecialTimetableComponent', () => {
             expect(dialog.openDialogs).toHaveLength(1);
         });
 
-        it('失敗のあとの保存は、読み直した運転日との差を送る', async () => {
+        it('失敗のあとの保存は、読み直した運転日との差だけを見る', async () => {
             calendarService.updateSpecial.mockReturnValue(
                 throwError(() => unprocessable('親の期間の外です')),
             );
@@ -410,13 +393,28 @@ describe('AdminSpecialTimetableComponent', () => {
             );
             click('form-save');
             await tick();
-            expect(calendarService.removeDates).toHaveBeenCalledTimes(1);
+            expect(calendarService.putDates).not.toHaveBeenCalled();
 
             calendarService.updateSpecial.mockReturnValue(of(SPECIAL));
             click('form-save');
             await tick();
-            expect(calendarService.removeDates).toHaveBeenCalledTimes(1);
+            expect(calendarService.putDates).not.toHaveBeenCalled();
             expect(calendarService.updateSpecial).toHaveBeenCalledTimes(2);
+        });
+
+        it('PUT が 422 なら、API の文をダイアログに出して閉じない', async () => {
+            calendarService.putDates.mockReturnValue(
+                throwError(() => unprocessable('親の期間の外です')),
+            );
+            const form = await openEdit();
+            form.addDates(['2027-03-25']);
+            await tick();
+            click('form-save');
+            await tick();
+            expect(
+                body().querySelector('[data-testid="special-form-error"]'),
+            ).toHaveTextContent('親の期間の外です');
+            expect(dialog.openDialogs).toHaveLength(1);
         });
     });
 

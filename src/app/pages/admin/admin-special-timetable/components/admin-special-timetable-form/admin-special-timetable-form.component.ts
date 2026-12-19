@@ -152,15 +152,10 @@ export class AdminSpecialTimetableFormComponent {
             this.#value().operationMode === 'replace' &&
             (this.#value().parentCalendarIds ?? []).length > 1,
     );
-    /** 1 回の日付の口は 400 日まで（API の上限） */
-    protected readonly datesOverLimit = computed(() => {
-        if (!this.isEdit) return false;
-        const { added, removed } = diffOperatingDates(
-            this.baseline(),
-            this.operatingDates(),
-        );
-        return added.length > 400 || removed.length > 400;
-    });
+    /** 日付の口は 1 回に 1000 日まで（API の上限）。作成は API が別に検査する */
+    protected readonly datesOverLimit = computed(
+        () => this.isEdit && this.operatingDates().length > 1000,
+    );
     protected readonly canSave = computed(
         () =>
             !this.datesOverLimit() &&
@@ -201,6 +196,14 @@ export class AdminSpecialTimetableFormComponent {
         this.operatingDates.set([]);
     }
 
+    #datesChanged(): boolean {
+        const { added, removed } = diffOperatingDates(
+            this.baseline(),
+            this.operatingDates(),
+        );
+        return added.length > 0 || removed.length > 0;
+    }
+
     save(): void {
         if (!this.canSave()) return;
         this.errorMessage.set(null);
@@ -219,7 +222,9 @@ export class AdminSpecialTimetableFormComponent {
                                 parentCalendarIds: raw.parentCalendarIds,
                                 operationMode: raw.operationMode,
                             },
-                  ...diffOperatingDates(this.baseline(), this.operatingDates()),
+                  operatingDates: this.#datesChanged()
+                      ? this.operatingDates()
+                      : null,
               })
             : this.#service.create({
                   calendarName: name,

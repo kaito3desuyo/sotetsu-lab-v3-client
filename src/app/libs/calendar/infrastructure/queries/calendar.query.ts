@@ -17,16 +17,13 @@ import {
     SpecialCalendarDetailsDto,
     UpdateSpecialCalendarDto,
 } from '../../usecase/dtos/special-calendar-details.dto';
-import { CalendarDateDetailsDto } from '../../usecase/dtos/calendar-date-details.dto';
-import { AddCalendarDateDto, HolidayDto } from '../../usecase/dtos/holiday.dto';
+import { HolidayDto, PutCalendarDateDto } from '../../usecase/dtos/holiday.dto';
 import { RegularTimetableDto } from '../../usecase/dtos/regular-timetable.dto';
 import {
     CreateRevisionDto,
     RevisionResultDto,
 } from '../../usecase/dtos/revision.dto';
-import { CalendarDateDtoBuilder } from '../builders/calendar-date.dto.builder';
 import { RegularTimetableDtoBuilder } from '../builders/regular-timetable.dto.builder';
-import { CalendarDateModel } from '../models/calendar-date.model';
 import { HolidayModel } from '../models/holiday.model';
 import { RegularTimetableModel } from '../models/regular-timetable.model';
 import { RevisionResultModel } from '../models/revision-result.model';
@@ -384,37 +381,22 @@ export class CalendarQuery {
             .pipe(map((res) => requireBody(res)));
     }
 
-    addDates(
+    putDates(
         calendarId: string,
-        dates: AddCalendarDateDto[],
-    ): Observable<CalendarDateDetailsDto[]> {
-        return this.#http
-            .post<CalendarDateModel[]>(
-                `${this.#v3ApiUrl}/${calendarId}/dates`,
-                { dates },
-                { observe: 'response' },
-            )
-            .pipe(
-                map((res) =>
-                    CalendarDateDtoBuilder.buildFromModels(requireBody(res)),
-                ),
-            );
-    }
-
-    removeDates(calendarId: string, dates: string[]): Observable<void> {
-        return this.#http.delete<void>(
-            `${this.#v3ApiUrl}/${calendarId}/dates`,
-            { body: { dates } },
-        );
-    }
-
-    removeOperations(
-        calendarId: string,
-        operationIds: string[],
+        dates: PutCalendarDateDto[],
     ): Observable<void> {
-        return this.#http.delete<void>(
+        return this.#http.put<void>(`${this.#v3ApiUrl}/${calendarId}/dates`, {
+            dates,
+        });
+    }
+
+    putOperations(
+        calendarId: string,
+        operationNumbers: string[],
+    ): Observable<void> {
+        return this.#http.put<void>(
             `${this.#v3ApiUrl}/${calendarId}/operations`,
-            { body: { operationIds } },
+            { operationNumbers },
         );
     }
 }

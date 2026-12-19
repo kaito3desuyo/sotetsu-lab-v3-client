@@ -373,34 +373,35 @@ describe('CalendarQuery', () => {
             controller.verify();
         });
 
-        it('日付の口は POST で dates を送り、DELETE は body に dates を入れる', async () => {
+        it('日付の口は PUT で dates を丸ごと送る', () => {
             const { query, controller } = setup();
-            const added = lastValueFrom(
-                query.addDates('W1', [{ date: '2027-03-22', memo: '祝' }]),
-            );
-            const post = controller.expectOne(`${url}/W1/dates`);
-            expect(post.request.method).toBe('POST');
-            expect(post.request.body).toEqual({
-                dates: [{ date: '2027-03-22', memo: '祝' }],
+            query
+                .putDates('W1', [
+                    { date: '2027-03-22', memo: '祝' },
+                    { date: '2027-03-23', memo: null },
+                ])
+                .subscribe();
+            const put = controller.expectOne(`${url}/W1/dates`);
+            expect(put.request.method).toBe('PUT');
+            expect(put.request.body).toEqual({
+                dates: [
+                    { date: '2027-03-22', memo: '祝' },
+                    { date: '2027-03-23', memo: null },
+                ],
             });
-            post.flush([{ id: 'D1', calendarId: 'W1', date: '2027-03-22' }]);
-            expect((await added)[0].calendarDateId).toBe('D1');
-
-            query.removeDates('W1', ['2027-03-22']).subscribe();
-            const del = controller.expectOne(`${url}/W1/dates`);
-            expect(del.request.method).toBe('DELETE');
-            expect(del.request.body).toEqual({ dates: ['2027-03-22'] });
-            del.flush(null, { status: 204, statusText: 'No Content' });
+            put.flush(null, { status: 204, statusText: 'No Content' });
             controller.verify();
         });
 
-        it('運用をまとめて消す口は DELETE の body に operationIds を入れる', () => {
+        it('運用の口は PUT で operationNumbers を丸ごと送る', () => {
             const { query, controller } = setup();
-            query.removeOperations('W1', ['O1', 'O2']).subscribe();
-            const del = controller.expectOne(`${url}/W1/operations`);
-            expect(del.request.method).toBe('DELETE');
-            expect(del.request.body).toEqual({ operationIds: ['O1', 'O2'] });
-            del.flush(null, { status: 204, statusText: 'No Content' });
+            query.putOperations('W1', ['91K', '92K']).subscribe();
+            const put = controller.expectOne(`${url}/W1/operations`);
+            expect(put.request.method).toBe('PUT');
+            expect(put.request.body).toEqual({
+                operationNumbers: ['91K', '92K'],
+            });
+            put.flush(null, { status: 204, statusText: 'No Content' });
             controller.verify();
         });
 

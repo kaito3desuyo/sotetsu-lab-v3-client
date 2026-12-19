@@ -35,7 +35,7 @@ export interface CreateSpecialCalendarDto {
     operatingDates: string[];
 }
 
-/** 運転日は日付の口（addDates・removeDates）で変える */
+/** 運転日は日付の口（putDates）で変える */
 export type UpdateSpecialCalendarDto = Partial<
     Omit<CreateSpecialCalendarDto, 'operatingDates'>
 >;

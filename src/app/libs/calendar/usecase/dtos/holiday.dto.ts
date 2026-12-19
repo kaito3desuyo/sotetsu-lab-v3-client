@@ -18,7 +18,7 @@ export interface HolidayDto {
     holidayRow: HolidayRowDto | null;
 }
 
-export interface AddCalendarDateDto {
+export interface PutCalendarDateDto {
     date: string;
-    memo?: string;
+    memo: string | null;
 }
