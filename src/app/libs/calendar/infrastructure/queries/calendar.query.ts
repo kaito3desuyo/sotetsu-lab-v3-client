@@ -17,6 +17,19 @@ import {
     SpecialCalendarDetailsDto,
     UpdateSpecialCalendarDto,
 } from '../../usecase/dtos/special-calendar-details.dto';
+import { CalendarDateDetailsDto } from '../../usecase/dtos/calendar-date-details.dto';
+import { AddCalendarDateDto, HolidayDto } from '../../usecase/dtos/holiday.dto';
+import { RegularTimetableDto } from '../../usecase/dtos/regular-timetable.dto';
+import {
+    CreateRevisionDto,
+    RevisionResultDto,
+} from '../../usecase/dtos/revision.dto';
+import { CalendarDateDtoBuilder } from '../builders/calendar-date.dto.builder';
+import { RegularTimetableDtoBuilder } from '../builders/regular-timetable.dto.builder';
+import { CalendarDateModel } from '../models/calendar-date.model';
+import { HolidayModel } from '../models/holiday.model';
+import { RegularTimetableModel } from '../models/regular-timetable.model';
+import { RevisionResultModel } from '../models/revision-result.model';
 import { CalendarDtoBuilder } from '../builders/calendar.dto.builder';
 import { SpecialCalendarDtoBuilder } from '../builders/special-calendar.dto.builder';
 import { ActiveCalendarModel } from '../models/active-calendar.model';
@@ -25,6 +38,7 @@ import { SpecialCalendarModel } from '../models/special-calendar.model';
 
 /** 列車情報・臨時ダイヤが書かれたら捨てる取得 */
 const TIMETABLE_METHODS = [
+    'findMany',
     'findOne',
     'findManyActive',
     'findManySpecial',
@@ -67,6 +81,7 @@ export class CalendarQuery {
                     return this.#http.get<CalendarModel[]>(this.#v3ApiUrl, {
                         params: httpParams,
                         observe: 'response',
+                        cache: this.#invalidator.requestCache('timetable'),
                     });
                 },
                 forceReload,
@@ -315,5 +330,91 @@ export class CalendarQuery {
                     OperationDtoBuilder.buildFromModels(requireBody(res)),
                 ),
             );
+    }
+
+    /** 定期ダイヤの一覧（運用・列車の数つき）。管理の画面用なのでキャッシュしない */
+    findManyRegular(): Observable<RegularTimetableDto[]> {
+        return this.#http
+            .get<RegularTimetableModel[]>(this.#v3ApiUrl, {
+                params: new HttpParams({ fromObject: { kind: 'regular' } }),
+                observe: 'response',
+                cache: 'no-store',
+            })
+            .pipe(
+                map((res) =>
+                    RegularTimetableDtoBuilder.buildFromModels(
+                        requireBody(res),
+                    ),
+                ),
+            );
+    }
+
+    createRevision(body: CreateRevisionDto): Observable<RevisionResultDto> {
+        return this.#http.post<RevisionResultModel>(
+            `${this.#v3ApiUrl}/revisions`,
+            body,
+        );
+    }
+
+    moveRevision(startDate: string, to: string): Observable<RevisionResultDto> {
+        return this.#http.patch<RevisionResultModel>(
+            `${this.#v3ApiUrl}/revisions/${startDate}`,
+            { startDate: to },
+        );
+    }
+
+    cancelRevision(startDate: string): Observable<void> {
+        return this.#http.delete<void>(
+            `${this.#v3ApiUrl}/revisions/${startDate}`,
+        );
+    }
+
+    /** 平日・土休日ダイヤの祝日を日ごとに突き合わせた一覧。管理の画面用なのでキャッシュしない */
+    findHolidays(params: {
+        from: string;
+        to: string;
+    }): Observable<HolidayDto[]> {
+        const { from, to } = params;
+        return this.#http
+            .get<HolidayModel[]>(`${this.#v3ApiUrl}/holidays`, {
+                params: new HttpParams({ fromObject: { from, to } }),
+                observe: 'response',
+                cache: 'no-store',
+            })
+            .pipe(map((res) => requireBody(res)));
+    }
+
+    addDates(
+        calendarId: string,
+        dates: AddCalendarDateDto[],
+    ): Observable<CalendarDateDetailsDto[]> {
+        return this.#http
+            .post<CalendarDateModel[]>(
+                `${this.#v3ApiUrl}/${calendarId}/dates`,
+                { dates },
+                { observe: 'response' },
+            )
+            .pipe(
+                map((res) =>
+                    CalendarDateDtoBuilder.buildFromModels(requireBody(res)),
+                ),
+            );
+    }
+
+    removeDates(calendarId: string, dates: string[]): Observable<void> {
+        return this.#http.delete<void>(
+            `${this.#v3ApiUrl}/${calendarId}/dates`,
+            { body: { dates } },
+        );
+    }
+
+    removeOperations(
+        calendarId: string,
+        operationIds: string[],
+    ): Observable<void> {
+        return this.#http.delete<void>(
+            `${this.#v3ApiUrl}/${calendarId}/operations`,
+            { body: { operationIds } },
+        );
     }
 }

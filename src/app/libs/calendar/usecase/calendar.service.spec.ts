@@ -13,6 +13,12 @@ describe('CalendarService の臨時ダイヤの書き込み', () => {
         addOperations: jest.fn(() => of([])),
         removeOperation: jest.fn(() => of(undefined)),
         copyOperationsFromParent: jest.fn(() => of([])),
+        createRevision: jest.fn(() => of({})),
+        moveRevision: jest.fn(() => of({})),
+        cancelRevision: jest.fn(() => of(undefined)),
+        addDates: jest.fn(() => of([])),
+        removeDates: jest.fn(() => of(undefined)),
+        removeOperations: jest.fn(() => of(undefined)),
     };
     const invalidate = jest.fn();
 
@@ -48,6 +54,46 @@ describe('CalendarService の臨時ダイヤの書き込み', () => {
         call(service).subscribe();
         expect(invalidate).toHaveBeenCalledWith('timetable');
     });
+
+    it.each<[string, (s: CalendarService) => Observable<unknown>]>([
+        [
+            'createRevision',
+            (s: CalendarService) =>
+                s.createRevision({
+                    startDate: '2027-03-13',
+                    copyOperations: true,
+                    copyHolidays: true,
+                }),
+        ],
+        [
+            'moveRevision',
+            (s: CalendarService) => s.moveRevision('2027-03-13', '2027-03-20'),
+        ],
+        [
+            'cancelRevision',
+            (s: CalendarService) => s.cancelRevision('2027-03-13'),
+        ],
+        [
+            'addDates',
+            (s: CalendarService) => s.addDates('W1', [{ date: '2027-03-22' }]),
+        ],
+        [
+            'removeDates',
+            (s: CalendarService) => s.removeDates('W1', ['2027-03-22']),
+        ],
+        [
+            'removeOperations',
+            (s: CalendarService) => s.removeOperations('W1', ['O1']),
+        ],
+    ])(
+        '改正・日付・運用の書き込み %s のあとに timetable を失効させる',
+        (_name, call) => {
+            const service = TestBed.inject(CalendarService);
+            call(service).subscribe();
+            expect(invalidate).toHaveBeenCalledTimes(1);
+            expect(invalidate).toHaveBeenCalledWith('timetable');
+        },
+    );
 
     it('失敗したら失効しない', () => {
         query.deleteSpecial.mockReturnValueOnce(

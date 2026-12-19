@@ -4,7 +4,11 @@ import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { CalendarQuery } from '../infrastructure/queries/calendar.query';
 import { ActiveCalendarDto } from './dtos/active-calendar.dto';
+import { CalendarDateDetailsDto } from './dtos/calendar-date-details.dto';
 import { CalendarDetailsDto } from './dtos/calendar-details.dto';
+import { AddCalendarDateDto, HolidayDto } from './dtos/holiday.dto';
+import { RegularTimetableDto } from './dtos/regular-timetable.dto';
+import { CreateRevisionDto, RevisionResultDto } from './dtos/revision.dto';
 import {
     CreateSpecialCalendarDto,
     SpecialCalendarDetailsDto,
@@ -113,7 +117,60 @@ export class CalendarService {
             .pipe(tap(() => this.#invalidate()));
     }
 
-    /** 臨時ダイヤの書き込みは、時刻表系の取得（列車・運用・有効なダイヤ）に響く */
+    findManyRegular(): Observable<RegularTimetableDto[]> {
+        return this.#calendarQuery.findManyRegular();
+    }
+
+    createRevision(body: CreateRevisionDto): Observable<RevisionResultDto> {
+        return this.#calendarQuery
+            .createRevision(body)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    moveRevision(startDate: string, to: string): Observable<RevisionResultDto> {
+        return this.#calendarQuery
+            .moveRevision(startDate, to)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    cancelRevision(startDate: string): Observable<void> {
+        return this.#calendarQuery
+            .cancelRevision(startDate)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    findHolidays(params: {
+        from: string;
+        to: string;
+    }): Observable<HolidayDto[]> {
+        return this.#calendarQuery.findHolidays(params);
+    }
+
+    addDates(
+        calendarId: string,
+        dates: AddCalendarDateDto[],
+    ): Observable<CalendarDateDetailsDto[]> {
+        return this.#calendarQuery
+            .addDates(calendarId, dates)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    removeDates(calendarId: string, dates: string[]): Observable<void> {
+        return this.#calendarQuery
+            .removeDates(calendarId, dates)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    removeOperations(
+        calendarId: string,
+        operationIds: string[],
+    ): Observable<void> {
+        return this.#calendarQuery
+            .removeOperations(calendarId, operationIds)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    /** 臨時ダイヤ・改正・日付・運用の書き込みは、時刻表系の取得（列車・運用・有効なダイヤ）に響く */
     #invalidate(): void {
         this.#queryInvalidator.invalidate('timetable');
     }

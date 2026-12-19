@@ -195,8 +195,9 @@ export class AdminSpecialTimetableFormComponent {
             operatingDates: this.operatingDates(),
         };
         const special = this.data.special;
+        const { operatingDates: _operatingDates, ...updateBody } = body;
         const request$ = special
-            ? this.#service.update(special.calendarId, body)
+            ? this.#service.update(special.calendarId, updateBody)
             : this.#service.create(body);
         request$.subscribe({
             next: () => {

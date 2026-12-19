@@ -254,7 +254,7 @@ describe('AdminSpecialTimetableComponent', () => {
         expect(calendarService.createSpecial).not.toHaveBeenCalled();
     });
 
-    it('編集ダイアログが 4 項目を送る', async () => {
+    it('編集ダイアログは運転日を除く 3 項目を送る（運転日は Task 3 で日付の口から送る）', async () => {
         click('special-edit', fixture.nativeElement);
         await tick();
         const form = instance<AdminSpecialTimetableFormComponent>();
@@ -267,7 +267,6 @@ describe('AdminSpecialTimetableComponent', () => {
             calendarName: '花博臨2',
             parentCalendarIds: ['R1'],
             operationMode: 'replace',
-            operatingDates: ['2027-03-19'],
         });
     });
 
