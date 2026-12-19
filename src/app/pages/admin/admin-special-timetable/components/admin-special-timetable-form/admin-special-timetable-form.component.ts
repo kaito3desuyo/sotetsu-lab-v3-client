@@ -30,7 +30,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { format, parse } from 'date-fns';
 import { ja } from 'date-fns/locale';
-import { startWith } from 'rxjs';
+import { Observable, startWith } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import {
     SpecialCalendarDetailsDto,
@@ -39,7 +39,8 @@ import {
 import { AdminSpecialTimetableService } from '../../services/admin-special-timetable.service';
 import { AdminSpecialTimetableStore } from '../../stores/admin-special-timetable.store';
 import { mergeOperatingDates } from '../../utils/expand-operating-dates.util';
-import { adminErrorMessage } from '../../../utils/admin-error-message.util';
+import { adminErrorMessage } from 'src/app/pages/admin/utils/admin-error-message.util';
+import { diffOperatingDates } from '../../utils/diff-operating-dates.util';
 import { AdminSpecialTimetableDatesHelperComponent } from '../admin-special-timetable-dates-helper/admin-special-timetable-dates-helper.component';
 import { CustomDateFnsAdapter } from 'src/app/shared/custom-date-fns-adapter';
 
@@ -123,6 +124,11 @@ export class AdminSpecialTimetableFormComponent {
     readonly operatingDates = signal<string[]>(
         this.data.special?.operatingDates ?? [],
     );
+    /** 開いたときの（失敗のあとは読み直した）運転日。保存はこことの差を送る */
+    readonly baseline = signal<string[]>(
+        this.data.special?.operatingDates ?? [],
+    );
+    readonly errorMessage = signal<string | null>(null);
     readonly singleDate = new FormControl<Date | null>(null);
     readonly helper = viewChild(AdminSpecialTimetableDatesHelperComponent);
 
@@ -146,8 +152,18 @@ export class AdminSpecialTimetableFormComponent {
             this.#value().operationMode === 'replace' &&
             (this.#value().parentCalendarIds ?? []).length > 1,
     );
+    /** 1 回の日付の口は 400 日まで（API の上限） */
+    protected readonly datesOverLimit = computed(() => {
+        if (!this.isEdit) return false;
+        const { added, removed } = diffOperatingDates(
+            this.baseline(),
+            this.operatingDates(),
+        );
+        return added.length > 400 || removed.length > 400;
+    });
     protected readonly canSave = computed(
         () =>
+            !this.datesOverLimit() &&
             !!this.#value().calendarName?.trim() &&
             (this.#value().parentCalendarIds ?? []).length > 0 &&
             !this.replaceNeedsOneParent() &&
@@ -187,18 +203,30 @@ export class AdminSpecialTimetableFormComponent {
 
     save(): void {
         if (!this.canSave()) return;
+        this.errorMessage.set(null);
         const raw = this.form.getRawValue();
-        const body = {
-            calendarName: raw.calendarName.trim(),
-            parentCalendarIds: raw.parentCalendarIds,
-            operationMode: raw.operationMode,
-            operatingDates: this.operatingDates(),
-        };
         const special = this.data.special;
-        const { operatingDates: _operatingDates, ...updateBody } = body;
-        const request$ = special
-            ? this.#service.update(special.calendarId, updateBody)
-            : this.#service.create(body);
+        const name = raw.calendarName.trim();
+        const request$: Observable<unknown> = special
+            ? this.#service.update(special.calendarId, {
+                  body:
+                      name === special.calendarName &&
+                      raw.operationMode === special.operationMode &&
+                      sameIds(raw.parentCalendarIds, special.parentCalendarIds)
+                          ? null
+                          : {
+                                calendarName: name,
+                                parentCalendarIds: raw.parentCalendarIds,
+                                operationMode: raw.operationMode,
+                            },
+                  ...diffOperatingDates(this.baseline(), this.operatingDates()),
+              })
+            : this.#service.create({
+                  calendarName: name,
+                  parentCalendarIds: raw.parentCalendarIds,
+                  operationMode: raw.operationMode,
+                  operatingDates: this.operatingDates(),
+              });
         request$.subscribe({
             next: () => {
                 this.#notification.open(
@@ -211,14 +239,26 @@ export class AdminSpecialTimetableFormComponent {
             },
             error: (error: unknown) => {
                 console.error(error);
-                this.#notification.open(
-                    adminErrorMessage(error, {
-                        fallback: '保存できませんでした',
-                        forbidden: '臨時ダイヤを編集する権限がありません',
-                    }),
-                    'OK',
-                );
+                const message = adminErrorMessage(error, {
+                    fallback: '保存できませんでした',
+                    forbidden: '臨時ダイヤを編集する権限がありません',
+                });
+                if (!special) {
+                    this.#notification.open(message, 'OK');
+                    return;
+                }
+                this.errorMessage.set(message);
+                const latest = this.#store
+                    .specials()
+                    .find((s) => s.calendarId === special.calendarId);
+                if (latest) this.baseline.set([...latest.operatingDates]);
             },
         });
     }
+}
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+    return (
+        a.length === b.length && [...a].sort().join() === [...b].sort().join()
+    );
 }

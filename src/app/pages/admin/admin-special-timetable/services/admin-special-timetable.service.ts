@@ -1,6 +1,13 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, forkJoin, of } from 'rxjs';
-import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { Observable, concat, defer, forkJoin, of, throwError } from 'rxjs';
+import {
+    catchError,
+    finalize,
+    map,
+    switchMap,
+    tap,
+    toArray,
+} from 'rxjs/operators';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -99,12 +106,62 @@ export class AdminSpecialTimetableService {
         return this.#write(this.#calendarService.createSpecial(body));
     }
 
+    /**
+     * 編集の保存。運転日は日付の口で足し外しし、PATCH には運転日を入れない。
+     * 順は 外す → PATCH → 足す。ただし全部の日を外すときは、
+     * API が「運転日が 0 になる外し方」を 422 にするので 足す → PATCH → 外す にする。
+     * 成功しても失敗しても、最後に一覧を読み直す（失敗は読み直しのあとに流す）。
+     */
     update(
         calendarId: string,
-        body: UpdateSpecialCalendarDto,
-    ): Observable<SpecialCalendarDetailsDto> {
-        return this.#write(
-            this.#calendarService.updateSpecial(calendarId, body),
+        params: {
+            body: UpdateSpecialCalendarDto | null;
+            added: string[];
+            removed: string[];
+        },
+    ): Observable<void> {
+        const { body, added, removed } = params;
+        const current =
+            this.#store.specials().find((s) => s.calendarId === calendarId)
+                ?.operatingDates ?? [];
+        const removesAll =
+            removed.length > 0 && current.every((d) => removed.includes(d));
+        const remove$ = (): Observable<unknown> =>
+            this.#calendarService.removeDates(calendarId, removed);
+        const patch$ = (): Observable<unknown> =>
+            this.#calendarService.updateSpecial(calendarId, body!);
+        const add$ = (): Observable<unknown> =>
+            this.#calendarService.addDates(
+                calendarId,
+                added.map((date) => ({ date })),
+            );
+        const steps: Observable<unknown>[] = [];
+        const push = (
+            enabled: boolean,
+            step: () => Observable<unknown>,
+        ): void => {
+            if (enabled) steps.push(defer(step));
+        };
+        if (removesAll) {
+            push(added.length > 0, add$);
+            push(body !== null, patch$);
+            push(removed.length > 0, remove$);
+        } else {
+            push(removed.length > 0, remove$);
+            push(body !== null, patch$);
+            push(added.length > 0, add$);
+        }
+        this.#store.setSaving(true);
+        return concat(...steps).pipe(
+            toArray(),
+            map((): void => undefined),
+            switchMap(() => this.#refreshSpecials()),
+            catchError((error: unknown) =>
+                this.#refreshSpecials().pipe(
+                    switchMap(() => throwError(() => error)),
+                ),
+            ),
+            finalize(() => this.#store.setSaving(false)),
         );
     }
 
