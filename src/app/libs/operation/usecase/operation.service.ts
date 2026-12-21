@@ -19,6 +19,13 @@ export class OperationService {
         return this.#operationQuery.findManyByCalendarId(params);
     }
 
+    /** そのダイヤの運用（キャッシュなし）。書き込みの前に今の一覧を読むのに使う */
+    findManyByCalendarIdFresh(
+        calendarId: string,
+    ): Observable<OperationDetailsDto[]> {
+        return this.#operationQuery.findManyByCalendarIdFresh(calendarId);
+    }
+
     findManyActive(params: {
         date: string;
         forceReload?: boolean;

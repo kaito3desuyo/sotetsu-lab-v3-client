@@ -25,7 +25,7 @@ import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dt
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { AdminSpecialTimetableService } from '../../services/admin-special-timetable.service';
 import { AdminSpecialTimetableStore } from '../../stores/admin-special-timetable.store';
-import { specialErrorMessage } from '../../utils/special-error-message.util';
+import { adminErrorMessage } from '../../../utils/admin-error-message.util';
 
 export interface AdminSpecialTimetableReplacedTripsData {
     special: SpecialCalendarDetailsDto;
@@ -222,7 +222,10 @@ export class AdminSpecialTimetableReplacedTripsComponent implements OnInit {
                 error: (error: unknown) => {
                     console.error(error);
                     this.#notification.open(
-                        specialErrorMessage(error, '保存できませんでした'),
+                        adminErrorMessage(error, {
+                            fallback: '保存できませんでした',
+                            forbidden: '臨時ダイヤを編集する権限がありません',
+                        }),
                         'OK',
                     );
                 },

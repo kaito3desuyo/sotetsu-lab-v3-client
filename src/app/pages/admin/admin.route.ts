@@ -58,10 +58,32 @@ export const ADMIN_ROUTES: Routes = [
                     ),
             },
             {
+                path: 'regular-timetable/:calendarId',
+                loadChildren: () =>
+                    import('./admin-regular-timetable-detail/admin-regular-timetable-detail.route').then(
+                        (mod) => mod.ADMIN_REGULAR_TIMETABLE_DETAIL_ROUTES,
+                    ),
+            },
+            {
+                path: 'regular-timetable',
+                loadChildren: () =>
+                    import('./admin-regular-timetable/admin-regular-timetable.route').then(
+                        (mod) => mod.ADMIN_REGULAR_TIMETABLE_ROUTES,
+                    ),
+            },
+            {
                 path: 'special-timetable',
                 loadChildren: () =>
                     import('./admin-special-timetable/admin-special-timetable.route').then(
                         (mod) => mod.ADMIN_SPECIAL_TIMETABLE_ROUTES,
+                    ),
+            },
+            {
+                path: 'holidays',
+                canActivate: [managerGuard],
+                loadChildren: () =>
+                    import('./admin-holidays/admin-holidays.route').then(
+                        (mod) => mod.ADMIN_HOLIDAYS_ROUTES,
                     ),
             },
             {

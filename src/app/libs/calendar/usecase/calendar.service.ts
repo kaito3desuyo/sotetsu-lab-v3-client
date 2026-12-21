@@ -5,6 +5,9 @@ import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operati
 import { CalendarQuery } from '../infrastructure/queries/calendar.query';
 import { ActiveCalendarDto } from './dtos/active-calendar.dto';
 import { CalendarDetailsDto } from './dtos/calendar-details.dto';
+import { HolidayDto, PutCalendarDateDto } from './dtos/holiday.dto';
+import { RegularTimetableDto } from './dtos/regular-timetable.dto';
+import { CreateRevisionDto, RevisionResultDto } from './dtos/revision.dto';
 import {
     CreateSpecialCalendarDto,
     SpecialCalendarDetailsDto,
@@ -113,7 +116,56 @@ export class CalendarService {
             .pipe(tap(() => this.#invalidate()));
     }
 
-    /** 臨時ダイヤの書き込みは、時刻表系の取得（列車・運用・有効なダイヤ）に響く */
+    findManyRegular(): Observable<RegularTimetableDto[]> {
+        return this.#calendarQuery.findManyRegular();
+    }
+
+    createRevision(body: CreateRevisionDto): Observable<RevisionResultDto> {
+        return this.#calendarQuery
+            .createRevision(body)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    moveRevision(startDate: string, to: string): Observable<RevisionResultDto> {
+        return this.#calendarQuery
+            .moveRevision(startDate, to)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    cancelRevision(startDate: string): Observable<void> {
+        return this.#calendarQuery
+            .cancelRevision(startDate)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    findHolidays(params: {
+        from: string;
+        to: string;
+    }): Observable<HolidayDto[]> {
+        return this.#calendarQuery.findHolidays(params);
+    }
+
+    /** そのダイヤの日付を一覧どおりに置き換える（memo を省くか null にすると空になる） */
+    putDates(
+        calendarId: string,
+        dates: PutCalendarDateDto[],
+    ): Observable<void> {
+        return this.#calendarQuery
+            .putDates(calendarId, dates)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    /** そのダイヤの運用を一覧どおりに置き換える */
+    putOperations(
+        calendarId: string,
+        operationNumbers: string[],
+    ): Observable<void> {
+        return this.#calendarQuery
+            .putOperations(calendarId, operationNumbers)
+            .pipe(tap(() => this.#invalidate()));
+    }
+
+    /** 臨時ダイヤ・改正・日付・運用の書き込みは、時刻表系の取得（列車・運用・有効なダイヤ）に響く */
     #invalidate(): void {
         this.#queryInvalidator.invalidate('timetable');
     }

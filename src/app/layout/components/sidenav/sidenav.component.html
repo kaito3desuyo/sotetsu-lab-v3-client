@@ -176,6 +176,13 @@
             </a>
             <a
                 mat-list-item
+                routerLink="/admin/regular-timetable"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>定期ダイヤ</span>
+            </a>
+            <a
+                mat-list-item
                 routerLink="/admin/special-timetable"
                 routerLinkActive="is-active"
             >
@@ -183,6 +190,13 @@
             </a>
         }
         @if (isManager()) {
+            <a
+                mat-list-item
+                routerLink="/admin/holidays"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>祝日</span>
+            </a>
             <a
                 mat-list-item
                 routerLink="/admin/formation-modifications"

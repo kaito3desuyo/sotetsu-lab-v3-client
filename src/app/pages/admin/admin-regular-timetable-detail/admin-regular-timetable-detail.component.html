@@ -1,0 +1,123 @@
+@if (isLoading() || saving()) {
+    <div
+        class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
+    >
+        <mat-progress-bar
+            aria-label="読み込み中"
+            color="accent"
+            mode="indeterminate"
+        ></mat-progress-bar>
+    </div>
+}
+
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    @if (notFound()) {
+        <app-not-found-content></app-not-found-content>
+    } @else if (loadError() && !loaded()) {
+        <app-empty-state
+            icon="error_outline"
+            headingLevel="h2"
+            message="データの取得に失敗しました"
+            actionLabel="再読み込み"
+            (actionClick)="reload()"
+        ></app-empty-state>
+    } @else if (loaded() && calendar(); as c) {
+        <section
+            class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
+            data-testid="detail-card"
+        >
+            <h2
+                class="tw-m-0 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-pb-1 tw-text-lg tw-font-bold"
+            >
+                {{ formatSlashDate(c.startDate) }} 改正 {{ c.calendarName }}（{{
+                    period()
+                }}）
+            </h2>
+
+            @if (previous(); as p) {
+                @if (diff(); as d) {
+                    <div
+                        class="tw-flex tw-flex-col tw-gap-1 tw-text-sm"
+                        data-testid="operation-diff"
+                    >
+                        <p class="tw-m-0 tw-font-bold">
+                            前のダイヤ（{{ formatSlashDate(p.startDate) }}
+                            改正）との違い
+                        </p>
+                        @if (d.added.length === 0 && d.removed.length === 0) {
+                            <p class="tw-m-0 tw-text-muted">違いはありません</p>
+                        } @else {
+                            @if (d.added.length > 0) {
+                                <p class="tw-m-0">
+                                    追加 {{ d.added.join('・') }}
+                                </p>
+                            }
+                            @if (d.removed.length > 0) {
+                                <p class="tw-m-0">
+                                    削除 {{ d.removed.join('・') }}
+                                </p>
+                            }
+                        }
+                    </div>
+                }
+            }
+
+            <div
+                class="tw-flex tw-flex-wrap tw-items-center tw-gap-x-4 tw-gap-y-1"
+            >
+                <mat-checkbox
+                    data-testid="select-all"
+                    [checked]="allSelected()"
+                    [indeterminate]="selectedIds().length > 0 && !allSelected()"
+                    [disabled]="writeLocked() || operations().length === 0"
+                    (change)="selectAll($event.checked)"
+                    >すべて選択</mat-checkbox
+                >
+                <span class="tw-text-sm" data-testid="selected-count"
+                    >選択中 {{ selectedIds().length }} 件</span
+                >
+                <span class="tw-flex-1"></span>
+                <button
+                    mat-stroked-button
+                    class="app-button app-button-secondary"
+                    type="button"
+                    data-testid="operations-add-open"
+                    [disabled]="writeLocked()"
+                    (click)="openAdd()"
+                >
+                    運用を追加
+                </button>
+                <button
+                    mat-stroked-button
+                    class="app-button app-button-secondary"
+                    type="button"
+                    data-testid="operations-remove"
+                    [disabled]="writeLocked() || selectedIds().length === 0"
+                    (click)="removeSelected()"
+                >
+                    選択した運用を削除
+                </button>
+            </div>
+
+            <div
+                class="tw-grid tw-grid-cols-3 tw-gap-1 sm:tw-grid-cols-6 lg:tw-grid-cols-10"
+            >
+                @for (op of operations(); track op.operationId) {
+                    <div
+                        class="tw-flex tw-min-h-[40px] tw-items-center"
+                        data-testid="operation-cell"
+                    >
+                        <mat-checkbox
+                            [checked]="selectedIds().includes(op.operationId)"
+                            [disabled]="writeLocked()"
+                            (change)="toggle(op.operationId)"
+                            >{{ op.operationNumber }}</mat-checkbox
+                        >
+                    </div>
+                }
+            </div>
+        </section>
+    }
+</main>

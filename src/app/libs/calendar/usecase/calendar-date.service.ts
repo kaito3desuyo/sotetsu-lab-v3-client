@@ -15,4 +15,11 @@ export class CalendarDateService {
     }): Observable<CalendarDateDetailsDto[]> {
         return this.#calendarDateQuery.findMany(params);
     }
+
+    /** そのダイヤの日付を全部（期間なし・キャッシュなし）。書き込みの前に今の一覧を読むのに使う */
+    findAllByCalendarId(
+        calendarId: string,
+    ): Observable<CalendarDateDetailsDto[]> {
+        return this.#calendarDateQuery.findAllByCalendarId(calendarId);
+    }
 }

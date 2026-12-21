@@ -17,7 +17,7 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { AdminSpecialTimetableService } from '../../services/admin-special-timetable.service';
-import { specialErrorMessage } from '../../utils/special-error-message.util';
+import { adminErrorMessage } from '../../../utils/admin-error-message.util';
 
 export interface AdminSpecialTimetableOperationsData {
     special: SpecialCalendarDetailsDto;
@@ -86,7 +86,10 @@ export class AdminSpecialTimetableOperationsComponent implements OnInit {
     #fail(error: unknown): void {
         console.error(error);
         this.#notification.open(
-            specialErrorMessage(error, '保存できませんでした'),
+            adminErrorMessage(error, {
+                fallback: '保存できませんでした',
+                forbidden: '臨時ダイヤを編集する権限がありません',
+            }),
             'OK',
         );
     }

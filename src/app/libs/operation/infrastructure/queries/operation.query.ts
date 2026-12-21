@@ -95,6 +95,26 @@ export class OperationQuery {
             );
     }
 
+    /**
+     * そのダイヤの運用を、書き込みの直前に読み直す。API の置き換え（PUT）の元にする一覧なので、
+     * ブラウザ・Service Worker・画面内のどのキャッシュも使わない
+     */
+    findManyByCalendarIdFresh(
+        calendarId: string,
+    ): Observable<OperationDetailsDto[]> {
+        return this.#http
+            .get<OperationModel[]>(`${this.#v3ApiUrl}/calendar/${calendarId}`, {
+                observe: 'response',
+                // 'reload' なら NgswBypassInterceptor が ngsw-bypass を付け、Service Worker も通らない
+                cache: 'reload',
+            })
+            .pipe(
+                map((res) =>
+                    OperationDtoBuilder.buildFromModels(requireBody(res)),
+                ),
+            );
+    }
+
     /** その日に有効なダイヤ（臨時ダイヤを含む）の運用 */
     findManyActive(params: {
         date: string;

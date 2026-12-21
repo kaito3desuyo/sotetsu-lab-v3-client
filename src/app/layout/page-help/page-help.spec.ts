@@ -76,6 +76,32 @@ describe('toHelpPage（GA に送るパスの型）', () => {
         expect(text).toContain('投稿者の名前を選択すると');
     });
 
+    it('定期ダイヤ・祝日は説明のあるページとして扱う', () => {
+        expect(toHelpPage('/admin/regular-timetable')).toBe(
+            '/admin/regular-timetable',
+        );
+        expect(toHelpPage('/admin/holidays')).toBe('/admin/holidays');
+        expect(PAGE_HELP_TABLE['/admin/regular-timetable']).toBeDefined();
+        expect(PAGE_HELP_TABLE['/admin/holidays']).toBeDefined();
+    });
+
+    it('祝日のヘルプは「そろえる」が片方だけの日に効き、逆の日は削除してから追加し直すと書く', () => {
+        expect(PAGE_HELP_TABLE['/admin/holidays'].lines[2]).toBe(
+            '片方のダイヤにだけ登録された日は「⋮」の「そろえる」で両方に登録できます。登録が逆の日は、削除してから追加し直します。',
+        );
+    });
+
+    it('運用のページは id を送らずに /admin/regular-timetable/:calendarId に丸める', () => {
+        expect(toHelpPage('/admin/regular-timetable/abc-123')).toBe(
+            '/admin/regular-timetable/:calendarId',
+        );
+    });
+
+    it('臨時ダイヤのヘルプに、作成・編集は manager のみと書く', () => {
+        const lines = PAGE_HELP_TABLE['/admin/special-timetable'].lines;
+        expect(lines.some((line) => line.includes('manager'))).toBe(true);
+    });
+
     it('どのページにも当たらない URL は 1 つの値にまとめる', () => {
         expect(toHelpPage('/no-such-page/xyz')).toBe('(not-found)');
     });
@@ -116,6 +142,10 @@ describe('findPageHelp', () => {
 
     it('投稿者ページは id に関わらず説明がある', () => {
         expect(findPageHelp('/admin/moderation/users/abc')).not.toBeNull();
+    });
+
+    it('運用のページは id に関わらず説明がある', () => {
+        expect(findPageHelp('/admin/regular-timetable/abc')).not.toBeNull();
     });
 
     it('表に無いページは null', () => {

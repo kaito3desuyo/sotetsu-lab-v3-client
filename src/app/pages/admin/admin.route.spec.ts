@@ -177,6 +177,26 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
         );
     });
 
+    it('editor は /admin/regular-timetable を開ける', async () => {
+        setup('editor');
+
+        await router.navigateByUrl('/admin/regular-timetable');
+
+        expect(router.url).toBe('/admin/regular-timetable');
+        expect(notificationOpen).not.toHaveBeenCalled();
+    });
+
+    it('editor は /admin/regular-timetable/<uuid> を開ける', async () => {
+        setup('editor');
+        const url =
+            '/admin/regular-timetable/11111111-1111-4111-8111-111111111111';
+
+        await router.navigateByUrl(url);
+
+        expect(router.url).toBe(url);
+        expect(notificationOpen).not.toHaveBeenCalled();
+    });
+
     describe('列車の追加', () => {
         it('editor は /admin/timetable/add を開ける', async () => {
             setup('editor');
@@ -266,6 +286,29 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
             setup('editor');
 
             await router.navigateByUrl('/admin/formation-modifications');
+
+            expect(router.url).toBe('/');
+            expect(notificationOpen).toHaveBeenCalledWith(
+                'この画面を開く権限がありません',
+                'OK',
+            );
+        });
+    });
+
+    describe('祝日', () => {
+        it('manager は /admin/holidays を開ける', async () => {
+            setup('manager');
+
+            await router.navigateByUrl('/admin/holidays');
+
+            expect(router.url).toBe('/admin/holidays');
+            expect(notificationOpen).not.toHaveBeenCalled();
+        });
+
+        it('editor が /admin/holidays を開くと / に戻り、案内を出す', async () => {
+            setup('editor');
+
+            await router.navigateByUrl('/admin/holidays');
 
             expect(router.url).toBe('/');
             expect(notificationOpen).toHaveBeenCalledWith(

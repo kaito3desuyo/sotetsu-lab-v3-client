@@ -14,6 +14,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router } from '@angular/router';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
+import { UserState } from 'src/app/global-states/user.state';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
@@ -33,7 +34,7 @@ import {
 } from './components/admin-special-timetable-replaced-trips/admin-special-timetable-replaced-trips.component';
 import { AdminSpecialTimetableService } from './services/admin-special-timetable.service';
 import { AdminSpecialTimetableStore } from './stores/admin-special-timetable.store';
-import { specialErrorMessage } from './utils/special-error-message.util';
+import { adminErrorMessage } from '../utils/admin-error-message.util';
 
 const DIALOG_CONFIG: MatDialogConfig = {
     width: '720px',
@@ -70,6 +71,7 @@ export class AdminSpecialTimetableComponent {
     readonly #injector = inject(Injector);
     readonly #router = inject(Router);
 
+    protected readonly isManager = inject(UserState).isManager;
     protected readonly specials = this.#store.specials;
     protected readonly loaded = this.#store.loaded;
     protected readonly loadError = this.#store.loadError;
@@ -235,7 +237,11 @@ export class AdminSpecialTimetableComponent {
                     error: (error: unknown) => {
                         console.error(error);
                         this.#notification.open(
-                            specialErrorMessage(error, '削除できませんでした'),
+                            adminErrorMessage(error, {
+                                fallback: '削除できませんでした',
+                                forbidden:
+                                    '臨時ダイヤを編集する権限がありません',
+                            }),
                             'OK',
                         );
                     },

@@ -240,6 +240,18 @@ describe('OperationQuery', () => {
         expect(result).toBeNull();
     });
 
+    it('書き込み前の読み直しは、毎回 reload で取り、画面内のキャッシュも使わない', () => {
+        const { query, controller } = setup();
+
+        query.findManyByCalendarIdFresh('cal-1').subscribe();
+        const first = controller.expectOne(`${url}/calendar/cal-1`);
+        expect(first.request.cache).toBe('reload');
+        first.flush([]);
+        query.findManyByCalendarIdFresh('cal-1').subscribe();
+        controller.expectOne(`${url}/calendar/cal-1`).flush([]);
+        controller.verify();
+    });
+
     it('calendarId が無ければ取得せず空配列を返す', () => {
         const { query, controller } = setup();
         let result: unknown;

@@ -1,0 +1,139 @@
+@if (isLoading() || saving()) {
+    <div
+        class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
+    >
+        <mat-progress-bar
+            aria-label="読み込み中"
+            color="accent"
+            mode="indeterminate"
+        ></mat-progress-bar>
+    </div>
+}
+
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    @if (loadError() && !loaded()) {
+        <app-empty-state
+            icon="error_outline"
+            headingLevel="h2"
+            message="データの取得に失敗しました"
+            actionLabel="再読み込み"
+            (actionClick)="reload()"
+        ></app-empty-state>
+    } @else if (loaded()) {
+        <section
+            class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
+            data-testid="regular-card"
+        >
+            @if (isManager()) {
+                <div class="tw-flex tw-flex-row tw-justify-end">
+                    <button
+                        mat-flat-button
+                        class="app-button app-button-primary"
+                        type="button"
+                        data-testid="revision-create"
+                        [disabled]="!canCreate() || saving()"
+                        (click)="openCreate()"
+                    >
+                        改正を作る
+                    </button>
+                </div>
+            }
+
+            @if (groups().length === 0) {
+                <p
+                    class="tw-m-0 tw-text-sm tw-text-muted"
+                    data-testid="regular-empty"
+                >
+                    定期ダイヤはありません
+                </p>
+            } @else {
+                @for (group of groups(); track group.startDate) {
+                    <div class="tw-flex tw-flex-col">
+                        <div
+                            class="tw-flex tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-pb-1"
+                            data-testid="revision-header"
+                        >
+                            <h2
+                                class="tw-m-0 tw-flex-1 tw-text-lg tw-font-bold"
+                            >
+                                {{ formatSlashDate(group.startDate) }} 改正
+                            </h2>
+                            @if (group.canOperate && isManager()) {
+                                <button
+                                    mat-icon-button
+                                    type="button"
+                                    data-testid="revision-menu"
+                                    [attr.aria-label]="
+                                        formatSlashDate(group.startDate) +
+                                        ' 改正の操作'
+                                    "
+                                    [matMenuTriggerFor]="actions"
+                                >
+                                    <mat-icon>more_vert</mat-icon>
+                                </button>
+                                <mat-menu #actions="matMenu" xPosition="before">
+                                    <button
+                                        mat-menu-item
+                                        type="button"
+                                        data-testid="revision-move"
+                                        (click)="openMove(group)"
+                                    >
+                                        日を変更
+                                    </button>
+                                    <button
+                                        mat-menu-item
+                                        type="button"
+                                        data-testid="revision-cancel"
+                                        [disabled]="!group.canCancel"
+                                        (click)="cancel(group)"
+                                    >
+                                        取り消し
+                                    </button>
+                                </mat-menu>
+                            }
+                        </div>
+                        <ul
+                            class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0"
+                        >
+                            @for (row of group.rows; track row.calendarId) {
+                                <li>
+                                    <a
+                                        class="tw-flex tw-flex-col tw-gap-1 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-3 tw-no-underline [color:inherit]"
+                                        data-testid="regular-row"
+                                        [attr.data-calendar-id]="row.calendarId"
+                                        [routerLink]="[
+                                            '/admin/regular-timetable',
+                                            row.calendarId,
+                                        ]"
+                                    >
+                                        <span
+                                            class="tw-flex tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-1"
+                                        >
+                                            <span
+                                                class="tw-text-base tw-font-bold"
+                                                >{{ row.calendarName }}</span
+                                            >
+                                            @if (row.dayPattern === 'other') {
+                                                <span
+                                                    class="tw-text-sm tw-text-muted"
+                                                    >曜日の指定なし</span
+                                                >
+                                            }
+                                        </span>
+                                        <span class="tw-text-sm tw-text-muted">
+                                            {{ period(row) }}・運用
+                                            {{ row.operationCount }}・列車
+                                            {{ row.tripCount }}
+                                        </span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            }
+        </section>
+    }
+</main>
