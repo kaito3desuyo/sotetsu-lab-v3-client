@@ -37,6 +37,7 @@ import { SpecialCalendarModel } from '../models/special-calendar.model';
 const TIMETABLE_METHODS = [
     'findMany',
     'findOne',
+    'findOneBySpecificDate',
     'findManyActive',
     'findManySpecial',
     'findOneSpecial',
@@ -131,7 +132,10 @@ export class CalendarQuery {
                 fetch: () =>
                     this.#http.get<CalendarModel>(
                         `${this.#v3ApiUrl}/as/of/${date}`,
-                        { observe: 'response' },
+                        {
+                            observe: 'response',
+                            cache: this.#invalidator.requestCache('timetable'),
+                        },
                     ),
                 forceReload,
             })

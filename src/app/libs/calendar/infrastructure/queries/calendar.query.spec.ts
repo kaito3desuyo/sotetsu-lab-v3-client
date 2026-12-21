@@ -186,6 +186,25 @@ describe('CalendarQuery', () => {
             controller.expectOne(isOne).flush(model);
         });
 
+        it("findOneBySpecificDate は 'timetable' の失効で捨て、書いたあとは reload で取り直す", () => {
+            localStorage.clear();
+            const { query, controller } = setup();
+            const invalidator = TestBed.inject(QueryInvalidator);
+            const isAsOf = (r: { url: string }) =>
+                r.url === `${url}/as/of/2027-03-20`;
+            query.findOneBySpecificDate({ date: '2027-03-20' }).subscribe();
+            const first = controller.expectOne(isAsOf);
+            expect(first.request.cache).toBe('default');
+            first.flush(model);
+            query.findOneBySpecificDate({ date: '2027-03-20' }).subscribe();
+            controller.expectNone(isAsOf);
+            invalidator.invalidate('timetable');
+            query.findOneBySpecificDate({ date: '2027-03-20' }).subscribe();
+            const again = controller.expectOne(isAsOf);
+            expect(again.request.cache).toBe('reload');
+            again.flush(model);
+        });
+
         it("findManySpecial は 'timetable' の失効で取り直す", () => {
             const { query, controller } = setup();
             const invalidator = TestBed.inject(QueryInvalidator);
