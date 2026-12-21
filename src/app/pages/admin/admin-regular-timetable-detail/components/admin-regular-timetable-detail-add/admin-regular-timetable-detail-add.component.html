@@ -1,0 +1,77 @@
+<div class="tw-flex tw-flex-row tw-items-center tw-pr-3">
+    <h2 mat-dialog-title class="tw-flex-1 !tw-text-lg !tw-font-bold">
+        運用をまとめて追加
+    </h2>
+    <button
+        mat-icon-button
+        type="button"
+        mat-dialog-close
+        aria-label="運用の追加のダイアログを閉じる"
+    >
+        <mat-icon>clear</mat-icon>
+    </button>
+</div>
+<mat-dialog-content>
+    <div class="tw-flex tw-flex-col tw-gap-4 tw-pt-1">
+        <mat-form-field subscriptSizing="dynamic">
+            <mat-label>運用番号</mat-label>
+            <textarea
+                matInput
+                rows="6"
+                data-testid="operation-numbers-input"
+                [value]="input()"
+                (input)="onInput($event)"
+            ></textarea>
+            <mat-hint>改行・空白・カンマで区切って貼り付けられます</mat-hint>
+        </mat-form-field>
+
+        <div
+            class="tw-flex tw-flex-col tw-gap-1 tw-text-sm"
+            data-testid="operation-numbers-preview"
+        >
+            @let p = preview();
+            @if (p.toAdd.length > 0) {
+                <p class="tw-m-0">
+                    追加する運用 {{ p.toAdd.length }} 件:
+                    {{ p.toAdd.join('・') }}
+                </p>
+            }
+            @if (p.existing.length > 0) {
+                <p class="tw-m-0 tw-text-muted">
+                    既にある運用 {{ p.existing.length }} 件（追加しません）:
+                    {{ p.existing.join('・') }}
+                </p>
+            }
+            @if (p.duplicates.length > 0) {
+                <p class="tw-m-0 tw-text-muted">
+                    重複 {{ p.duplicates.length }} 件:
+                    {{ p.duplicates.join('・') }}
+                </p>
+            }
+            @if (p.tooLong.length > 0) {
+                <p class="tw-m-0 tw-text-red-800" role="alert">
+                    {{ maxLength }} 文字を超える番号があります:
+                    {{ p.tooLong.join('・') }}
+                </p>
+            }
+            @if (overLimit()) {
+                <p class="tw-m-0 tw-text-red-800" role="alert">
+                    一度に追加できるのは {{ maxCount }} 件までです
+                </p>
+            }
+        </div>
+    </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>キャンセル</button>
+    <button
+        mat-flat-button
+        class="app-button app-button-primary"
+        type="button"
+        data-testid="operations-add-submit"
+        [disabled]="!canSubmit()"
+        (click)="submit()"
+    >
+        追加
+    </button>
+</mat-dialog-actions>

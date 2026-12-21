@@ -1,11 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import {
     ActivatedRoute,
     convertToParamMap,
     provideRouter,
 } from '@angular/router';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import {
@@ -13,6 +15,7 @@ import {
     RegularTimetableDto,
 } from 'src/app/libs/calendar/usecase/dtos/regular-timetable.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
+import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { AdminRegularTimetableDetailComponent } from './admin-regular-timetable-detail.component';
 import { AdminRegularTimetableDetailService } from './services/admin-regular-timetable-detail.service';
 
@@ -58,7 +61,13 @@ function ops(calendarId: string, numbers: string[]) {
 }
 
 describe('AdminRegularTimetableDetailComponent', () => {
-    const calendarService = { findManyRegular: jest.fn() };
+    const calendarService = {
+        findManyRegular: jest.fn(),
+        addOperations: jest.fn(),
+        putOperations: jest.fn(),
+    };
+    const notification = { open: jest.fn() };
+    const confirmService = { open: jest.fn() };
     const operationService = { findManyByCalendarId: jest.fn() };
 
     async function setup(
@@ -69,6 +78,7 @@ describe('AdminRegularTimetableDetailComponent', () => {
     ): Promise<HTMLElement> {
         jest.resetAllMocks();
         calendarService.findManyRegular.mockReturnValue(of(rows));
+        confirmService.open.mockReturnValue({ afterClosed: () => of(true) });
         operationService.findManyByCalendarId.mockImplementation(
             ({ calendarId: id }: { calendarId: string }) =>
                 of(id === ID_NEW ? ops(id, current) : ops(id, previous)),
@@ -83,7 +93,8 @@ describe('AdminRegularTimetableDetailComponent', () => {
                 AdminRegularTimetableDetailService,
                 { provide: CalendarService, useValue: calendarService },
                 { provide: OperationService, useValue: operationService },
-                { provide: NotificationService, useValue: { open: jest.fn() } },
+                { provide: NotificationService, useValue: notification },
+                { provide: ConfirmDialogService, useValue: confirmService },
                 {
                     provide: ActivatedRoute,
                     useValue: {
@@ -139,5 +150,160 @@ describe('AdminRegularTimetableDetailComponent', () => {
         TestBed.resetTestingModule();
         el = await setup('abc', ROWS);
         expect(el.querySelector('app-not-found-content')).not.toBeNull();
+    });
+
+    describe('まとめて追加・削除', () => {
+        function fixtureEl(): HTMLElement {
+            return document.body;
+        }
+        async function flush(): Promise<void> {
+            await new Promise((r) => setTimeout(r));
+        }
+        function clickTestId(root: ParentNode, id: string): void {
+            (
+                root.querySelector(`[data-testid="${id}"]`) as HTMLElement
+            ).click();
+        }
+        async function openAndType(el: HTMLElement, text: string) {
+            clickTestId(el, 'operations-add-open');
+            await flush();
+            const input = fixtureEl().querySelector(
+                '[data-testid="operation-numbers-input"]',
+            ) as HTMLTextAreaElement;
+            input.value = text;
+            input.dispatchEvent(new Event('input'));
+            await flush();
+            return input;
+        }
+
+        afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+        it('まとめて追加は toAdd だけを送り、成功したら件数を通知して一覧を読み直す', async () => {
+            const el = await setup(ID_NEW, ROWS, ['01K']);
+            calendarService.addOperations.mockReturnValue(of([]));
+            await openAndType(el, '９１Ｋ、92K 01K');
+            const preview = fixtureEl().querySelector(
+                '[data-testid="operation-numbers-preview"]',
+            );
+            expect(preview).toHaveTextContent('追加する運用 2 件: 91K・92K');
+            expect(preview).toHaveTextContent(
+                '既にある運用 1 件（追加しません）: 01K',
+            );
+            const calls =
+                operationService.findManyByCalendarId.mock.calls.length;
+            clickTestId(fixtureEl(), 'operations-add-submit');
+            await flush();
+            expect(calendarService.addOperations).toHaveBeenCalledWith(ID_NEW, [
+                '91K',
+                '92K',
+            ]);
+            expect(notification.open).toHaveBeenCalledWith(
+                '運用を 2 件追加しました',
+                'OK',
+            );
+            expect(
+                operationService.findManyByCalendarId.mock.calls.length,
+            ).toBeGreaterThan(calls);
+        });
+
+        it('追加が 422 なら通知に API の文を出し、ダイアログを閉じない', async () => {
+            const el = await setup(ID_NEW, ROWS, ['01K']);
+            calendarService.addOperations.mockReturnValue(
+                throwError(
+                    () =>
+                        new HttpErrorResponse({
+                            status: 422,
+                            error: {
+                                message: '追加できません',
+                                statusCode: 422,
+                            },
+                        }),
+                ),
+            );
+            await openAndType(el, '91K');
+            clickTestId(fixtureEl(), 'operations-add-submit');
+            await flush();
+            expect(notification.open).toHaveBeenCalledWith(
+                '追加できません',
+                'OK',
+            );
+            expect(
+                fixtureEl().querySelector(
+                    '[data-testid="operation-numbers-input"]',
+                ),
+            ).not.toBeNull();
+        });
+
+        function check(el: HTMLElement, index: number): void {
+            (
+                el.querySelectorAll(
+                    '[data-testid="operation-cell"] input[type="checkbox"]',
+                )[index] as HTMLInputElement
+            ).click();
+        }
+
+        it('選択した運用を確認のあとにまとめて消す', async () => {
+            const el = await setup(ID_NEW, ROWS, ['01K', '02K', '91K']);
+            calendarService.putOperations.mockReturnValue(of(undefined));
+            check(el, 0);
+            check(el, 2);
+            await flush();
+            clickTestId(el, 'operations-remove');
+            await flush();
+            expect(confirmService.open.mock.calls[0][0].data.html).toContain(
+                '選択した 2 件の運用を削除します。',
+            );
+            expect(calendarService.putOperations).toHaveBeenCalledWith(ID_NEW, [
+                '02K',
+            ]);
+            expect(notification.open).toHaveBeenCalledWith(
+                '運用を 2 件削除しました',
+                'OK',
+            );
+        });
+
+        it('削除が 422 なら API の文を通知し、選択を残す', async () => {
+            const el = await setup(ID_NEW, ROWS);
+            calendarService.putOperations.mockReturnValue(
+                throwError(
+                    () =>
+                        new HttpErrorResponse({
+                            status: 422,
+                            error: {
+                                message: '列車のある運用は消せません',
+                                statusCode: 422,
+                            },
+                        }),
+                ),
+            );
+            check(el, 0);
+            await flush();
+            clickTestId(el, 'operations-remove');
+            await flush();
+            expect(notification.open).toHaveBeenCalledWith(
+                '列車のある運用は消せません',
+                'OK',
+            );
+            expect(
+                el.querySelector('[data-testid="selected-count"]'),
+            ).toHaveTextContent('選択中 1 件');
+        });
+
+        it('すべて選択で全部の運用を選び、もう一度で外す', async () => {
+            const el = await setup(ID_NEW, ROWS);
+            const all = el.querySelector(
+                '[data-testid="select-all"] input',
+            ) as HTMLInputElement;
+            all.click();
+            await flush();
+            expect(
+                el.querySelector('[data-testid="selected-count"]'),
+            ).toHaveTextContent('選択中 2 件');
+            all.click();
+            await flush();
+            expect(
+                el.querySelector('[data-testid="selected-count"]'),
+            ).toHaveTextContent('選択中 0 件');
+        });
     });
 });

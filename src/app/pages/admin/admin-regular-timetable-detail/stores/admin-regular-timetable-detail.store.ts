@@ -61,6 +61,10 @@ export const AdminRegularTimetableDetailStore = signalStore(
                     loadError: false,
                 });
             },
+            /** 書き込みのあとの読み直し。運用だけを入れ替え、選択を空にする */
+            setOperations(operations: OperationDetailsDto[]): void {
+                patchState(store, { operations, selectedIds: [] });
+            },
             setNotFound(): void {
                 patchState(store, {
                     ...initialState,
