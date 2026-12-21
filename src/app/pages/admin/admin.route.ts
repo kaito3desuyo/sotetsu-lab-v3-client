@@ -79,6 +79,14 @@ export const ADMIN_ROUTES: Routes = [
                     ),
             },
             {
+                path: 'holidays',
+                canActivate: [managerGuard],
+                loadChildren: () =>
+                    import('./admin-holidays/admin-holidays.route').then(
+                        (mod) => mod.ADMIN_HOLIDAYS_ROUTES,
+                    ),
+            },
+            {
                 path: 'formation-modifications',
                 canActivate: [managerGuard],
                 loadChildren: () =>

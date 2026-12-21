@@ -294,4 +294,27 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
             );
         });
     });
+
+    describe('祝日', () => {
+        it('manager は /admin/holidays を開ける', async () => {
+            setup('manager');
+
+            await router.navigateByUrl('/admin/holidays');
+
+            expect(router.url).toBe('/admin/holidays');
+            expect(notificationOpen).not.toHaveBeenCalled();
+        });
+
+        it('editor が /admin/holidays を開くと / に戻り、案内を出す', async () => {
+            setup('editor');
+
+            await router.navigateByUrl('/admin/holidays');
+
+            expect(router.url).toBe('/');
+            expect(notificationOpen).toHaveBeenCalledWith(
+                'この画面を開く権限がありません',
+                'OK',
+            );
+        });
+    });
 });
