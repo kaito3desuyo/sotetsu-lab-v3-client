@@ -186,6 +186,17 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
         expect(notificationOpen).not.toHaveBeenCalled();
     });
 
+    it('editor は /admin/regular-timetable/<uuid> を開ける', async () => {
+        setup('editor');
+        const url =
+            '/admin/regular-timetable/11111111-1111-4111-8111-111111111111';
+
+        await router.navigateByUrl(url);
+
+        expect(router.url).toBe(url);
+        expect(notificationOpen).not.toHaveBeenCalled();
+    });
+
     describe('列車の追加', () => {
         it('editor は /admin/timetable/add を開ける', async () => {
             setup('editor');
