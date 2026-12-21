@@ -229,7 +229,7 @@ describe('AdminHolidaysComponent', () => {
 
         expect(
             el.querySelector('[data-testid="holiday-row"]'),
-        ).toHaveTextContent('逆の側を削除してから追加し直してください');
+        ).toHaveTextContent('この日を削除してから、追加し直してください');
     });
 
     it('そろえるを選ぶと、欠けている側へ足し、一覧を取り直す', async () => {
