@@ -58,6 +58,13 @@ export const ADMIN_ROUTES: Routes = [
                     ),
             },
             {
+                path: 'regular-timetable',
+                loadChildren: () =>
+                    import('./admin-regular-timetable/admin-regular-timetable.route').then(
+                        (mod) => mod.ADMIN_REGULAR_TIMETABLE_ROUTES,
+                    ),
+            },
+            {
                 path: 'special-timetable',
                 loadChildren: () =>
                     import('./admin-special-timetable/admin-special-timetable.route').then(
