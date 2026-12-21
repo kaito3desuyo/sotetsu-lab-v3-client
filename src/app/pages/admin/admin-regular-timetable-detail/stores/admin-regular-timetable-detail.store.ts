@@ -39,9 +39,14 @@ const initialState: StoreProps = {
 export const AdminRegularTimetableDetailStore = signalStore(
     { providedIn: 'root' },
     withState<StoreProps>(initialState),
-    withComputed(({ loadingQueue }) => ({
-        isLoading: computed(() => loadingQueue().length > 0),
-    })),
+    withComputed(({ loadingQueue, loadError, saving }) => {
+        const isLoading = computed(() => loadingQueue().length > 0);
+        return {
+            isLoading,
+            /** 取得中・取得の失敗・保存中は書き込めない（見えている一覧が今のものとは限らない） */
+            writeLocked: computed(() => isLoading() || loadError() || saving()),
+        };
+    }),
     withMethods((store) => {
         let fetchSeq = 0;
         return {
@@ -64,6 +69,27 @@ export const AdminRegularTimetableDetailStore = signalStore(
             /** 書き込みのあとの読み直し。運用だけを入れ替え、選択を空にする */
             setOperations(operations: OperationDetailsDto[]): void {
                 patchState(store, { operations, selectedIds: [] });
+            },
+            /** 別の定期ダイヤに移ったら、前のダイヤを出さないように中身を空にする */
+            resetForCalendar(calendarId: string): void {
+                if (store.calendar()?.calendarId === calendarId) return;
+                patchState(store, {
+                    ...initialState,
+                    loadingQueue: store.loadingQueue(),
+                    saving: store.saving(),
+                });
+            },
+            /**
+             * 書き込みのあとの読み直しに失敗した。見えている運用は古いので、一覧と選択を下げて
+             * 取得の失敗の表示（再読み込み）にする
+             */
+            setStale(): void {
+                patchState(store, {
+                    operations: [],
+                    selectedIds: [],
+                    loaded: false,
+                    loadError: true,
+                });
             },
             setNotFound(): void {
                 patchState(store, {

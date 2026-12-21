@@ -7,7 +7,7 @@ import {
     provideRouter,
 } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import {
@@ -68,19 +68,29 @@ describe('AdminRegularTimetableDetailComponent', () => {
     };
     const notification = { open: jest.fn() };
     const confirmService = { open: jest.fn() };
-    const operationService = { findManyByCalendarId: jest.fn() };
+    const operationService = {
+        findManyByCalendarId: jest.fn(),
+        findManyByCalendarIdFresh: jest.fn(),
+    };
+
+    let fixture: ComponentFixture<AdminRegularTimetableDetailComponent>;
 
     async function setup(
         calendarId: string,
         rows: RegularTimetableDto[],
         current: string[] = ['01K', '91K'],
         previous: string[] = ['01K', '37G'],
+        paramMap: Observable<unknown> = of(convertToParamMap({ calendarId })),
     ): Promise<HTMLElement> {
         jest.resetAllMocks();
         calendarService.findManyRegular.mockReturnValue(of(rows));
         confirmService.open.mockReturnValue({ afterClosed: () => of(true) });
         operationService.findManyByCalendarId.mockImplementation(
             ({ calendarId: id }: { calendarId: string }) =>
+                of(id === ID_NEW ? ops(id, current) : ops(id, previous)),
+        );
+        operationService.findManyByCalendarIdFresh.mockImplementation(
+            (id: string) =>
                 of(id === ID_NEW ? ops(id, current) : ops(id, previous)),
         );
         await TestBed.configureTestingModule({
@@ -97,14 +107,11 @@ describe('AdminRegularTimetableDetailComponent', () => {
                 { provide: ConfirmDialogService, useValue: confirmService },
                 {
                     provide: ActivatedRoute,
-                    useValue: {
-                        paramMap: of(convertToParamMap({ calendarId })),
-                    },
+                    useValue: { paramMap },
                 },
             ],
         }).compileComponents();
-        const fixture: ComponentFixture<AdminRegularTimetableDetailComponent> =
-            TestBed.createComponent(AdminRegularTimetableDetailComponent);
+        fixture = TestBed.createComponent(AdminRegularTimetableDetailComponent);
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -289,6 +296,70 @@ describe('AdminRegularTimetableDetailComponent', () => {
             ).toHaveTextContent('選択中 1 件');
         });
 
+        it('削除は直前に運用を読み直し、読み直した一覧から選んだ分を除いて送る', async () => {
+            const el = await setup(ID_NEW, ROWS, ['01K', '02K', '91K']);
+            calendarService.putOperations.mockReturnValue(of(undefined));
+            // ほかの端末で 92K が足されている
+            operationService.findManyByCalendarIdFresh.mockReturnValue(
+                of(ops(ID_NEW, ['01K', '02K', '91K', '92K'])),
+            );
+            check(el, 0);
+            check(el, 2);
+            await flush();
+            clickTestId(el, 'operations-remove');
+            await flush();
+            expect(
+                operationService.findManyByCalendarIdFresh,
+            ).toHaveBeenCalledWith(ID_NEW);
+            expect(calendarService.putOperations).toHaveBeenCalledWith(ID_NEW, [
+                '02K',
+                '92K',
+            ]);
+        });
+
+        it('削除の前の読み直しに失敗したら PUT せず、失敗を通知する', async () => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const el = await setup(ID_NEW, ROWS);
+            operationService.findManyByCalendarIdFresh.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 500 })),
+            );
+            check(el, 0);
+            await flush();
+            clickTestId(el, 'operations-remove');
+            await flush();
+            expect(calendarService.putOperations).not.toHaveBeenCalled();
+            expect(notification.open).toHaveBeenCalledWith(
+                '削除できませんでした',
+                'OK',
+            );
+        });
+
+        it('追加は成功して読み直しだけ失敗したら、選択を空にし、読み直すまで書き込めない', async () => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const el = await setup(ID_NEW, ROWS, ['01K']);
+            calendarService.addOperations.mockReturnValue(of([]));
+            check(el, 0);
+            await flush();
+            operationService.findManyByCalendarId.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 500 })),
+            );
+            await openAndType(el, '91K');
+            clickTestId(fixtureEl(), 'operations-add-submit');
+            await flush();
+            fixture.detectChanges();
+            expect(notification.open).toHaveBeenCalledWith(
+                '一覧の更新に失敗しました。再読み込みしてください',
+                'OK',
+            );
+            expect(
+                el.querySelector('[data-testid="operations-remove"]'),
+            ).toBeNull();
+            expect(
+                el.querySelector('[data-testid="operations-add-open"]'),
+            ).toBeNull();
+            expect(el.querySelector('app-empty-state')).not.toBeNull();
+        });
+
         it('すべて選択で全部の運用を選び、もう一度で外す', async () => {
             const el = await setup(ID_NEW, ROWS);
             const all = el.querySelector(
@@ -304,6 +375,57 @@ describe('AdminRegularTimetableDetailComponent', () => {
             expect(
                 el.querySelector('[data-testid="selected-count"]'),
             ).toHaveTextContent('選択中 0 件');
+        });
+    });
+
+    describe('定期ダイヤを移ったとき', () => {
+        it('移った先の取得に失敗したら、前のダイヤの運用を出さない', async () => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const params = new BehaviorSubject(
+                convertToParamMap({ calendarId: ID_NEW }),
+            );
+            const el = await setup(ID_NEW, ROWS, ['01K'], ['37G'], params);
+            expect(
+                el.querySelectorAll('[data-testid="operation-cell"]').length,
+            ).toBe(1);
+            calendarService.findManyRegular.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 500 })),
+            );
+            params.next(convertToParamMap({ calendarId: ID_OLD }));
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(el.querySelector('[data-testid="detail-card"]')).toBeNull();
+            expect(el.querySelector('app-empty-state')).not.toBeNull();
+        });
+
+        it('移った先を取っている間は、前のダイヤを出さず書き込めない', async () => {
+            const params = new BehaviorSubject(
+                convertToParamMap({ calendarId: ID_NEW }),
+            );
+            const el = await setup(ID_NEW, ROWS, ['01K'], ['37G'], params);
+            const pending = new Subject<RegularTimetableDto[]>();
+            calendarService.findManyRegular.mockReturnValue(pending);
+            params.next(convertToParamMap({ calendarId: ID_OLD }));
+            fixture.detectChanges();
+            expect(el.querySelector('[data-testid="detail-card"]')).toBeNull();
+            expect(
+                el.querySelector('[data-testid="operations-add-open"]'),
+            ).toBeNull();
+        });
+
+        it('同じダイヤを読み直している間は、書き込みのボタンを止める', async () => {
+            const params = new BehaviorSubject(
+                convertToParamMap({ calendarId: ID_NEW }),
+            );
+            const el = await setup(ID_NEW, ROWS, ['01K'], ['37G'], params);
+            const pending = new Subject<RegularTimetableDto[]>();
+            calendarService.findManyRegular.mockReturnValue(pending);
+            params.next(convertToParamMap({ calendarId: ID_NEW }));
+            fixture.detectChanges();
+            const add = el.querySelector(
+                '[data-testid="operations-add-open"]',
+            ) as HTMLButtonElement;
+            expect(add.disabled).toBe(true);
         });
     });
 });

@@ -71,7 +71,7 @@
                     data-testid="select-all"
                     [checked]="allSelected()"
                     [indeterminate]="selectedIds().length > 0 && !allSelected()"
-                    [disabled]="saving() || operations().length === 0"
+                    [disabled]="writeLocked() || operations().length === 0"
                     (change)="selectAll($event.checked)"
                     >すべて選択</mat-checkbox
                 >
@@ -83,7 +83,7 @@
                     mat-stroked-button
                     type="button"
                     data-testid="operations-add-open"
-                    [disabled]="saving()"
+                    [disabled]="writeLocked()"
                     (click)="openAdd()"
                 >
                     運用を追加
@@ -93,7 +93,7 @@
                     color="warn"
                     type="button"
                     data-testid="operations-remove"
-                    [disabled]="saving() || selectedIds().length === 0"
+                    [disabled]="writeLocked() || selectedIds().length === 0"
                     (click)="removeSelected()"
                 >
                     選択した運用を削除
@@ -110,7 +110,7 @@
                     >
                         <mat-checkbox
                             [checked]="selectedIds().includes(op.operationId)"
-                            [disabled]="saving()"
+                            [disabled]="writeLocked()"
                             (change)="toggle(op.operationId)"
                             >{{ op.operationNumber }}</mat-checkbox
                         >

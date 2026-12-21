@@ -57,6 +57,7 @@ export class AdminRegularTimetableDetailComponent {
     protected readonly loadError = this.#store.loadError;
     protected readonly isLoading = this.#store.isLoading;
     protected readonly saving = this.#store.saving;
+    protected readonly writeLocked = this.#store.writeLocked;
     protected readonly formatSlashDate = formatSlashDate;
 
     protected readonly allSelected = computed(
@@ -119,6 +120,7 @@ export class AdminRegularTimetableDetailComponent {
     }
 
     protected openAdd(): void {
+        if (this.writeLocked()) return;
         this.#dialog.open<
             AdminRegularTimetableDetailAddComponent,
             void,
@@ -133,7 +135,7 @@ export class AdminRegularTimetableDetailComponent {
 
     protected removeSelected(): void {
         const ids = this.selectedIds();
-        if (this.saving() || ids.length === 0) return;
+        if (this.writeLocked() || ids.length === 0) return;
         this.#confirm
             .open({
                 data: {
