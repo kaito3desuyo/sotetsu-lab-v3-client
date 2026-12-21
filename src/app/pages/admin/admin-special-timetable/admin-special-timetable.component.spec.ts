@@ -78,7 +78,18 @@ describe('AdminSpecialTimetableComponent', () => {
         removeOperation: jest.fn(),
         copyOperationsFromParent: jest.fn(),
     };
-    const calendarDateService = { findMany: jest.fn() };
+    const calendarDateService = {
+        findMany: jest.fn(),
+        findAllByCalendarId: jest.fn(),
+    };
+    const dateRows = (dates: string[]) =>
+        dates.map((date) => ({
+            calendarDateId: `cd-${date}`,
+            calendarId: 'S1',
+            date,
+            exceptionType: 1 as const,
+            memo: null,
+        }));
     const operationService = { findManyByCalendarId: jest.fn() };
     const tripBlockService = { findManyByFilter: jest.fn() };
     const confirmService = { open: jest.fn() };
@@ -105,6 +116,9 @@ describe('AdminSpecialTimetableComponent', () => {
         calendarService.removeOperation.mockReturnValue(of(undefined));
         calendarService.copyOperationsFromParent.mockReturnValue(of([]));
         calendarDateService.findMany.mockReturnValue(of([]));
+        calendarDateService.findAllByCalendarId.mockReturnValue(
+            of(dateRows(SPECIAL.operatingDates)),
+        );
         operationService.findManyByCalendarId.mockReturnValue(of([]));
         tripBlockService.findManyByFilter.mockImplementation(
             (p: { tripDirection: number }) =>
@@ -445,6 +459,69 @@ describe('AdminSpecialTimetableComponent', () => {
             await tick();
             expect(calendarService.putDates).not.toHaveBeenCalled();
             expect(calendarService.updateSpecial).toHaveBeenCalledTimes(2);
+        });
+
+        it('PUT の直前に運転日を読み直し、読み直した一覧に足した日と外した日を当てて送る', async () => {
+            const calls: string[] = [];
+            // ほかの端末で 2027-03-30 が足され、2027-03-19 の memo が付いている
+            calendarDateService.findAllByCalendarId.mockImplementation(() => {
+                calls.push('findAllByCalendarId');
+                return of([
+                    { ...dateRows(['2027-03-19'])[0], memo: '花博' },
+                    ...dateRows(['2027-03-22', '2027-03-30']),
+                ]);
+            });
+            calendarService.putDates.mockImplementation(() => {
+                calls.push('putDates');
+                return of(undefined);
+            });
+            const form = await openEdit();
+            form.removeDate('2027-03-22');
+            form.addDates(['2027-03-25']);
+            await tick();
+            click('form-save');
+            await tick();
+            expect(
+                calendarDateService.findAllByCalendarId,
+            ).toHaveBeenCalledWith('S1');
+            expect(calls).toEqual(['findAllByCalendarId', 'putDates']);
+            expect(calendarService.putDates).toHaveBeenCalledWith('S1', [
+                { date: '2027-03-19', memo: '花博' },
+                { date: '2027-03-25', memo: null },
+                { date: '2027-03-30', memo: null },
+            ]);
+        });
+
+        it('読み直しに失敗したら PUT せず、ダイアログに失敗を出して閉じない', async () => {
+            calendarDateService.findAllByCalendarId.mockReturnValue(
+                throwError(() => new HttpErrorResponse({ status: 500 })),
+            );
+            const form = await openEdit();
+            form.addDates(['2027-03-25']);
+            await tick();
+            click('form-save');
+            await tick();
+            expect(calendarService.putDates).not.toHaveBeenCalled();
+            expect(
+                body().querySelector('[data-testid="special-form-error"]'),
+            ).toHaveTextContent('保存できませんでした');
+            expect(dialog.openDialogs).toHaveLength(1);
+        });
+
+        it('読み直した一覧に当てた結果が 1000 日を超えたら PUT しない', async () => {
+            const many = Array.from({ length: 1000 }, (_, i) =>
+                new Date(Date.UTC(2028, 0, 1 + i)).toISOString().slice(0, 10),
+            );
+            calendarDateService.findAllByCalendarId.mockReturnValue(
+                of(dateRows(many)),
+            );
+            const form = await openEdit();
+            form.addDates(['2027-03-25']);
+            await tick();
+            click('form-save');
+            await tick();
+            expect(calendarService.putDates).not.toHaveBeenCalled();
+            expect(dialog.openDialogs).toHaveLength(1);
         });
 
         it('PUT が 422 なら、API の文をダイアログに出して閉じない', async () => {

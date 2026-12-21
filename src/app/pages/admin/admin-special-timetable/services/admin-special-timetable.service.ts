@@ -22,7 +22,11 @@ import { OperationService } from 'src/app/libs/operation/usecase/operation.servi
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { AdminSpecialTimetableStore } from '../stores/admin-special-timetable.store';
+import { applyOperatingDatesDiff } from '../utils/diff-operating-dates.util';
 import { OperatingDatesParent } from '../utils/expand-operating-dates.util';
+
+/** 日付の口が 1 回に受ける日数の上限（API の上限） */
+const MAX_PUT_DATES = 1000;
 
 export type FetchResult = 'loaded' | 'failed' | 'stale';
 
@@ -107,19 +111,20 @@ export class AdminSpecialTimetableService {
     }
 
     /**
-     * 編集の保存。PATCH（名前・親・運用の扱い）のあと、運転日が変わっていれば
-     * 新しい運転日の一覧を丸ごと PUT する（運転日は PATCH に入れない）。
-     * 運転日の memo は取得結果に無いので null で送る。
+     * 編集の保存。PATCH（名前・親・運用の扱い）のあと、運転日が変わっていれば運転日を PUT する
+     * （運転日は PATCH に入れない）。PUT は一覧の置き換えなので、直前にその臨時の運転日を
+     * キャッシュを使わずに読み直し、画面で足した日と外した日だけを当てて送る。読み直しに
+     * 失敗したら PUT しない。残る日の memo は読み直した行のものを保ち、足した日は null。
      * 成功しても失敗しても、最後に一覧を読み直す（失敗は読み直しのあとに流す）。
      */
     update(
         calendarId: string,
         params: {
             body: UpdateSpecialCalendarDto | null;
-            operatingDates: string[] | null;
+            datesDiff: { added: string[]; removed: string[] } | null;
         },
     ): Observable<void> {
-        const { body, operatingDates } = params;
+        const { body, datesDiff } = params;
         const steps: Observable<unknown>[] = [];
         if (body !== null) {
             steps.push(
@@ -128,13 +133,27 @@ export class AdminSpecialTimetableService {
                 ),
             );
         }
-        if (operatingDates !== null) {
+        if (datesDiff !== null) {
             steps.push(
                 defer(() =>
-                    this.#calendarService.putDates(
-                        calendarId,
-                        operatingDates.map((date) => ({ date, memo: null })),
-                    ),
+                    this.#calendarDateService.findAllByCalendarId(calendarId),
+                ).pipe(
+                    switchMap((rows) => {
+                        const dates = applyOperatingDatesDiff(rows, datesDiff);
+                        // 日付の口は 1 回に 1000 日まで（API の上限）。当てた後の一覧で見る
+                        if (dates.length > MAX_PUT_DATES) {
+                            return throwError(
+                                () =>
+                                    new Error(
+                                        `運転日が ${MAX_PUT_DATES} 日を超えます（${dates.length} 日）`,
+                                    ),
+                            );
+                        }
+                        return this.#calendarService.putDates(
+                            calendarId,
+                            dates,
+                        );
+                    }),
                 ),
             );
         }

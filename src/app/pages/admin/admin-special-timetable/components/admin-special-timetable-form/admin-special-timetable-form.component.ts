@@ -124,7 +124,7 @@ export class AdminSpecialTimetableFormComponent {
     readonly operatingDates = signal<string[]>(
         this.data.special?.operatingDates ?? [],
     );
-    /** 開いたときの（失敗のあとは読み直した）運転日。保存はこことの差を送る */
+    /** 開いたときの（失敗のあとは読み直した）運転日。保存はこことの差を、読み直した今の運転日に当てる */
     readonly baseline = signal<string[]>(
         this.data.special?.operatingDates ?? [],
     );
@@ -196,12 +196,10 @@ export class AdminSpecialTimetableFormComponent {
         this.operatingDates.set([]);
     }
 
-    #datesChanged(): boolean {
-        const { added, removed } = diffOperatingDates(
-            this.baseline(),
-            this.operatingDates(),
-        );
-        return added.length > 0 || removed.length > 0;
+    /** 開いたとき（失敗のあとは読み直したとき）からの差。変わっていなければ null */
+    #datesDiff(): { added: string[]; removed: string[] } | null {
+        const diff = diffOperatingDates(this.baseline(), this.operatingDates());
+        return diff.added.length > 0 || diff.removed.length > 0 ? diff : null;
     }
 
     save(): void {
@@ -222,9 +220,7 @@ export class AdminSpecialTimetableFormComponent {
                                 parentCalendarIds: raw.parentCalendarIds,
                                 operationMode: raw.operationMode,
                             },
-                  operatingDates: this.#datesChanged()
-                      ? this.operatingDates()
-                      : null,
+                  datesDiff: this.#datesDiff(),
               })
             : this.#service.create({
                   calendarName: name,
