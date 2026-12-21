@@ -15,8 +15,7 @@ export const ADMIN_SPECIAL_TIMETABLE_ROUTES: Routes = [
         },
         data: {
             title: '臨時ダイヤ',
-            description:
-                '臨時ダイヤを作成・編集し、運転日・置き換える列車・運用を管理します。',
+            description: '臨時ダイヤの運転日・列車・運用を管理します。',
         },
     },
 ];

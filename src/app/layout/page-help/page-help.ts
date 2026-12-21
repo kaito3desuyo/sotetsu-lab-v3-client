@@ -32,6 +32,15 @@ const MODERATION_USER: PageHelp = {
     ],
 };
 
+const REGULAR_TIMETABLE_DETAIL: PageHelp = {
+    lines: [
+        '1 つの定期ダイヤに登録された運用番号を、一覧にしたページです。',
+        '「運用を追加」では、運用番号を改行・空白・カンマ・読点で区切って貼り付けると、まとめて追加できます。既にある番号は追加されません。',
+        '運用を選択して「選択した運用を削除」を選択すると、まとめて削除できます。列車または目撃が残っている運用は削除できません。',
+        '上部の「前のダイヤとの違い」で、前の改正から追加された運用と削除された運用を確認できます。',
+    ],
+};
+
 /** パスの型 → 説明。キーは toHelpPath を通した形 */
 export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
     '/': {
@@ -144,10 +153,25 @@ export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
             '上のまとめで、投稿の件数と裏付けありの件数が分かります。2026/10/24 以降のログイン中の投稿が対象です。',
         ],
     },
+    '/admin/regular-timetable': {
+        lines: [
+            '定期ダイヤを、改正ごとに並べたページです。平日ダイヤと土休日ダイヤの組が、始まりの日の新しい順に表示されます。',
+            '行を選択すると、そのダイヤの運用を管理するページへ移動します。',
+            '「改正を作る」と各改正の「⋮」（日の変更・取り消し）は、manager 権限を持つ利用者のみに表示されます。',
+            '改正を作るときは、運用番号と祝日を前のダイヤから写せます。',
+        ],
+    },
+    '/admin/holidays': {
+        lines: [
+            '祝日を、年ごとに確認・追加・削除するページです。manager 権限を持つ利用者のみが開けます。',
+            '祝日は、平日ダイヤと土休日ダイヤの両方に登録されます。「祝日を追加」では、内閣府の CSV の「2027/11/23,勤労感謝の日」の形の行を、そのまま貼り付けられます。',
+            '警告の付いた日は、片方のダイヤのみに登録されているか、組が見つからない日です。「⋮」の「そろえる」で、もう一方にも登録できます。',
+        ],
+    },
     '/admin/special-timetable': {
         lines: [
-            '臨時列車や、特定の日のみ変更される運用を入力する臨時ダイヤを、作成・編集するページです。編集の権限を持つ利用者のみが利用できます。',
-            '各行右端の「⋮」から、列車の追加、運用の割り当て、置き換える列車の指定、運用の追加、臨時ダイヤの削除を行います。',
+            '臨時列車や、特定の日のみ変更される運用を入力する臨時ダイヤのページです。編集の権限を持つ利用者が開けます。',
+            '臨時ダイヤの作成・編集・削除と、置き換える列車の指定は、manager 権限を持つ利用者のみが行えます。列車の追加と運用の追加は、編集の権限を持つ利用者も利用できます。',
             '詳細な手順は、使い方の「臨時ダイヤを入力する」に記載しています。',
         ],
     },
@@ -204,6 +228,9 @@ export function findPageHelp(path: string): PageHelp | null {
     if (path.startsWith('/admin/moderation/users/')) {
         return MODERATION_USER;
     }
+    if (path.startsWith('/admin/regular-timetable/')) {
+        return REGULAR_TIMETABLE_DETAIL;
+    }
     return null;
 }
 
@@ -224,6 +251,9 @@ export function toHelpPage(path: string): string {
     }
     if (path.startsWith('/admin/moderation/users/')) {
         return '/admin/moderation/users/:userId';
+    }
+    if (path.startsWith('/admin/regular-timetable/')) {
+        return '/admin/regular-timetable/:calendarId';
     }
     return '(not-found)';
 }
