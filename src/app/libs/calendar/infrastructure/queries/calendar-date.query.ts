@@ -51,4 +51,26 @@ export class CalendarDateQuery {
                 ),
             );
     }
+
+    /**
+     * そのダイヤの日付を、期間を区切らず全部取得する。PUT の前に今の一覧を読むための取得なので、
+     * ブラウザのキャッシュも画面内キャッシュも使わない。
+     */
+    findAllByCalendarId(
+        calendarId: string,
+    ): Observable<CalendarDateDetailsDto[]> {
+        return this.#http
+            .get<CalendarDateModel[]>(this.#v3ApiUrl, {
+                params: new HttpParams({ fromObject: { calendarId } }),
+                observe: 'response',
+                cache: 'no-store',
+            })
+            .pipe(
+                map((res) =>
+                    requireBody(res).map((o) =>
+                        CalendarDateDtoBuilder.buildFromModel(o),
+                    ),
+                ),
+            );
+    }
 }

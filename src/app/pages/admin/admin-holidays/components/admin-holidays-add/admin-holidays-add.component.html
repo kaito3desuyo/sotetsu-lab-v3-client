@@ -1,0 +1,92 @@
+<div class="tw-flex tw-flex-row tw-items-center tw-pr-3">
+    <h2 mat-dialog-title class="tw-flex-1 !tw-text-lg !tw-font-bold">
+        祝日をまとめて追加
+    </h2>
+    <button
+        mat-icon-button
+        type="button"
+        mat-dialog-close
+        aria-label="祝日の追加のダイアログを閉じる"
+    >
+        <mat-icon>clear</mat-icon>
+    </button>
+</div>
+<mat-dialog-content>
+    <div class="tw-flex tw-flex-col tw-gap-4 tw-pt-1">
+        <mat-form-field subscriptSizing="dynamic">
+            <mat-label>祝日の一覧</mat-label>
+            <textarea
+                matInput
+                rows="6"
+                data-testid="holiday-lines-input"
+                (input)="onInput($event)"
+            ></textarea>
+            <mat-hint
+                >1 行に 1
+                日。「2027/11/23,勤労感謝の日」の形で貼り付けられます</mat-hint
+            >
+        </mat-form-field>
+
+        <div
+            class="tw-flex tw-flex-col tw-gap-1 tw-text-sm"
+            data-testid="holiday-preview"
+        >
+            @let p = detail();
+            @if (previewFailed()) {
+                <p class="tw-m-0 tw-text-red-800" role="alert">
+                    確かめに失敗しました。もう一度お試しください
+                </p>
+            }
+            @if (preview() === 'range-too-wide') {
+                <p class="tw-m-0 tw-text-red-800" role="alert">
+                    貼り付けた日の幅が広すぎます。3 年以内にしてください
+                </p>
+            }
+            @if (p) {
+                <p class="tw-m-0">追加する日 {{ lines().length }} 件</p>
+                @if (lines().length > 0) {
+                    <ul class="tw-m-0 tw-list-none tw-p-0">
+                        @for (line of lines(); track line.date) {
+                            <li>
+                                {{ formatSlashDateWeek(line.date) }}
+                                {{ line.memo }} →
+                                {{ formatSlashDate(line.startDate) }} 改正の組
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (p.alreadyHoliday.length > 0 || p.noPair.length > 0) {
+                    <p class="tw-m-0 tw-text-muted">
+                        既に祝日の日
+                        {{ p.alreadyHoliday.length }} 件・組の無い日
+                        {{ p.noPair.length }} 件
+                    </p>
+                }
+                @if (p.overLimit) {
+                    <p class="tw-m-0 tw-text-red-800" role="alert">
+                        1 つのダイヤに登録できる日付は 1000 日までです
+                    </p>
+                }
+            }
+            @if (parsed().invalidLines.length > 0) {
+                <p class="tw-m-0 tw-text-red-800" role="alert">
+                    読めない行 {{ parsed().invalidLines.length }} 件:
+                    {{ parsed().invalidLines.join('・') }}
+                </p>
+            }
+        </div>
+    </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>キャンセル</button>
+    <button
+        mat-flat-button
+        class="app-button app-button-primary"
+        type="button"
+        data-testid="holidays-add-submit"
+        [disabled]="!canSubmit()"
+        (click)="submit()"
+    >
+        追加
+    </button>
+</mat-dialog-actions>

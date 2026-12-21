@@ -3,11 +3,13 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import {
     HolidayDto,
     HolidayStatus,
 } from 'src/app/libs/calendar/usecase/dtos/holiday.dto';
+import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { AdminHolidaysComponent } from './admin-holidays.component';
 import { AdminHolidaysService } from './services/admin-holidays.service';
 import { AdminHolidaysStore } from './stores/admin-holidays.store';
@@ -33,7 +35,10 @@ describe('AdminHolidaysComponent', () => {
     const calendarService = {
         findHolidays: jest.fn(),
         findManyRegular: jest.fn(),
+        putDates: jest.fn(),
     };
+    const calendarDateService = { findAllByCalendarId: jest.fn() };
+    const confirm = { open: jest.fn() };
     const notification = { open: jest.fn() };
 
     async function setup(holidays: HolidayDto[] = []): Promise<HTMLElement> {
@@ -42,12 +47,16 @@ describe('AdminHolidaysComponent', () => {
         jest.setSystemTime(new Date('2026-12-18T03:00:00Z'));
         calendarService.findHolidays.mockReturnValue(of(holidays));
         calendarService.findManyRegular.mockReturnValue(of([]));
+        calendarService.putDates.mockReturnValue(of(undefined));
+        calendarDateService.findAllByCalendarId.mockReturnValue(of([]));
         await TestBed.configureTestingModule({
             imports: [AdminHolidaysComponent, NoopAnimationsModule],
             providers: [
                 provideRouter([]),
                 AdminHolidaysService,
                 { provide: CalendarService, useValue: calendarService },
+                { provide: CalendarDateService, useValue: calendarDateService },
+                { provide: ConfirmDialogService, useValue: confirm },
                 { provide: NotificationService, useValue: notification },
             ],
         }).compileComponents();
@@ -122,5 +131,83 @@ describe('AdminHolidaysComponent', () => {
         const el = await setup([]);
 
         expect(el).toHaveTextContent('この年の祝日はありません');
+    });
+
+    function menuItems(el: HTMLElement, row: number): string[] {
+        (
+            el.querySelectorAll('[data-testid="holiday-menu"]')[
+                row
+            ] as HTMLElement
+        ).click();
+        fixture.detectChanges();
+        return Array.from(
+            document.body.querySelectorAll('[role="menuitem"]'),
+        ).map((e) => (e.textContent ?? '').trim());
+    }
+
+    it('片側だけの日にだけ「そろえる」を出す', async () => {
+        const el = await setup([
+            holiday('2026-01-01', '元日'),
+            holiday('2026-01-12', '成人の日', 'weekday-only'),
+        ]);
+
+        expect(menuItems(el, 1)).toEqual(['削除', 'そろえる']);
+    });
+
+    it('そろっている日のメニューは「削除」だけ', async () => {
+        const el = await setup([holiday('2026-01-01', '元日')]);
+
+        expect(menuItems(el, 0)).toEqual(['削除']);
+    });
+
+    it('登録が逆の日には、直し方の案内を行の中に出す', async () => {
+        const el = await setup([
+            holiday('2026-01-01', '元日', 'type-mismatch'),
+        ]);
+
+        expect(
+            el.querySelector('[data-testid="holiday-row"]'),
+        ).toHaveTextContent('逆の側を削除してから追加し直してください');
+    });
+
+    it('そろえるを選ぶと、欠けている側へ足し、一覧を取り直す', async () => {
+        const el = await setup([
+            holiday('2027-01-12', '成人の日', 'weekday-only'),
+        ]);
+        confirm.open.mockReturnValue({ afterClosed: () => of(true) });
+        menuItems(el, 0);
+        calendarService.findHolidays.mockClear();
+
+        (
+            document.body.querySelectorAll(
+                '[role="menuitem"]',
+            )[1] as HTMLElement
+        ).click();
+
+        expect(calendarService.putDates).toHaveBeenCalledWith('H', [
+            { date: '2027-01-12', memo: '成人の日' },
+        ]);
+        expect(calendarService.findHolidays).toHaveBeenCalledTimes(1);
+        expect(notification.open).toHaveBeenCalledWith(
+            '祝日をそろえました',
+            'OK',
+        );
+    });
+
+    it('過ぎた日を削除するときは、確認に過去の日付の注意を入れる', async () => {
+        const el = await setup([holiday('2026-01-01', '元日')]);
+        confirm.open.mockReturnValue({ afterClosed: () => of(false) });
+        menuItems(el, 0);
+
+        (
+            document.body.querySelectorAll(
+                '[role="menuitem"]',
+            )[0] as HTMLElement
+        ).click();
+
+        expect(JSON.stringify(confirm.open.mock.calls[0][0])).toContain(
+            '過去の日付が含まれています。過去の運用情報の表示が変わります。',
+        );
+        expect(calendarService.putDates).not.toHaveBeenCalled();
     });
 });

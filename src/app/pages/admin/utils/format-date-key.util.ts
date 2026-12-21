@@ -17,3 +17,10 @@ export function formatMonthDayWeek(dateKey: string): string {
     const week = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
     return `${m}/${d}（${week}）`;
 }
+
+/** '2028-01-01' → '2028/1/1（土）' */
+export function formatSlashDateWeek(dateKey: string): string {
+    const { y, m, d } = parse(dateKey);
+    const week = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+    return `${y}/${m}/${d}（${week}）`;
+}
