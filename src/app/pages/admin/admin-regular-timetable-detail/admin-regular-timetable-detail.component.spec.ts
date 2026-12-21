@@ -213,6 +213,14 @@ describe('AdminRegularTimetableDetailComponent', () => {
             ).toBeGreaterThan(calls);
         });
 
+        it('追加の欄に、読点でも区切れると書く', async () => {
+            const el = await setup(ID_NEW, ROWS, ['01K']);
+            await openAndType(el, '');
+            expect(fixtureEl().querySelector('mat-hint')).toHaveTextContent(
+                '改行・空白・カンマ・読点で区切って貼り付けられます',
+            );
+        });
+
         it('追加が 422 なら通知に API の文を出し、ダイアログを閉じない', async () => {
             const el = await setup(ID_NEW, ROWS, ['01K']);
             calendarService.addOperations.mockReturnValue(

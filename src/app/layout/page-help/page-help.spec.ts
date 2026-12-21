@@ -85,6 +85,12 @@ describe('toHelpPage（GA に送るパスの型）', () => {
         expect(PAGE_HELP_TABLE['/admin/holidays']).toBeDefined();
     });
 
+    it('祝日のヘルプは「そろえる」が片方だけの日に効き、逆の日は削除してから追加し直すと書く', () => {
+        expect(PAGE_HELP_TABLE['/admin/holidays'].lines[2]).toBe(
+            '片方のダイヤにだけ登録された日は「⋮」の「そろえる」で両方に登録できます。登録が逆の日は、削除してから追加し直します。',
+        );
+    });
+
     it('運用のページは id を送らずに /admin/regular-timetable/:calendarId に丸める', () => {
         expect(toHelpPage('/admin/regular-timetable/abc-123')).toBe(
             '/admin/regular-timetable/:calendarId',
