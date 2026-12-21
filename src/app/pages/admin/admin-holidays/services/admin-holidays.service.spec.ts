@@ -200,6 +200,46 @@ describe('AdminHolidaysService', () => {
         ]);
     });
 
+    it('相手のダイヤが無ければ、そろえるは何も書かずに失敗で返す', async () => {
+        const holiday: HolidayDto = {
+            date: '2027-01-01',
+            memo: '元日',
+            status: 'weekday-only',
+            weekdayCalendarId: 'W1',
+            holidayCalendarId: null,
+            weekdayRow: { calendarDateId: 'a', exceptionType: 2, memo: '元日' },
+            holidayRow: null,
+        };
+
+        const result = await lastValueFrom(service.alignHoliday(holiday));
+
+        expect(result).toMatchObject({ ok: false, partial: false });
+        expect(calendarService.putDates).not.toHaveBeenCalled();
+    });
+
+    it('幅は両端を含めて数え、1096 日までは確かめ、1097 日は取らない', async () => {
+        TestBed.inject(AdminHolidaysStore).setLoaded([], regulars);
+        // 2027-01-01〜2029-12-31 は両端を含めて 1096 日
+        const within = await lastValueFrom(
+            service.previewAdditions([
+                { date: '2027-01-01', memo: null },
+                { date: '2029-12-31', memo: null },
+            ]),
+        );
+        expect(within).not.toBe('range-too-wide');
+        expect(calendarService.findHolidays).toHaveBeenCalledTimes(1);
+
+        // 2027-01-01〜2030-01-01 は 1097 日
+        const over = await lastValueFrom(
+            service.previewAdditions([
+                { date: '2027-01-01', memo: null },
+                { date: '2030-01-01', memo: null },
+            ]),
+        );
+        expect(over).toBe('range-too-wide');
+        expect(calendarService.findHolidays).toHaveBeenCalledTimes(1);
+    });
+
     it('幅が 1096 日を超える貼り付けは確かめの取得を呼ばない', async () => {
         const result = await lastValueFrom(
             service.previewAdditions([

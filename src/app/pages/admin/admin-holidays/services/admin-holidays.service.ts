@@ -63,9 +63,9 @@ export class AdminHolidaysService {
     readonly #calendarService = inject(CalendarService);
     readonly #calendarDateService = inject(CalendarDateService);
 
-    fetch(): Observable<FetchResult> {
+    /** 年の祝日を取る。年は取得に成功してから確定するので、失敗したら見出しと一覧は前の年のまま */
+    fetch(year: number = this.#store.year()): Observable<FetchResult> {
         const seq = this.#store.nextFetchSeq();
-        const year = this.#store.year();
         this.#store.enableLoading();
         return forkJoin([
             this.#calendarService.findHolidays({
@@ -76,7 +76,7 @@ export class AdminHolidaysService {
         ]).pipe(
             map(([holidays, regulars]): FetchResult => {
                 if (!this.#store.isLatestFetch(seq)) return 'stale';
-                this.#store.setLoaded(holidays, regulars);
+                this.#store.setLoaded(holidays, regulars, year);
                 return 'loaded';
             }),
             catchError((error: unknown) => {
@@ -106,7 +106,8 @@ export class AdminHolidaysService {
         }
         const first = entries[0].date;
         const last = entries[entries.length - 1].date;
-        if (daysBetween(first, last) > MAX_PREVIEW_RANGE_DAYS) {
+        // 両端を含めて数える（API の IsPeriodWithin と同じ）
+        if (daysBetween(first, last) + 1 > MAX_PREVIEW_RANGE_DAYS) {
             return of('range-too-wide' as const);
         }
         return this.#calendarService
@@ -189,11 +190,18 @@ export class AdminHolidaysService {
         );
     }
 
-    /** 片側だけの日を、欠けている側に足してそろえる */
+    /** 片側だけの日を、欠けている側に足してそろえる。足す先のダイヤが無ければ書かずに失敗で返す */
     alignHoliday(holiday: HolidayDto): Observable<HolidayWriteResult> {
         const write = planHolidayAlign(holiday);
+        if (!write) {
+            return of({
+                ok: false,
+                error: new Error('そろえる先のダイヤが見つかりません'),
+                partial: false,
+            });
+        }
         return this.#execute(
-            write ? [{ calendarId: write.calendarId, add: write.dates }] : [],
+            [{ calendarId: write.calendarId, add: write.dates }],
             1,
         );
     }

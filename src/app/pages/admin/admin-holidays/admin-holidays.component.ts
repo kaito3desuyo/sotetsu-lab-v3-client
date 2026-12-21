@@ -30,6 +30,7 @@ import {
 import { AdminHolidaysStore } from './stores/admin-holidays.store';
 import { holidayStatusMessage } from './utils/holiday-status-message.util';
 import { holidayWriteNotice } from './utils/holiday-write-notice.util';
+import { planHolidayAlign } from './utils/plan-holiday-writes.util';
 
 const PAST_DATE_NOTICE =
     '過去の日付が含まれています。過去の運用情報の表示が変わります。';
@@ -67,6 +68,7 @@ export class AdminHolidaysComponent {
 
     constructor() {
         if (!isPlatformServer(inject(PLATFORM_ID))) {
+            this.#store.resetView();
             this.reload();
         }
     }
@@ -79,9 +81,19 @@ export class AdminHolidaysComponent {
         });
     }
 
+    /** 年を移る。見出しの年は、取得に成功してから変わる */
     protected moveYear(diff: -1 | 1): void {
-        this.#store.setYear(this.#store.year() + diff);
-        this.reload();
+        if (this.isLoading()) return;
+        this.#service.fetch(this.#store.year() + diff).subscribe((result) => {
+            if (result === 'failed') {
+                this.#notification.open('データの取得に失敗しました', 'OK');
+            }
+        });
+    }
+
+    /** 「そろえる」は、片側だけの日で、足す先のダイヤがあるときだけ */
+    protected canAlign(holiday: HolidayDto): boolean {
+        return planHolidayAlign(holiday) !== null;
     }
 
     protected openAdd(): void {

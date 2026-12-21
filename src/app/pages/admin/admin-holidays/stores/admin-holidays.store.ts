@@ -47,14 +47,25 @@ export const AdminHolidaysStore = signalStore(
             setYear(year: number): void {
                 patchState(store, { year });
             },
+            /** 取れた一覧を入れる。年を渡したら、ここで年を確定する（取得に成功してから見出しを変える） */
             setLoaded(
                 holidays: HolidayDto[],
                 regulars: RegularTimetableDto[],
+                year?: number,
             ): void {
                 patchState(store, {
+                    ...(year !== undefined ? { year } : {}),
                     holidays,
                     regulars,
                     loaded: true,
+                    loadError: false,
+                });
+            },
+            /** ページを開いたとき。前に開いたときの一覧を一瞬でも出さないよう、一覧を下げる */
+            resetView(): void {
+                patchState(store, {
+                    holidays: [],
+                    loaded: false,
                     loadError: false,
                 });
             },

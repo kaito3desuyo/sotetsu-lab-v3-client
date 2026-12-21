@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Subject, of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -112,6 +113,56 @@ describe('AdminHolidaysComponent', () => {
         });
     });
 
+    it('年の切り替えで取得に失敗したら、見出しも一覧も前の年のまま', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const el = await setup([holiday('2026-01-01', '元日')]);
+        calendarService.findHolidays.mockReturnValue(
+            throwError(() => new HttpErrorResponse({ status: 500 })),
+        );
+
+        (
+            el.querySelector('[data-testid="holiday-year-next"]') as HTMLElement
+        ).click();
+        fixture.detectChanges();
+
+        expect(
+            el.querySelector('[data-testid="holiday-year"]'),
+        ).toHaveTextContent('2026 年');
+        expect(
+            el.querySelector('[data-testid="holiday-row"]'),
+        ).toHaveTextContent('元日');
+        expect(notification.open).toHaveBeenCalledWith(
+            'データの取得に失敗しました',
+            'OK',
+        );
+    });
+
+    it('取得中は年を切り替えられない', async () => {
+        const el = await setup();
+        calendarService.findHolidays.mockReturnValue(new Subject());
+        const next = el.querySelector(
+            '[data-testid="holiday-year-next"]',
+        ) as HTMLButtonElement;
+        next.click();
+        fixture.detectChanges();
+
+        expect(next.disabled).toBe(true);
+    });
+
+    it('ページを開き直したとき、前の一覧を出さない', async () => {
+        await setup([holiday('2026-01-01', '元日')]);
+        calendarService.findHolidays.mockReturnValue(new Subject());
+
+        const again = TestBed.createComponent(AdminHolidaysComponent);
+        again.detectChanges();
+
+        expect(
+            (again.nativeElement as HTMLElement).querySelector(
+                '[data-testid="holiday-row"]',
+            ),
+        ).toBeNull();
+    });
+
     it('そろっていない日に警告と理由を出す', async () => {
         const el = await setup([
             holiday('2026-01-01', '元日'),
@@ -152,6 +203,17 @@ describe('AdminHolidaysComponent', () => {
         ]);
 
         expect(menuItems(el, 1)).toEqual(['削除', 'そろえる']);
+    });
+
+    it('相手のダイヤが無い片側だけの日には「そろえる」を出さない', async () => {
+        const el = await setup([
+            {
+                ...holiday('2026-01-12', '成人の日', 'weekday-only'),
+                holidayCalendarId: null,
+            },
+        ]);
+
+        expect(menuItems(el, 0)).toEqual(['削除']);
     });
 
     it('そろっている日のメニューは「削除」だけ', async () => {

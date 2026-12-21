@@ -32,6 +32,7 @@
                     type="button"
                     aria-label="前の年"
                     data-testid="holiday-year-prev"
+                    [disabled]="isLoading()"
                     (click)="moveYear(-1)"
                 >
                     <mat-icon>chevron_left</mat-icon>
@@ -46,6 +47,7 @@
                     type="button"
                     aria-label="次の年"
                     data-testid="holiday-year-next"
+                    [disabled]="isLoading()"
                     (click)="moveYear(1)"
                 >
                     <mat-icon>chevron_right</mat-icon>
@@ -125,10 +127,7 @@
                                 >
                                     削除
                                 </button>
-                                @if (
-                                    holiday.status === 'weekday-only' ||
-                                    holiday.status === 'holiday-only'
-                                ) {
+                                @if (canAlign(holiday)) {
                                     <button
                                         mat-menu-item
                                         type="button"
