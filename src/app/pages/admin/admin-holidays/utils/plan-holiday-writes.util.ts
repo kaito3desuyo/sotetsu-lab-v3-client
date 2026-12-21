@@ -151,9 +151,15 @@ export function planHolidayAlign(holiday: HolidayDto): DateWrite | null {
 }
 
 function toPut(rows: readonly CalendarDateDetailsDto[]): PutCalendarDateDto[] {
-    return rows.flatMap((r) =>
-        r.date ? [{ date: r.date, memo: r.memo ?? null }] : [],
-    );
+    return rows.map((r) => {
+        // 日付の無い行を落として PUT すると、その行が消える。送らずに止める
+        if (!r.date) {
+            throw new Error(
+                `日付の無い行があります（${r.calendarDateId}）。書き込みを中止しました`,
+            );
+        }
+        return { date: r.date, memo: r.memo ?? null };
+    });
 }
 
 /** PUT に送る一覧: 読んだ今の行（memo を保つ）に足す日を加える。既にある日は足さない */

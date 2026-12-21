@@ -11,8 +11,14 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { Subject, of } from 'rxjs';
-import { catchError, debounceTime, switchMap } from 'rxjs/operators';
+import { Observable, Subject, of } from 'rxjs';
+import {
+    catchError,
+    debounceTime,
+    filter,
+    switchMap,
+    tap,
+} from 'rxjs/operators';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
@@ -132,47 +138,46 @@ export class AdminHolidaysAddComponent {
         const plan = this.detail();
         if (!plan || !this.canSubmit()) return;
         const today = railwayDateKey();
-        if (this.lines().some((l) => l.date < today)) {
-            this.#confirm
-                .open({
-                    data: {
-                        title: '祝日の追加',
-                        html: '<p>過去の日付が含まれています。過去の運用情報の表示が変わります。</p>',
-                        cancelButtonText: 'キャンセル',
-                        goButtonText: '追加',
-                    },
-                })
-                .afterClosed()
-                .subscribe((ok) => {
-                    if (ok) this.#write(plan);
-                });
-            return;
-        }
-        this.#write(plan);
-    }
-
-    #write(plan: HolidayAdditionPreview): void {
-        this.saving.set(true);
-        this.#service.addHolidays(plan).subscribe({
-            next: (result) => {
-                this.#notification.open(
-                    holidayWriteNotice(result, {
-                        success: `祝日を ${result.ok ? result.count : 0} 日追加しました`,
-                        fallback: '追加できませんでした',
-                    }),
-                    'OK',
-                );
-                if (result.ok || result.partial) {
-                    this.#dialogRef.close(result.ok);
-                } else {
+        const confirmed$: Observable<boolean | undefined> = this.lines().some(
+            (l) => l.date < today,
+        )
+            ? this.#confirm
+                  .open({
+                      data: {
+                          title: '祝日の追加',
+                          html: '<p>過去の日付が含まれています。過去の運用情報の表示が変わります。</p>',
+                          cancelButtonText: 'キャンセル',
+                          goButtonText: '追加',
+                      },
+                  })
+                  .afterClosed()
+            : of(true);
+        confirmed$
+            .pipe(
+                filter(Boolean),
+                tap(() => this.saving.set(true)),
+                switchMap(() => this.#service.addHolidays(plan)),
+            )
+            .subscribe({
+                next: (result) => {
+                    this.#notification.open(
+                        holidayWriteNotice(result, {
+                            success: `祝日を ${result.ok ? result.count : 0} 日追加しました`,
+                            fallback: '追加できませんでした',
+                        }),
+                        'OK',
+                    );
+                    if (result.ok || result.partial) {
+                        this.#dialogRef.close(result.ok);
+                    } else {
+                        this.saving.set(false);
+                    }
+                },
+                error: (error: unknown) => {
+                    console.error(error);
                     this.saving.set(false);
-                }
-            },
-            error: (error: unknown) => {
-                console.error(error);
-                this.saving.set(false);
-                this.#notification.open('追加できませんでした', 'OK');
-            },
-        });
+                    this.#notification.open('追加できませんでした', 'OK');
+                },
+            });
     }
 }

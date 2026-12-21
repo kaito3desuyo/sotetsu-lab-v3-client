@@ -43,14 +43,15 @@ describe('AdminHolidaysService', () => {
         putDates: jest.fn(),
     };
     const calendarDateService = { findAllByCalendarId: jest.fn() };
-    const existingRows: Record<string, CalendarDateDetailsDto[]> = {
-        W1: [row('2026-12-31', '大晦日')],
-        H1: [row('2026-12-31', '大晦日')],
-        W2: [],
-        H2: [row('2027-12-31', '大晦日')],
-    };
+    let existingRows: Record<string, CalendarDateDetailsDto[]>;
 
     beforeEach(() => {
+        existingRows = {
+            W1: [row('2026-12-31', '大晦日')],
+            H1: [row('2026-12-31', '大晦日')],
+            W2: [],
+            H2: [row('2027-12-31', '大晦日')],
+        };
         jest.resetAllMocks();
         calendarService.findHolidays.mockReturnValue(of([]));
         calendarService.findManyRegular.mockReturnValue(of(regulars));
@@ -177,7 +178,6 @@ describe('AdminHolidaysService', () => {
             { date: '2026-05-03', memo: 'x' },
         ]);
         expect(calendarService.putDates).toHaveBeenNthCalledWith(2, 'H1', []);
-        existingRows['W1'] = [row('2026-12-31', '大晦日')];
     });
 
     it('そろえるは欠けている側のダイヤに足す', async () => {
@@ -227,6 +227,5 @@ describe('AdminHolidaysService', () => {
             to: '2027-01-01',
         });
         expect(result).toMatchObject({ overLimit: true });
-        existingRows['H1'] = [row('2026-12-31', '大晦日')];
     });
 });

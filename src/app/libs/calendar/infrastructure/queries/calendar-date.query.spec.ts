@@ -1,17 +1,30 @@
-import { provideHttpClient } from '@angular/common/http';
+import {
+    HTTP_INTERCEPTORS,
+    provideHttpClient,
+    withInterceptorsFromDi,
+} from '@angular/common/http';
 import {
     HttpTestingController,
     provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { lastValueFrom } from 'rxjs';
+import { NgswBypassInterceptor } from 'src/app/core/interceptors/ngsw-bypass.interceptor';
 import { environment } from 'src/environments/environment';
 import { CalendarDateQuery } from './calendar-date.query';
 
 describe('CalendarDateQuery', () => {
-    it('findAllByCalendarId は期間なしで、キャッシュを使わず毎回取る', async () => {
+    it('findAllByCalendarId は期間なしで、ブラウザと Service Worker のキャッシュを通さず毎回取る', async () => {
         TestBed.configureTestingModule({
-            providers: [provideHttpClient(), provideHttpClientTesting()],
+            providers: [
+                provideHttpClient(withInterceptorsFromDi()),
+                provideHttpClientTesting(),
+                {
+                    provide: HTTP_INTERCEPTORS,
+                    useClass: NgswBypassInterceptor,
+                    multi: true,
+                },
+            ],
         });
         const query = TestBed.inject(CalendarDateQuery);
         const controller = TestBed.inject(HttpTestingController);
@@ -24,7 +37,8 @@ describe('CalendarDateQuery', () => {
             );
             expect(req.request.params.has('from')).toBe(false);
             expect(req.request.params.has('to')).toBe(false);
-            expect(req.request.cache).toBe('no-store');
+            expect(req.request.cache).toBe('reload');
+            expect(req.request.headers.get('ngsw-bypass')).toBe('true');
             req.flush([{ id: 'd1', date: '2027-01-01', memo: '元日' }]);
             expect(await result).toEqual([
                 { calendarDateId: 'd1', date: '2027-01-01', memo: '元日' },

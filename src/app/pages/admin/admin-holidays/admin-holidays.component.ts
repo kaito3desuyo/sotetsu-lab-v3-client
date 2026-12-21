@@ -11,6 +11,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { Observable } from 'rxjs';
+import { filter, switchMap } from 'rxjs/operators';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
@@ -150,19 +151,20 @@ export class AdminHolidaysComponent {
                 },
             })
             .afterClosed()
-            .subscribe((ok) => {
-                if (!ok) return;
-                run().subscribe({
-                    next: (result) =>
-                        this.#notification.open(
-                            holidayWriteNotice(result, messages),
-                            'OK',
-                        ),
-                    error: (error: unknown) => {
-                        console.error(error);
-                        this.#notification.open(messages.fallback, 'OK');
-                    },
-                });
+            .pipe(
+                filter(Boolean),
+                switchMap(() => run()),
+            )
+            .subscribe({
+                next: (result) =>
+                    this.#notification.open(
+                        holidayWriteNotice(result, messages),
+                        'OK',
+                    ),
+                error: (error: unknown) => {
+                    console.error(error);
+                    this.#notification.open(messages.fallback, 'OK');
+                },
             });
     }
 }

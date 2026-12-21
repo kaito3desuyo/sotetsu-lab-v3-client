@@ -54,7 +54,7 @@ export class CalendarDateQuery {
 
     /**
      * そのダイヤの日付を、期間を区切らず全部取得する。PUT の前に今の一覧を読むための取得なので、
-     * ブラウザのキャッシュも画面内キャッシュも使わない。
+     * ブラウザ・Service Worker・画面内のどのキャッシュも使わない。
      */
     findAllByCalendarId(
         calendarId: string,
@@ -63,7 +63,8 @@ export class CalendarDateQuery {
             .get<CalendarDateModel[]>(this.#v3ApiUrl, {
                 params: new HttpParams({ fromObject: { calendarId } }),
                 observe: 'response',
-                cache: 'no-store',
+                // 'reload' なら NgswBypassInterceptor が ngsw-bypass を付け、Service Worker も通らない
+                cache: 'reload',
             })
             .pipe(
                 map((res) =>

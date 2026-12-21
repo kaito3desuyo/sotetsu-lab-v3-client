@@ -189,4 +189,10 @@ describe('mergeDates / removeDates', () => {
             { date: '2027-01-11', memo: null },
         ]);
     });
+
+    it('日付の無い行があれば、黙って落とさず例外にする', () => {
+        const broken = [{ calendarDateId: '3', memo: 'x' }];
+        expect(() => mergeDates(broken, [])).toThrow();
+        expect(() => removeDates(broken, [])).toThrow();
+    });
 });
