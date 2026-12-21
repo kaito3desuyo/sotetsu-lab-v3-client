@@ -23,7 +23,7 @@
             ></textarea>
             <mat-hint
                 >1 行に 1
-                日。「2027/11/23,勤労感謝の日」の形で貼り付けられます</mat-hint
+                日。「2027/11/23,勤労感謝の日」の形式で貼り付けられます</mat-hint
             >
         </mat-form-field>
 
@@ -34,12 +34,12 @@
             @let p = detail();
             @if (previewFailed()) {
                 <p class="tw-m-0 tw-text-red-800" role="alert">
-                    確かめに失敗しました。もう一度お試しください
+                    確認に失敗しました。もう一度お試しください
                 </p>
             }
             @if (preview() === 'range-too-wide') {
                 <p class="tw-m-0 tw-text-red-800" role="alert">
-                    貼り付けた日の幅が広すぎます。3 年以内にしてください
+                    貼り付けた日付の範囲が広すぎます。3 年以内にしてください
                 </p>
             }
             @if (p) {
@@ -58,7 +58,7 @@
                 @if (p.alreadyHoliday.length > 0 || p.noPair.length > 0) {
                     <p class="tw-m-0 tw-text-muted">
                         既に祝日の日
-                        {{ p.alreadyHoliday.length }} 件・組の無い日
+                        {{ p.alreadyHoliday.length }} 件・定期ダイヤの組が無い日
                         {{ p.noPair.length }} 件
                     </p>
                 }
@@ -70,7 +70,7 @@
             }
             @if (parsed().invalidLines.length > 0) {
                 <p class="tw-m-0 tw-text-red-800" role="alert">
-                    読めない行 {{ parsed().invalidLines.length }} 件:
+                    読み取れない行 {{ parsed().invalidLines.length }} 件:
                     {{ parsed().invalidLines.join('・') }}
                 </p>
             }

@@ -17,7 +17,7 @@ const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 取得中・取得の失敗のあとに書こうとしたとき（ボタンは止めてあるので、通常は通らない） */
-const LOCKED_ERROR = new Error('一覧を読み直すまで書き込めません');
+const LOCKED_ERROR = new Error('一覧を再読み込みするまで書き込めません');
 
 /** 定期ダイヤ 1 つの運用の取得 */
 @Injectable()

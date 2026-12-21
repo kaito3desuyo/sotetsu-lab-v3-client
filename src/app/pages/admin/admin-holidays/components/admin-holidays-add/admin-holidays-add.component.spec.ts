@@ -95,7 +95,7 @@ describe('AdminHolidaysAddComponent', () => {
         expect(submitButton(el).disabled).toBe(true);
         expect(
             el.querySelector('[data-testid="holiday-preview"]'),
-        ).toHaveTextContent('読めない行 1 件');
+        ).toHaveTextContent('読み取れない行 1 件');
     });
 
     it('追加する日が 0 件、または幅が広すぎるときも追加を押せない', async () => {
