@@ -52,6 +52,11 @@ export class TodayCalendarButtonComponent {
         const specialId = this.specialId();
         if (specialId !== undefined) {
             const selection = this.#todaysCalendarListState.todaysSelection();
+            // 臨時なしを見ていて、今日の選択にも臨時が無いときは、定期だけのページと同じ判定にする
+            // （今日の定期が複数ある日は、どれを見ていても今日のダイヤのうち）
+            if (specialId === null && selection && !selection.specialId) {
+                return this.#isTodaysRegular(calendarId);
+            }
             return (
                 selection === null ||
                 (!!calendarId &&
@@ -61,11 +66,15 @@ export class TodayCalendarButtonComponent {
                     }))
             );
         }
+        return this.#isTodaysRegular(calendarId);
+    });
+
+    #isTodaysRegular(calendarId: string | null | undefined): boolean {
         return (
             !this.#todaysCalendarId() ||
             (!!calendarId && this.#todaysCalendarIds().includes(calendarId))
         );
-    });
+    }
 
     onClick(): void {
         const today = this.#todaysCalendarId();

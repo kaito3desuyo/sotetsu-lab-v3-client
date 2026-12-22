@@ -87,6 +87,14 @@ describe('TodayCalendarButtonComponent', () => {
             expect(emitted).toEqual(['base']);
         });
 
+        it('今日の臨時が無い日、今日の定期が 2 つあって 2 つ目を選んでいても押せない', () => {
+            setTodaysCalendars(['base', 'base2']);
+            fixture.componentRef.setInput('calendarId', 'base2');
+            fixture.componentRef.setInput('specialId', null);
+            fixture.detectChanges();
+            expect(button().disabled).toBe(true);
+        });
+
         it('今日の臨時を見ている間は押せない', () => {
             fixture.componentRef.setInput('calendarId', 'base');
             fixture.componentRef.setInput('specialId', 'S');
