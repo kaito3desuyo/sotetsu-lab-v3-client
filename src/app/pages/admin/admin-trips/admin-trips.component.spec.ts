@@ -253,7 +253,7 @@ describe('AdminTripsComponent', () => {
         }
     });
 
-    it('列車番号を入れると、その場で絞り込んで件数を「N 本中 M 本」にし、URL を replaceUrl で更新する', async () => {
+    it('列車番号を入れると、その場で絞り込んで件数を「N 本中 M 本」にする', async () => {
         const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
         const input = el.querySelector(
             '[data-testid="trips-query"]',
@@ -263,18 +263,63 @@ describe('AdminTripsComponent', () => {
         fixture.detectChanges();
         expect(rows(el)).toHaveLength(1);
         expect(
-            el.querySelector('[data-testid="trips-count"]')?.textContent,
-        ).toContain('上り 2 本中 1 本');
-        expect(router.navigate).toHaveBeenLastCalledWith(
-            [
-                '/admin/trips',
-                {
-                    calendar_id: REGULAR,
-                    trip_direction: 0,
-                    trip_number: 'b22',
-                },
-            ],
-            { replaceUrl: true },
+            el.querySelector('[data-testid="trips-count"]'),
+        ).toHaveTextContent('上り 2 本中 1 本');
+    });
+
+    it('続けて打つと、URL の更新は止まってから最後の 1 回だけ replaceUrl で行う', async () => {
+        jest.useFakeTimers();
+        try {
+            const el = await setup({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+            });
+            router.navigate.mockClear();
+            const input = el.querySelector(
+                '[data-testid="trips-query"]',
+            ) as HTMLInputElement;
+            for (const text of ['b', 'b2', 'b22']) {
+                input.value = text;
+                input.dispatchEvent(new Event('input'));
+                jest.advanceTimersByTime(100);
+            }
+            expect(router.navigate).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(300);
+            expect(router.navigate).toHaveBeenCalledTimes(1);
+            expect(router.navigate).toHaveBeenCalledWith(
+                [
+                    '/admin/trips',
+                    {
+                        calendar_id: REGULAR,
+                        trip_direction: 0,
+                        trip_number: 'b22',
+                    },
+                ],
+                { replaceUrl: true },
+            );
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('取り直しの間も前の一覧を出したままにし、失敗しても一覧は残して通知だけ出す', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        confirm.open.mockReturnValue({ afterClosed: () => of(true) });
+        tripBlockService.deleteTripFromTripBlock.mockReturnValue(of(null));
+        const refetch = new Subject<TripSummaryDto[]>();
+        tripBlockService.findTripSummaries.mockReturnValue(refetch);
+        openMenu(el, 0);
+        clickMenuItem('trips-delete');
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(rows(el)).toHaveLength(2);
+
+        refetch.error(new Error('boom'));
+        fixture.detectChanges();
+        expect(rows(el)).toHaveLength(2);
+        expect(notification.open).toHaveBeenCalledWith(
+            'データの取得に失敗しました',
+            'OK',
         );
     });
 

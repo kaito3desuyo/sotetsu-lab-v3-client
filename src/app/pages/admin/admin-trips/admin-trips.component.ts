@@ -52,6 +52,8 @@ import {
 } from './utils/admin-trips-navigation.util';
 
 const EMPTY_TIME = '—';
+/** 列車番号の入力が止まってから URL に反映するまでの待ち（打鍵ごとに画面の取得が走らないように） */
+const QUERY_URL_DEBOUNCE_MS = 300;
 
 /** 管理の列車のページ（編集者・管理者向け）。ダイヤと向きで列車を探し、編集・コピー・グループ・削除に進む */
 @Component({
@@ -133,10 +135,12 @@ export class AdminTripsComponent {
     });
 
     #fetchedKey: string | null = null;
+    #queryTimer: ReturnType<typeof setTimeout> | null = null;
 
     constructor() {
         // 管理のページはサーバーで描かない（ブラウザで取る）
         if (isPlatformServer(inject(PLATFORM_ID))) return;
+        inject(DestroyRef).onDestroy(() => this.#clearQueryTimer());
         this.#route.paramMap
             .pipe(takeUntilDestroyed(inject(DestroyRef)))
             .subscribe((paramMap) => {
@@ -189,10 +193,14 @@ export class AdminTripsComponent {
                     return;
                 }
 
+                // 入力の途中（URL への反映待ち）は、打ち込んだ文字を URL の古い値で戻さない
                 this.#store.setCondition({
                     calendarId: calendarParam.value,
                     tripDirection: directionParam.value,
-                    tripNumberQuery: paramMap.get('trip_number') ?? '',
+                    tripNumberQuery:
+                        this.#queryTimer !== null
+                            ? this.tripNumberQuery()
+                            : (paramMap.get('trip_number') ?? ''),
                 });
                 // 絞り込みの文字だけが変わったときは取り直さない
                 const key = `${calendarParam.value}/${directionParam.value}`;
@@ -201,6 +209,11 @@ export class AdminTripsComponent {
                 this.#store.setTrips([]);
                 this.#fetch(false);
             });
+    }
+
+    #clearQueryTimer(): void {
+        if (this.#queryTimer !== null) clearTimeout(this.#queryTimer);
+        this.#queryTimer = null;
     }
 
     #markNotFound(): void {
@@ -218,10 +231,11 @@ export class AdminTripsComponent {
         return options.at(0)?.calendarId ?? null;
     }
 
-    #fetch(forceReload: boolean): void {
+    /** keepList が true なら、取り直しの間も前の一覧を出したままにする（書き込みのあとの取り直し） */
+    #fetch(forceReload: boolean, keepList = false): void {
         const calendarId = this.calendarId();
         if (!calendarId) return;
-        this.loaded.set(false);
+        if (!keepList) this.loaded.set(false);
         this.loadError.set(false);
         this.#service
             .fetch(calendarId, this.tripDirection(), forceReload)
@@ -246,6 +260,7 @@ export class AdminTripsComponent {
         tripNumber: string,
         replaceUrl: boolean,
     ): void {
+        this.#clearQueryTimer();
         notifyNavigationFailure(
             this.#router.navigate(
                 [
@@ -294,7 +309,12 @@ export class AdminTripsComponent {
             tripDirection: this.tripDirection(),
             tripNumberQuery: text,
         });
-        this.#navigate(calendarId, this.tripDirection(), text, true);
+        // URL は入力が止まってから、履歴を積まずに置き換える
+        this.#clearQueryTimer();
+        this.#queryTimer = setTimeout(() => {
+            this.#queryTimer = null;
+            this.#navigate(calendarId, this.tripDirection(), text, true);
+        }, QUERY_URL_DEBOUNCE_MS);
     }
 
     protected addTrip(): void {
@@ -388,7 +408,7 @@ export class AdminTripsComponent {
                 }
                 this.#loading.close();
                 this.#notification.open('削除しました', 'OK');
-                this.#fetch(true);
+                this.#fetch(true, true);
             });
     }
 }
