@@ -281,10 +281,15 @@ export class OperationTableComponent {
             (result) => result.status === 'fulfilled' && result.value === false,
         );
 
-        const failure = results.find(
-            (result): result is PromiseRejectedResult =>
-                result.status === 'rejected',
-        );
+        // 臨時が無い・親でない組は、同じ組で api が返す 422 を別のエラーとして投げない（二重にしない）
+        const specialMissing =
+            results[3].status === 'fulfilled' && results[3].value === false;
+        const failure = specialMissing
+            ? undefined
+            : results.find(
+                  (result): result is PromiseRejectedResult =>
+                      result.status === 'rejected',
+              );
 
         // 取得に失敗しても読み込み中を解く。取れなかったときは、同じダイヤで保存した中身で
         // カードを出す（取得がすべて終わってから戻す。遅れて届いた成功が戻した中身を上書きしないように）

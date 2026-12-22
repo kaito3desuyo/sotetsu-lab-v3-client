@@ -237,4 +237,17 @@ describe('OperationTableStore', () => {
         expect(store.calendarId()).toBeNull();
         expect(store.specialId()).toBeNull();
     });
+
+    it('setCalendarSelection は組が替わったら special を null にし、同じ組なら残す', () => {
+        const store = TestBed.inject(OperationTableStore);
+        const special = { calendarId: 'sp-1' } as never;
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        store.setSpecial(special);
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        expect(store.special()).toBe(special);
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-2' });
+        expect(store.special()).toBeNull();
+    });
 });

@@ -105,11 +105,16 @@ export const OperationTableStore = signalStore(
             setCalendarId(calendarId: string | null): void {
                 patchState(store, { calendarId, specialId: null });
             },
+            /** 組を替えるときは、前の臨時を題名や要約に残さないよう special を null にする */
             setCalendarSelection(selection: CalendarSelection | null): void {
-                patchState(store, {
-                    calendarId: selection?.calendarId ?? null,
-                    specialId: selection?.specialId ?? null,
-                });
+                const calendarId = selection?.calendarId ?? null;
+                const specialId = selection?.specialId ?? null;
+                patchState(store, (state) =>
+                    state.calendarId === calendarId &&
+                    state.specialId === specialId
+                        ? { calendarId, specialId }
+                        : { calendarId, specialId, special: null },
+                );
             },
             setSpecial(special: SpecialCalendarDetailsDto | null): void {
                 patchState(store, { special });

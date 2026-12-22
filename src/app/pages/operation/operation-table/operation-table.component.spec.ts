@@ -1514,6 +1514,26 @@ describe('OperationTableComponent の URL の値', () => {
             expect(hasNotFound(fixture)).toBe(true);
         });
 
+        it('fetchSpecial が false なら、同じ組の取得の失敗（422）を投げない', async () => {
+            fetchSpecial.mockReturnValue(of(false));
+            fetchOperationTrips.mockReturnValue(
+                throwError(() => new Error('422')),
+            );
+            const original = OperationTableComponent.prototype.fetchData;
+            jest.spyOn(
+                OperationTableComponent.prototype,
+                'fetchData',
+            ).mockImplementation(function (this: OperationTableComponent) {
+                return original.call(this).catch(() => undefined);
+            });
+            await create({ calendar_id: CALENDAR, special_id: SPECIAL });
+
+            await expect(
+                original.call(fixtureComponent()),
+            ).resolves.toBeUndefined();
+            expect(mark).toHaveBeenCalled();
+        });
+
         it('題名に臨時の名前を足す', async () => {
             await create({ calendar_id: CALENDAR, special_id: SPECIAL });
             const store = TestBed.inject(OperationTableStore);
