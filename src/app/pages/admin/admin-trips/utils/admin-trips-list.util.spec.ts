@@ -64,6 +64,14 @@ describe('buildAdminTripsCalendarOptions', () => {
         expect(result.map((o) => o.calendarId)).toEqual(['A', 's1', 'B']);
     });
 
+    it('最初の親が欄に無く 2 番目の親が欄にある臨時は 2 番目の親の下に出る', () => {
+        const result = buildAdminTripsCalendarOptions(
+            [cal('A'), cal('B')],
+            [sp('s1', ['X', 'B'])],
+        );
+        expect(result.map((o) => o.calendarId)).toEqual(['A', 'B', 's1']);
+    });
+
     it('親が欄に無い臨時は出さない', () => {
         const result = buildAdminTripsCalendarOptions(
             [cal('A')],

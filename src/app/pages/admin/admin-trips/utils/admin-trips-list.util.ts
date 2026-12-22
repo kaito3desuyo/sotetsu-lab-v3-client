@@ -10,9 +10,9 @@ export interface AdminTripsCalendarOption {
 }
 
 /**
- * 欄の並び。定期は渡された順のまま、各定期の直後にそれを最初の親に持つ臨時を
+ * 欄の並び。定期は渡された順のまま、各定期の直後に親のうち欄にある最初の親の下に臨時を
  * startDate の昇順（同じなら calendarName 順）で置く。臨時は 1 回だけ出し、
- * 最初の親が欄に無い臨時は出さない。
+ * どの親も欄に無い臨時は出さない。
  */
 export function buildAdminTripsCalendarOptions(
     calendars: readonly CalendarDetailsDto[],
@@ -23,6 +23,9 @@ export function buildAdminTripsCalendarOptions(
             a.startDate.localeCompare(b.startDate) ||
             a.calendarName.localeCompare(b.calendarName),
     );
+    const calendarIds = new Set(calendars.map((c) => c.calendarId));
+    const parentOf = (special: SpecialCalendarDetailsDto): string | undefined =>
+        special.parentCalendarIds.find((id) => calendarIds.has(id));
     return calendars.flatMap((calendar) => [
         {
             calendarId: calendar.calendarId,
@@ -30,10 +33,7 @@ export function buildAdminTripsCalendarOptions(
             isSpecial: false,
         },
         ...sortedSpecials
-            .filter(
-                (special) =>
-                    special.parentCalendarIds[0] === calendar.calendarId,
-            )
+            .filter((special) => parentOf(special) === calendar.calendarId)
             .map((special) => ({
                 calendarId: special.calendarId,
                 label: special.calendarName,
