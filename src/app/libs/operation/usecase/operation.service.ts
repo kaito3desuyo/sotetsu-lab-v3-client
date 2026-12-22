@@ -14,6 +14,7 @@ export class OperationService {
 
     findManyByCalendarId(params: {
         calendarId: string | undefined;
+        asSpecial?: string;
         forceReload?: boolean;
     }): Observable<OperationDetailsDto[]> {
         return this.#operationQuery.findManyByCalendarId(params);
@@ -58,6 +59,7 @@ export class OperationService {
 
     findManyWithTrips(params: {
         calendarId: string;
+        asSpecial?: string;
         forceReload?: boolean;
         context?: HttpContext;
     }): Observable<OperationTripsDto[]> {
@@ -66,6 +68,7 @@ export class OperationService {
 
     findOneWithTrips(params: {
         operationId: string;
+        asSpecial?: string;
         forceReload?: boolean;
     }): Observable<OperationTripsDto | null> {
         return this.#operationQuery.findOneWithTrips(params);
@@ -81,7 +84,9 @@ export class OperationService {
     }
 
     findManyItineraryLinks(
-        params: ({ calendarId: string } | { date: string }) & {
+        params: (
+            { calendarId: string; asSpecial?: string } | { date: string }
+        ) & {
             forceReload?: boolean;
         },
     ): Observable<OperationItineraryLinkDto[]> {
