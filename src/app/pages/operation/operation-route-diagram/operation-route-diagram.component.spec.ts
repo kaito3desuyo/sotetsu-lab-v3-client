@@ -777,6 +777,30 @@ describe('OperationRouteDiagramComponent の臨時ダイヤ', () => {
         expect(component.notFound()).toBe(true);
     });
 
+    it('「戻る」で臨時の組の URL から同じ運用の special_id なしの URL へ移ると、欄は定期に戻り、題名から臨時の名前が消える', async () => {
+        await setup(specialUrl);
+        const store = TestBed.inject(OperationRouteDiagramStore);
+        store.setOperationTrips({
+            operation: {
+                ...op(OPERATION, '43G'),
+                calendarId: PARENT,
+                calendar: { calendarId: PARENT },
+            },
+            trips: [],
+        } as unknown as OperationTripsDto);
+        store.setSpecial({
+            calendarId: SPECIAL,
+            calendarName: '花博臨',
+            parentCalendarIds: [PARENT],
+        } as never);
+        expect(component.selectedCalendarValue()).toBe(`${PARENT}:${SPECIAL}`);
+
+        paramMap$.next(convertToParamMap({ operation_id: OPERATION }));
+
+        expect(component.selectedCalendarValue()).toBe(PARENT);
+        expect(component.pageTitle()).not.toContain('花博臨');
+    });
+
     it('選んだ臨時の名前を要約の頭と題名に出す', async () => {
         await setup(specialUrl);
         TestBed.inject(OperationRouteDiagramStore).setSpecial({

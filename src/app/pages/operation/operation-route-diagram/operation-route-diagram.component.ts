@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -16,7 +17,6 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { lastValueFrom, of } from 'rxjs';
@@ -35,6 +35,9 @@ import {
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
+import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import {
     buildCalendarOptions,
     CalendarSelection,
@@ -44,9 +47,6 @@ import {
     isSameCalendarSelection,
     readCalendarSelectionParams,
 } from 'src/app/shared/calendar-selection/calendar-selection.util';
-import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
-import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
-import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { joinSummaryParts } from 'src/app/shared/control-band/control-band-summary.util';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-found-content.component';
@@ -157,6 +157,15 @@ export class OperationRouteDiagramComponent {
         computation: (source, previous) => {
             if (source.urlSelection) {
                 return encodeCalendarSelection(source.urlSelection);
+            }
+            // 同じ運用のまま臨時の組の URL から外れた（「戻る」）ときは、運用のダイヤ（定期）に戻す。
+            // 別の運用へ移るとき（ダイヤを替えた直後）は、取り終えるまで選んだ組を残す
+            if (
+                previous?.source.urlSelection &&
+                source.operationId === previous.source.operationId &&
+                source.calendarId
+            ) {
+                return source.calendarId;
             }
             if (
                 source.calendarId &&
