@@ -389,4 +389,97 @@ describe('TripBlockQuery', () => {
             controller.verify();
         });
     });
+
+    describe('trip-summaries', () => {
+        const row = { tripId: 't1', tripNumber: '6000', groupSize: 1 };
+
+        it('findTripSummaries は calendarId と tripDirection を付けて取り、素通しで返す', () => {
+            const { query, controller } = setup();
+            let result: unknown;
+            query
+                .findTripSummaries({ calendarId: 'cal-1', tripDirection: 1 })
+                .subscribe((r) => (result = r));
+
+            const req = controller.expectOne(
+                (r) =>
+                    r.url === `${v3ApiUrl}/trip-summaries` &&
+                    r.params.get('calendarId') === 'cal-1' &&
+                    r.params.get('tripDirection') === '1',
+            );
+            req.flush([row]);
+
+            expect(result).toEqual([row]);
+        });
+
+        it('findTripSummaries は同じ条件ならキャッシュし、forceReload で取り直す', () => {
+            const { query, controller } = setup();
+            const params = { calendarId: 'cal-1', tripDirection: 0 };
+            query.findTripSummaries(params).subscribe();
+            controller
+                .expectOne(
+                    `${v3ApiUrl}/trip-summaries?calendarId=cal-1&tripDirection=0`,
+                )
+                .flush([]);
+
+            query.findTripSummaries(params).subscribe();
+            controller.verify();
+
+            query
+                .findTripSummaries({ ...params, forceReload: true })
+                .subscribe();
+            controller
+                .expectOne((r) => r.url === `${v3ApiUrl}/trip-summaries`)
+                .flush([]);
+            controller.verify();
+        });
+
+        it('findTripSummariesByTripBlockId は /:id/trip-summaries を取り、キャッシュし、forceReload で取り直す', () => {
+            const { query, controller } = setup();
+            let result: unknown;
+            query
+                .findTripSummariesByTripBlockId('b1')
+                .subscribe((r) => (result = r));
+            controller.expectOne(`${v3ApiUrl}/b1/trip-summaries`).flush([row]);
+            expect(result).toEqual([row]);
+
+            query.findTripSummariesByTripBlockId('b1').subscribe();
+            controller.verify();
+
+            query
+                .findTripSummariesByTripBlockId('b1', { forceReload: true })
+                .subscribe();
+            controller.expectOne(`${v3ApiUrl}/b1/trip-summaries`).flush([]);
+            controller.verify();
+        });
+
+        it("'timetable' を受けたら 2 つとも取り直し、cache は reload", () => {
+            const { query, controller, invalidator } = setup();
+            const params = { calendarId: 'cal-1', tripDirection: 0 };
+            query.findTripSummaries(params).subscribe();
+            query.findTripSummariesByTripBlockId('b1').subscribe();
+            controller.match(() => true).forEach((r) => r.flush([]));
+
+            invalidator.invalidate('timetable');
+            query.findTripSummaries(params).subscribe();
+            query.findTripSummariesByTripBlockId('b1').subscribe();
+
+            const reqs = controller.match(() => true);
+            expect(reqs.map((r) => r.request.cache)).toEqual([
+                'reload',
+                'reload',
+            ]);
+            reqs.forEach((r) => r.flush([]));
+            controller.verify();
+        });
+
+        it("'sighting' では捨てない", () => {
+            const { query, controller, invalidator } = setup();
+            query.findTripSummariesByTripBlockId('b1').subscribe();
+            controller.expectOne(`${v3ApiUrl}/b1/trip-summaries`).flush([]);
+
+            invalidator.invalidate('sighting');
+            query.findTripSummariesByTripBlockId('b1').subscribe();
+            controller.verify();
+        });
+    });
 });
