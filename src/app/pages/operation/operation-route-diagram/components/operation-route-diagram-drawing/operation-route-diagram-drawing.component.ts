@@ -73,6 +73,8 @@ const OUTPUT_COLUMN_WIDTH = 64;
 const OUTSIDE_HEADER_COLOR = '#9e9e9e';
 /** 臨時列車の ◆ の色（tokens.css の --color-accent-deep と同じ。画像にも出すので変数でなく実色） */
 const SPECIAL_MARK_COLOR = 'oklch(52% 0.2 48.5)';
+/** ◆ を上げる量（px）。実測で種別チップの中心より 1px 下に見えたため（2026-12-22） */
+const SPECIAL_MARK_DY = 1;
 
 @Component({
     selector: 'app-operation-route-diagram-drawing',
@@ -99,6 +101,7 @@ export class OperationRouteDiagramDrawingComponent {
     readonly NON_REVENUE_COLOR = ROUTE_DIAGRAM_NON_REVENUE_COLOR;
     readonly OUTSIDE_HEADER_COLOR = OUTSIDE_HEADER_COLOR;
     readonly SPECIAL_MARK_COLOR = SPECIAL_MARK_COLOR;
+    readonly SPECIAL_MARK_DY = SPECIAL_MARK_DY;
     readonly LINK_LABEL_FONT_SIZE = ROUTE_DIAGRAM_LINK_LABEL_FONT_SIZE;
 
     readonly drawingSVGForOutput = signal(false);

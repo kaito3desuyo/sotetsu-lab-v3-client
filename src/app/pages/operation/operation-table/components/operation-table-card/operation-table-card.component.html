@@ -107,10 +107,11 @@
                             ></ng-container>
                             <!-- 種別 列車番号（共通部品）。列車番号だけが全線時刻表へのリンク（ユーザー指示 2026-10-05）。
                              横に入らない行だけ横に縮める（時刻に重ねない。ユーザー判断 2026-10-13）。24 = 両側の矢じり 10px と隙間 2px -->
-                            <!-- ◆ は種別の左隣（駅別時刻表と同じ）。臨時ダイヤの列車だけ -->
+                            <!-- ◆ は種別の左隣（駅別時刻表と同じ）。臨時ダイヤの列車だけ。
+                                 tw-translate-y-[-1px] は光学補正（実測で種別チップの中心より 1.5px 下に見えたため 1px 上げる。2026-12-22） -->
                             @if (row.isSpecial) {
                                 <app-special-trip-mark
-                                    class="tw-shrink-0 tw-text-xs"
+                                    class="tw-shrink-0 tw-translate-y-[-1px] tw-text-xs"
                                     mark="special"
                                 ></app-special-trip-mark>
                             }
