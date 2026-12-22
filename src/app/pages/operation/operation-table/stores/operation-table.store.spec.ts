@@ -116,6 +116,21 @@ describe('OperationTableStore', () => {
         ).toEqual(['21', '11', '31']);
     });
 
+    it('sortedOperationTrips は後ろに記号の付いた運用番号も同じ頭のすぐ後ろに並べる', () => {
+        const store = TestBed.inject(OperationTableStore);
+        store.setOperationTrips(
+            ['16K(変)', '12K(変)', '26K', '04K(変)', '16K', '04K'].map(
+                operationTrip,
+            ),
+        );
+
+        expect(
+            store
+                .sortedOperationTrips()
+                .map(({ operation }) => operation.operationNumber),
+        ).toEqual(['04K', '04K(変)', '12K(変)', '16K', '16K(変)', '26K']);
+    });
+
     it('isPartial: 削った配列を入れると true、全量を入れる・保存から戻すと false', () => {
         const store = TestBed.inject(OperationTableStore);
         expect(store.isPartial()).toBe(false);
