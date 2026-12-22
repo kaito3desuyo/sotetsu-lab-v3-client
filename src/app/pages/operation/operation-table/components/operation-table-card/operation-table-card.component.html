@@ -107,9 +107,16 @@
                             ></ng-container>
                             <!-- 種別 列車番号（共通部品）。列車番号だけが全線時刻表へのリンク（ユーザー指示 2026-10-05）。
                              横に入らない行だけ横に縮める（時刻に重ねない。ユーザー判断 2026-10-13）。24 = 両側の矢じり 10px と隙間 2px -->
+                            <!-- ◆ は種別の左隣（駅別時刻表と同じ）。臨時ダイヤの列車だけ -->
+                            @if (row.isSpecial) {
+                                <app-special-trip-mark
+                                    class="tw-shrink-0 tw-text-xs"
+                                    mark="special"
+                                ></app-special-trip-mark>
+                            }
                             <app-trip-label
                                 appFitWidth
-                                [appFitWidthReserve]="24"
+                                [appFitWidthReserve]="row.isSpecial ? 36 : 24"
                                 class="tw-shrink-0 tw-font-bold [&>*]:tw-shrink-0"
                                 [class.tw-text-ink]="!row.isDeadhead"
                                 [class.tw-text-muted]="row.isDeadhead"
