@@ -13,16 +13,20 @@ import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
 import { withSettingsStorage } from 'src/app/core/store-features/with-settings-storage';
 import { generateOperationSortNumber } from 'src/app/core/utils/generate-operation-sort-number';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation-trips.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
+import { CalendarSelection } from 'src/app/shared/calendar-selection/calendar-selection.util';
 import { normalizeGroupNames } from 'src/app/shared/operation-group.util';
 
 type StoreProps = {
     calendarId: string | null;
+    specialId: string | null;
     calendar: CalendarDetailsDto | null;
+    special: SpecialCalendarDetailsDto | null;
     operationTrips: OperationTripsDto[];
     itineraryLinks: OperationItineraryLinkDto[];
     tripClasses: TripClassDetailsDto[];
@@ -37,16 +41,18 @@ type StoreProps = {
 };
 
 /**
- * 圏外のために端末に保存する中身。条件（calendarId）と画面の設定（運用群）は入れない。
+ * 圏外のために端末に保存する中身。条件（calendarId・specialId）と画面の設定（運用群）は入れない。
  */
 export type OperationTableSnapshot = Pick<
     StoreProps,
-    'calendar' | 'operationTrips' | 'itineraryLinks' | 'tripClasses'
+    'calendar' | 'special' | 'operationTrips' | 'itineraryLinks' | 'tripClasses'
 >;
 
 const initialState: StoreProps = {
     calendarId: null,
+    specialId: null,
     calendar: null,
+    special: null,
     operationTrips: [],
     itineraryLinks: [],
     tripClasses: [],
@@ -97,7 +103,16 @@ export const OperationTableStore = signalStore(
                 return seq === fetchSeq;
             },
             setCalendarId(calendarId: string | null): void {
-                patchState(store, { calendarId });
+                patchState(store, { calendarId, specialId: null });
+            },
+            setCalendarSelection(selection: CalendarSelection | null): void {
+                patchState(store, {
+                    calendarId: selection?.calendarId ?? null,
+                    specialId: selection?.specialId ?? null,
+                });
+            },
+            setSpecial(special: SpecialCalendarDetailsDto | null): void {
+                patchState(store, { special });
             },
             setCalendar(calendar: CalendarDetailsDto | null): void {
                 patchState(store, { calendar });
@@ -144,15 +159,18 @@ export const OperationTableStore = signalStore(
             snapshot(): OperationTableSnapshot {
                 return {
                     calendar: store.calendar(),
+                    special: store.special(),
                     operationTrips: store.operationTrips(),
                     itineraryLinks: store.itineraryLinks(),
                     tripClasses: store.tripClasses(),
                 };
             },
-            /** 保存した中身を戻す（条件の calendarId と運用群は今のまま） */
+            /** 保存した中身を戻す（条件の calendarId・specialId と運用群は今のまま） */
             restoreSnapshot(data: OperationTableSnapshot): void {
                 patchState(store, {
                     calendar: data.calendar,
+                    // 臨時を持たない古い保存でも null にして戻す
+                    special: data.special ?? null,
                     operationTrips: data.operationTrips,
                     isPartial: false,
                     // つながりを持たない古い保存でも空にして戻す

@@ -1006,6 +1006,7 @@ describe('OperationTableComponent の圏外の保存', () => {
             conditions,
             data: {
                 calendar,
+                special: null,
                 operationTrips,
                 itineraryLinks,
                 tripClasses,

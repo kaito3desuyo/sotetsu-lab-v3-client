@@ -16,9 +16,10 @@ describe('Service: OperationTable', () => {
     const operationService = {
         findManyWithTrips: jest.fn(),
         findOneWithTrips: jest.fn(),
+        findManyItineraryLinks: jest.fn(),
     };
 
-    const calendarService = { findOne: jest.fn() };
+    const calendarService = { findOne: jest.fn(), findOneSpecial: jest.fn() };
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -107,6 +108,103 @@ describe('Service: OperationTable', () => {
         },
     ));
 
+    it('臨時ダイヤを選ぶと asSpecial を付けて運用と行路のつながりを取る', inject(
+        [OperationTableService],
+        async (service: OperationTableService) => {
+            operationService.findManyWithTrips.mockReturnValue(of([]));
+            operationService.findManyItineraryLinks.mockReturnValue(of([]));
+            TestBed.inject(OperationTableStore).setCalendarSelection({
+                calendarId: 'cal-1',
+                specialId: 'sp-1',
+            });
+
+            await lastValueFrom(service.fetchOperationTrips());
+            await lastValueFrom(service.fetchItineraryLinks());
+
+            expect(operationService.findManyWithTrips).toHaveBeenCalledWith({
+                calendarId: 'cal-1',
+                asSpecial: 'sp-1',
+            });
+            expect(
+                operationService.findManyItineraryLinks,
+            ).toHaveBeenCalledWith({
+                calendarId: 'cal-1',
+                asSpecial: 'sp-1',
+            });
+        },
+    ));
+
+    describe('fetchSpecial', () => {
+        const special = (parentCalendarIds: string[]) => ({
+            calendarId: 'sp-1',
+            calendarName: '花博臨',
+            parentCalendarIds,
+        });
+
+        it('specialId が無ければ special を null にして true', inject(
+            [OperationTableService],
+            async (service: OperationTableService) => {
+                const store = TestBed.inject(OperationTableStore);
+                store.setCalendarId('cal-1');
+
+                expect(await lastValueFrom(service.fetchSpecial())).toBe(true);
+                expect(store.special()).toBeNull();
+                expect(calendarService.findOneSpecial).not.toHaveBeenCalled();
+            },
+        ));
+
+        it('親の calendarId なら special を入れて true', inject(
+            [OperationTableService],
+            async (service: OperationTableService) => {
+                const store = TestBed.inject(OperationTableStore);
+                store.setCalendarSelection({
+                    calendarId: 'cal-1',
+                    specialId: 'sp-1',
+                });
+                calendarService.findOneSpecial.mockReturnValue(
+                    of(special(['cal-1', 'cal-2'])),
+                );
+
+                expect(await lastValueFrom(service.fetchSpecial())).toBe(true);
+                expect(calendarService.findOneSpecial).toHaveBeenCalledWith({
+                    calendarId: 'sp-1',
+                });
+                expect(store.special()?.calendarName).toBe('花博臨');
+            },
+        ));
+
+        it('親でない calendarId なら false', inject(
+            [OperationTableService],
+            async (service: OperationTableService) => {
+                const store = TestBed.inject(OperationTableStore);
+                store.setCalendarSelection({
+                    calendarId: 'cal-9',
+                    specialId: 'sp-1',
+                });
+                calendarService.findOneSpecial.mockReturnValue(
+                    of(special(['cal-1'])),
+                );
+
+                expect(await lastValueFrom(service.fetchSpecial())).toBe(false);
+                expect(store.special()).toBeNull();
+            },
+        ));
+
+        it('臨時が無ければ false', inject(
+            [OperationTableService],
+            async (service: OperationTableService) => {
+                const store = TestBed.inject(OperationTableStore);
+                store.setCalendarSelection({
+                    calendarId: 'cal-1',
+                    specialId: 'sp-1',
+                });
+                calendarService.findOneSpecial.mockReturnValue(of(null));
+
+                expect(await lastValueFrom(service.fetchSpecial())).toBe(false);
+            },
+        ));
+    });
+
     it('ダイヤ: 失敗（5xx・通信の失敗）はエラーのまま流す', inject(
         [OperationTableService],
         async (service: OperationTableService) => {
@@ -190,10 +288,15 @@ describe('Service: OperationTable のサーバーからの受け渡し', () => {
 
     type Payload = {
         calendarId: string;
+        specialId: string | null;
         operationTrips: OperationTripsDto[];
     };
-    const payload = (calendarId = 'cal-1'): Payload => ({
+    const payload = (
+        calendarId = 'cal-1',
+        specialId: string | null = null,
+    ): Payload => ({
         calendarId,
+        specialId,
         operationTrips: ['11', '12'].map(operationTrip),
     });
 
@@ -236,6 +339,35 @@ describe('Service: OperationTable のサーバーからの受け渡し', () => {
         expect(service.usedTransferredTrips()).toBe(true);
         expect(store.operationTrips()).toEqual(payload().operationTrips);
         expect(transferState.hasKey(KEY)).toBe(false);
+    });
+
+    it('受け渡しの specialId が違えば使わずに取る', async () => {
+        const { service, store, transferState, findManyWithTrips } = setup({
+            platform: 'browser',
+        });
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        transferState.set(KEY, payload('cal-1', null));
+
+        await lastValueFrom(service.fetchOperationTrips());
+
+        expect(findManyWithTrips).toHaveBeenCalledTimes(1);
+        expect(store.isPartial()).toBe(false);
+        expect(transferState.hasKey(KEY)).toBe(false);
+    });
+
+    it('受け渡しの specialId が合えば使う', async () => {
+        const { service, store, transferState, findManyWithTrips } = setup({
+            platform: 'browser',
+        });
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        transferState.set(KEY, payload('cal-1', 'sp-1'));
+
+        await lastValueFrom(service.fetchOperationTrips(), {
+            defaultValue: undefined,
+        });
+
+        expect(findManyWithTrips).not.toHaveBeenCalled();
+        expect(store.isPartial()).toBe(true);
     });
 
     it('暦が合わなければ鍵を捨てて全量を取る', async () => {
@@ -305,6 +437,23 @@ describe('Service: OperationTable のサーバーからの受け渡し', () => {
         const done = lastValueFrom(service.fetchOperationTrips());
 
         store.setCalendarId('cal-2');
+        response$.next(full());
+        response$.complete();
+        await done;
+
+        expect(store.operationTrips()).toEqual([]);
+    });
+
+    it('取り直しの間に臨時ダイヤが替わったら、古い中身で上書きしない', async () => {
+        const response$ = new Subject<OperationTripsDto[]>();
+        const { service, store } = setup({
+            platform: 'browser',
+            findManyWithTrips: jest.fn(() => response$),
+        });
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        const done = lastValueFrom(service.fetchOperationTrips());
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: null });
         response$.next(full());
         response$.complete();
         await done;

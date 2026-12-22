@@ -30,6 +30,7 @@ import {
  */
 type OperationTablePayload = {
     calendarId: string;
+    specialId: string | null;
     operationTrips: OperationTripsDto[];
 };
 
@@ -71,6 +72,33 @@ export class OperationTableService {
     }
 
     /**
+     * 選んだ臨時ダイヤを取ってストアへ入れる。臨時を選んでいなければ special を null にして true。
+     * 臨時が無い、または calendarId がその親でなければ false（api も 422 を返す組）。
+     */
+    fetchSpecial(): Observable<boolean> {
+        const specialId = this.#store.specialId();
+        if (!specialId) {
+            this.#store.setSpecial(null);
+            return of(true);
+        }
+        const calendarId = this.#store.calendarId();
+
+        return this.#calendarService
+            .findOneSpecial({ calendarId: specialId })
+            .pipe(
+                map((special) => {
+                    const valid =
+                        !!special &&
+                        !!calendarId &&
+                        (special.calendarId === calendarId ||
+                            special.parentCalendarIds.includes(calendarId));
+                    this.#store.setSpecial(valid ? special : null);
+                    return valid;
+                }),
+            );
+    }
+
+    /**
      * 今回の描画で、サーバーが積んだ削った配列を使ったか。true の間、ストアの運用は全量でない。
      * 次の `fetchOperationTrips`（全量の取り直し）で false に戻る。
      */
@@ -81,13 +109,17 @@ export class OperationTableService {
     fetchOperationTrips(): Observable<void> {
         this.#usedTransferredTrips = false;
         const calendarId = this.#store.calendarId();
+        const specialId = this.#store.specialId();
 
         // calendar 未選択では /v3/operations/calendar/null/trips を叩かない。
         if (!calendarId) {
             return of(undefined);
         }
 
-        if (!this.#isServer && this.#useTransferredTrips(calendarId)) {
+        if (
+            !this.#isServer &&
+            this.#useTransferredTrips(calendarId, specialId)
+        ) {
             return of(undefined);
         }
 
@@ -96,6 +128,7 @@ export class OperationTableService {
         return this.#operationService
             .findManyWithTrips({
                 calendarId,
+                asSpecial: specialId ?? undefined,
                 // 全量は HTML に積まない。描く分だけを下で鍵に積む
                 context: this.#isServer
                     ? skipTransferCacheContext()
@@ -109,11 +142,16 @@ export class OperationTableService {
                 ),
                 tap((operationTrips) => {
                     // 取り直しの間にダイヤが替わったら、古いダイヤの中身で上書きしない
-                    if (calendarId !== this.#store.calendarId()) return;
+                    if (
+                        calendarId !== this.#store.calendarId() ||
+                        specialId !== this.#store.specialId()
+                    )
+                        return;
                     this.#store.setOperationTrips(operationTrips);
                     if (this.#isServer) {
                         this.#transferState.set(OPERATION_TABLE_PAYLOAD_KEY, {
                             calendarId,
+                            specialId,
                             operationTrips: pruneOperationTrips(
                                 this.#store.sortedOperationTrips(),
                                 SERVER_RENDERED_CARDS,
@@ -131,7 +169,10 @@ export class OperationTableService {
      * 書き込みの後 1 時間（`cache: 'reload'`）と、ダイヤが合わない中身では使わない。
      * 削った配列は `QueryCache` に入れない。
      */
-    #useTransferredTrips(calendarId: string): boolean {
+    #useTransferredTrips(
+        calendarId: string,
+        specialId: string | null,
+    ): boolean {
         if (!this.#transferState.hasKey(OPERATION_TABLE_PAYLOAD_KEY)) {
             return false;
         }
@@ -144,7 +185,8 @@ export class OperationTableService {
         if (
             !payload ||
             this.#queryInvalidator.requestCache('timetable') === 'reload' ||
-            payload.calendarId !== calendarId
+            payload.calendarId !== calendarId ||
+            payload.specialId !== specialId
         ) {
             return false;
         }
@@ -156,15 +198,24 @@ export class OperationTableService {
 
     fetchItineraryLinks(): Observable<void> {
         const calendarId = this.#store.calendarId();
+        const specialId = this.#store.specialId();
 
         if (!calendarId) {
             return of(undefined);
         }
 
         return this.#operationService
-            .findManyItineraryLinks({ calendarId })
+            .findManyItineraryLinks({
+                calendarId,
+                asSpecial: specialId ?? undefined,
+            })
             .pipe(
                 tap((links) => {
+                    if (
+                        calendarId !== this.#store.calendarId() ||
+                        specialId !== this.#store.specialId()
+                    )
+                        return;
                     this.#store.setItineraryLinks(links);
                 }),
                 map(() => undefined),
