@@ -11,6 +11,11 @@ import {
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
 import { visibleStations } from 'src/app/core/utils/visible-stations.util';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
+import {
+    CalendarSelection,
+    isSameCalendarSelection,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation-trips.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
@@ -28,6 +33,10 @@ import { visitedRouteIds } from '../utils/operation-route-diagram-visited-route-
 
 type StoreProps = {
     operationId: string | null;
+    /** URL の calendar_id と special_id の組。special_id が無い URL では null */
+    selection: CalendarSelection | null;
+    /** 選んだ臨時ダイヤ。組を替えるとき null に戻す */
+    special: SpecialCalendarDetailsDto | null;
     operationTrips: OperationTripsDto | null;
     itineraryLinks: OperationItineraryLinkDto[];
     stations: StationDetailsDto[];
@@ -43,11 +52,17 @@ type StoreProps = {
  */
 export type OperationRouteDiagramSnapshot = Pick<
     StoreProps,
-    'operationTrips' | 'itineraryLinks' | 'stations' | 'stationAliases'
+    | 'operationTrips'
+    | 'special'
+    | 'itineraryLinks'
+    | 'stations'
+    | 'stationAliases'
 >;
 
 const initialState: StoreProps = {
     operationId: null,
+    selection: null,
+    special: null,
     operationTrips: null,
     itineraryLinks: [],
     stations: [],
@@ -95,6 +110,7 @@ export const OperationRouteDiagramStore = signalStore(
     withComputed(
         ({
             operationId,
+            selection,
             operationTrips,
             stations,
             stationAliases,
@@ -115,6 +131,12 @@ export const OperationRouteDiagramStore = signalStore(
                     () => operationTrips()?.operation?.calendarId,
                 ),
                 operation: computed(() => operationTrips()?.operation),
+                /** 前後の運用を取るダイヤ。URL の組があればその親（運用のダイヤが臨時でも親で取る） */
+                linkCalendarId: computed(
+                    () =>
+                        selection()?.calendarId ??
+                        operationTrips()?.operation?.calendarId,
+                ),
                 tripOperationLists: computed(() =>
                     operationTrips()?.trips ? trips() : undefined,
                 ),
@@ -178,6 +200,17 @@ export const OperationRouteDiagramStore = signalStore(
             setOperationId(operationId: string | null): void {
                 patchState(store, { operationId });
             },
+            /** 組を替えるときは、前の臨時を題名や要約に残さないよう special を null にする */
+            setSelection(selection: CalendarSelection | null): void {
+                patchState(store, (state) =>
+                    isSameCalendarSelection(state.selection, selection)
+                        ? { selection }
+                        : { selection, special: null },
+                );
+            },
+            setSpecial(special: SpecialCalendarDetailsDto | null): void {
+                patchState(store, { special });
+            },
             setOperationTrips(operationTrips: OperationTripsDto | null): void {
                 patchState(store, { operationTrips });
             },
@@ -219,6 +252,7 @@ export const OperationRouteDiagramStore = signalStore(
             snapshot(): OperationRouteDiagramSnapshot {
                 return {
                     operationTrips: store.operationTrips(),
+                    special: store.special(),
                     itineraryLinks: store.itineraryLinks(),
                     stations: store.stations(),
                     stationAliases: store.stationAliases(),
@@ -228,6 +262,7 @@ export const OperationRouteDiagramStore = signalStore(
             restoreSnapshot(data: OperationRouteDiagramSnapshot): void {
                 patchState(store, {
                     operationTrips: data.operationTrips,
+                    special: data.special ?? null,
                     itineraryLinks: data.itineraryLinks,
                     stations: data.stations,
                     stationAliases: data.stationAliases,

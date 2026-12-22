@@ -3,9 +3,24 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
+import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { OperationTableStore } from '../../stores/operation-table.store';
 import { OperationTableFilterComponent } from './operation-table-filter.component';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
+
+const calendar = (
+    calendarId: string,
+    startDate: string,
+    calendarName: string,
+) => ({ calendarId, startDate, calendarName }) as CalendarDetailsDto;
+const special = (calendarId: string, parentCalendarIds: string[]) =>
+    ({
+        calendarId,
+        calendarName: `臨時${calendarId}`,
+        startDate: '2026-12-30',
+        parentCalendarIds,
+    }) as SpecialCalendarDetailsDto;
 
 const deviceStorageStub = {
     provide: DeviceStorage,
@@ -66,7 +81,62 @@ describe('OperationTableFilterComponent', () => {
         const spy = jest.fn();
         component.calendarChange.subscribe(spy);
         component.onCalendarChange('calendar-2');
-        expect(spy).toHaveBeenCalledWith('calendar-2');
+        expect(spy).toHaveBeenCalledWith({
+            calendarId: 'calendar-2',
+            specialId: null,
+        });
+    });
+
+    it('臨時の選択肢は親の定期ダイヤの直後に並ぶ', () => {
+        fixture.componentRef.setInput('calendars', [
+            calendar('A', '2026-03-01', 'ダイヤA'),
+            calendar('B', '2026-04-01', 'ダイヤB'),
+        ]);
+        fixture.componentRef.setInput('specials', [special('S', ['A', 'B'])]);
+        fixture.detectChanges();
+        expect(component.options().map((o) => o.value)).toEqual([
+            'A',
+            'A:S',
+            'B',
+            'B:S',
+        ]);
+    });
+
+    it('臨時を選ぶと { calendarId: 親, specialId: S } を流す', () => {
+        fixture.componentRef.setInput('calendarId', 'A');
+        fixture.detectChanges();
+        const spy = jest.fn();
+        component.calendarChange.subscribe(spy);
+        component.onCalendarChange('B:S');
+        expect(spy).toHaveBeenCalledWith({ calendarId: 'B', specialId: 'S' });
+    });
+
+    it('同じ親でも臨時が変わるときは発火する・同じ組では発火しない', () => {
+        fixture.componentRef.setInput('calendarId', 'A');
+        fixture.componentRef.setInput('specialId', 'S');
+        fixture.detectChanges();
+        const spy = jest.fn();
+        component.calendarChange.subscribe(spy);
+        component.onCalendarChange('A:S');
+        expect(spy).not.toHaveBeenCalled();
+        component.onCalendarChange('A');
+        expect(spy).toHaveBeenCalledWith({ calendarId: 'A', specialId: null });
+    });
+
+    it('specialId を渡すと、選ぶ前の表示に臨時の名前が出る', async () => {
+        fixture.componentRef.setInput('calendars', [
+            calendar('A', '2026-03-01', 'ダイヤA'),
+        ]);
+        fixture.componentRef.setInput('specials', [special('S', ['A'])]);
+        fixture.componentRef.setInput('calendarId', 'A');
+        fixture.componentRef.setInput('specialId', 'S');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector('mat-select')
+                ?.textContent,
+        ).toContain('臨時S');
     });
 
     it('onCalendarChange: 現在と同じ calendarId では発火しない', () => {
@@ -78,17 +148,20 @@ describe('OperationTableFilterComponent', () => {
         expect(spy).not.toHaveBeenCalled();
     });
 
-    it('「今日」を押すと、今日のダイヤを calendarChange で流す', () => {
+    it('「今日」を押すと、selectToday を流す（移る先はページが決める）', () => {
         fixture.componentRef.setInput('calendarId', 'old');
         fixture.detectChanges();
-        const emitted: string[] = [];
-        component.calendarChange.subscribe((id: string) => emitted.push(id));
+        const emitted: unknown[] = [];
+        component.selectToday.subscribe(() => emitted.push('today'));
+        const changed: unknown[] = [];
+        component.calendarChange.subscribe((v) => changed.push(v));
 
         const today = (fixture.nativeElement as HTMLElement).querySelector(
             'app-today-calendar-button button',
         ) as HTMLButtonElement;
         today.click();
         expect(emitted).toEqual(['today']);
+        expect(changed).toEqual([]);
     });
 });
 

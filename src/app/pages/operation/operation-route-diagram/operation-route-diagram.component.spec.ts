@@ -50,6 +50,7 @@ describe('OperationRouteDiagramComponent', () => {
                     useValue: {
                         fetchOperationTrips: () => EMPTY,
                         fetchStations: () => EMPTY,
+                        fetchSpecial: () => of(true),
                     },
                 },
             ],
@@ -153,6 +154,7 @@ describe('OperationRouteDiagramComponent の読み込み中', () => {
                     useValue: {
                         fetchOperationTrips: () => trips$,
                         fetchStations: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         fetchItineraryLinks: () => of(undefined),
                     },
                 },
@@ -345,6 +347,7 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
                     useValue: {
                         fetchOperationTrips: () => of(undefined),
                         fetchStations: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         fetchItineraryLinks: () => of(undefined),
                     },
                 },
@@ -373,13 +376,13 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
         component = TestBed.createComponent(
             OperationRouteDiagramComponent,
         ).componentInstance;
-        component.selectedCalendarId.set('cal-1');
+        component.selectedCalendarValue.set('cal-1');
         navigate.mockClear();
     });
 
     it('運用の選択肢が取れなかったら、空のわけを知らせる', () => {
         const notification = TestBed.inject(NotificationService);
-        component.selectedCalendarId.set('cal-broken');
+        component.selectedCalendarValue.set('cal-broken');
         TestBed.tick();
         expect(component.operationOptions()).toEqual([]);
         expect(notification.open).toHaveBeenCalledWith(
@@ -401,12 +404,15 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
             operation: op('00000000-0000-4000-8000-000000000102', '43G'),
             trips: [],
         } as unknown as OperationTripsDto);
-        await component.onCalendarChange('cal-2');
+        await component.onCalendarChange({
+            calendarId: 'cal-2',
+            specialId: null,
+        });
         expect(navigate).toHaveBeenCalledWith([
             '/operation/route-diagram',
             { operation_id: '00000000-0000-4000-8000-000000000112' },
         ]);
-        expect(component.selectedCalendarId()).toBe('cal-2');
+        expect(component.selectedCalendarValue()).toBe('cal-2');
     });
 
     it('同じ運用番号が無ければ運用番号を外し、選んだダイヤを残す', async () => {
@@ -414,9 +420,12 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
             operation: op('00000000-0000-4000-8000-000000000102', '43G'),
             trips: [],
         } as unknown as OperationTripsDto);
-        await component.onCalendarChange('cal-3');
+        await component.onCalendarChange({
+            calendarId: 'cal-3',
+            specialId: null,
+        });
         expect(navigate).toHaveBeenCalledWith(['/operation/route-diagram']);
-        expect(component.selectedCalendarId()).toBe('cal-3');
+        expect(component.selectedCalendarValue()).toBe('cal-3');
     });
 
     it('前後の運用へ送ると、その運用へ移る', () => {
@@ -446,9 +455,12 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
 
     it('運用を開いていないときにダイヤを替えても、同じ URL へは移らず選択肢だけ替える', async () => {
         paramMap$.next(convertToParamMap({}));
-        await component.onCalendarChange('cal-2');
+        await component.onCalendarChange({
+            calendarId: 'cal-2',
+            specialId: null,
+        });
         expect(navigate).not.toHaveBeenCalled();
-        expect(component.selectedCalendarId()).toBe('cal-2');
+        expect(component.selectedCalendarValue()).toBe('cal-2');
     });
 
     const withCalendar = (o: OperationDetailsDto, calendarId: string) =>
@@ -464,24 +476,27 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
                 'cal-1',
             ),
         );
-        expect(component.selectedCalendarId()).toBe('cal-1');
-        await component.onCalendarChange('cal-3');
+        expect(component.selectedCalendarValue()).toBe('cal-1');
+        await component.onCalendarChange({
+            calendarId: 'cal-3',
+            specialId: null,
+        });
         paramMap$.next(convertToParamMap({}));
-        expect(component.selectedCalendarId()).toBe('cal-3');
+        expect(component.selectedCalendarValue()).toBe('cal-3');
 
         paramMap$.next(
             convertToParamMap({
                 operation_id: '00000000-0000-4000-8000-000000000102',
             }),
         );
-        expect(component.selectedCalendarId()).toBe('cal-3');
+        expect(component.selectedCalendarValue()).toBe('cal-3');
         TestBed.inject(OperationRouteDiagramStore).setOperationTrips(
             withCalendar(
                 op('00000000-0000-4000-8000-000000000102', '43G'),
                 'cal-1',
             ),
         );
-        expect(component.selectedCalendarId()).toBe('cal-1');
+        expect(component.selectedCalendarValue()).toBe('cal-1');
     });
 
     it('運用を開いて取り終える前は、今日のダイヤに補わない', () => {
@@ -489,14 +504,14 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
         const fresh = TestBed.createComponent(
             OperationRouteDiagramComponent,
         ).componentInstance;
-        expect(fresh.selectedCalendarId()).toBeNull();
+        expect(fresh.selectedCalendarValue()).toBeNull();
         TestBed.inject(OperationRouteDiagramStore).setOperationTrips(
             withCalendar(
                 op('00000000-0000-4000-8000-000000000102', '43G'),
                 'cal-1',
             ),
         );
-        expect(fresh.selectedCalendarId()).toBe('cal-1');
+        expect(fresh.selectedCalendarValue()).toBe('cal-1');
     });
 
     it('運用が無ければ今日のダイヤにする', () => {
@@ -504,7 +519,7 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
         const fresh = TestBed.createComponent(
             OperationRouteDiagramComponent,
         ).componentInstance;
-        expect(fresh.selectedCalendarId()).toBe('cal-today');
+        expect(fresh.selectedCalendarValue()).toBe('cal-today');
     });
 
     it('ダイヤを続けて替えたとき、先に選んだダイヤの結果が後から届いても移らない', async () => {
@@ -524,15 +539,21 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
                 : of(byCalendar[calendarId ?? ''] ?? []),
         );
 
-        const first = component.onCalendarChange('cal-2');
-        await component.onCalendarChange('cal-3');
+        const first = component.onCalendarChange({
+            calendarId: 'cal-2',
+            specialId: null,
+        });
+        await component.onCalendarChange({
+            calendarId: 'cal-3',
+            specialId: null,
+        });
         slow.next(byCalendar['cal-2']);
         slow.complete();
         await first;
 
         expect(navigate).toHaveBeenCalledTimes(1);
         expect(navigate).toHaveBeenCalledWith(['/operation/route-diagram']);
-        expect(component.selectedCalendarId()).toBe('cal-3');
+        expect(component.selectedCalendarValue()).toBe('cal-3');
     });
 
     it('一覧の取得に失敗したら移らず、知らせて選択を戻す', async () => {
@@ -547,16 +568,19 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
             'findManyByCalendarId',
         ).mockReturnValue(throwError(() => new Error('offline')));
 
-        await component.onCalendarChange('cal-2');
+        await component.onCalendarChange({
+            calendarId: 'cal-2',
+            specialId: null,
+        });
 
         expect(navigate).not.toHaveBeenCalled();
-        expect(component.selectedCalendarId()).toBe('cal-1');
+        expect(component.selectedCalendarValue()).toBe('cal-1');
         expect(TestBed.inject(NotificationService).open).toHaveBeenCalled();
     });
 
     it('運用が無いときの要約の頭は、選んでいるダイヤ', () => {
         paramMap$.next(convertToParamMap({}));
-        component.selectedCalendarId.set('cal-x');
+        component.selectedCalendarValue.set('cal-x');
         jest.spyOn(component, 'calendars').mockReturnValue([
             {
                 calendarId: 'cal-x',
@@ -570,8 +594,251 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
     });
 });
 
+describe('OperationRouteDiagramComponent の臨時ダイヤ', () => {
+    const PARENT = '00000000-0000-4000-8000-0000000000c1';
+    const OTHER = '00000000-0000-4000-8000-0000000000c2';
+    const SPECIAL = '00000000-0000-4000-8000-0000000000e1';
+    const OPERATION = '00000000-0000-4000-8000-000000000102';
+    const op = (operationId: string, operationNumber: string) =>
+        ({ operationId, operationNumber }) as OperationDetailsDto;
+    let component: OperationRouteDiagramComponent;
+    let navigate: jest.SpyInstance;
+    let findManyByCalendarId: jest.Mock;
+    let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+
+    const setup = async (params: Record<string, string>) => {
+        paramMap$ = new BehaviorSubject(convertToParamMap(params));
+        findManyByCalendarId = jest.fn(
+            ({ calendarId, asSpecial }: Record<string, string | undefined>) =>
+                of(
+                    calendarId === OTHER
+                        ? [op('d-other', '43G')]
+                        : [
+                              op('d-1', '42G'),
+                              op(OPERATION, '43G'),
+                              ...(asSpecial ? [op('d-special', '44G')] : []),
+                          ],
+                ),
+        );
+        await TestBed.configureTestingModule({
+            imports: [OperationRouteDiagramComponent],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: OperationRouteDiagramService,
+                    useValue: {
+                        fetchOperationTrips: () => of(true),
+                        fetchStations: () => of(undefined),
+                        fetchSpecial: () => of(true),
+                        fetchItineraryLinks: () => of(undefined),
+                    },
+                },
+                {
+                    provide: OperationService,
+                    useValue: { findManyByCalendarId },
+                },
+                { provide: ActivatedRoute, useValue: { paramMap: paramMap$ } },
+                { provide: NotificationService, useValue: { open: jest.fn() } },
+            ],
+        })
+            .overrideComponent(OperationRouteDiagramComponent, {
+                set: { template: '', imports: [] },
+            })
+            .compileComponents();
+        setTodaysCalendars(['cal-today']);
+        navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+        component = TestBed.createComponent(
+            OperationRouteDiagramComponent,
+        ).componentInstance;
+        TestBed.tick();
+    };
+
+    const specialUrl = {
+        operation_id: OPERATION,
+        calendar_id: PARENT,
+        special_id: SPECIAL,
+    };
+
+    it('URL の calendar_id と special_id の組が、運用のダイヤが臨時でも欄の値になる', async () => {
+        await setup(specialUrl);
+        // 運用のダイヤが臨時 S のとき
+        TestBed.inject(OperationRouteDiagramStore).setOperationTrips({
+            operation: { ...op(OPERATION, '43G'), calendarId: SPECIAL },
+            trips: [],
+        } as unknown as OperationTripsDto);
+
+        expect(component.selectedCalendarValue()).toBe(`${PARENT}:${SPECIAL}`);
+        expect(findManyByCalendarId).toHaveBeenCalledWith({
+            calendarId: PARENT,
+            asSpecial: SPECIAL,
+        });
+    });
+
+    it('臨時の組から定期 B に替えると、B の同じ運用番号の運用へ special_id なしで移る', async () => {
+        await setup(specialUrl);
+        TestBed.inject(OperationRouteDiagramStore).setOperationTrips({
+            operation: op(OPERATION, '43G'),
+            trips: [],
+        } as unknown as OperationTripsDto);
+        navigate.mockClear();
+
+        await component.onCalendarChange({
+            calendarId: OTHER,
+            specialId: null,
+        });
+
+        expect(findManyByCalendarId).toHaveBeenCalledWith({
+            calendarId: OTHER,
+            asSpecial: undefined,
+        });
+        expect(navigate).toHaveBeenCalledWith([
+            '/operation/route-diagram',
+            { operation_id: 'd-other' },
+        ]);
+        expect(component.selectedCalendarValue()).toBe(OTHER);
+    });
+
+    it('同じ親の定期から臨時へ替えると、臨時の組の一覧で探して calendar_id と special_id を付けて移る', async () => {
+        await setup({ operation_id: OPERATION });
+        TestBed.inject(OperationRouteDiagramStore).setOperationTrips({
+            operation: op(OPERATION, '43G'),
+            trips: [],
+        } as unknown as OperationTripsDto);
+        component.selectedCalendarValue.set(PARENT);
+        navigate.mockClear();
+
+        await component.onCalendarChange({
+            calendarId: PARENT,
+            specialId: SPECIAL,
+        });
+
+        expect(navigate).toHaveBeenCalledWith([
+            '/operation/route-diagram',
+            {
+                operation_id: OPERATION,
+                calendar_id: PARENT,
+                special_id: SPECIAL,
+            },
+        ]);
+    });
+
+    it('運用番号の選択と前後の運用への移動で、移る URL に calendar_id・special_id が付く', async () => {
+        await setup(specialUrl);
+        navigate.mockClear();
+
+        component.onOperationChange('d-1');
+        component.onStep({ id: 'd-special', label: '44G' });
+
+        expect(navigate).toHaveBeenNthCalledWith(1, [
+            '/operation/route-diagram',
+            { operation_id: 'd-1', calendar_id: PARENT, special_id: SPECIAL },
+        ]);
+        expect(navigate).toHaveBeenNthCalledWith(2, [
+            '/operation/route-diagram',
+            {
+                operation_id: 'd-special',
+                calendar_id: PARENT,
+                special_id: SPECIAL,
+            },
+        ]);
+    });
+
+    it('「今日」は今日の選択（臨時を含む）へ移る', async () => {
+        await setup({ operation_id: OPERATION });
+        setTodaysCalendars([PARENT], [PARENT], [
+            { calendarId: SPECIAL, parentCalendarIds: [PARENT] },
+        ] as never);
+        TestBed.inject(OperationRouteDiagramStore).setOperationTrips({
+            operation: op(OPERATION, '43G'),
+            trips: [],
+        } as unknown as OperationTripsDto);
+        navigate.mockClear();
+
+        component.onSelectToday();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(component.selectedCalendarValue()).toBe(`${PARENT}:${SPECIAL}`);
+    });
+
+    it('URL の special_id が UUID でない、calendar_id が無いときは見つからない表示にする', async () => {
+        await setup({ operation_id: OPERATION, special_id: SPECIAL });
+        expect(component.notFound()).toBe(true);
+
+        paramMap$.next(
+            convertToParamMap({
+                operation_id: OPERATION,
+                calendar_id: PARENT,
+                special_id: 'abc',
+            }),
+        );
+        expect(component.notFound()).toBe(true);
+    });
+
+    it('「戻る」で臨時の組の URL から同じ運用の special_id なしの URL へ移ると、欄は定期に戻り、題名から臨時の名前が消える', async () => {
+        await setup(specialUrl);
+        const store = TestBed.inject(OperationRouteDiagramStore);
+        store.setOperationTrips({
+            operation: {
+                ...op(OPERATION, '43G'),
+                calendarId: PARENT,
+                calendar: { calendarId: PARENT },
+            },
+            trips: [],
+        } as unknown as OperationTripsDto);
+        store.setSpecial({
+            calendarId: SPECIAL,
+            calendarName: '花博臨',
+            parentCalendarIds: [PARENT],
+        } as never);
+        expect(component.selectedCalendarValue()).toBe(`${PARENT}:${SPECIAL}`);
+
+        paramMap$.next(convertToParamMap({ operation_id: OPERATION }));
+
+        expect(component.selectedCalendarValue()).toBe(PARENT);
+        expect(component.pageTitle()).not.toContain('花博臨');
+    });
+
+    it('選んだ臨時の名前を要約の頭と題名に出す', async () => {
+        await setup(specialUrl);
+        TestBed.inject(OperationRouteDiagramStore).setSpecial({
+            calendarId: SPECIAL,
+            calendarName: '花博臨',
+            parentCalendarIds: [PARENT],
+        } as never);
+        jest.spyOn(component, 'calendars').mockReturnValue([
+            {
+                calendarId: PARENT,
+                calendarName: '土休日',
+                startDate: '2026-03-14',
+            },
+        ] as never);
+
+        expect(JSON.stringify(component.summaryLead())).toContain('花博臨');
+        expect(component.pageTitle()).toContain('花博臨');
+    });
+
+    it('組を替えたとき、前の special は題名や要約に残らない', async () => {
+        await setup(specialUrl);
+        const store = TestBed.inject(OperationRouteDiagramStore);
+        store.setSpecial({
+            calendarId: SPECIAL,
+            calendarName: '花博臨',
+            parentCalendarIds: [PARENT],
+        } as never);
+        paramMap$.next(
+            convertToParamMap({ operation_id: OPERATION, calendar_id: OTHER }),
+        );
+
+        expect(store.special()).toBeNull();
+        expect(component.pageTitle()).not.toContain('花博臨');
+    });
+});
+
 describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレート）', () => {
-    it('「今日」を押すと onCalendarChange、前後の運用を押すと onStep が呼ばれる', async () => {
+    it('「今日」を押すと onSelectToday、前後の運用を押すと onStep が呼ばれる', async () => {
         const op = (operationId: string, operationNumber: string) =>
             ({ operationId, operationNumber }) as OperationDetailsDto;
         await TestBed.configureTestingModule({
@@ -583,6 +850,7 @@ describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレ
                     useValue: {
                         fetchOperationTrips: () => of(undefined),
                         fetchStations: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         fetchItineraryLinks: () => of(undefined),
                     },
                 },
@@ -620,14 +888,14 @@ describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレ
 
         const fixture = TestBed.createComponent(OperationRouteDiagramComponent);
         const component = fixture.componentInstance;
-        component.selectedCalendarId.set('cal-old');
+        component.selectedCalendarValue.set('cal-old');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const onCalendarChange = jest
-            .spyOn(component, 'onCalendarChange')
-            .mockResolvedValue();
+        const onSelectToday = jest
+            .spyOn(component, 'onSelectToday')
+            .mockReturnValue();
         const onStep = jest.spyOn(component, 'onStep').mockReturnValue();
         const root = fixture.nativeElement as HTMLElement;
 
@@ -636,7 +904,7 @@ describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレ
                 'app-today-calendar-button button',
             ) as HTMLButtonElement
         ).click();
-        expect(onCalendarChange).toHaveBeenCalledWith('cal-today');
+        expect(onSelectToday).toHaveBeenCalled();
 
         (
             root.querySelector('app-step-nav button') as HTMLButtonElement
@@ -657,6 +925,7 @@ describe('OperationRouteDiagramComponent の帯の配線（本物のテンプレ
                     useValue: {
                         fetchOperationTrips: () => of(undefined),
                         fetchStations: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         fetchItineraryLinks: () => of(undefined),
                     },
                 },
@@ -735,6 +1004,7 @@ describe('OperationRouteDiagramComponent のサーバー', () => {
                                 return of(undefined);
                             }),
                         fetchStations: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         fetchItineraryLinks: () => of(undefined),
                     },
                 },
@@ -777,7 +1047,10 @@ describe('OperationRouteDiagramComponent の圏外の保存', () => {
     const itineraryLinks = [{ tripOperationListId: 'link-1' }] as never;
     const stations = [{ stationId: 'st-1' }] as never;
     const stationAliases = { 'st-2': 'st-1' };
-    const conditions = { operationId: '00000000-0000-4000-8000-000000000101' };
+    const conditions = {
+        operationId: '00000000-0000-4000-8000-000000000101',
+        specialId: null,
+    };
 
     const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
     // 次のタスクで失敗する取得。すぐ失敗させると、Zone の Promise と async/await の順序の都合で
@@ -816,6 +1089,7 @@ describe('OperationRouteDiagramComponent の圏外の保存', () => {
                     useValue: {
                         fetchOperationTrips: () => trips$,
                         fetchStations: () => stations$,
+                        fetchSpecial: () => of(true),
                         fetchItineraryLinks: () => links$,
                     },
                 },
@@ -862,7 +1136,13 @@ describe('OperationRouteDiagramComponent の圏外の保存', () => {
         expect(save).toHaveBeenCalledWith({
             key: 'OperationRouteDiagram',
             conditions,
-            data: { operationTrips, itineraryLinks, stations, stationAliases },
+            data: {
+                operationTrips,
+                special: null,
+                itineraryLinks,
+                stations,
+                stationAliases,
+            },
         });
         expect(restore).not.toHaveBeenCalled();
     });
@@ -1013,6 +1293,7 @@ describe('OperationRouteDiagramComponent の URL の値', () => {
     const setTitle = jest.fn();
     const fetchOperationTrips = jest.fn();
     const fetchStations = jest.fn();
+    const fetchSpecial = jest.fn();
     const fetchItineraryLinks = jest.fn();
     const save = jest.fn(() => Promise.resolve());
     let params$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -1039,6 +1320,7 @@ describe('OperationRouteDiagramComponent の URL の値', () => {
                     useValue: {
                         fetchOperationTrips,
                         fetchStations,
+                        fetchSpecial,
                         fetchItineraryLinks,
                     },
                 },
@@ -1071,6 +1353,7 @@ describe('OperationRouteDiagramComponent の URL の値', () => {
     beforeEach(() => {
         fetchOperationTrips.mockReturnValue(of(true));
         fetchStations.mockReturnValue(of(undefined));
+        fetchSpecial.mockReturnValue(of(true));
         fetchItineraryLinks.mockReturnValue(of(undefined));
     });
     afterEach(() => {
@@ -1147,6 +1430,33 @@ describe('OperationRouteDiagramComponent の URL の値', () => {
         expect(TestBed.inject(OperationRouteDiagramStore).isLoading()).toBe(
             false,
         );
+    });
+
+    it('臨時が無い・親でない組（fetchSpecial が false）は見つからない表示にし、同じ取得の 422 を別に投げない', async () => {
+        const SPECIAL = '00000000-0000-4000-8000-0000000000e1';
+        const PARENT = '00000000-0000-4000-8000-0000000000c1';
+        fetchSpecial.mockReturnValue(of(false));
+        fetchOperationTrips.mockReturnValue(throwError(() => new Error('422')));
+        const errors: unknown[] = [];
+        const original = OperationRouteDiagramComponent.prototype.fetchData;
+        jest.spyOn(
+            OperationRouteDiagramComponent.prototype,
+            'fetchData',
+        ).mockImplementation(function (this: OperationRouteDiagramComponent) {
+            return original.call(this).catch((e: unknown) => {
+                errors.push(e);
+            });
+        });
+        const fixture = await create({
+            operation_id: OPERATION,
+            calendar_id: PARENT,
+            special_id: SPECIAL,
+        });
+
+        expect(mark).toHaveBeenCalledTimes(1);
+        expect(hasNotFound(fixture)).toBe(true);
+        expect(errors).toEqual([]);
+        expect(save).not.toHaveBeenCalled();
     });
 
     it('取得の失敗（5xx・通信の失敗）は見つからない表示にせず、今までどおり失敗として扱う', async () => {

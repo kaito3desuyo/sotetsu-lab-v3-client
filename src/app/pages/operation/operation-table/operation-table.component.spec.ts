@@ -23,6 +23,7 @@ import {
 import { OfflineSnapshots } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
+import { calendarCacheTag } from 'src/app/core/ssr/cache-control';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { PageMeta } from 'src/app/core/ssr/page-meta';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
@@ -65,6 +66,7 @@ describe('OperationTableComponent', () => {
                         fetchOperationTrips: () => of(undefined),
                         fetchTripClasses: () => of(undefined),
                         fetchItineraryLinks: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         usedTransferredTrips: () => false,
                     },
                 },
@@ -118,11 +120,33 @@ describe('OperationTableComponent', () => {
         createComponent();
         navigateSpy.mockClear();
 
-        component.onCalendarChange('next-calendar-id');
+        component.onCalendarChange({
+            calendarId: 'next-calendar-id',
+            specialId: null,
+        });
 
         expect(navigateSpy).toHaveBeenCalledWith([
             '/operation/table',
             { calendar_id: 'next-calendar-id' },
+        ]);
+    });
+
+    it('onCalendarChange: 臨時を選ぶと calendar_id と special_id で遷移する', () => {
+        const navigateSpy = jest
+            .spyOn(router, 'navigate')
+            .mockResolvedValue(true);
+
+        createComponent();
+        navigateSpy.mockClear();
+
+        component.onCalendarChange({
+            calendarId: 'parent-id',
+            specialId: 'special-id',
+        });
+
+        expect(navigateSpy).toHaveBeenCalledWith([
+            '/operation/table',
+            { calendar_id: 'parent-id', special_id: 'special-id' },
         ]);
     });
 
@@ -134,7 +158,7 @@ describe('OperationTableComponent', () => {
         createComponent();
         navigateSpy.mockClear();
 
-        component.onCalendarChange('');
+        component.onCalendarChange({ calendarId: '', specialId: null });
 
         expect(navigateSpy).not.toHaveBeenCalled();
     });
@@ -463,6 +487,7 @@ describe('OperationTableComponent の読み込み中', () => {
                         fetchOperationTrips: () => trips$,
                         fetchTripClasses: () => of(undefined),
                         fetchItineraryLinks: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         usedTransferredTrips: () => false,
                     },
                 },
@@ -692,6 +717,7 @@ describe('OperationTableComponent のサーバー', () => {
                         fetchOperationTrips: () => of(undefined),
                         fetchTripClasses: () => of(undefined),
                         fetchItineraryLinks: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         usedTransferredTrips: () => false,
                     },
                 },
@@ -796,6 +822,7 @@ describe('OperationTableComponent のブラウザで引数なしに開いたと�
                         fetchOperationTrips: () => of(undefined),
                         fetchTripClasses: () => of(undefined),
                         fetchItineraryLinks: () => of(undefined),
+                        fetchSpecial: () => of(true),
                         usedTransferredTrips: () => false,
                     },
                 },
@@ -882,7 +909,10 @@ describe('OperationTableComponent の圏外の保存', () => {
     ] as never;
     const itineraryLinks = [{ tripOperationListId: 'link-1' }] as never;
     const tripClasses = [{ tripClassId: 'class-1' }] as never;
-    const conditions = { calendarId: '00000000-0000-4000-8000-000000000001' };
+    const conditions = {
+        calendarId: '00000000-0000-4000-8000-000000000001',
+        specialId: null,
+    };
 
     const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
     // 取得が全部終わった後を確かめる。flush の固定の 10ms だけだと、jest を全部流して重いときに
@@ -931,6 +961,7 @@ describe('OperationTableComponent の圏外の保存', () => {
                         fetchOperationTrips: () => trips$,
                         fetchTripClasses: () => tripClasses$,
                         fetchItineraryLinks: () => links$,
+                        fetchSpecial: () => of(true),
                         usedTransferredTrips: () => false,
                     },
                 },
@@ -984,6 +1015,7 @@ describe('OperationTableComponent の圏外の保存', () => {
             conditions,
             data: {
                 calendar,
+                special: null,
                 operationTrips,
                 itineraryLinks,
                 tripClasses,
@@ -1115,8 +1147,10 @@ describe('OperationTableComponent の URL の値', () => {
     const fetchOperationTrips = jest.fn();
     const fetchTripClasses = jest.fn();
     const fetchItineraryLinks = jest.fn();
+    const fetchSpecial = jest.fn();
     let params$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
     let navigate: jest.SpyInstance;
+    let lastFixture: ComponentFixture<OperationTableComponent>;
 
     const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
     const calls = () => [
@@ -1128,6 +1162,7 @@ describe('OperationTableComponent の URL の値', () => {
 
     async function create(
         params: Record<string, string>,
+        setupToday?: () => void,
     ): Promise<ComponentFixture<OperationTableComponent>> {
         params$ = new BehaviorSubject(convertToParamMap(params));
         await TestBed.configureTestingModule({
@@ -1149,6 +1184,7 @@ describe('OperationTableComponent の URL の値', () => {
                         fetchOperationTrips,
                         fetchTripClasses,
                         fetchItineraryLinks,
+                        fetchSpecial,
                         usedTransferredTrips: () => false,
                     },
                 },
@@ -1164,10 +1200,12 @@ describe('OperationTableComponent の URL の値', () => {
             })
             .compileComponents();
         setTodaysCalendars(['todays-calendar-id']);
+        setupToday?.();
         navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
         const fixture = TestBed.createComponent(OperationTableComponent);
+        lastFixture = fixture;
         fixture.detectChanges();
         await flush();
         fixture.detectChanges();
@@ -1188,6 +1226,7 @@ describe('OperationTableComponent の URL の値', () => {
         fetchOperationTrips.mockReturnValue(of(undefined));
         fetchTripClasses.mockReturnValue(of(undefined));
         fetchItineraryLinks.mockReturnValue(of(undefined));
+        fetchSpecial.mockReturnValue(of(true));
     });
     afterEach(() => {
         jest.clearAllMocks();
@@ -1333,5 +1372,188 @@ describe('OperationTableComponent の URL の値', () => {
         expect(
             fixture.nativeElement.querySelector('mat-progress-bar'),
         ).toBeNull();
+    });
+
+    describe('臨時ダイヤ', () => {
+        const SPECIAL = '00000000-0000-4000-8000-000000000055';
+
+        it('calendar_id と special_id で、臨時の日の運用を取り、タグは親と臨時の 2 つ', async () => {
+            await create({ calendar_id: CALENDAR, special_id: SPECIAL });
+
+            const store = TestBed.inject(OperationTableStore);
+            expect(store.calendarId()).toBe(CALENDAR);
+            expect(store.specialId()).toBe(SPECIAL);
+            expect(fetchSpecial).toHaveBeenCalled();
+            expect(addCacheTags).toHaveBeenCalledWith([
+                calendarCacheTag(CALENDAR),
+                calendarCacheTag(SPECIAL),
+            ]);
+        });
+
+        it('定期だけのとき、タグは親の 1 つ', async () => {
+            await create({ calendar_id: CALENDAR });
+
+            expect(addCacheTags).toHaveBeenCalledWith([
+                calendarCacheTag(CALENDAR),
+            ]);
+        });
+
+        it('URL にダイヤが無く今日の臨時が 1 つなら、臨時で取り始めて replaceUrl で移り、移った先では取り直さない', async () => {
+            await create({}, () =>
+                setTodaysCalendars(
+                    [CALENDAR],
+                    [CALENDAR],
+                    [
+                        {
+                            calendarId: SPECIAL,
+                            parentCalendarIds: [CALENDAR],
+                        } as never,
+                    ],
+                ),
+            );
+
+            expect(navigate).toHaveBeenCalledWith(
+                [
+                    '/operation/table',
+                    { calendar_id: CALENDAR, special_id: SPECIAL },
+                ],
+                { replaceUrl: true },
+            );
+            expect(TestBed.inject(OperationTableStore).specialId()).toBe(
+                SPECIAL,
+            );
+            expect(fetchCalendar).toHaveBeenCalledTimes(1);
+
+            params$.next(
+                convertToParamMap({
+                    calendar_id: CALENDAR,
+                    special_id: SPECIAL,
+                }),
+            );
+            await flush();
+
+            expect(fetchCalendar).toHaveBeenCalledTimes(1);
+        });
+
+        it('臨時から同じ親の定期を選ぶと、URL は calendar_id だけになる', async () => {
+            await create({ calendar_id: CALENDAR, special_id: SPECIAL });
+            navigate.mockClear();
+
+            fixtureComponent().onCalendarChange({
+                calendarId: CALENDAR,
+                specialId: null,
+            });
+
+            expect(navigate).toHaveBeenCalledWith([
+                '/operation/table',
+                { calendar_id: CALENDAR },
+            ]);
+        });
+
+        it('フィルターへ今の臨時の id を渡す（臨時から同じ親の定期へ戻せるように）', async () => {
+            const fixture = await create({
+                calendar_id: CALENDAR,
+                special_id: SPECIAL,
+            });
+
+            const filter = fixture.nativeElement.querySelector(
+                'app-operation-table-filter',
+            ) as { specialId?: string | null };
+            expect(filter.specialId).toBe(SPECIAL);
+        });
+
+        it('「今日」は押した値でなく、今日の選択の組（臨時を含む）へ移る', async () => {
+            await create({ calendar_id: OTHER_CALENDAR }, () =>
+                setTodaysCalendars(
+                    [CALENDAR],
+                    [CALENDAR],
+                    [
+                        {
+                            calendarId: SPECIAL,
+                            parentCalendarIds: [CALENDAR],
+                        } as never,
+                    ],
+                ),
+            );
+            navigate.mockClear();
+
+            fixtureComponent().onSelectToday();
+
+            expect(navigate).toHaveBeenCalledWith([
+                '/operation/table',
+                { calendar_id: CALENDAR, special_id: SPECIAL },
+            ]);
+        });
+
+        it('special_id が UUID でないと、見つからない表示にして取得しない', async () => {
+            const fixture = await create({
+                calendar_id: CALENDAR,
+                special_id: 'abc',
+            });
+
+            expect(mark).toHaveBeenCalledTimes(1);
+            for (const call of calls()) expect(call).not.toHaveBeenCalled();
+            expect(hasNotFound(fixture)).toBe(true);
+        });
+
+        it('special_id だけで calendar_id が無いと、見つからない表示にする', async () => {
+            await create({ special_id: SPECIAL });
+
+            expect(mark).toHaveBeenCalledTimes(1);
+            for (const call of calls()) expect(call).not.toHaveBeenCalled();
+        });
+
+        it('fetchSpecial が false なら、見つからない表示にする', async () => {
+            fetchSpecial.mockReturnValue(of(false));
+            const fixture = await create({
+                calendar_id: CALENDAR,
+                special_id: SPECIAL,
+            });
+
+            expect(mark).toHaveBeenCalledTimes(1);
+            expect(hasNotFound(fixture)).toBe(true);
+        });
+
+        it('fetchSpecial が false なら、同じ組の取得の失敗（422）を投げない', async () => {
+            fetchSpecial.mockReturnValue(of(false));
+            fetchOperationTrips.mockReturnValue(
+                throwError(() => new Error('422')),
+            );
+            const original = OperationTableComponent.prototype.fetchData;
+            jest.spyOn(
+                OperationTableComponent.prototype,
+                'fetchData',
+            ).mockImplementation(function (this: OperationTableComponent) {
+                return original.call(this).catch(() => undefined);
+            });
+            await create({ calendar_id: CALENDAR, special_id: SPECIAL });
+
+            await expect(
+                original.call(fixtureComponent()),
+            ).resolves.toBeUndefined();
+            expect(mark).toHaveBeenCalled();
+        });
+
+        it('題名に臨時の名前を足す', async () => {
+            await create({ calendar_id: CALENDAR, special_id: SPECIAL });
+            const store = TestBed.inject(OperationTableStore);
+            store.setCalendar({
+                calendarId: CALENDAR,
+                calendarName: '平日',
+                startDate: '2026-03-14',
+            } as CalendarDetailsDto);
+            store.setSpecial({
+                calendarId: SPECIAL,
+                calendarName: '花博臨',
+            } as never);
+
+            expect(fixtureComponent().pageTitle()).toBe(
+                '運用表（2026/3/14改正 平日・花博臨）',
+            );
+        });
+
+        function fixtureComponent(): OperationTableComponent {
+            return lastFixture.componentInstance;
+        }
     });
 });

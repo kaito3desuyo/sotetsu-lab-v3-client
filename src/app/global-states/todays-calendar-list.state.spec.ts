@@ -62,6 +62,38 @@ describe('TodaysCalendarListState', () => {
         expect(store.activeCalendarIds()).toEqual(['C', 'R', 'S']);
     });
 
+    it('臨時が 1 つの日は todaysSpecials にその臨時を持ち、todaysSelection はその臨時の組', () => {
+        const special = {
+            ...calendar('S', 'special'),
+            parentCalendarIds: ['R'],
+        } as ActiveCalendarDto;
+        findManyActive.mockReturnValue(
+            of([calendar('R'), special, calendar('C', 'cancellable')]),
+        );
+
+        store.fetch().subscribe();
+
+        expect(store.todaysSpecials()).toEqual([special]);
+        expect(store.todaysSelection()).toEqual({
+            calendarId: 'R',
+            specialId: 'S',
+        });
+    });
+
+    it('臨時が無い日の todaysSelection は今日の定期ダイヤだけ。何も無ければ null', () => {
+        findManyActive.mockReturnValue(of([calendar('R')]));
+        store.fetch().subscribe();
+        expect(store.todaysSpecials()).toEqual([]);
+        expect(store.todaysSelection()).toEqual({
+            calendarId: 'R',
+            specialId: null,
+        });
+
+        findManyActive.mockReturnValue(of([]));
+        store.fetch().subscribe();
+        expect(store.todaysSelection()).toBeNull();
+    });
+
     it('空配列が返る日は今日のダイヤが無い', () => {
         findManyActive.mockReturnValue(of([calendar('R')]));
         store.fetch().subscribe();

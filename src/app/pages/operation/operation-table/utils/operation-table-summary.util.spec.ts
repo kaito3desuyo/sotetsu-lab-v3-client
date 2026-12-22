@@ -9,6 +9,7 @@ describe('formatOperationTableSummary', () => {
             summaryPartsText(
                 formatOperationTableSummary({
                     calendar,
+                    special: null,
                     selectedGroupNames: [],
                     shown: 90,
                     total: 90,
@@ -21,6 +22,7 @@ describe('formatOperationTableSummary', () => {
             summaryPartsText(
                 formatOperationTableSummary({
                     calendar,
+                    special: null,
                     selectedGroupNames: ['G群（東横線）'],
                     shown: 5,
                     total: 90,
@@ -33,11 +35,25 @@ describe('formatOperationTableSummary', () => {
             summaryPartsText(
                 formatOperationTableSummary({
                     calendar: null,
+                    special: null,
                     selectedGroupNames: [],
                     shown: 0,
                     total: 0,
                 }),
             ),
         ).toBe('絞り込み：なし');
+    });
+    it('臨時ダイヤの名前をダイヤのあとに足す', () => {
+        expect(
+            summaryPartsText(
+                formatOperationTableSummary({
+                    calendar,
+                    special: { calendarName: '花博臨' },
+                    selectedGroupNames: [],
+                    shown: 90,
+                    total: 90,
+                }),
+            ),
+        ).toBe('2026/3/14改正 平日 花博臨 絞り込み：なし');
     });
 });

@@ -61,6 +61,21 @@ describe('OperationQuery', () => {
         TestBed.resetTestingModule();
     });
 
+    it('臨時を選んで取るときだけ、fields[trip] に calendarId を足す', () => {
+        const { query, controller } = setup();
+
+        query
+            .findManyWithTrips({ calendarId: 'cal-1', asSpecial: 'sp-1' })
+            .subscribe();
+        const req = controller.expectOne(
+            (r) => r.url === `${url}/calendar/cal-1/trips`,
+        );
+
+        expect(req.request.params.get('fields[trip]')).toBe(
+            'tripNumber,tripDirection,tripBlockId,tripClassId,depotIn,depotOut,calendarId',
+        );
+    });
+
     it('全運用を列車つきで取るときは、運用表が読む include と fields を送る', () => {
         const { query, controller } = setup();
 
@@ -301,5 +316,119 @@ describe('OperationQuery', () => {
 
         expect(result).toBeNull();
         controller.verify();
+    });
+
+    describe('asSpecial（臨時ダイヤの日を指定する）', () => {
+        const urlsOf = (controller: HttpTestingController) => {
+            const reqs = controller.match(() => true);
+            reqs.forEach((r) =>
+                r.flush(r.request.url.endsWith('/op-1/trips') ? null : []),
+            );
+            return reqs.map((r) => r.request.urlWithParams);
+        };
+
+        it('findManyByCalendarId は asSpecial を付け、無ければ付けず、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+
+            query.findManyByCalendarId({ calendarId: 'cal-1' }).subscribe();
+            query
+                .findManyByCalendarId({ calendarId: 'cal-1', asSpecial: 'S' })
+                .subscribe();
+            query
+                .findManyByCalendarId({ calendarId: 'cal-1', asSpecial: 'T' })
+                .subscribe();
+            query
+                .findManyByCalendarId({ calendarId: 'cal-1', asSpecial: 'S' })
+                .subscribe();
+
+            expect(urlsOf(controller).sort()).toEqual([
+                `${url}/calendar/cal-1`,
+                `${url}/calendar/cal-1?asSpecial=S`,
+                `${url}/calendar/cal-1?asSpecial=T`,
+            ]);
+        });
+
+        it('findManyWithTrips は asSpecial を付け、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+
+            query.findManyWithTrips({ calendarId: 'cal-1' }).subscribe();
+            query
+                .findManyWithTrips({ calendarId: 'cal-1', asSpecial: 'S' })
+                .subscribe();
+            query
+                .findManyWithTrips({ calendarId: 'cal-1', asSpecial: 'T' })
+                .subscribe();
+            query
+                .findManyWithTrips({ calendarId: 'cal-1', asSpecial: 'S' })
+                .subscribe();
+
+            const reqs = controller.match(() => true);
+            expect(reqs.map((r) => r.request.params.get('asSpecial'))).toEqual([
+                null,
+                'S',
+                'T',
+            ]);
+            reqs.forEach((r) => r.flush([]));
+        });
+
+        it('findOneWithTrips は asSpecial を付け、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+
+            query.findOneWithTrips({ operationId: 'op-1' }).subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', asSpecial: 'S' })
+                .subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', asSpecial: 'T' })
+                .subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', asSpecial: 'S' })
+                .subscribe();
+
+            expect(urlsOf(controller).sort()).toEqual([
+                `${url}/op-1/trips`,
+                `${url}/op-1/trips?asSpecial=S`,
+                `${url}/op-1/trips?asSpecial=T`,
+            ]);
+        });
+
+        it('findManyItineraryLinks は calendarId と一緒に asSpecial を付け、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+
+            query.findManyItineraryLinks({ calendarId: 'cal-1' }).subscribe();
+            query
+                .findManyItineraryLinks({ calendarId: 'cal-1', asSpecial: 'S' })
+                .subscribe();
+            query
+                .findManyItineraryLinks({ calendarId: 'cal-1', asSpecial: 'T' })
+                .subscribe();
+            query
+                .findManyItineraryLinks({ calendarId: 'cal-1', asSpecial: 'S' })
+                .subscribe();
+
+            expect(urlsOf(controller).sort()).toEqual([
+                `${url}/itinerary-links?calendarId=cal-1`,
+                `${url}/itinerary-links?calendarId=cal-1&asSpecial=S`,
+                `${url}/itinerary-links?calendarId=cal-1&asSpecial=T`,
+            ]);
+        });
+
+        it("asSpecial つきの取得も 'timetable' で reload で取り直す", () => {
+            const { query, controller, invalidator } = setup();
+            query
+                .findManyWithTrips({ calendarId: 'cal-1', asSpecial: 'S' })
+                .subscribe();
+            controller.match(() => true).forEach((r) => r.flush([]));
+
+            invalidator.invalidate('timetable');
+            query
+                .findManyWithTrips({ calendarId: 'cal-1', asSpecial: 'S' })
+                .subscribe();
+
+            const reqs = controller.match(() => true);
+            expect(reqs).toHaveLength(1);
+            expect(reqs[0].request.cache).toBe('reload');
+            reqs[0].flush([]);
+        });
     });
 });

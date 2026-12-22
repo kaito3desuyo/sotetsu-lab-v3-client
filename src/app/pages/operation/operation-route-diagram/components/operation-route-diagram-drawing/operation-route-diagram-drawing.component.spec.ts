@@ -648,3 +648,80 @@ describe('OperationRouteDiagramDrawingComponent', () => {
         });
     });
 });
+
+describe('臨時ダイヤを選んでいるとき', () => {
+    let fixture: ComponentFixture<OperationRouteDiagramDrawingComponent>;
+    const special = { calendarId: 'sp-1', calendarName: '花博臨' };
+
+    const setup = (
+        calendarOverride: Partial<CalendarDetailsDto>,
+        specialInput: typeof special | null,
+        tripCalendarIds: (string | null)[],
+    ) => {
+        TestBed.configureTestingModule({
+            imports: [OperationRouteDiagramDrawingComponent],
+        });
+        fixture = TestBed.createComponent(
+            OperationRouteDiagramDrawingComponent,
+        );
+        fixture.componentRef.setInput('calendar', {
+            ...calendar,
+            ...calendarOverride,
+        });
+        fixture.componentRef.setInput('operation', operation);
+        fixture.componentRef.setInput('stations', stations);
+        fixture.componentRef.setInput(
+            'tripOperationLists',
+            tripCalendarIds.map((calendarId, index) => {
+                const base = tripOperationList();
+                return tripOperationList({
+                    tripOperationListId: `tol-${index}`,
+                    trip: {
+                        ...(base.trip as object),
+                        tripId: `trip-${index}`,
+                        calendarId,
+                    },
+                });
+            }),
+        );
+        fixture.componentRef.setInput('special', specialInput);
+        fixture.detectChanges();
+    };
+
+    const bandText = () =>
+        (fixture.nativeElement as HTMLElement)
+            .querySelector('app-calendar-band h2')
+            ?.textContent?.replace(/\s+/g, ' ')
+            .trim();
+    const marks = () =>
+        Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'svg [data-special-mark]',
+            ),
+        );
+
+    it('見出しはダイヤ名と臨時の名前を「・」でつなぐ', () => {
+        setup({}, special, [null]);
+        expect(bandText()).toContain('平日・花博臨 11運');
+    });
+
+    it('運用のダイヤが臨時そのものなら、臨時の名前を重ねない', () => {
+        setup({ calendarId: 'sp-1', calendarName: '花博臨' }, special, [null]);
+        expect(bandText()).toContain('花博臨 11運');
+        expect(bandText()).not.toContain('花博臨・花博臨');
+    });
+
+    it('臨時を選んでいないときは今のまま', () => {
+        setup({}, null, ['sp-1']);
+        expect(bandText()).toContain('平日 11運');
+        expect(bandText()).not.toContain('・');
+        expect(marks().length).toBe(0);
+    });
+
+    it('列車のダイヤがその臨時の帯にだけ ◆ を付ける', () => {
+        setup({}, special, ['sp-1', 'cal-1', null]);
+        expect(marks().length).toBe(1);
+        expect(marks()[0]).toHaveTextContent('◆');
+        expect(marks()[0]).toHaveAttribute('aria-label', '臨時の列車');
+    });
+});

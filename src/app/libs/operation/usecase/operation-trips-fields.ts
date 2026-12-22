@@ -23,3 +23,18 @@ export const OPERATION_TABLE_FIELDS: Readonly<
     ],
     time: ['stationId', 'arrivalTime', 'departureTime'],
 };
+
+/**
+ * 運用表の取得で送る項目。臨時を選んでいるときだけ、列車のダイヤ（calendarId）も返させる
+ * （臨時列車の ◆ に使う）。定期のときは OPERATION_TABLE_FIELDS のまま（要求・キャッシュ・応答を変えない）。
+ */
+export function operationTableFields(
+    asSpecial?: string,
+): Readonly<Record<string, readonly string[]>> {
+    return asSpecial
+        ? {
+              ...OPERATION_TABLE_FIELDS,
+              trip: [...OPERATION_TABLE_FIELDS['trip'], 'calendarId'],
+          }
+        : OPERATION_TABLE_FIELDS;
+}

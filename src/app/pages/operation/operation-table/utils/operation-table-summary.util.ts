@@ -1,4 +1,5 @@
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { formatCalendarSummaryPart } from 'src/app/core/utils/format-calendar-summary-label.util';
 import {
     ControlBandSummaryPart,
@@ -12,6 +13,8 @@ export function formatOperationTableSummary(params: {
         | Pick<CalendarDetailsDto, 'calendarName' | 'startDate'>
         | null
         | undefined;
+    /** 選んだ臨時ダイヤ。名前はダイヤのあとに置く（並びと書き方は仮） */
+    special?: Pick<SpecialCalendarDetailsDto, 'calendarName'> | null;
     selectedGroupNames: string[];
     shown: number;
     total: number;
@@ -22,6 +25,7 @@ export function formatOperationTableSummary(params: {
             : `${formatFilterPart(params.selectedGroupNames)} ${params.shown}/${params.total} 運用`;
     return joinSummaryParts([
         params.calendar ? formatCalendarSummaryPart(params.calendar) : null,
+        params.special?.calendarName,
         filter,
     ]);
 }

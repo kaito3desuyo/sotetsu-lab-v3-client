@@ -23,13 +23,19 @@ import { formatPageTitle } from 'src/app/core/utils/format-page-title.util';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import {
+    CalendarSelection,
+    calendarSelectionUrlParams,
+    isSameCalendarSelection,
+    readCalendarSelectionParams,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation-trips.dto';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-found-content.component';
-import { parseUuid, readUrlParam } from 'src/app/shared/url-params/url-param';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { OperationTableCardComponent } from './components/operation-table-card/operation-table-card.component';
 import { OperationTableFilterComponent } from './components/operation-table-filter/operation-table-filter.component';
@@ -75,9 +81,10 @@ export class OperationTableComponent {
     readonly #operationTableService = inject(OperationTableService);
     readonly #calendarListState = inject(CalendarListState);
     readonly #todaysCalendarListState = inject(TodaysCalendarListState);
+    readonly #specialCalendarListState = inject(SpecialCalendarListState);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
-    /** 引数なしで取り始めた今日のダイヤ。移った先の emission が同じ条件なら取り直さないために覚える */
-    #handoffCalendarId: string | null = null;
+    /** 引数なしで取り始めた今日の選択。移った先の emission が同じ組なら取り直さないために覚える */
+    #handoffSelection: CalendarSelection | null = null;
     readonly #ssrResponse = inject(SsrResponse);
     readonly #pageMeta = inject(PageMeta);
     readonly #pageNotFound = inject(PageNotFound);
@@ -87,8 +94,11 @@ export class OperationTableComponent {
 
     readonly isLoading = this.#store.isLoading;
     readonly calendarId = this.#store.calendarId;
+    readonly specialId = this.#store.specialId;
+    readonly special = this.#store.special;
     readonly calendar = this.#store.calendar;
     readonly calendars = this.#calendarListState.calendars;
+    readonly specials = this.#specialCalendarListState.specials;
     readonly operationTrips = this.#store.sortedOperationTrips;
     readonly itineraryLinks = this.#store.itineraryLinks;
     readonly stations = this.#store.stations;
@@ -129,6 +139,7 @@ export class OperationTableComponent {
         ).length;
         return formatOperationTableSummary({
             calendar: this.calendar(),
+            special: this.special(),
             selectedGroupNames: this.selectedGroupNames(),
             shown,
             total: trips.length,
@@ -144,6 +155,8 @@ export class OperationTableComponent {
         const calendar = this.calendar();
         return formatPageTitle('運用表', [
             calendar ? formatCalendarSummaryLabel(calendar) : null,
+            // 臨時の名前の並びは仮（Task 9 で決める）
+            this.special()?.calendarName,
         ]);
     });
 
@@ -158,14 +171,12 @@ export class OperationTableComponent {
         this.#route.paramMap
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((paramMap) => {
-                const calendarIdParam = readUrlParam(
-                    paramMap.get('calendar_id'),
-                    parseUuid,
-                );
+                const params = readCalendarSelectionParams(paramMap);
 
-                // 値があるのに不正（"undefined"・"abc" など）なら、見つからない表示にして取得しない
-                if (calendarIdParam.kind === 'invalid') {
-                    this.#handoffCalendarId = null;
+                // 値があるのに不正（"undefined"・"abc"、calendar_id の無い special_id など）なら、
+                // 見つからない表示にして取得しない
+                if (params.kind === 'invalid') {
+                    this.#handoffSelection = null;
                     this.#markNotFound();
                     return;
                 }
@@ -174,52 +185,57 @@ export class OperationTableComponent {
                     this.#pageNotFound.clear();
                 }
 
-                const urlCalendarId =
-                    calendarIdParam.kind === 'ok'
-                        ? calendarIdParam.value
-                        : null;
+                const urlSelection = params.kind === 'ok' ? params.value : null;
 
-                const calendarId =
-                    urlCalendarId ??
-                    this.#todaysCalendarListState.todaysCalendarId();
+                const selection =
+                    urlSelection ??
+                    this.#todaysCalendarListState.todaysSelection();
 
-                // サーバーは URL を移さず、今日のダイヤのまま描く（todaysCalendarOnServerResolver が取ってある）。
+                // サーバーは URL を移さず、今日の選択のまま描く（todaysCalendarOnServerResolver が取ってある）。
                 // 今日のダイヤが無ければ、取りにも行かず骨組みのまま返す
-                if (this.#isServer && !urlCalendarId && !calendarId) return;
+                if (this.#isServer && !urlSelection && !selection) return;
 
-                // 引数なしで開いた直後の replaceUrl で来た emission は、取り始めた条件と同じなら取り直さない
-                // （取り直すと hydration の描画が骨組みに戻る）。別の条件なら通常どおり取る
-                const handoffCalendarId = this.#handoffCalendarId;
-                this.#handoffCalendarId = null;
+                // 引数なしで開いた直後の replaceUrl で来た emission は、取り始めた組と同じなら取り直さない
+                // （取り直すと hydration の描画が骨組みに戻る）。別の組なら通常どおり取る
+                const handoffSelection = this.#handoffSelection;
+                this.#handoffSelection = null;
                 if (
-                    handoffCalendarId !== null &&
-                    handoffCalendarId === calendarId
+                    handoffSelection !== null &&
+                    isSameCalendarSelection(handoffSelection, selection)
                 ) {
                     return;
                 }
 
-                // モック 03: 無パラメータ時は今日の calendar_id へフォールバックし、
+                // モック 03: 無パラメータ時は今日の選択へフォールバックし、
                 // 初回からカードを表示する（train-diagram と同一の replaceUrl 方式）。
-                // サーバーが今日のダイヤで描いた HTML と合わせるため、移る前に同じ条件で取り始める
-                if (!this.#isServer && !urlCalendarId && calendarId) {
-                    this.#handoffCalendarId = calendarId;
-                    this.#store.setCalendarId(calendarId);
+                // サーバーが今日の選択で描いた HTML と合わせるため、移る前に同じ条件で取り始める
+                if (!this.#isServer && !urlSelection && selection) {
+                    this.#handoffSelection = selection;
+                    this.#store.setCalendarSelection(selection);
                     this.fetchData();
                     this.#handleNavigationResult(
                         this.#router.navigate(
-                            ['/operation/table', { calendar_id: calendarId }],
+                            [
+                                '/operation/table',
+                                calendarSelectionUrlParams(selection),
+                            ],
                             { replaceUrl: true },
                         ),
                     );
                     return;
                 }
 
-                if (calendarId) {
-                    this.#ssrResponse.addCacheTags([
-                        calendarCacheTag(calendarId),
-                    ]);
+                if (selection) {
+                    this.#ssrResponse.addCacheTags(
+                        selection.specialId
+                            ? [
+                                  calendarCacheTag(selection.calendarId),
+                                  calendarCacheTag(selection.specialId),
+                              ]
+                            : [calendarCacheTag(selection.calendarId)],
+                    );
                 }
-                this.#store.setCalendarId(calendarId ?? null);
+                this.#store.setCalendarSelection(selection);
 
                 this.fetchData();
             });
@@ -234,16 +250,20 @@ export class OperationTableComponent {
 
     async fetchData(): Promise<void> {
         const seq = this.#store.nextFetchSeq();
-        const conditions = { calendarId: this.#store.calendarId() };
+        const conditions = {
+            calendarId: this.#store.calendarId(),
+            specialId: this.#store.specialId(),
+        };
         this.#store.enableLoading();
         this.#store.setHasFetchedOperationTrips(false);
 
-        // 5 つは互いに依存しないので並行に取る。カードは全部そろってから 1 回だけ描く
+        // 4 つは互いに依存しないので並行に取る。カードは全部そろってから 1 回だけ描く
         // （順に取ると、届くたびに 104 枚・2,500 行余りを描き直していた）
         const results = await Promise.allSettled([
             lastValueFrom(this.#operationTableService.fetchCalendar()),
             lastValueFrom(this.#operationTableService.fetchOperationTrips()),
             lastValueFrom(this.#operationTableService.fetchTripClasses()),
+            lastValueFrom(this.#operationTableService.fetchSpecial()),
         ]);
         // 前後の運用が取れなくても運用表は出す（つながりを出さないだけ）。
         // 上の 4 つとは別に取り、失敗しても throw の対象にしない
@@ -256,13 +276,20 @@ export class OperationTableComponent {
 
         // api は無いダイヤに 404 でなく 200 と空の本文（null）を返す。取れて「無い」と分かったときだけ
         // 見つからない表示にする（失敗は下で今までどおり扱う）。取得を始めたときのダイヤで決める
-        const calendarMissing =
-            results[0].status === 'fulfilled' && results[0].value === false;
-
-        const failure = results.find(
-            (result): result is PromiseRejectedResult =>
-                result.status === 'rejected',
+        // 臨時が無い・親でない組（fetchSpecial が false）も同じ扱い
+        const calendarMissing = [results[0], results[3]].some(
+            (result) => result.status === 'fulfilled' && result.value === false,
         );
+
+        // 臨時が無い・親でない組は、同じ組で api が返す 422 を別のエラーとして投げない（二重にしない）
+        const specialMissing =
+            results[3].status === 'fulfilled' && results[3].value === false;
+        const failure = specialMissing
+            ? undefined
+            : results.find(
+                  (result): result is PromiseRejectedResult =>
+                      result.status === 'rejected',
+              );
 
         // 取得に失敗しても読み込み中を解く。取れなかったときは、同じダイヤで保存した中身で
         // カードを出す（取得がすべて終わってから戻す。遅れて届いた成功が戻した中身を上書きしないように）
@@ -312,7 +339,7 @@ export class OperationTableComponent {
      */
     #scheduleFullTripsRefetch(
         seq: number,
-        conditions: { calendarId: string | null },
+        conditions: { calendarId: string | null; specialId: string | null },
         canSave: boolean,
     ): void {
         afterNextRender(
@@ -323,7 +350,7 @@ export class OperationTableComponent {
 
     async #refetchFullTrips(
         seq: number,
-        conditions: { calendarId: string | null },
+        conditions: { calendarId: string | null; specialId: string | null },
         canSave: boolean,
     ): Promise<void> {
         // 取り直しの前にダイヤを替えたら（世代が進む）、新しい取得が全量を取るので何もしない
@@ -413,15 +440,22 @@ export class OperationTableComponent {
     }
 
     /** ダイヤ select 変更で calendar_id を差し替えて再取得する（モック 03） */
-    onCalendarChange(calendarId: string): void {
-        if (!calendarId || calendarId === this.calendarId()) return;
+    onCalendarChange(selection: CalendarSelection): void {
+        // 同じ組の選び直しはフィルターが弾く。ここでは親だけで比べない（臨時から同じ親の定期へ戻せなくなる）
+        if (!selection.calendarId) return;
 
         this.#handleNavigationResult(
             this.#router.navigate([
                 '/operation/table',
-                { calendar_id: calendarId },
+                calendarSelectionUrlParams(selection),
             ]),
         );
+    }
+
+    /** 「今日」。ボタンが流す値は使わず、今日の選択（臨時を含む）へ移る */
+    onSelectToday(): void {
+        const selection = this.#todaysCalendarListState.todaysSelection();
+        if (selection) this.onCalendarChange(selection);
     }
 
     #handleNavigationResult(navigation: Promise<boolean>): void {
@@ -429,7 +463,7 @@ export class OperationTableComponent {
             .then((succeeded) => {
                 if (!succeeded) {
                     // 移れなかったので、あとの同じ条件の emission は取り直す
-                    this.#handoffCalendarId = null;
+                    this.#handoffSelection = null;
                     console.error(
                         'operation table navigation did not complete',
                     );
@@ -440,7 +474,7 @@ export class OperationTableComponent {
                 }
             })
             .catch((error) => {
-                this.#handoffCalendarId = null;
+                this.#handoffSelection = null;
                 console.error('operation table navigation failed', error);
                 this.#notificationService.open(
                     'ページの遷移に失敗しました',

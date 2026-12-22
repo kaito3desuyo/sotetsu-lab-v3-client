@@ -435,4 +435,92 @@ describe('OperationTableCardComponent', () => {
             ).toBe('海老名から 18K へ');
         });
     });
+
+    describe('行路図へのリンク', () => {
+        const hrefs = (): string[] =>
+            Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    'a[href*="route-diagram"]',
+                ),
+            ).map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
+
+        it('臨時を選んでいないときは、運用だけを付ける', () => {
+            expect(hrefs().length).toBe(2);
+            for (const href of hrefs()) {
+                expect(href).toContain('operation_id=op-1');
+                expect(href).not.toContain('special_id');
+            }
+        });
+
+        it('臨時を選んでいるときは、calendar_id と special_id も付ける', () => {
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+
+            expect(hrefs().length).toBe(2);
+            for (const href of hrefs()) {
+                expect(href).toContain('operation_id=op-1');
+                expect(href).toContain('calendar_id=cal-1');
+                expect(href).toContain('special_id=sp-1');
+            }
+        });
+    });
+
+    describe('臨時列車の ◆', () => {
+        const marks = (): HTMLElement[] =>
+            Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    'app-special-trip-mark',
+                ),
+            );
+
+        const withCalendars = (first: string | null, second: string | null) =>
+            fixture.componentRef.setInput('operationTrip', {
+                ...operationTrip,
+                trips: [
+                    {
+                        ...operationTrip.trips[0],
+                        trip: {
+                            ...operationTrip.trips[0].trip,
+                            calendarId: first,
+                        },
+                    },
+                    {
+                        ...operationTrip.trips[1],
+                        trip: {
+                            ...operationTrip.trips[1].trip,
+                            calendarId: second,
+                        },
+                    },
+                ],
+            });
+
+        it('臨時を選んでいて、列車のダイヤがその臨時の行にだけ付ける', () => {
+            withCalendars('sp-1', 'cal-1');
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+
+            expect(marks().length).toBe(1);
+            expect(marks()[0]).toHaveTextContent('◆');
+            expect(marks()[0].querySelector('[role="img"]')).toHaveAttribute(
+                'aria-label',
+                '臨時の列車',
+            );
+            expect(marks()[0].closest('li')?.textContent).toContain('2002');
+        });
+
+        it('specialId が null のときは付けない', () => {
+            withCalendars('sp-1', 'sp-1');
+            fixture.detectChanges();
+
+            expect(marks().length).toBe(0);
+        });
+
+        it('臨時を選んでいても、列車のダイヤがその臨時でなければ付けない', () => {
+            withCalendars('cal-1', null);
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+
+            expect(marks().length).toBe(0);
+        });
+    });
 });

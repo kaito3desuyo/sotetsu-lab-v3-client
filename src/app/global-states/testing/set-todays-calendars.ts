@@ -9,6 +9,7 @@ import { TodaysCalendarListState } from '../todays-calendar-list.state';
 export function setTodaysCalendars(
     calendarIds: string[],
     activeCalendarIds: string[] = [...calendarIds].sort(),
+    specials: ActiveCalendarDto[] = [],
 ): void {
     patchState(
         unprotected(TestBed.inject(TodaysCalendarListState)),
@@ -18,6 +19,6 @@ export function setTodaysCalendars(
             ),
             { selectId: (calendar: ActiveCalendarDto) => calendar.calendarId },
         ),
-        { activeCalendarIds },
+        { activeCalendarIds, todaysSpecials: specials },
     );
 }
