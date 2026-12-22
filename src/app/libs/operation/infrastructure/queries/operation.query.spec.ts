@@ -61,6 +61,21 @@ describe('OperationQuery', () => {
         TestBed.resetTestingModule();
     });
 
+    it('臨時を選んで取るときだけ、fields[trip] に calendarId を足す', () => {
+        const { query, controller } = setup();
+
+        query
+            .findManyWithTrips({ calendarId: 'cal-1', asSpecial: 'sp-1' })
+            .subscribe();
+        const req = controller.expectOne(
+            (r) => r.url === `${url}/calendar/cal-1/trips`,
+        );
+
+        expect(req.request.params.get('fields[trip]')).toBe(
+            'tripNumber,tripDirection,tripBlockId,tripClassId,depotIn,depotOut,calendarId',
+        );
+    });
+
     it('全運用を列車つきで取るときは、運用表が読む include と fields を送る', () => {
         const { query, controller } = setup();
 
