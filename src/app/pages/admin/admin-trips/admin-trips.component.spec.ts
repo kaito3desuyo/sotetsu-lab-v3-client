@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
@@ -54,6 +55,7 @@ describe('AdminTripsComponent', () => {
     };
     const confirm = { open: jest.fn() };
     const calendarSelect = { open: jest.fn() };
+    const matDialog = { open: jest.fn() };
     const notification = { open: jest.fn() };
     const errorHandler = { handleError: jest.fn() };
     const loading = { open: jest.fn(), close: jest.fn() };
@@ -85,6 +87,7 @@ describe('AdminTripsComponent', () => {
                     provide: CalendarSelectDialogService,
                     useValue: calendarSelect,
                 },
+                { provide: MatDialog, useValue: matDialog },
                 { provide: NotificationService, useValue: notification },
                 { provide: ErrorHandlerService, useValue: errorHandler },
                 { provide: LoadingService, useValue: loading },
@@ -406,17 +409,52 @@ describe('AdminTripsComponent', () => {
 
     it('メニューにグループがあり、選ぶと openGroupDialog が呼ばれる', async () => {
         const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
-        const spy = jest.spyOn(
-            fixture.componentInstance as unknown as {
-                openGroupDialog: (t: TripSummaryDto) => void;
-            },
-            'openGroupDialog',
-        );
+        const spy = jest
+            .spyOn(
+                fixture.componentInstance as unknown as {
+                    openGroupDialog: (t: TripSummaryDto) => void;
+                },
+                'openGroupDialog',
+            )
+            .mockImplementation();
         openMenu(el, 1);
         clickMenuItem('trips-group');
         expect(spy).toHaveBeenCalledWith(
             expect.objectContaining({ tripNumber: 'A101' }),
         );
+    });
+
+    describe('グループの窓', () => {
+        async function openWith(result: { changed: boolean } | undefined) {
+            const el = await setup({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+            });
+            matDialog.open.mockReturnValue({ afterClosed: () => of(result) });
+            tripBlockService.findTripSummaries.mockClear();
+            openMenu(el, 1);
+            clickMenuItem('trips-group');
+            await fixture.whenStable();
+            return el;
+        }
+
+        it('開いた列車とページの一覧を窓に渡し、変えて閉じたら前の一覧を出したまま取り直す', async () => {
+            const el = await openWith({ changed: true });
+            const data = matDialog.open.mock.calls[0][1].data;
+            expect(data.trip.tripNumber).toBe('A101');
+            expect(
+                data.candidates.map((t: TripSummaryDto) => t.tripNumber),
+            ).toEqual(['B2216K', 'A101']);
+            expect(tripBlockService.findTripSummaries).toHaveBeenCalledWith(
+                expect.objectContaining({ forceReload: true }),
+            );
+            expect(rows(el)).toHaveLength(2);
+        });
+
+        it('変えずに閉じたら取り直さない', async () => {
+            await openWith({ changed: false });
+            expect(tripBlockService.findTripSummaries).not.toHaveBeenCalled();
+        });
     });
 
     describe('削除', () => {

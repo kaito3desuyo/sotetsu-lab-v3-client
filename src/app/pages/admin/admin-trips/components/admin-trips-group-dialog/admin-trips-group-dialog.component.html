@@ -1,0 +1,144 @@
+<section class="tw-flex tw-flex-col tw-gap-4 tw-p-6">
+    <header class="tw-flex tw-flex-row tw-items-center tw-justify-between">
+        <h2 class="tw-m-0 tw-text-lg tw-font-bold" data-testid="group-title">
+            グループ（{{ data.trip.tripNumber }}）
+        </h2>
+        <button
+            mat-icon-button
+            type="button"
+            aria-label="グループの窓を閉じる"
+            data-testid="group-close"
+            (click)="close()"
+            tabindex="-1"
+        >
+            <mat-icon>clear</mat-icon>
+        </button>
+    </header>
+
+    @if (loadError()) {
+        <p class="tw-m-0" data-testid="group-error">
+            グループの列車を取得できませんでした
+        </p>
+    } @else if (!loaded()) {
+        <p class="tw-m-0 tw-text-muted">読み込んでいます</p>
+    } @else {
+        <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0">
+            @for (member of members(); track member.tripId) {
+                <li
+                    class="tw-flex tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2 last:tw-border-b-0"
+                    data-testid="group-row"
+                    [attr.data-trip-id]="member.tripId"
+                >
+                    <div
+                        class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-1"
+                    >
+                        <div
+                            class="tw-flex tw-flex-row tw-items-center tw-gap-2"
+                        >
+                            <span class="tw-text-base tw-font-bold">{{
+                                member.tripNumber
+                            }}</span>
+                            <app-trip-class-chip
+                                size="sm"
+                                [label]="member.tripClassName"
+                                [color]="member.tripClassColor"
+                            ></app-trip-class-chip>
+                            @if (member.tripId === data.trip.tripId) {
+                                <span
+                                    class="tw-text-sm tw-text-muted"
+                                    data-testid="group-self"
+                                    >この列車</span
+                                >
+                            }
+                        </div>
+                        <div
+                            class="tw-flex tw-flex-row tw-flex-wrap tw-gap-x-2 tw-text-sm"
+                        >
+                            <span class="tw-whitespace-nowrap">{{
+                                stationTime(
+                                    member.firstStationId,
+                                    member.firstTime
+                                )
+                            }}</span>
+                            <span class="tw-text-muted" aria-hidden="true"
+                                >→</span
+                            >
+                            <span class="tw-whitespace-nowrap">{{
+                                stationTime(
+                                    member.lastStationId,
+                                    member.lastTime
+                                )
+                            }}</span>
+                        </div>
+                    </div>
+                    @if (member.tripId !== data.trip.tripId) {
+                        <button
+                            mat-stroked-button
+                            type="button"
+                            data-testid="group-remove"
+                            (click)="remove(member)"
+                        >
+                            グループから除外
+                        </button>
+                    }
+                </li>
+            }
+        </ul>
+
+        <div class="tw-flex tw-flex-col tw-gap-2">
+            <mat-form-field subscriptSizing="dynamic">
+                <mat-label>追加する列車の番号</mat-label>
+                <input
+                    matInput
+                    type="text"
+                    autocomplete="off"
+                    data-testid="group-query"
+                    [matAutocomplete]="auto"
+                    [value]="query()"
+                    (input)="onQueryInput($event)"
+                />
+                <mat-autocomplete
+                    #auto="matAutocomplete"
+                    [displayWith]="optionLabel"
+                    (optionSelected)="onSelected($event.option.value)"
+                >
+                    @for (option of options(); track option.tripId) {
+                        <mat-option
+                            data-testid="group-option"
+                            [value]="option.tripId"
+                        >
+                            {{ option.tripNumber }}
+                            {{ option.tripClassName }}
+                            {{
+                                stationTime(
+                                    option.firstStationId,
+                                    option.firstTime
+                                )
+                            }}
+                        </mat-option>
+                    }
+                </mat-autocomplete>
+            </mat-form-field>
+            @if (options().length === 0) {
+                <p
+                    class="tw-m-0 tw-text-sm tw-text-muted"
+                    data-testid="group-empty"
+                >
+                    追加できる列車はありません
+                </p>
+            }
+            <div class="tw-flex tw-flex-row tw-justify-end">
+                <button
+                    mat-flat-button
+                    class="app-button app-button-primary"
+                    type="button"
+                    data-testid="group-add"
+                    [disabled]="selectedTripId() === null"
+                    (click)="add()"
+                >
+                    グループに追加
+                </button>
+            </div>
+        </div>
+    }
+</section>

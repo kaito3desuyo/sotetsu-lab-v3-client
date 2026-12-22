@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -39,6 +40,11 @@ import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-clas
 import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.util';
 import { parseUuid, readUrlParam } from 'src/app/shared/url-params/url-param';
 import { adminErrorMessage } from '../utils/admin-error-message.util';
+import {
+    AdminTripsGroupDialogComponent,
+    AdminTripsGroupDialogData,
+    AdminTripsGroupDialogResult,
+} from './components/admin-trips-group-dialog/admin-trips-group-dialog.component';
 import { AdminTripsService } from './services/admin-trips.service';
 import { AdminTripsStore } from './stores/admin-trips.store';
 import {
@@ -83,6 +89,7 @@ export class AdminTripsComponent {
     readonly #error = inject(ErrorHandlerService);
     readonly #loading = inject(LoadingService);
     readonly #confirm = inject(ConfirmDialogService);
+    readonly #dialog = inject(MatDialog);
     readonly #calendarSelectDialog = inject(CalendarSelectDialogService);
     readonly #calendarList = inject(CalendarListState);
     readonly #specialList = inject(SpecialCalendarListState);
@@ -371,9 +378,23 @@ export class AdminTripsComponent {
             });
     }
 
-    /** グループの窓は次の作業で作る。ここではメニューの項目からの入口だけを置く */
-    protected openGroupDialog(_trip: TripSummaryDto): void {
-        // グループの窓を開く処理は、窓の実装と一緒に足す
+    /** グループの窓を開く。グループを変えて閉じたら、前の一覧を出したまま取り直す */
+    protected openGroupDialog(trip: TripSummaryDto): void {
+        this.#dialog
+            .open<
+                AdminTripsGroupDialogComponent,
+                AdminTripsGroupDialogData,
+                AdminTripsGroupDialogResult
+            >(AdminTripsGroupDialogComponent, {
+                width: '640px',
+                maxWidth: '95vw',
+                autoFocus: false,
+                data: { trip, candidates: this.trips() },
+            })
+            .afterClosed()
+            .subscribe((result) => {
+                if (result?.changed) this.#fetch(true, true);
+            });
     }
 
     protected remove(trip: TripSummaryDto): void {
