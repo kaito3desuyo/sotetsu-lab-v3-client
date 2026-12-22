@@ -152,4 +152,50 @@ describe('Service: OperationRouteDiagram', () => {
             expect(store.special()).toBeNull();
         },
     ));
+
+    it('fetchOperationTrips: 取っている間に組が替わったら書かない', inject(
+        [OperationRouteDiagramService],
+        async (service: OperationRouteDiagramService) => {
+            const store = TestBed.inject(OperationRouteDiagramStore);
+            store.setOperationId('op-1');
+            store.setSelection({ calendarId: 'P', specialId: 'S' });
+            operationService.findOneWithTrips.mockReturnValue(
+                of({ operation: { operationId: 'op-1' }, trips: [] }).pipe(
+                    tap(() =>
+                        store.setSelection({
+                            calendarId: 'P',
+                            specialId: null,
+                        }),
+                    ),
+                ),
+            );
+
+            await lastValueFrom(service.fetchOperationTrips());
+
+            expect(store.operationTrips()).toBeNull();
+        },
+    ));
+
+    it('fetchItineraryLinks: 取っている間に組が替わったら書かない', inject(
+        [OperationRouteDiagramService],
+        async (service: OperationRouteDiagramService) => {
+            const store = TestBed.inject(OperationRouteDiagramStore);
+            store.setOperationId('op-1');
+            store.setSelection({ calendarId: 'P', specialId: 'S' });
+            operationService.findManyItineraryLinks.mockReturnValue(
+                of([{ id: 'x' }]).pipe(
+                    tap(() =>
+                        store.setSelection({
+                            calendarId: 'P',
+                            specialId: null,
+                        }),
+                    ),
+                ),
+            );
+
+            await lastValueFrom(service.fetchItineraryLinks());
+
+            expect(store.itineraryLinks()).toEqual([]);
+        },
+    ));
 });

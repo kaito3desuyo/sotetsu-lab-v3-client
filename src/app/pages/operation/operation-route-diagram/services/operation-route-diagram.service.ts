@@ -27,12 +27,23 @@ export class OperationRouteDiagramService {
             return of(false);
         }
 
-        const asSpecial = this.#store.selection()?.specialId ?? undefined;
+        const selection = this.#store.selection();
+        const asSpecial = selection?.specialId ?? undefined;
 
         return this.#operationService
             .findOneWithTrips({ operationId, asSpecial })
             .pipe(
                 tap((operationTrips) => {
+                    // 取っている間に運用や組が替わったら、前の組の結果で上書きしない
+                    if (
+                        operationId !== this.#store.operationId() ||
+                        !isSameCalendarSelection(
+                            selection,
+                            this.#store.selection(),
+                        )
+                    ) {
+                        return;
+                    }
                     this.#store.setOperationTrips(operationTrips);
                 }),
                 map((operationTrips) => !!operationTrips),
@@ -42,7 +53,9 @@ export class OperationRouteDiagramService {
     /** 運用のダイヤが分かってから呼ぶ（fetchOperationTrips のあと）。取れなければ前後の運用を出さないだけ */
     fetchItineraryLinks(): Observable<void> {
         const calendarId = this.#store.linkCalendarId();
-        const asSpecial = this.#store.selection()?.specialId ?? undefined;
+        const selection = this.#store.selection();
+        const operationId = this.#store.operationId();
+        const asSpecial = selection?.specialId ?? undefined;
 
         if (!calendarId) {
             return of(undefined);
@@ -52,6 +65,16 @@ export class OperationRouteDiagramService {
             .findManyItineraryLinks({ calendarId, asSpecial })
             .pipe(
                 tap((links) => {
+                    // 取っている間に運用や組が替わったら、前の組の結果で上書きしない
+                    if (
+                        operationId !== this.#store.operationId() ||
+                        !isSameCalendarSelection(
+                            selection,
+                            this.#store.selection(),
+                        )
+                    ) {
+                        return;
+                    }
                     this.#store.setItineraryLinks(links);
                 }),
                 map(() => undefined),

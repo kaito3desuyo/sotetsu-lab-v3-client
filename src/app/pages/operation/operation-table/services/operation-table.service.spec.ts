@@ -1,6 +1,7 @@
 import { PLATFORM_ID, TransferState, makeStateKey } from '@angular/core';
 import { TestBed, inject } from '@angular/core/testing';
 import { Subject, lastValueFrom, of, throwError } from 'rxjs';
+import { tap } from 'rxjs/operators';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { SKIP_TRANSFER_CACHE } from 'src/app/core/ssr/skip-transfer-cache';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
@@ -131,6 +132,31 @@ describe('Service: OperationTable', () => {
                 calendarId: 'cal-1',
                 asSpecial: 'sp-1',
             });
+        },
+    ));
+
+    it('fetchItineraryLinks: 取っている間に組が替わったら書かない', inject(
+        [OperationTableService],
+        async (service: OperationTableService) => {
+            const store = TestBed.inject(OperationTableStore);
+            store.setCalendarSelection({
+                calendarId: 'cal-1',
+                specialId: 'sp-1',
+            });
+            operationService.findManyItineraryLinks.mockReturnValue(
+                of([{ id: 'x' }]).pipe(
+                    tap(() =>
+                        store.setCalendarSelection({
+                            calendarId: 'cal-1',
+                            specialId: null,
+                        }),
+                    ),
+                ),
+            );
+
+            await lastValueFrom(service.fetchItineraryLinks());
+
+            expect(store.itineraryLinks()).toEqual([]);
         },
     ));
 
