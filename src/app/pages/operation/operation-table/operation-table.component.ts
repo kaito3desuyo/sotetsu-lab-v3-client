@@ -23,6 +23,11 @@ import { formatPageTitle } from 'src/app/core/utils/format-page-title.util';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import {
+    CalendarSelection,
+    calendarSelectionUrlParams,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation-trips.dto';
@@ -75,6 +80,7 @@ export class OperationTableComponent {
     readonly #operationTableService = inject(OperationTableService);
     readonly #calendarListState = inject(CalendarListState);
     readonly #todaysCalendarListState = inject(TodaysCalendarListState);
+    readonly #specialCalendarListState = inject(SpecialCalendarListState);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
     /** 引数なしで取り始めた今日のダイヤ。移った先の emission が同じ条件なら取り直さないために覚える */
     #handoffCalendarId: string | null = null;
@@ -89,6 +95,7 @@ export class OperationTableComponent {
     readonly calendarId = this.#store.calendarId;
     readonly calendar = this.#store.calendar;
     readonly calendars = this.#calendarListState.calendars;
+    readonly specials = this.#specialCalendarListState.specials;
     readonly operationTrips = this.#store.sortedOperationTrips;
     readonly itineraryLinks = this.#store.itineraryLinks;
     readonly stations = this.#store.stations;
@@ -413,13 +420,14 @@ export class OperationTableComponent {
     }
 
     /** ダイヤ select 変更で calendar_id を差し替えて再取得する（モック 03） */
-    onCalendarChange(calendarId: string): void {
-        if (!calendarId || calendarId === this.calendarId()) return;
+    onCalendarChange(selection: CalendarSelection): void {
+        // 同じ組の選び直しはフィルターが弾く。ここでは親だけで比べない（臨時から同じ親の定期へ戻せなくなる）
+        if (!selection.calendarId) return;
 
         this.#handleNavigationResult(
             this.#router.navigate([
                 '/operation/table',
-                { calendar_id: calendarId },
+                calendarSelectionUrlParams(selection),
             ]),
         );
     }

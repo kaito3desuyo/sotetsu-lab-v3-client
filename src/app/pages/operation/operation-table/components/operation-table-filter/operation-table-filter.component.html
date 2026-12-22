@@ -12,45 +12,37 @@
             >
                 <mat-label>ダイヤ</mat-label>
                 <mat-select
-                    [value]="calendarId()"
+                    [value]="selectedValue()"
                     (selectionChange)="onCalendarChange($event.value)"
                     appLazyOptions
                     #lazyCalendar="appLazyOptions"
                 >
                     @if (lazyCalendar.ready()) {
-                        @for (
-                            calendar of calendars();
-                            track calendar.calendarId
-                        ) {
-                            <mat-option [value]="calendar.calendarId">
-                                {{
-                                    calendar.startDate
-                                        | dateFns
-                                            : {
-                                                  format: 'yyyy/M/d改正',
-                                                  parseFormat: 'yyyy-MM-dd',
-                                              }
-                                }}
-                                {{ calendar.calendarName }}
+                        @for (option of options(); track option.value) {
+                            <mat-option [value]="option.value">
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        optionLabel;
+                                        context: { $implicit: option }
+                                    "
+                                ></ng-container>
                             </mat-option>
                         }
-                    } @else if (selectedCalendar(); as selected) {
-                        <mat-option [value]="selected.calendarId">
-                            {{
-                                selected.startDate
-                                    | dateFns
-                                        : {
-                                              format: 'yyyy/M/d改正',
-                                              parseFormat: 'yyyy-MM-dd',
-                                          }
-                            }}
-                            {{ selected.calendarName }}
+                    } @else if (selectedOption(); as selected) {
+                        <mat-option [value]="selected.value">
+                            <ng-container
+                                *ngTemplateOutlet="
+                                    optionLabel;
+                                    context: { $implicit: selected }
+                                "
+                            ></ng-container>
                         </mat-option>
                     }
                 </mat-select>
             </mat-form-field>
             <app-today-calendar-button
                 [calendarId]="calendarId()"
+                [specialId]="specialId()"
                 (selectToday)="onCalendarChange($event)"
             ></app-today-calendar-button>
         </div>
@@ -77,3 +69,20 @@
         }
     </div>
 </div>
+
+<!-- 定期は「改正日 名前」、臨時は親の下に字下げして名前だけ -->
+<ng-template #optionLabel let-option>
+    @if (option.special; as special) {
+        <span class="tw-pl-4">{{ special.calendarName }}</span>
+    } @else {
+        {{
+            option.calendar.startDate
+                | dateFns
+                    : {
+                          format: 'yyyy/M/d改正',
+                          parseFormat: 'yyyy-MM-dd',
+                      }
+        }}
+        {{ option.calendar.calendarName }}
+    }
+</ng-template>

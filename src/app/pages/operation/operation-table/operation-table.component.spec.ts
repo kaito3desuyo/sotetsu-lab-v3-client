@@ -118,11 +118,33 @@ describe('OperationTableComponent', () => {
         createComponent();
         navigateSpy.mockClear();
 
-        component.onCalendarChange('next-calendar-id');
+        component.onCalendarChange({
+            calendarId: 'next-calendar-id',
+            specialId: null,
+        });
 
         expect(navigateSpy).toHaveBeenCalledWith([
             '/operation/table',
             { calendar_id: 'next-calendar-id' },
+        ]);
+    });
+
+    it('onCalendarChange: 臨時を選ぶと calendar_id と special_id で遷移する', () => {
+        const navigateSpy = jest
+            .spyOn(router, 'navigate')
+            .mockResolvedValue(true);
+
+        createComponent();
+        navigateSpy.mockClear();
+
+        component.onCalendarChange({
+            calendarId: 'parent-id',
+            specialId: 'special-id',
+        });
+
+        expect(navigateSpy).toHaveBeenCalledWith([
+            '/operation/table',
+            { calendar_id: 'parent-id', special_id: 'special-id' },
         ]);
     });
 
@@ -134,7 +156,7 @@ describe('OperationTableComponent', () => {
         createComponent();
         navigateSpy.mockClear();
 
-        component.onCalendarChange('');
+        component.onCalendarChange({ calendarId: '', specialId: null });
 
         expect(navigateSpy).not.toHaveBeenCalled();
     });
