@@ -17,6 +17,7 @@ import { map, tap } from 'rxjs/operators';
 import { withAppDevtools } from '../core/store-features/with-app-devtools';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarService } from '../libs/calendar/usecase/calendar.service';
+import { pickTodaysSelection } from '../shared/calendar-selection/calendar-selection.util';
 import { ActiveCalendarDto } from '../libs/calendar/usecase/dtos/active-calendar.dto';
 
 const calendarConfig = entityConfig({
@@ -32,8 +33,10 @@ export const TodaysCalendarListState = signalStore(
         fetchedDate: null as string | null,
         /** その日に有効な全ダイヤ（定期・臨時・運休日つき）の id。昇順 */
         activeCalendarIds: [] as string[],
+        /** 今日運転日がある臨時ダイヤ */
+        todaysSpecials: [] as ActiveCalendarDto[],
     }),
-    withComputed(({ entities }) => ({
+    withComputed(({ entities, todaysSpecials }) => ({
         todaysCalendarId: () => entities().at(0)?.calendarId,
         /**
          * 「今日有効なダイヤ集合」の calendarId 一覧（B7: 過去ダイヤ判定に使用）。
@@ -41,6 +44,12 @@ export const TodaysCalendarListState = signalStore(
          */
         todaysCalendarIds: () =>
             entities().map((calendar) => calendar.calendarId),
+        /** URL にダイヤが無いときに選ぶ組（今日の臨時がちょうど 1 つならその臨時） */
+        todaysSelection: () =>
+            pickTodaysSelection(
+                entities().map((calendar) => calendar.calendarId),
+                todaysSpecials(),
+            ),
     })),
     withMethods((store) => {
         const calendarService = inject(CalendarService);
@@ -77,6 +86,9 @@ export const TodaysCalendarListState = signalStore(
                                 activeCalendarIds: data
                                     .map((calendar) => calendar.calendarId)
                                     .sort(),
+                                todaysSpecials: data.filter(
+                                    (calendar) => calendar.kind === 'special',
+                                ),
                             },
                             options.recordDate === false
                                 ? {}

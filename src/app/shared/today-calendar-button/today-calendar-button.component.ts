@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { isSameCalendarSelection } from 'src/app/shared/calendar-selection/calendar-selection.util';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 
 /**
@@ -35,6 +36,11 @@ import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-l
 export class TodayCalendarButtonComponent {
     readonly #todaysCalendarListState = inject(TodaysCalendarListState);
     readonly calendarId = input<string | null | undefined>();
+    /**
+     * 臨時ダイヤを選べるページ（運用表・行路図）だけが渡す。渡されたとき（null も含む）は、
+     * 今の組が今日の選択（pickTodaysSelection）と同じなら押せない。
+     */
+    readonly specialId = input<string | null | undefined>();
     readonly selectToday = output<string>();
 
     readonly #todaysCalendarIds =
@@ -43,6 +49,18 @@ export class TodayCalendarButtonComponent {
 
     readonly disabled = computed(() => {
         const calendarId = this.calendarId();
+        const specialId = this.specialId();
+        if (specialId !== undefined) {
+            const selection = this.#todaysCalendarListState.todaysSelection();
+            return (
+                selection === null ||
+                (!!calendarId &&
+                    isSameCalendarSelection(selection, {
+                        calendarId,
+                        specialId,
+                    }))
+            );
+        }
         return (
             !this.#todaysCalendarId() ||
             (!!calendarId && this.#todaysCalendarIds().includes(calendarId))

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
 import { TodayCalendarButtonComponent } from './today-calendar-button.component';
 
@@ -55,5 +56,42 @@ describe('TodayCalendarButtonComponent', () => {
         expect(button().disabled).toBe(false);
         button().click();
         expect(emitted).toEqual(['special']);
+    });
+
+    describe('specialId を渡すページ', () => {
+        beforeEach(() => {
+            setTodaysCalendars(
+                ['base'],
+                ['S', 'base'],
+                [
+                    {
+                        calendarId: 'S',
+                        kind: 'special',
+                        parentCalendarIds: ['base'],
+                    } as ActiveCalendarDto,
+                ],
+            );
+        });
+
+        it('今日の臨時が 1 つの日、親だけで臨時なしを見ていると押せて、親の id を流す', () => {
+            fixture.componentRef.setInput('calendarId', 'base');
+            fixture.componentRef.setInput('specialId', null);
+            fixture.detectChanges();
+            const emitted: string[] = [];
+            fixture.componentInstance.selectToday.subscribe((id) =>
+                emitted.push(id),
+            );
+
+            expect(button().disabled).toBe(false);
+            button().click();
+            expect(emitted).toEqual(['base']);
+        });
+
+        it('今日の臨時を見ている間は押せない', () => {
+            fixture.componentRef.setInput('calendarId', 'base');
+            fixture.componentRef.setInput('specialId', 'S');
+            fixture.detectChanges();
+            expect(button().disabled).toBe(true);
+        });
     });
 });
