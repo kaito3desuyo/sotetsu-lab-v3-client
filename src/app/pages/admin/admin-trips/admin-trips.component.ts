@@ -39,6 +39,15 @@ import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggl
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.util';
 import { parseUuid, readUrlParam } from 'src/app/shared/url-params/url-param';
+import {
+    formatCalendarSummaryLabel,
+    formatCalendarSummaryPart,
+} from 'src/app/core/utils/format-calendar-summary-label.util';
+import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
+import {
+    formatFilterPart,
+    joinSummaryParts,
+} from 'src/app/shared/control-band/control-band-summary.util';
 import { adminErrorMessage } from '../utils/admin-error-message.util';
 import {
     AdminTripsGroupDialogComponent,
@@ -74,6 +83,7 @@ const QUERY_URL_DEBOUNCE_MS = 300;
         MatMenuModule,
         MatProgressBarModule,
         MatSelectModule,
+        ControlBandComponent,
         EmptyStateComponent,
         NotFoundContentComponent,
         SegmentToggleComponent,
@@ -128,6 +138,41 @@ export class AdminTripsComponent {
                     .stations()
                     .map((s) => [s.stationId, s.stationName] as const),
             ),
+    );
+
+    protected readonly selectedOption = computed(() =>
+        this.calendarOptions().find((o) => o.calendarId === this.calendarId()),
+    );
+
+    /** 選んだあとの欄の表示。選択肢の表記と同じにする */
+    protected readonly selectedLabel = computed(() => {
+        const option = this.selectedOption();
+        return option ? this.optionLabel(option) : '';
+    });
+
+    /** 操作帯の要約の行。「ダイヤ｜方向｜絞り込み」。狭い幅ではダイヤの短い書き方になる */
+    protected readonly bandSummary = computed(() => {
+        const option = this.selectedOption();
+        const direction = tripDirectionLabel.get(
+            this.tripDirection() as ETripDirection,
+        );
+        const query = this.tripNumberQuery().trim();
+        return joinSummaryParts([
+            option?.isSpecial
+                ? option.label
+                : option
+                  ? formatCalendarSummaryPart({
+                        calendarName: option.label,
+                        startDate: option.startDate ?? undefined,
+                    })
+                  : null,
+            option ? direction : null,
+            option ? formatFilterPart(query === '' ? [] : [query]) : null,
+        ]);
+    });
+
+    protected readonly filterActive = computed(
+        () => this.tripNumberQuery().trim() !== '',
     );
 
     protected readonly countText = computed(() => {
@@ -304,6 +349,28 @@ export class AdminTripsComponent {
             this.tripNumberQuery(),
             false,
         );
+    }
+
+    /** ダイヤの欄の表記。定期は「2026/3/14改正 平日ダイヤ」、臨時は名前のみ */
+    protected optionLabel(option: AdminTripsCalendarOption): string {
+        return option.isSpecial
+            ? option.label
+            : formatCalendarSummaryLabel({
+                  calendarName: option.label,
+                  startDate: option.startDate ?? undefined,
+              });
+    }
+
+    /** 操作帯の「解除」。列車番号の絞り込みを空にする */
+    protected onClearFilter(): void {
+        const calendarId = this.calendarId();
+        if (!calendarId) return;
+        this.#store.setCondition({
+            calendarId,
+            tripDirection: this.tripDirection(),
+            tripNumberQuery: '',
+        });
+        this.#navigate(calendarId, this.tripDirection(), '', true);
     }
 
     protected onQueryInput(event: Event): void {

@@ -95,8 +95,16 @@ describe('AdminTripsComponent', () => {
                     provide: CalendarListState,
                     useValue: {
                         calendars: () => [
-                            { calendarId: REGULAR, calendarName: '平日ダイヤ' },
-                            { calendarId: OTHER, calendarName: '土休日ダイヤ' },
+                            {
+                                calendarId: REGULAR,
+                                calendarName: '平日ダイヤ',
+                                startDate: '2026-03-14',
+                            },
+                            {
+                                calendarId: OTHER,
+                                calendarName: '土休日ダイヤ',
+                                startDate: '2026-03-14',
+                            },
                         ],
                     },
                 },
@@ -220,15 +228,78 @@ describe('AdminTripsComponent', () => {
             (o) => o.textContent?.trim(),
         );
         expect(labels).toEqual([
-            '平日ダイヤ',
+            '2026/3/14改正 平日ダイヤ',
             '埼玉スタジアム臨',
-            '土休日ダイヤ',
+            '2026/3/14改正 土休日ダイヤ',
         ]);
         expect(
             document
                 .querySelectorAll('mat-option')[1]
                 .querySelector('.tw-pl-4'),
         ).not.toBeNull();
+    });
+
+    it('操作帯の要約の行に「ダイヤ｜方向｜絞り込み」を出し、選んだあとの欄の表示も選択肢と同じ表記にする', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '1' });
+        expect(el.querySelector('app-control-band')).not.toBeNull();
+        const summary = el.querySelector(
+            '[data-testid="control-band-summary"]',
+        );
+        expect(summary).toHaveTextContent('2026/3/14改正 平日ダイヤ');
+        expect(summary).toHaveTextContent('下り');
+        expect(summary).toHaveTextContent('絞り込み：なし');
+        expect(
+            el.querySelector('mat-select-trigger') ??
+                el.querySelector('.mat-mdc-select-value'),
+        ).toHaveTextContent('2026/3/14改正 平日ダイヤ');
+    });
+
+    it('列車番号で絞ると要約の行が「絞り込み中：…」になり、「解除」で空に戻す', async () => {
+        const el = await setup({ calendar_id: SPECIAL, trip_direction: '0' });
+        const summary = el.querySelector(
+            '[data-testid="control-band-summary"]',
+        );
+        expect(summary).toHaveTextContent('埼玉スタジアム臨');
+        const input = el.querySelector(
+            '[data-testid="trips-query"]',
+        ) as HTMLInputElement;
+        input.value = 'b22';
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(summary).toHaveTextContent('絞り込み中：b22');
+        (
+            el.querySelector(
+                '[data-testid="control-band-clear"]',
+            ) as HTMLElement
+        ).click();
+        fixture.detectChanges();
+        expect(summary).toHaveTextContent('絞り込み：なし');
+        expect(rows(el)).toHaveLength(2);
+    });
+
+    it('「列車を追加」は一覧のカードの件数の行にあり、0 本でも出る', async () => {
+        const el = await setup(
+            { calendar_id: REGULAR, trip_direction: '0' },
+            [],
+        );
+        const add = el.querySelector('[data-testid="trips-add"]');
+        expect(add).not.toBeNull();
+        expect(add?.closest('[data-testid="trips-card"]')).not.toBeNull();
+        expect(
+            el.querySelector('app-control-band')?.contains(add as Element),
+        ).toBe(false);
+    });
+
+    it('「N 本」は 1 段目（列車番号と種別と同じ組）にあり、始発 → 終着の段には入らない', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        const row = rows(el)[0];
+        const size = row.querySelector('[data-testid="trips-group-size"]');
+        const first = row.querySelector('[data-testid="trips-first"]');
+        expect(size?.parentElement).toBe(
+            row.querySelector('[data-testid="trips-number"]')?.parentElement
+                ?.parentElement,
+        );
+        expect(first?.parentElement?.contains(size as Element)).toBe(false);
     });
 
     it('calendar_id が無ければ、今日の定期ダイヤで URL を置き換える', async () => {

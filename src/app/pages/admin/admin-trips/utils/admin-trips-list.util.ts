@@ -6,6 +6,8 @@ import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summar
 export interface AdminTripsCalendarOption {
     calendarId: string;
     label: string;
+    /** 定期ダイヤの改正日（yyyy-MM-dd）。臨時ダイヤは null */
+    startDate: string | null;
     isSpecial: boolean;
 }
 
@@ -30,6 +32,7 @@ export function buildAdminTripsCalendarOptions(
         {
             calendarId: calendar.calendarId,
             label: calendar.calendarName,
+            startDate: calendar.startDate ?? null,
             isSpecial: false,
         },
         ...sortedSpecials
@@ -37,6 +40,7 @@ export function buildAdminTripsCalendarOptions(
             .map((special) => ({
                 calendarId: special.calendarId,
                 label: special.calendarName,
+                startDate: null,
                 isSpecial: true,
             })),
     ]);

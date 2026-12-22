@@ -13,74 +13,69 @@
 <main
     class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
 >
+    <!-- 操作部はページ上端の全幅の白帯に載せる（運用表と同じ）。畳んだ間は要約の行だけが残る -->
+    <app-control-band
+        [summaryParts]="bandSummary()"
+        [filterActive]="filterActive()"
+        [clearable]="true"
+        (clear)="onClearFilter()"
+    >
+        <div
+            class="tw-flex tw-flex-col tw-gap-3 md:tw-max-w-[48rem] md:tw-flex-row md:tw-items-center"
+            data-testid="trips-condition"
+        >
+            <mat-form-field
+                class="tw-min-w-0 md:tw-flex-1"
+                subscriptSizing="dynamic"
+            >
+                <mat-label>ダイヤ</mat-label>
+                <mat-select
+                    data-testid="trips-calendar"
+                    [value]="calendarId()"
+                    (valueChange)="onCalendarChange($event)"
+                >
+                    <mat-select-trigger>{{
+                        selectedLabel()
+                    }}</mat-select-trigger>
+                    @for (
+                        option of calendarOptions();
+                        track option.calendarId
+                    ) {
+                        <mat-option [value]="option.calendarId">
+                            @if (option.isSpecial) {
+                                <span class="tw-pl-4">{{ option.label }}</span>
+                            } @else {
+                                {{ optionLabel(option) }}
+                            }
+                        </mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <div class="md:tw-w-48" data-testid="trips-direction">
+                <app-segment-toggle
+                    ariaLabel="方向"
+                    [options]="directionOptions"
+                    [value]="tripDirection()"
+                    (valueChange)="onDirectionChange($event)"
+                ></app-segment-toggle>
+            </div>
+            <mat-form-field class="md:tw-w-48" subscriptSizing="dynamic">
+                <mat-label>列車番号</mat-label>
+                <input
+                    matInput
+                    type="text"
+                    autocomplete="off"
+                    data-testid="trips-query"
+                    [value]="tripNumberQuery()"
+                    (input)="onQueryInput($event)"
+                />
+            </mat-form-field>
+        </div>
+    </app-control-band>
+
     @if (notFound()) {
         <app-not-found-content></app-not-found-content>
     } @else {
-        <section
-            class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
-            data-testid="trips-condition"
-        >
-            <div
-                class="tw-flex tw-flex-col tw-gap-3 md:tw-flex-row md:tw-items-center"
-            >
-                <mat-form-field
-                    class="tw-min-w-0 md:tw-flex-1"
-                    subscriptSizing="dynamic"
-                >
-                    <mat-label>ダイヤ</mat-label>
-                    <mat-select
-                        data-testid="trips-calendar"
-                        [value]="calendarId()"
-                        (valueChange)="onCalendarChange($event)"
-                    >
-                        @for (
-                            option of calendarOptions();
-                            track option.calendarId
-                        ) {
-                            <mat-option [value]="option.calendarId">
-                                @if (option.isSpecial) {
-                                    <span class="tw-pl-4">{{
-                                        option.label
-                                    }}</span>
-                                } @else {
-                                    {{ option.label }}
-                                }
-                            </mat-option>
-                        }
-                    </mat-select>
-                </mat-form-field>
-                <div class="md:tw-w-48" data-testid="trips-direction">
-                    <app-segment-toggle
-                        ariaLabel="方向"
-                        [options]="directionOptions"
-                        [value]="tripDirection()"
-                        (valueChange)="onDirectionChange($event)"
-                    ></app-segment-toggle>
-                </div>
-                <mat-form-field class="md:tw-w-48" subscriptSizing="dynamic">
-                    <mat-label>列車番号</mat-label>
-                    <input
-                        matInput
-                        type="text"
-                        autocomplete="off"
-                        data-testid="trips-query"
-                        [value]="tripNumberQuery()"
-                        (input)="onQueryInput($event)"
-                    />
-                </mat-form-field>
-                <button
-                    mat-flat-button
-                    class="app-button app-button-primary"
-                    type="button"
-                    data-testid="trips-add"
-                    [disabled]="!calendarId()"
-                    (click)="addTrip()"
-                >
-                    列車を追加
-                </button>
-            </div>
-        </section>
-
         @if (loadError() && !loaded()) {
             <app-empty-state
                 icon="error_outline"
@@ -90,20 +85,12 @@
                 (actionClick)="reload()"
             ></app-empty-state>
         } @else if (loaded()) {
-            @if (filteredTrips().length === 0) {
-                <app-empty-state
-                    icon="search_off"
-                    headingLevel="h2"
-                    [message]="
-                        trips().length === 0
-                            ? 'このダイヤと方向の列車はありません'
-                            : '列車番号に合う列車はありません'
-                    "
-                ></app-empty-state>
-            } @else {
-                <section
-                    class="tw-flex tw-flex-col tw-gap-2 tw-rounded-card tw-bg-white tw-p-4"
-                    data-testid="trips-card"
+            <section
+                class="tw-flex tw-flex-col tw-gap-2 tw-rounded-card tw-bg-white tw-p-4"
+                data-testid="trips-card"
+            >
+                <div
+                    class="tw-flex tw-flex-row tw-items-center tw-justify-between tw-gap-2"
                 >
                     <p
                         class="tw-m-0 tw-text-sm tw-text-muted"
@@ -111,6 +98,28 @@
                     >
                         {{ countText() }}
                     </p>
+                    <button
+                        mat-flat-button
+                        class="app-button app-button-primary"
+                        type="button"
+                        data-testid="trips-add"
+                        [disabled]="!calendarId()"
+                        (click)="addTrip()"
+                    >
+                        列車を追加
+                    </button>
+                </div>
+                @if (filteredTrips().length === 0) {
+                    <app-empty-state
+                        icon="search_off"
+                        headingLevel="h2"
+                        [message]="
+                            trips().length === 0
+                                ? 'このダイヤと方向の列車はありません'
+                                : '列車番号に合う列車はありません'
+                        "
+                    ></app-empty-state>
+                } @else {
                     <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0">
                         @for (trip of filteredTrips(); track trip.tripId) {
                             <li
@@ -118,8 +127,9 @@
                                 data-testid="trips-row"
                                 [attr.data-trip-id]="trip.tripId"
                             >
+                                <!-- 360px では 1 段目に列車番号・種別・本数、2 段目に始発 → 終着。md 以上は 1 行に並べる -->
                                 <div
-                                    class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-1 md:tw-flex-row md:tw-items-center md:tw-gap-4"
+                                    class="tw-grid tw-min-w-0 tw-flex-1 tw-grid-cols-[minmax(0,1fr)_auto] tw-items-center tw-gap-x-2 tw-gap-y-1 md:tw-flex md:tw-flex-row md:tw-gap-x-4"
                                 >
                                     <div
                                         class="tw-flex tw-flex-row tw-items-center tw-gap-2 md:tw-w-60 md:tw-shrink-0"
@@ -135,8 +145,13 @@
                                             [color]="trip.tripClassColor"
                                         ></app-trip-class-chip>
                                     </div>
+                                    <span
+                                        class="tw-whitespace-nowrap tw-text-sm tw-text-muted md:tw-order-last"
+                                        data-testid="trips-group-size"
+                                        >{{ trip.groupSize }} 本</span
+                                    >
                                     <div
-                                        class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-2 tw-text-sm md:tw-gap-x-4"
+                                        class="tw-col-span-2 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-2 tw-text-sm md:tw-flex-1 md:tw-gap-x-4"
                                     >
                                         <span
                                             class="tw-whitespace-nowrap"
@@ -163,11 +178,6 @@
                                                 )
                                             }}</span
                                         >
-                                        <span
-                                            class="tw-whitespace-nowrap tw-text-muted md:tw-ml-auto"
-                                            data-testid="trips-group-size"
-                                            >{{ trip.groupSize }} 本</span
-                                        >
                                     </div>
                                 </div>
                                 <button
@@ -185,8 +195,8 @@
                             </li>
                         }
                     </ul>
-                </section>
-            }
+                }
+            </section>
         }
     }
 </main>
