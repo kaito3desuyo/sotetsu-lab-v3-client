@@ -70,10 +70,13 @@ describe('AdminTripsComponent', () => {
             trip('B2216K'),
             trip('A101', { firstTime: null, lastStationId: null }),
         ],
+        failFetch = false,
     ): Promise<HTMLElement> {
         jest.resetAllMocks();
         router.navigate.mockResolvedValue(true);
-        tripBlockService.findTripSummaries.mockReturnValue(of(trips));
+        tripBlockService.findTripSummaries.mockReturnValue(
+            failFetch ? throwError(() => new Error('offline')) : of(trips),
+        );
         params = new BehaviorSubject(paramMap(initial));
         await TestBed.configureTestingModule({
             imports: [AdminTripsComponent, NoopAnimationsModule],
@@ -397,6 +400,51 @@ describe('AdminTripsComponent', () => {
         );
     });
 
+    it('入力の途中（URL への反映待ち）に URL のダイヤが変わったら、待っている URL の更新は捨てる', async () => {
+        jest.useFakeTimers();
+        try {
+            const el = await setup({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+            });
+            router.navigate.mockClear();
+            const input = el.querySelector(
+                '[data-testid="trips-query"]',
+            ) as HTMLInputElement;
+            input.value = 'b22';
+            input.dispatchEvent(new Event('input'));
+            jest.advanceTimersByTime(100);
+            // ブラウザの「戻る」などで、ほかのダイヤの URL になった
+            params.next(paramMap({ calendar_id: OTHER, trip_direction: '0' }));
+            jest.advanceTimersByTime(500);
+            expect(router.navigate).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('一覧の取得に失敗しても「列車を追加」を押せる', async () => {
+        const el = await setup(
+            { calendar_id: REGULAR, trip_direction: '0' },
+            [],
+            true,
+        );
+        expect(el.querySelector('app-empty-state')).toHaveTextContent(
+            '取得に失敗',
+        );
+        const add = el.querySelector(
+            '[data-testid="trips-add"]',
+        ) as HTMLButtonElement;
+        expect(add).not.toBeNull();
+        expect(add.disabled).toBe(false);
+        add.click();
+        expect(router.navigate).toHaveBeenCalledWith([
+            '/admin/timetable',
+            'add',
+            { calendar_id: REGULAR, trip_direction: 0 },
+        ]);
+    });
+
     it('絞り込みの文字だけが変わったときは取り直さない', async () => {
         await setup({ calendar_id: REGULAR, trip_direction: '0' });
         params.next(
@@ -520,6 +568,11 @@ describe('AdminTripsComponent', () => {
                 expect.objectContaining({ forceReload: true }),
             );
             expect(rows(el)).toHaveLength(2);
+        });
+
+        it('Esc や背景のクリックで閉じられないようにする（変えたことを取りこぼさないため）', async () => {
+            await openWith({ changed: false });
+            expect(matDialog.open.mock.calls[0][1].disableClose).toBe(true);
         });
 
         it('変えずに閉じたら取り直さない', async () => {

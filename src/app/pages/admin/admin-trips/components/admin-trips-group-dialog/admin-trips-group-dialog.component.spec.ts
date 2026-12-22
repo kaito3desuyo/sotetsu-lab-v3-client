@@ -227,6 +227,30 @@ describe('AdminTripsGroupDialogComponent', () => {
         );
     });
 
+    it('足したあとの取り直しに失敗したら、通知は 1 本にまとめ、足した列車を候補に残さない', async () => {
+        service.addTripToTripBlock.mockReturnValue(of(null));
+        service.findTripSummariesByTripBlockId.mockReturnValue(
+            throwError(() => new Error('offline')),
+        );
+        const c = fixture.componentInstance as unknown as {
+            onSelected: (id: string) => void;
+            options: () => TripSummaryDto[];
+        };
+        c.onSelected(outsider1.tripId);
+        fixture.detectChanges();
+        (
+            el.querySelector('[data-testid="group-add"]') as HTMLButtonElement
+        ).click();
+        await fixture.whenStable();
+
+        expect(notification.open).toHaveBeenCalledTimes(1);
+        expect(notification.open).toHaveBeenCalledWith(
+            'グループに追加しました。一覧を取得できませんでした',
+            'OK',
+        );
+        expect(c.options().map((t) => t.tripNumber)).toEqual(['7002']);
+    });
+
     it('閉じるとき、変えていなければ changed は false、変えていれば true', async () => {
         (
             el.querySelector('[data-testid="group-close"]') as HTMLButtonElement

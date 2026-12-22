@@ -245,6 +245,9 @@ export class AdminTripsComponent {
                     return;
                 }
 
+                const key = `${calendarParam.value}/${directionParam.value}`;
+                // ダイヤか向きが変わったら、待っている URL の更新は古い条件のものなので捨てる
+                if (key !== this.#fetchedKey) this.#clearQueryTimer();
                 // 入力の途中（URL への反映待ち）は、打ち込んだ文字を URL の古い値で戻さない
                 this.#store.setCondition({
                     calendarId: calendarParam.value,
@@ -255,7 +258,6 @@ export class AdminTripsComponent {
                             : (paramMap.get('trip_number') ?? ''),
                 });
                 // 絞り込みの文字だけが変わったときは取り直さない
-                const key = `${calendarParam.value}/${directionParam.value}`;
                 if (key === this.#fetchedKey) return;
                 this.#fetchedKey = key;
                 this.#store.setTrips([]);
@@ -455,6 +457,8 @@ export class AdminTripsComponent {
             >(AdminTripsGroupDialogComponent, {
                 width: '640px',
                 maxWidth: '95vw',
+                // Esc や背景のクリックで閉じると、変えたことが伝わらず古い一覧が残る
+                disableClose: true,
                 autoFocus: false,
                 data: { trip, candidates: this.trips() },
             })

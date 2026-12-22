@@ -73,6 +73,8 @@ export class AdminTripsGroupDialogComponent implements OnInit {
     protected readonly loaded = signal(false);
     protected readonly loadError = signal(false);
     readonly #members = signal<TripSummaryDto[]>([]);
+    /** この窓で足した列車。取り直しに失敗しても、候補に戻さない */
+    readonly #added = signal<ReadonlySet<string>>(new Set());
     protected readonly query = signal('');
     protected readonly selectedTripId = signal<string | null>(null);
     #changed = false;
@@ -88,7 +90,10 @@ export class AdminTripsGroupDialogComponent implements OnInit {
     });
 
     protected readonly options = computed(() => {
-        const inGroup = new Set(this.#members().map((t) => t.tripId));
+        const inGroup = new Set([
+            ...this.#members().map((t) => t.tripId),
+            ...this.#added(),
+        ]);
         const rest = this.data.candidates.filter((t) => !inGroup.has(t.tripId));
         return filterTripSummaries(rest, this.query()).slice(0, MAX_OPTIONS);
     });
@@ -106,7 +111,7 @@ export class AdminTripsGroupDialogComponent implements OnInit {
         void this.#load(false);
     }
 
-    async #load(forceReload: boolean): Promise<boolean> {
+    async #load(forceReload: boolean, notify = true): Promise<boolean> {
         try {
             const trips = await lastValueFrom(
                 this.#tripBlockService.findTripSummariesByTripBlockId(
@@ -121,10 +126,12 @@ export class AdminTripsGroupDialogComponent implements OnInit {
         } catch (error) {
             console.error(error);
             if (!this.loaded()) this.loadError.set(true);
-            this.#notification.open(
-                'グループの列車を取得できませんでした',
-                'OK',
-            );
+            if (notify) {
+                this.#notification.open(
+                    'グループの列車を取得できませんでした',
+                    'OK',
+                );
+            }
             return false;
         }
     }
@@ -180,7 +187,14 @@ export class AdminTripsGroupDialogComponent implements OnInit {
                             },
                         ),
                     'グループから除外しました',
-                );
+                ).then((ok) => {
+                    if (!ok) return;
+                    this.#added.update((set) => {
+                        const next = new Set(set);
+                        next.delete(target.tripId);
+                        return next;
+                    });
+                });
             });
     }
 
@@ -213,6 +227,9 @@ export class AdminTripsGroupDialogComponent implements OnInit {
                     'グループに追加しました',
                 ).then((ok) => {
                     if (!ok) return;
+                    this.#added.update((set) =>
+                        new Set(set).add(target.tripId),
+                    );
                     this.query.set('');
                     this.selectedTripId.set(null);
                 });
@@ -240,9 +257,15 @@ export class AdminTripsGroupDialogComponent implements OnInit {
             return false;
         }
         this.#changed = true;
-        await this.#load(true);
+        // 取り直しの失敗の通知と成功の通知を別々に出すと、あとの 1 枚しか残らない。1 本にまとめる
+        const reloaded = await this.#load(true, false);
         this.#loading.close();
-        this.#notification.open(successMessage, 'OK');
+        this.#notification.open(
+            reloaded
+                ? successMessage
+                : `${successMessage}。一覧を取得できませんでした`,
+            'OK',
+        );
         return true;
     }
 }
