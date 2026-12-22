@@ -87,6 +87,13 @@ export class OperationTableService {
             .findOneSpecial({ calendarId: specialId })
             .pipe(
                 map((special) => {
+                    // 取っている間に選択が替わったら、古い臨時で上書きしない
+                    if (
+                        calendarId !== this.#store.calendarId() ||
+                        specialId !== this.#store.specialId()
+                    ) {
+                        return true;
+                    }
                     const valid =
                         !!special &&
                         !!calendarId &&

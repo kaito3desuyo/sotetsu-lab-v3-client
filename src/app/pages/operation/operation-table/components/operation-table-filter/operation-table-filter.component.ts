@@ -68,6 +68,8 @@ export class OperationTableFilterComponent {
     readonly specialId = input<string | null>(null);
 
     readonly calendarChange = output<CalendarSelection>();
+    /** 「今日」のボタン。移る先（臨時を含む）はページが決める */
+    readonly selectToday = output<void>();
 
     /** 欄の並び。運用表と行路図で同じ（buildCalendarOptions） */
     readonly options = computed(() =>

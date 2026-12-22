@@ -203,6 +203,31 @@ describe('Service: OperationTable', () => {
                 expect(await lastValueFrom(service.fetchSpecial())).toBe(false);
             },
         ));
+
+        it('取得のあいだに選択が替わったら、何も書かずに true を返す', inject(
+            [OperationTableService],
+            async (service: OperationTableService) => {
+                const store = TestBed.inject(OperationTableStore);
+                const response$ = new Subject<ReturnType<typeof special>>();
+                store.setCalendarSelection({
+                    calendarId: 'cal-1',
+                    specialId: 'sp-1',
+                });
+                calendarService.findOneSpecial.mockReturnValue(response$);
+
+                const result = lastValueFrom(service.fetchSpecial());
+                // 取っている間に、臨時でない同じ親の定期へ替わる
+                store.setCalendarSelection({
+                    calendarId: 'cal-1',
+                    specialId: null,
+                });
+                response$.next(special(['cal-1']));
+                response$.complete();
+
+                expect(await result).toBe(true);
+                expect(store.special()).toBeNull();
+            },
+        ));
     });
 
     it('ダイヤ: 失敗（5xx・通信の失敗）はエラーのまま流す', inject(

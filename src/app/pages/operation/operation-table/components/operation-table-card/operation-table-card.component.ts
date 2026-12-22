@@ -125,10 +125,26 @@ export class OperationTableCardComponent {
     readonly stations = input.required<StationDetailsDto[]>();
     readonly tripClasses = input.required<TripClassDetailsDto[]>();
     readonly calendarId = input.required<string | null>();
+    /** 選んでいる臨時ダイヤ。あるときだけ行路図のリンクに引き継ぐ */
+    readonly specialId = input<string | null>(null);
     /** 運用番号が属する群名（実データそのまま）。モック 03: ヘッダの運用番号バッジ。未解決なら非表示。 */
     readonly groupName = input<string>();
     /** 車両の前後の運用（運番が変わるつながり）。取れなければ空 */
     readonly links = input<OperationItineraryLinkDto[]>([]);
+
+    /** 行路図へのリンクの引数。臨時を選んでいるときだけ、ダイヤの組も付ける */
+    readonly routeDiagramParams = computed(() => {
+        const operationId = this.operationTrip().operation.operationId;
+        const calendarId = this.calendarId();
+        const specialId = this.specialId();
+        return specialId && calendarId
+            ? {
+                  operation_id: operationId,
+                  calendar_id: calendarId,
+                  special_id: specialId,
+              }
+            : { operation_id: operationId };
+    });
 
     readonly #formatStationName = new OperationTableFormatStationNamePipe();
     readonly #formatTripClassName = new OperationTableFormatTripClassNamePipe();

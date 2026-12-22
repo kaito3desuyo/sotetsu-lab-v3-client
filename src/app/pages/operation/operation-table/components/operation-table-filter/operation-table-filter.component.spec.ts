@@ -148,17 +148,20 @@ describe('OperationTableFilterComponent', () => {
         expect(spy).not.toHaveBeenCalled();
     });
 
-    it('「今日」を押すと、今日のダイヤを calendarChange で流す', () => {
+    it('「今日」を押すと、selectToday を流す（移る先はページが決める）', () => {
         fixture.componentRef.setInput('calendarId', 'old');
         fixture.detectChanges();
         const emitted: unknown[] = [];
-        component.calendarChange.subscribe((v) => emitted.push(v));
+        component.selectToday.subscribe(() => emitted.push('today'));
+        const changed: unknown[] = [];
+        component.calendarChange.subscribe((v) => changed.push(v));
 
         const today = (fixture.nativeElement as HTMLElement).querySelector(
             'app-today-calendar-button button',
         ) as HTMLButtonElement;
         today.click();
-        expect(emitted).toEqual([{ calendarId: 'today', specialId: null }]);
+        expect(emitted).toEqual(['today']);
+        expect(changed).toEqual([]);
     });
 });
 

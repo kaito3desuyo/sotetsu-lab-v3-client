@@ -43,7 +43,7 @@
             <app-today-calendar-button
                 [calendarId]="calendarId()"
                 [specialId]="specialId()"
-                (selectToday)="onCalendarChange($event)"
+                (selectToday)="selectToday.emit()"
             ></app-today-calendar-button>
         </div>
     </div>

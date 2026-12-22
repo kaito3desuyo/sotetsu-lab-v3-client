@@ -29,7 +29,9 @@
             [calendars]="calendars()"
             [specials]="specials()"
             [calendarId]="calendarId()"
+            [specialId]="specialId()"
             (calendarChange)="onCalendarChange($event)"
+            (selectToday)="onSelectToday()"
         ></app-operation-table-filter>
     </app-control-band>
     <app-ad-placeholder
@@ -125,6 +127,7 @@
                                 [links]="itineraryLinks()"
                                 [tripClasses]="tripClasses()"
                                 [calendarId]="calendarId()"
+                                [specialId]="specialId()"
                                 [groupName]="
                                     groupNameFor(
                                         operationTrip.operation.operationNumber
@@ -165,6 +168,7 @@
                                     [links]="itineraryLinks()"
                                     [tripClasses]="tripClasses()"
                                     [calendarId]="calendarId()"
+                                    [specialId]="specialId()"
                                     [groupName]="
                                         groupNameFor(
                                             operationTrip.operation

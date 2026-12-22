@@ -10,7 +10,7 @@
                 class="tw-text-lg tw-font-bold tw-leading-tight tw-text-black tw-no-underline"
                 [routerLink]="[
                     '/operation/route-diagram',
-                    { operation_id: operationTrip().operation.operationId },
+                    routeDiagramParams(),
                 ]"
                 [attr.aria-label]="operationName()"
             >
@@ -26,10 +26,7 @@
         </div>
         <a
             class="app-link tw-whitespace-nowrap tw-text-xs"
-            [routerLink]="[
-                '/operation/route-diagram',
-                { operation_id: operationTrip().operation.operationId },
-            ]"
+            [routerLink]="['/operation/route-diagram', routeDiagramParams()]"
         >
             全{{ tripCount() }}本・行路図を見る &rsaquo;
         </a>

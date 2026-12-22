@@ -435,4 +435,33 @@ describe('OperationTableCardComponent', () => {
             ).toBe('海老名から 18K へ');
         });
     });
+
+    describe('行路図へのリンク', () => {
+        const hrefs = (): string[] =>
+            Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    'a[href*="route-diagram"]',
+                ),
+            ).map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
+
+        it('臨時を選んでいないときは、運用だけを付ける', () => {
+            expect(hrefs().length).toBe(2);
+            for (const href of hrefs()) {
+                expect(href).toContain('operation_id=op-1');
+                expect(href).not.toContain('special_id');
+            }
+        });
+
+        it('臨時を選んでいるときは、calendar_id と special_id も付ける', () => {
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+
+            expect(hrefs().length).toBe(2);
+            for (const href of hrefs()) {
+                expect(href).toContain('operation_id=op-1');
+                expect(href).toContain('calendar_id=cal-1');
+                expect(href).toContain('special_id=sp-1');
+            }
+        });
+    });
 });
