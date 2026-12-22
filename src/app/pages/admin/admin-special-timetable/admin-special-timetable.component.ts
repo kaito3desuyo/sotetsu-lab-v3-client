@@ -150,6 +150,16 @@ export class AdminSpecialTimetableComponent {
         );
     }
 
+    protected openTrips(special: SpecialCalendarDetailsDto): void {
+        notifyNavigationFailure(
+            this.#router.navigate([
+                '/admin/trips',
+                { calendar_id: special.calendarId },
+            ]),
+            this.#notification,
+        );
+    }
+
     protected assignOperations(
         special: SpecialCalendarDetailsDto,
         parentCalendarId: string,
