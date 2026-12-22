@@ -1,0 +1,473 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { ErrorHandlerService } from 'src/app/core/services/error-handler.service';
+import { NotificationService } from 'src/app/core/services/notification.service';
+import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
+import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
+import { CalendarSelectDialogService } from 'src/app/shared/calendar-select-dialog/services/calendar-select-dialog.service';
+import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
+import { LoadingService } from 'src/app/shared/loading/loading.service';
+import { AdminTripsComponent } from './admin-trips.component';
+import { AdminTripsService } from './services/admin-trips.service';
+
+const REGULAR = '11111111-1111-4111-8111-111111111111';
+const SPECIAL = '22222222-2222-4222-8222-222222222222';
+const OTHER = '33333333-3333-4333-8333-333333333333';
+
+function trip(
+    tripNumber: string,
+    overrides: Partial<TripSummaryDto> = {},
+): TripSummaryDto {
+    return {
+        tripId: `id-${tripNumber}`,
+        tripNumber,
+        tripBlockId: `block-${tripNumber}`,
+        calendarId: REGULAR,
+        tripDirection: 0,
+        tripClassId: 'class-1',
+        tripClassName: '各停',
+        tripClassColor: '#123456',
+        firstStationId: 's1',
+        firstDays: 0,
+        firstTime: '21:40:00',
+        lastStationId: 's2',
+        lastDays: 0,
+        lastTime: '22:35:00',
+        groupSize: 3,
+        ...overrides,
+    };
+}
+
+describe('AdminTripsComponent', () => {
+    let fixture: ComponentFixture<AdminTripsComponent>;
+    let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+    const router = { navigate: jest.fn() };
+    const tripBlockService = {
+        findTripSummaries: jest.fn(),
+        deleteTripFromTripBlock: jest.fn(),
+    };
+    const confirm = { open: jest.fn() };
+    const calendarSelect = { open: jest.fn() };
+    const notification = { open: jest.fn() };
+    const errorHandler = { handleError: jest.fn() };
+    const loading = { open: jest.fn(), close: jest.fn() };
+
+    function paramMap(values: Record<string, string>) {
+        return convertToParamMap(values);
+    }
+
+    async function setup(
+        initial: Record<string, string>,
+        trips: TripSummaryDto[] = [
+            trip('B2216K'),
+            trip('A101', { firstTime: null, lastStationId: null }),
+        ],
+    ): Promise<HTMLElement> {
+        jest.resetAllMocks();
+        router.navigate.mockResolvedValue(true);
+        tripBlockService.findTripSummaries.mockReturnValue(of(trips));
+        params = new BehaviorSubject(paramMap(initial));
+        await TestBed.configureTestingModule({
+            imports: [AdminTripsComponent, NoopAnimationsModule],
+            providers: [
+                AdminTripsService,
+                { provide: ActivatedRoute, useValue: { paramMap: params } },
+                { provide: Router, useValue: router },
+                { provide: TripBlockService, useValue: tripBlockService },
+                { provide: ConfirmDialogService, useValue: confirm },
+                {
+                    provide: CalendarSelectDialogService,
+                    useValue: calendarSelect,
+                },
+                { provide: NotificationService, useValue: notification },
+                { provide: ErrorHandlerService, useValue: errorHandler },
+                { provide: LoadingService, useValue: loading },
+                {
+                    provide: CalendarListState,
+                    useValue: {
+                        calendars: () => [
+                            { calendarId: REGULAR, calendarName: '平日ダイヤ' },
+                            { calendarId: OTHER, calendarName: '土休日ダイヤ' },
+                        ],
+                    },
+                },
+                {
+                    provide: SpecialCalendarListState,
+                    useValue: {
+                        specials: () => [
+                            {
+                                calendarId: SPECIAL,
+                                calendarName: '埼玉スタジアム臨',
+                                startDate: '2026-12-01',
+                                parentCalendarIds: [REGULAR],
+                            },
+                        ],
+                    },
+                },
+                {
+                    provide: TodaysCalendarListState,
+                    useValue: { todaysCalendarId: () => OTHER },
+                },
+                {
+                    provide: RouteStationListState,
+                    useValue: {
+                        stations: () => [
+                            { stationId: 's1', stationName: '目黒' },
+                            { stationId: 's2', stationName: '海老名' },
+                        ],
+                    },
+                },
+            ],
+        }).compileComponents();
+        fixture = TestBed.createComponent(AdminTripsComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    const rows = (el: HTMLElement) =>
+        Array.from(el.querySelectorAll('[data-testid="trips-row"]'));
+
+    function openMenu(el: HTMLElement, index: number) {
+        (
+            el.querySelectorAll('[data-testid="trips-menu"]')[
+                index
+            ] as HTMLButtonElement
+        ).click();
+        fixture.detectChanges();
+    }
+
+    function clickMenuItem(testId: string) {
+        (
+            document.querySelector(`[data-testid="${testId}"]`) as HTMLElement
+        ).click();
+        fixture.detectChanges();
+    }
+
+    afterEach(() => {
+        fixture.destroy();
+        document
+            .querySelectorAll('.cdk-overlay-container')
+            .forEach((e) => (e.innerHTML = ''));
+    });
+
+    it('URL のダイヤと向きで列車を取り、行に列車番号・種別・始発・終着・本数を出す', async () => {
+        const el = await setup({
+            calendar_id: REGULAR,
+            trip_direction: '1',
+        });
+        expect(tripBlockService.findTripSummaries).toHaveBeenCalledWith({
+            calendarId: REGULAR,
+            tripDirection: 1,
+            forceReload: false,
+        });
+        expect(rows(el)).toHaveLength(2);
+        const first = rows(el)[0];
+        expect(first).toHaveTextContent('B2216K');
+        expect(first).toHaveTextContent('各停');
+        expect(
+            first.querySelector('[data-testid="trips-first"]')?.textContent,
+        ).toBe('目黒 21:40');
+        expect(
+            first.querySelector('[data-testid="trips-last"]')?.textContent,
+        ).toBe('海老名 22:35');
+        expect(
+            first.querySelector('[data-testid="trips-group-size"]')
+                ?.textContent,
+        ).toBe('3 本');
+        expect(
+            el.querySelector('[data-testid="trips-count"]')?.textContent,
+        ).toContain('下り 2 本');
+    });
+
+    it('時刻が null なら「—」、駅が null なら駅も「—」で出す', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        const second = rows(el)[1];
+        expect(
+            second.querySelector('[data-testid="trips-first"]')?.textContent,
+        ).toBe('目黒 —');
+        expect(
+            second.querySelector('[data-testid="trips-last"]')?.textContent,
+        ).toBe('—');
+    });
+
+    it('日をまたぐ列車の時刻もそのまま出す', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' }, [
+            trip('X', { lastDays: 1, lastTime: '00:47:00' }),
+        ]);
+        expect(
+            el.querySelector('[data-testid="trips-last"]')?.textContent,
+        ).toBe('海老名 00:47');
+    });
+
+    it('ダイヤの欄は定期ダイヤの下に臨時を続け、臨時は字下げする', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        (
+            el.querySelector('[data-testid="trips-calendar"]') as HTMLElement
+        ).click();
+        fixture.detectChanges();
+        const labels = Array.from(document.querySelectorAll('mat-option')).map(
+            (o) => o.textContent?.trim(),
+        );
+        expect(labels).toEqual([
+            '平日ダイヤ',
+            '埼玉スタジアム臨',
+            '土休日ダイヤ',
+        ]);
+        expect(
+            document
+                .querySelectorAll('mat-option')[1]
+                .querySelector('.tw-pl-4'),
+        ).not.toBeNull();
+    });
+
+    it('calendar_id が無ければ、今日の定期ダイヤで URL を置き換える', async () => {
+        await setup({});
+        expect(router.navigate).toHaveBeenCalledWith(
+            ['/admin/trips', { calendar_id: OTHER, trip_direction: 0 }],
+            { replaceUrl: true },
+        );
+        expect(tripBlockService.findTripSummaries).not.toHaveBeenCalled();
+    });
+
+    it('UUID でない calendar_id・欄に無い calendar_id・読めない向きは見つからない表示にして取らない', async () => {
+        for (const bad of [
+            { calendar_id: 'undefined', trip_direction: '0' },
+            {
+                calendar_id: '44444444-4444-4444-8444-444444444444',
+                trip_direction: '0',
+            },
+            { calendar_id: REGULAR, trip_direction: '2' },
+        ]) {
+            TestBed.resetTestingModule();
+            const el = await setup(bad);
+            expect(el.querySelector('app-not-found-content')).not.toBeNull();
+            expect(tripBlockService.findTripSummaries).not.toHaveBeenCalled();
+        }
+    });
+
+    it('列車番号を入れると、その場で絞り込んで件数を「N 本中 M 本」にし、URL を replaceUrl で更新する', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        const input = el.querySelector(
+            '[data-testid="trips-query"]',
+        ) as HTMLInputElement;
+        input.value = 'b22';
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(rows(el)).toHaveLength(1);
+        expect(
+            el.querySelector('[data-testid="trips-count"]')?.textContent,
+        ).toContain('上り 2 本中 1 本');
+        expect(router.navigate).toHaveBeenLastCalledWith(
+            [
+                '/admin/trips',
+                {
+                    calendar_id: REGULAR,
+                    trip_direction: 0,
+                    trip_number: 'b22',
+                },
+            ],
+            { replaceUrl: true },
+        );
+    });
+
+    it('絞り込みの文字だけが変わったときは取り直さない', async () => {
+        await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        params.next(
+            paramMap({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+                trip_number: 'B',
+            }),
+        );
+        expect(tripBlockService.findTripSummaries).toHaveBeenCalledTimes(1);
+    });
+
+    it('0 本なら空の表示を出す', async () => {
+        const el = await setup(
+            { calendar_id: REGULAR, trip_direction: '0' },
+            [],
+        );
+        expect(el.querySelector('app-empty-state')).not.toBeNull();
+        expect(rows(el)).toHaveLength(0);
+    });
+
+    it('「列車を追加」は選んでいるダイヤと向きで追加の画面へ飛ぶ', async () => {
+        const el = await setup({ calendar_id: SPECIAL, trip_direction: '1' });
+        (el.querySelector('[data-testid="trips-add"]') as HTMLElement).click();
+        expect(router.navigate).toHaveBeenCalledWith([
+            '/admin/timetable',
+            'add',
+            { calendar_id: SPECIAL, trip_direction: 1 },
+        ]);
+    });
+
+    it('メニューの編集は、定期ダイヤを開いていて列車が別のダイヤのものなら operation_calendar_id を付ける', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' }, [
+            trip('C1', { calendarId: OTHER }),
+        ]);
+        openMenu(el, 0);
+        clickMenuItem('trips-edit');
+        expect(router.navigate).toHaveBeenCalledWith([
+            '/admin/timetable',
+            'update',
+            {
+                calendar_id: OTHER,
+                trip_block_id: 'block-C1',
+                operation_calendar_id: REGULAR,
+            },
+        ]);
+    });
+
+    it('メニューの編集は、臨時ダイヤの列車なら operation_calendar_id を付けない', async () => {
+        const el = await setup({ calendar_id: SPECIAL, trip_direction: '0' }, [
+            trip('S1', { calendarId: SPECIAL }),
+        ]);
+        openMenu(el, 0);
+        clickMenuItem('trips-edit');
+        expect(router.navigate).toHaveBeenCalledWith([
+            '/admin/timetable',
+            'update',
+            { calendar_id: SPECIAL, trip_block_id: 'block-S1' },
+        ]);
+    });
+
+    it('メニューのコピーは、窓で選んだダイヤのコピー画面へ飛ぶ。選ばなければ飛ばない', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        calendarSelect.open.mockReturnValue({ afterClosed: () => of(OTHER) });
+        openMenu(el, 0);
+        clickMenuItem('trips-copy');
+        expect(router.navigate).toHaveBeenCalledWith([
+            '/admin/timetable',
+            'copy',
+            { calendar_id: OTHER, trip_block_id: 'block-B2216K' },
+        ]);
+
+        router.navigate.mockClear();
+        calendarSelect.open.mockReturnValue({
+            afterClosed: () => of(undefined),
+        });
+        openMenu(el, 0);
+        clickMenuItem('trips-copy');
+        expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('メニューにグループがあり、選ぶと openGroupDialog が呼ばれる', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        const spy = jest.spyOn(
+            fixture.componentInstance as unknown as {
+                openGroupDialog: (t: TripSummaryDto) => void;
+            },
+            'openGroupDialog',
+        );
+        openMenu(el, 1);
+        clickMenuItem('trips-group');
+        expect(spy).toHaveBeenCalledWith(
+            expect.objectContaining({ tripNumber: 'A101' }),
+        );
+    });
+
+    describe('削除', () => {
+        it('全線時刻表と同じ確認を出し、削除して通知し、一覧を取り直す', async () => {
+            const el = await setup({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+            });
+            confirm.open.mockReturnValue({ afterClosed: () => of(true) });
+            tripBlockService.deleteTripFromTripBlock.mockReturnValue(of(null));
+            tripBlockService.findTripSummaries.mockClear();
+            openMenu(el, 0);
+            clickMenuItem('trips-delete');
+            await fixture.whenStable();
+
+            expect(confirm.open).toHaveBeenCalledWith({
+                width: '480px',
+                data: {
+                    title: '列車を削除する',
+                    html: '<p>B2216K列車を削除しますか？この操作は元に戻すことができません。</p>',
+                    cancelButtonText: 'キャンセル',
+                    goButtonText: '削除する',
+                    goButtonColor: 'warn',
+                },
+            });
+            expect(
+                tripBlockService.deleteTripFromTripBlock,
+            ).toHaveBeenCalledWith('block-B2216K', {
+                tripId: 'id-B2216K',
+                holdAsAnotherTripBlock: false,
+            });
+            expect(notification.open).toHaveBeenCalledWith(
+                '削除しました',
+                'OK',
+            );
+            expect(tripBlockService.findTripSummaries).toHaveBeenCalledWith({
+                calendarId: REGULAR,
+                tripDirection: 0,
+                forceReload: true,
+            });
+            expect(loading.close).toHaveBeenCalled();
+        });
+
+        it('確認でやめたら何もしない', async () => {
+            const el = await setup({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+            });
+            confirm.open.mockReturnValue({ afterClosed: () => of(false) });
+            openMenu(el, 0);
+            clickMenuItem('trips-delete');
+            await fixture.whenStable();
+            expect(
+                tripBlockService.deleteTripFromTripBlock,
+            ).not.toHaveBeenCalled();
+        });
+
+        it('失敗したら ErrorHandlerService と通知を出し、一覧は残す', async () => {
+            const el = await setup({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+            });
+            confirm.open.mockReturnValue({ afterClosed: () => of(true) });
+            tripBlockService.deleteTripFromTripBlock.mockReturnValue(
+                throwError(() => new Error('boom')),
+            );
+            tripBlockService.findTripSummaries.mockClear();
+            openMenu(el, 0);
+            clickMenuItem('trips-delete');
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(errorHandler.handleError).toHaveBeenCalled();
+            expect(notification.open).toHaveBeenCalledWith(
+                '削除できませんでした',
+                'OK',
+            );
+            expect(tripBlockService.findTripSummaries).not.toHaveBeenCalled();
+            expect(rows(el)).toHaveLength(2);
+            expect(loading.close).toHaveBeenCalled();
+        });
+    });
+
+    it('取得中に条件が変わったら、古い応答は捨てる', async () => {
+        const slow = new Subject<TripSummaryDto[]>();
+        await setup({ calendar_id: REGULAR, trip_direction: '0' }, []);
+        tripBlockService.findTripSummaries
+            .mockReturnValueOnce(slow)
+            .mockReturnValueOnce(of([trip('NEW')]));
+        params.next(paramMap({ calendar_id: OTHER, trip_direction: '0' }));
+        params.next(paramMap({ calendar_id: OTHER, trip_direction: '1' }));
+        slow.next([trip('OLD')]);
+        slow.complete();
+        fixture.detectChanges();
+        const text = (fixture.nativeElement as HTMLElement).textContent;
+        expect(text).toContain('NEW');
+        expect(text).not.toContain('OLD');
+    });
+});
