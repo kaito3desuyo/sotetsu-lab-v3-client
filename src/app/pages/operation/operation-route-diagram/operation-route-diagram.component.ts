@@ -16,6 +16,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { lastValueFrom, of } from 'rxjs';
@@ -33,6 +34,16 @@ import {
 } from 'src/app/core/utils/format-calendar-summary-label.util';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import {
+    buildCalendarOptions,
+    CalendarSelection,
+    calendarSelectionUrlParams,
+    decodeCalendarSelection,
+    encodeCalendarSelection,
+    isSameCalendarSelection,
+    readCalendarSelectionParams,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -71,6 +82,7 @@ import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
         MatProgressBarModule,
         MatFormFieldModule,
         MatSelectModule,
+        NgTemplateOutlet,
         DateFnsPipe,
         EmptyStateComponent,
         NotFoundContentComponent,
@@ -100,10 +112,12 @@ export class OperationRouteDiagramComponent {
     /** URL に値があるのに不正、または存在しない運用のとき true（図の代わりに見つからない表示を出す） */
     readonly notFound = signal(false);
     readonly calendars = inject(CalendarListState).calendars;
-    /** 今日のダイヤ。サーバーは今日を取らないので、最初の描画は無い形（spec 5.2） */
-    readonly #todaysCalendarId = afterFirstRender(
-        inject(TodaysCalendarListState).todaysCalendarId,
-        undefined,
+    readonly specials = inject(SpecialCalendarListState).specials;
+    readonly #todaysCalendarListState = inject(TodaysCalendarListState);
+    /** 今日の選択（臨時を含む）。サーバーは今日を取らないので、最初の描画は無い形（spec 5.2） */
+    readonly #todaysSelection = afterFirstRender(
+        this.#todaysCalendarListState.todaysSelection,
+        null,
     );
 
     readonly isLoading = this.#store.isLoading;
@@ -114,29 +128,36 @@ export class OperationRouteDiagramComponent {
     readonly skeletonTripRows = Array.from({ length: 10 }, (_, i) => i);
     readonly calendar = this.#store.calendar;
     readonly operation = this.#store.operation;
+    readonly special = this.#store.special;
     /** URL の運用。運用番号を外したら選択欄も空にする */
     readonly searchOperationId = this.#store.operationId;
 
     /**
-     * 帯で選んでいるダイヤ（2026-10-22。検索カードから帯へ寄せた）。
-     * - 届いた運用のダイヤが替わったら、そのダイヤにする（「戻る」で前の運用に戻ったときも）
-     * - 運用を開いて取り終える前は、今日のダイヤに補わない（今日の一覧を余分に取らない）
-     * - 運用が無いときは今日のダイヤ。ダイヤだけ替えて同じ運用番号が無かったときは、選んだダイヤを残す
+     * 帯で選んでいるダイヤの組。値は `encodeCalendarSelection` の文字列（定期は `P`、臨時は `P:S`）。
+     * - URL に special_id があるときは、その組で固定する（運用のダイヤが臨時でも親を決められる）
+     * - 届いた運用のダイヤが替わったら、そのダイヤ（定期）にする（「戻る」で前の運用に戻ったときも）
+     * - 運用を開いて取り終える前は、今日の選択に補わない（今日の一覧を余分に取らない）
+     * - 運用が無いときは今日の選択。ダイヤだけ替えて同じ運用番号が無かったときは、選んだ組を残す
      */
-    readonly selectedCalendarId = linkedSignal<
+    readonly selectedCalendarValue = linkedSignal<
         {
+            urlSelection: CalendarSelection | null;
             calendarId: string | undefined;
             operationId: string | null;
-            todaysCalendarId: string | undefined;
+            todaysSelection: CalendarSelection | null;
         },
         string | null
     >({
         source: () => ({
+            urlSelection: this.#store.selection(),
             calendarId: this.calendar()?.calendarId,
             operationId: this.searchOperationId(),
-            todaysCalendarId: this.#todaysCalendarId(),
+            todaysSelection: this.#todaysSelection(),
         }),
         computation: (source, previous) => {
+            if (source.urlSelection) {
+                return encodeCalendarSelection(source.urlSelection);
+            }
             if (
                 source.calendarId &&
                 source.calendarId !== previous?.source.calendarId
@@ -145,24 +166,49 @@ export class OperationRouteDiagramComponent {
             }
             if (previous?.value) return previous.value;
             if (source.operationId) return source.calendarId ?? null;
-            return source.todaysCalendarId ?? null;
+            return source.todaysSelection
+                ? encodeCalendarSelection(source.todaysSelection)
+                : null;
         },
     });
 
-    /** 帯で選んでいるダイヤ。選択肢を作る前（lazy-options）の select の表示に使う。 */
-    readonly selectedCalendar = computed(() =>
-        this.calendars().find(
-            (calendar) => calendar.calendarId === this.selectedCalendarId(),
-        ),
+    /** 帯で選んでいる組 */
+    readonly selection = computed(() => {
+        const value = this.selectedCalendarValue();
+        return value ? decodeCalendarSelection(value) : null;
+    });
+
+    /** 欄の並び。運用表と同じ（buildCalendarOptions） */
+    readonly calendarOptions = computed(() =>
+        buildCalendarOptions(this.calendars(), this.specials()),
     );
+
+    /** 帯で選んでいる欄の行。選択肢を作る前（lazy-options）の select の表示に使う。 */
+    readonly selectedOption = computed(() => {
+        const value = this.selectedCalendarValue();
+        return this.calendarOptions().find((option) => option.value === value);
+    });
+
+    /** 選んでいる臨時ダイヤ（取った中身。まだなら一覧から）。定期なら null */
+    readonly selectedSpecial = computed(() => {
+        const specialId = this.selection()?.specialId;
+        if (!specialId) return null;
+        return (
+            this.specials().find((s) => s.calendarId === specialId) ??
+            (this.special()?.calendarId === specialId ? this.special() : null)
+        );
+    });
 
     /** 帯の運用番号の選択肢（検索カードと同じ並び）。 */
     readonly operationOptions = toSignal(
-        toObservable(this.selectedCalendarId).pipe(
-            switchMap((calendarId) =>
-                calendarId
+        toObservable(this.selection).pipe(
+            switchMap((selection) =>
+                selection
                     ? this.#operationService
-                          .findManyByCalendarId({ calendarId })
+                          .findManyByCalendarId({
+                              calendarId: selection.calendarId,
+                              asSpecial: selection.specialId ?? undefined,
+                          })
                           .pipe(
                               // 選択肢が空のわけを知らせる（前後の運用への移動も出なくなる）
                               catchError(() => {
@@ -249,25 +295,51 @@ export class OperationRouteDiagramComponent {
             !!this.tripOperationLists(),
     );
 
-    /** 要約の頭「43G運」「2026/3/14改正 平日」。運用が無いときは選んでいるダイヤだけ */
+    /** 要約の頭「43G運」「2026/3/14改正 平日」。運用が無いときは選んでいる組だけ */
     readonly summaryLead = computed(() => {
         const operationNumber = this.operation()?.operationNumber;
         const calendar =
             this.calendar() ??
             this.calendars().find(
-                (c) => c.calendarId === this.selectedCalendarId(),
+                (c) => c.calendarId === this.selection()?.calendarId,
             );
         return joinSummaryParts([
             operationNumber ? `${operationNumber}運` : null,
             calendar ? formatCalendarSummaryPart(calendar) : null,
+            this.#specialName(),
         ]);
     });
+
+    /**
+     * 選んでいる臨時の名前。運用のダイヤが臨時そのものなら、ダイヤの名前と重なるので足さない。
+     * 並びと書き方は仮（Task 9 で決める）
+     */
+    #specialName(): string | null {
+        const special = this.selectedSpecial();
+        if (!special || special.calendarId === this.calendar()?.calendarId) {
+            return null;
+        }
+        return special.calendarName;
+    }
+
+    /** 運用の URL に付ける引数。臨時を選んでいるときだけ、ダイヤの組も付ける（定期は運用だけ） */
+    #operationParams(
+        operationId: string,
+        selection: CalendarSelection | null = this.selection(),
+    ): Record<string, string> {
+        return selection?.specialId
+            ? {
+                  operation_id: operationId,
+                  ...calendarSelectionUrlParams(selection),
+              }
+            : { operation_id: operationId };
+    }
 
     onOperationChange(operationId: string): void {
         notifyNavigationFailure(
             this.#router.navigate([
                 '/operation/route-diagram',
-                { operation_id: operationId },
+                this.#operationParams(operationId),
             ]),
             this.#notification,
         );
@@ -277,13 +349,31 @@ export class OperationRouteDiagramComponent {
         this.onOperationChange(target.id);
     }
 
+    /** 欄の値（`encodeCalendarSelection` の文字列）から組に直して替える */
+    onCalendarValueChange(value: string): void {
+        const selection = value ? decodeCalendarSelection(value) : null;
+        if (selection) void this.onCalendarChange(selection);
+    }
+
+    /** 「今日」。ボタンが流す値は使わず、今日の選択（臨時を含む）へ移る */
+    onSelectToday(): void {
+        const selection = this.#todaysCalendarListState.todaysSelection();
+        if (selection) void this.onCalendarChange(selection);
+    }
+
     /**
-     * 同じ運用番号が新しいダイヤにあればその運用へ、無ければ運用番号を外す。
+     * 同じ運用番号が新しい組にあればその運用へ、無ければ運用番号を外す。
      * 運用を開いていないときは選択肢を替えるだけ（同じ URL へは移れない）
      */
-    async onCalendarChange(calendarId: string): Promise<void> {
-        const previousCalendarId = this.selectedCalendarId();
-        if (!calendarId || calendarId === previousCalendarId) return;
+    async onCalendarChange(selection: CalendarSelection): Promise<void> {
+        const previousValue = this.selectedCalendarValue();
+        // 同じ組の選び直しは弾く。親だけで比べない（臨時から同じ親の定期へ戻せなくなる）
+        if (
+            !selection.calendarId ||
+            isSameCalendarSelection(selection, this.selection())
+        ) {
+            return;
+        }
         // URL の運用の番号（読み込み中でも前の運用の番号で探さない）
         const operationId = this.searchOperationId();
         const operationNumber =
@@ -292,20 +382,23 @@ export class OperationRouteDiagramComponent {
             (this.operation()?.operationId === operationId
                 ? this.operation()?.operationNumber
                 : undefined);
-        this.selectedCalendarId.set(calendarId);
+        this.selectedCalendarValue.set(encodeCalendarSelection(selection));
         if (!operationNumber) return;
 
-        // 続けて替えたとき、先に選んだダイヤの結果で移らない
+        // 続けて替えたとき、先に選んだ組の結果で移らない
         const seq = this.#store.nextCalendarChangeSeq();
         let operations: OperationDetailsDto[];
         try {
             operations = await lastValueFrom(
-                this.#operationService.findManyByCalendarId({ calendarId }),
+                this.#operationService.findManyByCalendarId({
+                    calendarId: selection.calendarId,
+                    asSpecial: selection.specialId ?? undefined,
+                }),
             );
         } catch {
             if (!this.#store.isLatestCalendarChange(seq)) return;
             // 「その番号が無い」と取り違えないよう、移らずに知らせて選択を戻す
-            this.selectedCalendarId.set(previousCalendarId);
+            this.selectedCalendarValue.set(previousValue);
             this.#notification.open('運用の一覧を取得できませんでした', 'OK');
             return;
         }
@@ -318,7 +411,7 @@ export class OperationRouteDiagramComponent {
                 same
                     ? [
                           '/operation/route-diagram',
-                          { operation_id: same.operationId },
+                          this.#operationParams(same.operationId, selection),
                       ]
                     : ['/operation/route-diagram'],
             ),
@@ -332,6 +425,8 @@ export class OperationRouteDiagramComponent {
         return formatPageTitle('運用行路図', [
             this.operation()?.operationNumber,
             calendar ? formatCalendarSummaryLabel(calendar) : null,
+            // 臨時の名前の並びは仮（Task 9 で決める）
+            this.#specialName(),
         ]);
     });
 
@@ -350,9 +445,14 @@ export class OperationRouteDiagramComponent {
                     paramMap.get('operation_id'),
                     parseUuid,
                 );
+                const calendarParams = readCalendarSelectionParams(paramMap);
 
-                // 値があるのに不正（"undefined"・"abc" など）なら、見つからない表示にして取得しない
-                if (operationIdParam.kind === 'invalid') {
+                // 値があるのに不正（"undefined"・"abc"、calendar_id の無い special_id など）なら、
+                // 見つからない表示にして取得しない
+                if (
+                    operationIdParam.kind === 'invalid' ||
+                    calendarParams.kind === 'invalid'
+                ) {
                     this.#markNotFound();
                     return;
                 }
@@ -366,6 +466,13 @@ export class OperationRouteDiagramComponent {
                         ? operationIdParam.value
                         : null;
 
+                // 臨時を選んでいる URL だけ、その組を持つ（定期の URL は届いた運用のダイヤで決める）
+                this.#store.setSelection(
+                    calendarParams.kind === 'ok' &&
+                        calendarParams.value.specialId
+                        ? calendarParams.value
+                        : null,
+                );
                 this.#store.setOperationId(operationId);
                 // 運用番号を外したとき（ダイヤを替えて同じ番号が無かった）、前の運用の図を残さない（2026-10-22）
                 if (!operationId) this.#store.setOperationTrips(null);
@@ -405,6 +512,7 @@ export class OperationRouteDiagramComponent {
         const seq = this.#store.nextFetchSeq();
         const conditions = {
             operationId: this.#store.operationId(),
+            specialId: this.#store.selection()?.specialId ?? null,
         };
         this.#store.enableLoading();
         this.#store.setHasFetchedOperationTrips(false);
@@ -415,6 +523,7 @@ export class OperationRouteDiagramComponent {
                 this.#operationRouteDiagramService.fetchOperationTrips(),
             ),
             lastValueFrom(this.#operationRouteDiagramService.fetchStations()),
+            lastValueFrom(this.#operationRouteDiagramService.fetchSpecial()),
         ]);
 
         // 前後の運用はダイヤが分かってから取る。取れなくても行路図は出す
@@ -433,10 +542,17 @@ export class OperationRouteDiagramComponent {
         const operationMissing =
             results[0].status === 'fulfilled' && results[0].value === false;
 
-        const failure = results.find(
-            (result): result is PromiseRejectedResult =>
-                result.status === 'rejected',
-        );
+        // 臨時が無い・親でない組（fetchSpecial が false）も見つからない表示にする。
+        // 同じ組で api が返す 422 は別のエラーとして投げない（二重にしない）
+        const specialMissing =
+            results[2].status === 'fulfilled' && results[2].value === false;
+
+        const failure = specialMissing
+            ? undefined
+            : results.find(
+                  (result): result is PromiseRejectedResult =>
+                      result.status === 'rejected',
+              );
         if (failure) {
             // 通信できないときは、同じ運用で保存した中身を出す（古い取得の失敗では戻さない）。
             // 取得がすべて終わってから戻す（遅れて届いた成功が、戻した中身を上書きしないように）
@@ -453,6 +569,7 @@ export class OperationRouteDiagramComponent {
             }
         } else if (
             !operationMissing &&
+            !specialMissing &&
             hasFetchedItineraryLinks &&
             this.#store.isLatestFetch(seq)
         ) {
@@ -460,10 +577,19 @@ export class OperationRouteDiagramComponent {
             void this.#store.saveOfflineSnapshot('main', conditions);
         }
 
-        // 運用の URL にダイヤは無い。取った運用のダイヤでタグを付ける（その時刻表が書き換わったら失効）
-        const calendarId = this.#store.calendarId();
-        if (calendarId) {
-            this.#ssrResponse.addCacheTags([calendarCacheTag(calendarId)]);
+        // 取った運用のダイヤと、URL の組の親と臨時でタグを付ける（その時刻表が書き換わったら失効）
+        const selection = this.#store.selection();
+        const tagIds = new Set(
+            [
+                this.#store.calendarId(),
+                selection?.calendarId,
+                selection?.specialId,
+            ].filter((id): id is string => !!id),
+        );
+        if (tagIds.size > 0) {
+            this.#ssrResponse.addCacheTags(
+                [...tagIds].map((id) => calendarCacheTag(id)),
+            );
         }
 
         // 取得に失敗しても読み込み中を解く（進捗バーが出たまま止まらないように）
@@ -473,7 +599,7 @@ export class OperationRouteDiagramComponent {
         if (this.#store.isLatestFetch(seq)) {
             this.#store.setHasFetchedOperationTrips(true);
             // 取得を始めたときの運用の結果。URL が替わった後の古い取得では決めない
-            if (operationMissing) this.#markNotFound();
+            if (operationMissing || specialMissing) this.#markNotFound();
         }
 
         if (failure) {
