@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
     inject,
     input,
     output,
@@ -101,17 +102,29 @@ export class TripLabelComponent {
         selected: { calendarId: string; isSpecial: boolean };
     } | null>();
     readonly #canEdit = inject(UserState).canEditTimetable;
-    readonly #specials = inject(SpecialCalendarListState).specials;
+    readonly #specialList = inject(SpecialCalendarListState);
+    /** 臨時ダイヤの id。一覧が届いていない間は null（臨時か判定できないので、メニューを出さずリンクのままにする） */
+    readonly #specialIds = computed<ReadonlySet<string> | null>(() =>
+        this.#specialList.loaded()
+            ? new Set(this.#specialList.specials().map((s) => s.calendarId))
+            : null,
+    );
     protected readonly editLink = computed(() => {
         const edit = this.edit();
-        return edit && this.#canEdit()
-            ? editTripCommands(
-                  edit.trip,
-                  edit.selected,
-                  new Set(this.#specials().map((s) => s.calendarId)),
-              )
+        const specialIds = this.#specialIds();
+        return edit && this.#canEdit() && specialIds
+            ? editTripCommands(edit.trip, edit.selected, specialIds)
             : null;
     });
+
+    constructor() {
+        // 編集できる人で、edit が渡されたときだけ臨時ダイヤの一覧を取る（ゲストと SSR では取らない）
+        effect(() => {
+            if (this.#canEdit() && this.edit()) {
+                this.#specialList.ensureLoaded();
+            }
+        });
+    }
     readonly chipSize = input<'sm' | 'md'>('md');
 
     /** 列車番号のリンクを押したとき（情報パネルを閉じる等、親で処理を挟む用） */

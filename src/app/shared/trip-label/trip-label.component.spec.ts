@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
-import { setAllEntities } from '@ngrx/signals/entities';
-import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import { Observable, of, Subject } from 'rxjs';
+import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { UserState } from 'src/app/global-states/user.state';
 import { provideRouter } from '@angular/router';
@@ -95,6 +95,19 @@ describe('TripLabelComponent', () => {
             selected: { calendarId: 'c1', isSpecial: false },
         };
 
+        let specials$: Observable<SpecialCalendarDetailsDto[]>;
+        const findManySpecial = jest.fn(() => specials$);
+
+        beforeEach(() => {
+            specials$ = of([]);
+            findManySpecial.mockClear();
+            TestBed.configureTestingModule({
+                providers: [
+                    { provide: CalendarService, useValue: { findManySpecial } },
+                ],
+            });
+        });
+
         const renderWith = (role: string | null, withEdit: boolean) => {
             patchState(unprotected(TestBed.inject(UserState)), { role });
             const fixture = TestBed.createComponent(TripLabelComponent);
@@ -103,6 +116,7 @@ describe('TripLabelComponent', () => {
             fixture.componentRef.setInput('tripNumber', '6000');
             fixture.componentRef.setInput('link', link);
             if (withEdit) fixture.componentRef.setInput('edit', edit);
+            fixture.detectChanges();
             fixture.detectChanges();
             return fixture;
         };
@@ -178,21 +192,13 @@ describe('TripLabelComponent', () => {
         });
 
         it('列車のダイヤが臨時ダイヤの一覧にあれば、編集の URL に operation_calendar_id を付けない', async () => {
-            patchState(
-                unprotected(TestBed.inject(SpecialCalendarListState)),
-                setAllEntities(
-                    [{ calendarId: 'sp' } as SpecialCalendarDetailsDto],
-                    {
-                        selectId: (c: SpecialCalendarDetailsDto) =>
-                            c.calendarId,
-                    },
-                ),
-            );
+            specials$ = of([{ calendarId: 'sp' } as SpecialCalendarDetailsDto]);
             const fixture = renderWith('editor', false);
             fixture.componentRef.setInput('edit', {
                 trip: { calendarId: 'sp', tripBlockId: 'b1' },
                 selected: { calendarId: 'r', isSpecial: false },
             });
+            fixture.detectChanges();
             fixture.detectChanges();
             (fixture.nativeElement as HTMLElement)
                 .querySelector<HTMLElement>('button[data-trip-number]')
@@ -202,6 +208,47 @@ describe('TripLabelComponent', () => {
             const href = items()[1].getAttribute('href') ?? '';
             expect(href).toContain('calendar_id=sp');
             expect(href).not.toContain('operation_calendar_id');
+        });
+
+        it('ゲスト（権限なし）では臨時ダイヤの一覧を取らない', () => {
+            renderWith(null, true);
+            expect(findManySpecial).not.toHaveBeenCalled();
+        });
+
+        it('edit が無ければ一覧を取らない', () => {
+            renderWith('editor', false);
+            expect(findManySpecial).not.toHaveBeenCalled();
+        });
+
+        it('一覧は部品が何個あっても 1 回だけ取る', () => {
+            renderWith('editor', true);
+            renderWith('editor', true);
+            renderWith('editor', true);
+            expect(findManySpecial).toHaveBeenCalledTimes(1);
+        });
+
+        it('一覧が届くまでは今のリンクのまま、届いたらメニューにする', () => {
+            const pending = new Subject<SpecialCalendarDetailsDto[]>();
+            specials$ = pending;
+            const fixture = renderWith('editor', true);
+            const el = fixture.nativeElement as HTMLElement;
+            expect(el.querySelector('button')).toBeNull();
+            expect(el.querySelector('a')).not.toBeNull();
+            pending.next([]);
+            pending.complete();
+            fixture.detectChanges();
+            expect(el.querySelector('a')).toBeNull();
+            expect(el.querySelector('button[data-trip-number]')).not.toBeNull();
+        });
+
+        it('一覧が取れなかったときは今のリンクのまま', () => {
+            specials$ = new Observable((subscriber) =>
+                subscriber.error(new Error('fail')),
+            );
+            const fixture = renderWith('editor', true);
+            const el = fixture.nativeElement as HTMLElement;
+            expect(el.querySelector('button')).toBeNull();
+            expect(el.querySelector('a')).not.toBeNull();
         });
     });
 });
