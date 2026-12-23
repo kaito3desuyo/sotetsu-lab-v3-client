@@ -316,13 +316,17 @@ export class AdminTripsComponent {
             '';
         const total = this.trips().length;
         const shown = this.filteredTrips().length;
+        return shown === total
+            ? `${direction} ${total} 本`
+            : `${direction} ${total} 本中 ${shown} 本`;
+    });
+
+    /** 停車駅で絞っているときだけ、見出しの後ろに足す「・二俣川の時刻」 */
+    protected readonly stopCountText = computed(() => {
         const stopId = this.filter().stopStationId;
-        const stop = stopId
+        return stopId
             ? `・${this.#stationNames().get(stopId) ?? EMPTY_TIME}の時刻`
             : '';
-        return shown === total
-            ? `${direction} ${total} 本${stop}`
-            : `${direction} ${total} 本中 ${shown} 本${stop}`;
     });
 
     protected readonly band = viewChild(ControlBandComponent);
