@@ -85,6 +85,183 @@
             }
         </ul>
 
+        @if (connect(); as connectCandidates) {
+            <div class="tw-flex tw-flex-col tw-gap-2">
+                <h3
+                    class="tw-m-0 tw-text-base tw-font-bold"
+                    data-testid="connect-title"
+                >
+                    つなぐ候補
+                </h3>
+                @if (data.trip.firstStationId !== null) {
+                    <div
+                        class="tw-flex tw-flex-col"
+                        data-testid="connect-before"
+                    >
+                        @for (
+                            candidate of connectCandidates.before;
+                            track candidate.trip.tripId
+                        ) {
+                            <div
+                                class="tw-flex tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2 last:tw-border-b-0"
+                                data-testid="connect-before-row"
+                            >
+                                <div
+                                    class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-1"
+                                >
+                                    <div
+                                        class="tw-flex tw-flex-row tw-items-center tw-gap-2"
+                                    >
+                                        <span
+                                            class="tw-text-base tw-font-bold"
+                                            >{{
+                                                candidate.trip.tripNumber
+                                            }}</span
+                                        >
+                                        <app-trip-class-chip
+                                            size="sm"
+                                            [label]="
+                                                candidate.trip.tripClassName
+                                            "
+                                            [color]="
+                                                candidate.trip.tripClassColor
+                                            "
+                                        ></app-trip-class-chip>
+                                        <span class="tw-text-sm tw-text-muted"
+                                            >{{
+                                                candidate.gapMinutes
+                                            }}
+                                            分前</span
+                                        >
+                                    </div>
+                                    <div
+                                        class="tw-flex tw-flex-row tw-flex-wrap tw-gap-x-2 tw-text-sm"
+                                    >
+                                        <span class="tw-whitespace-nowrap">{{
+                                            stationTime(
+                                                candidate.trip.firstStationId,
+                                                candidate.trip.firstTime
+                                            )
+                                        }}</span>
+                                        <span
+                                            class="tw-text-muted"
+                                            aria-hidden="true"
+                                            >→</span
+                                        >
+                                        <span class="tw-whitespace-nowrap">{{
+                                            stationTime(
+                                                candidate.trip.lastStationId,
+                                                candidate.trip.lastTime
+                                            )
+                                        }}</span>
+                                    </div>
+                                </div>
+                                <button
+                                    mat-stroked-button
+                                    type="button"
+                                    data-testid="connect-button"
+                                    (click)="connectTo(candidate.trip)"
+                                >
+                                    前につなぐ
+                                </button>
+                            </div>
+                        } @empty {
+                            <p
+                                class="tw-m-0 tw-text-sm tw-text-muted"
+                                data-testid="connect-before-empty"
+                            >
+                                {{ firstStationName() }}で 5
+                                分以内に着く列車はありません
+                            </p>
+                        }
+                    </div>
+                }
+                @if (data.trip.lastStationId !== null) {
+                    <div
+                        class="tw-flex tw-flex-col"
+                        data-testid="connect-after"
+                    >
+                        @for (
+                            candidate of connectCandidates.after;
+                            track candidate.trip.tripId
+                        ) {
+                            <div
+                                class="tw-flex tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2 last:tw-border-b-0"
+                                data-testid="connect-after-row"
+                            >
+                                <div
+                                    class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-1"
+                                >
+                                    <div
+                                        class="tw-flex tw-flex-row tw-items-center tw-gap-2"
+                                    >
+                                        <span
+                                            class="tw-text-base tw-font-bold"
+                                            >{{
+                                                candidate.trip.tripNumber
+                                            }}</span
+                                        >
+                                        <app-trip-class-chip
+                                            size="sm"
+                                            [label]="
+                                                candidate.trip.tripClassName
+                                            "
+                                            [color]="
+                                                candidate.trip.tripClassColor
+                                            "
+                                        ></app-trip-class-chip>
+                                        <span class="tw-text-sm tw-text-muted"
+                                            >{{
+                                                candidate.gapMinutes
+                                            }}
+                                            分後</span
+                                        >
+                                    </div>
+                                    <div
+                                        class="tw-flex tw-flex-row tw-flex-wrap tw-gap-x-2 tw-text-sm"
+                                    >
+                                        <span class="tw-whitespace-nowrap">{{
+                                            stationTime(
+                                                candidate.trip.firstStationId,
+                                                candidate.trip.firstTime
+                                            )
+                                        }}</span>
+                                        <span
+                                            class="tw-text-muted"
+                                            aria-hidden="true"
+                                            >→</span
+                                        >
+                                        <span class="tw-whitespace-nowrap">{{
+                                            stationTime(
+                                                candidate.trip.lastStationId,
+                                                candidate.trip.lastTime
+                                            )
+                                        }}</span>
+                                    </div>
+                                </div>
+                                <button
+                                    mat-stroked-button
+                                    type="button"
+                                    data-testid="connect-button"
+                                    (click)="connectTo(candidate.trip)"
+                                >
+                                    後ろにつなぐ
+                                </button>
+                            </div>
+                        } @empty {
+                            <p
+                                class="tw-m-0 tw-text-sm tw-text-muted"
+                                data-testid="connect-after-empty"
+                            >
+                                {{ lastStationName() }}を 5
+                                分以内に出る列車はありません
+                            </p>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
         <div class="tw-flex tw-flex-col tw-gap-2">
             <mat-form-field subscriptSizing="dynamic">
                 <mat-label>追加する列車の番号</mat-label>

@@ -26,6 +26,10 @@ import {
     EMPTY_ADMIN_TRIPS_FILTER,
     filterAdminTrips,
 } from '../../utils/admin-trips-filter.util';
+import {
+    GroupCandidate,
+    findGroupCandidates,
+} from '../../utils/admin-trips-group-candidates.util';
 
 const EMPTY_TIME = '—';
 /** 候補は描く本数を絞る（平日ダイヤは 900 本ほどある） */
@@ -80,7 +84,29 @@ export class AdminTripsGroupDialogComponent implements OnInit {
     readonly #added = signal<ReadonlySet<string>>(new Set());
     protected readonly query = signal('');
     protected readonly selectedTripId = signal<string | null>(null);
+    /** つなぐ候補の元。同じダイヤ・向きの、停車駅で絞っていない一覧。取れなければ null */
+    readonly #connectSource = signal<TripSummaryDto[] | null>(null);
     #changed = false;
+
+    protected readonly connect = computed<{
+        before: GroupCandidate[];
+        after: GroupCandidate[];
+    } | null>(() => {
+        const source = this.#connectSource();
+        if (source === null) return null;
+        const inGroup = new Set([
+            ...this.#members().map((t) => t.tripId),
+            ...this.#added(),
+        ]);
+        return findGroupCandidates(this.data.trip, source, inGroup);
+    });
+
+    protected readonly firstStationName = computed(() =>
+        this.#stationName(this.data.trip.firstStationId),
+    );
+    protected readonly lastStationName = computed(() =>
+        this.#stationName(this.data.trip.lastStationId),
+    );
 
     /** 開いた列車を先頭に、あとは取れた順 */
     protected readonly members = computed(() => {
@@ -116,6 +142,32 @@ export class AdminTripsGroupDialogComponent implements OnInit {
 
     ngOnInit(): void {
         void this.#load(false);
+        void this.#loadConnectSource(false);
+    }
+
+    #stationName(stationId: string | null): string {
+        return stationId === null
+            ? EMPTY_TIME
+            : (this.#stationNames().get(stationId) ?? EMPTY_TIME);
+    }
+
+    /** つなぐ候補の元を取る。失敗しても窓の他の操作は止めず、候補の欄だけ出さない */
+    async #loadConnectSource(forceReload: boolean): Promise<void> {
+        const { calendarId, tripDirection } = this.data.trip;
+        if (calendarId === null) return;
+        try {
+            this.#connectSource.set(
+                await lastValueFrom(
+                    this.#tripBlockService.findTripSummaries({
+                        calendarId,
+                        tripDirection,
+                        forceReload,
+                    }),
+                ),
+            );
+        } catch (error) {
+            console.error(error);
+        }
     }
 
     async #load(forceReload: boolean, notify = true): Promise<boolean> {
@@ -206,11 +258,23 @@ export class AdminTripsGroupDialogComponent implements OnInit {
     }
 
     protected add(): void {
-        const base = this.data.trip;
         const target = this.data.candidates.find(
             (t) => t.tripId === this.selectedTripId(),
         );
         if (!target) return;
+        this.#confirmAdd(target, () => {
+            this.query.set('');
+            this.selectedTripId.set(null);
+        });
+    }
+
+    /** つなぐ候補のボタン。「グループに追加」と同じ確認と書き込みを使う */
+    protected connectTo(target: TripSummaryDto): void {
+        this.#confirmAdd(target);
+    }
+
+    #confirmAdd(target: TripSummaryDto, onAdded?: () => void): void {
+        const base = this.data.trip;
         this.#confirm
             .open({
                 width: '480px',
@@ -237,8 +301,7 @@ export class AdminTripsGroupDialogComponent implements OnInit {
                     this.#added.update((set) =>
                         new Set(set).add(target.tripId),
                     );
-                    this.query.set('');
-                    this.selectedTripId.set(null);
+                    onAdded?.();
                 });
             });
     }
@@ -265,7 +328,10 @@ export class AdminTripsGroupDialogComponent implements OnInit {
         }
         this.#changed = true;
         // 取り直しの失敗の通知と成功の通知を別々に出すと、あとの 1 枚しか残らない。1 本にまとめる
-        const reloaded = await this.#load(true, false);
+        const [reloaded] = await Promise.all([
+            this.#load(true, false),
+            this.#loadConnectSource(true),
+        ]);
         this.#loading.close();
         this.#notification.open(
             reloaded

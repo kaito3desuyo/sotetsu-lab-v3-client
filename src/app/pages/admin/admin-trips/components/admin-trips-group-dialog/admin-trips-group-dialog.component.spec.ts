@@ -25,10 +25,10 @@ function trip(
         tripClassName: '各停',
         tripClassColor: '#123456',
         firstStationId: 's1',
-        firstDays: 0,
+        firstDays: 1,
         firstTime: '21:40:00',
         lastStationId: 's2',
-        lastDays: 0,
+        lastDays: 1,
         lastTime: '22:35:00',
         operationIds: [],
         stationDays: null,
@@ -48,6 +48,7 @@ describe('AdminTripsGroupDialogComponent', () => {
     const outsider2 = trip('7002');
     const dialogRef = { close: jest.fn() };
     const service = {
+        findTripSummaries: jest.fn(),
         findTripSummariesByTripBlockId: jest.fn(),
         addTripToTripBlock: jest.fn(),
         deleteTripFromTripBlock: jest.fn(),
@@ -57,8 +58,30 @@ describe('AdminTripsGroupDialogComponent', () => {
     const errorHandler = { handleError: jest.fn() };
     const loading = { open: jest.fn(), close: jest.fn() };
 
+    const prev = trip('3001', {
+        firstStationId: 's3',
+        firstTime: '21:00:00',
+        lastStationId: 's1',
+        lastTime: '21:38:00',
+    });
+    const next = trip('3002', {
+        firstStationId: 's2',
+        firstTime: '22:36:00',
+        lastStationId: 's3',
+        lastTime: '23:10:00',
+    });
+    const nextSame = trip('3003', {
+        firstStationId: 's2',
+        firstTime: '22:35:00',
+        lastStationId: 's3',
+        lastTime: '23:20:00',
+    });
+
     async function setup(): Promise<void> {
         jest.resetAllMocks();
+        service.findTripSummaries.mockReturnValue(
+            of([base, member, prev, next, nextSame]),
+        );
         service.findTripSummariesByTripBlockId.mockReturnValue(
             of([member, base, other]),
         );
@@ -85,6 +108,7 @@ describe('AdminTripsGroupDialogComponent', () => {
                         stations: () => [
                             { stationId: 's1', stationName: '目黒' },
                             { stationId: 's2', stationName: '海老名' },
+                            { stationId: 's3', stationName: '大和' },
                         ],
                     },
                 },
@@ -271,5 +295,143 @@ describe('AdminTripsGroupDialogComponent', () => {
             el.querySelector('[data-testid="group-close"]') as HTMLButtonElement
         ).click();
         expect(dialogRef.close).toHaveBeenLastCalledWith({ changed: true });
+    });
+
+    describe('つなぐ候補', () => {
+        const connectRows = (side: 'before' | 'after') =>
+            Array.from(
+                el.querySelectorAll(`[data-testid="connect-${side}-row"]`),
+            );
+
+        it('停車駅で絞らない一覧を、同じダイヤ・向きで取る', () => {
+            expect(service.findTripSummaries).toHaveBeenCalledWith({
+                calendarId: 'c1',
+                tripDirection: 0,
+                forceReload: false,
+            });
+        });
+
+        it('見出しと、前・後ろの候補を番号・種別・間・始発から終着で出す（間の短い順）', () => {
+            expect(
+                el.querySelector('[data-testid="connect-title"]'),
+            ).toHaveTextContent('つなぐ候補');
+            expect(connectRows('before')).toHaveLength(1);
+            expect(connectRows('before')[0]).toHaveTextContent('3001');
+            expect(connectRows('before')[0]).toHaveTextContent('各停');
+            expect(connectRows('before')[0]).toHaveTextContent('2 分前');
+            expect(connectRows('before')[0]).toHaveTextContent(
+                /大和 21:00\s*→\s*目黒 21:38/,
+            );
+            expect(connectRows('before')[0]).toHaveTextContent('前につなぐ');
+            expect(connectRows('after').map((r) => r.textContent)).toEqual([
+                expect.stringContaining('3003'),
+                expect.stringContaining('3002'),
+            ]);
+            expect(connectRows('after')[0]).toHaveTextContent('0 分後');
+            expect(connectRows('after')[1]).toHaveTextContent('1 分後');
+            expect(connectRows('after')[1]).toHaveTextContent('後ろにつなぐ');
+        });
+
+        it('すでに同じグループの列車は候補にしない', () => {
+            const all = fixture.componentInstance as unknown as {
+                connect: () => { before: unknown[]; after: unknown[] };
+            };
+            expect(all.connect().before).toHaveLength(1);
+            expect(
+                connectRows('after').every(
+                    (r) => !r.textContent?.includes('A2016K'),
+                ),
+            ).toBe(true);
+        });
+
+        it('「前につなぐ」は今の「グループに追加」と同じ確認と書き込みで、候補と一覧を取り直す', async () => {
+            service.addTripToTripBlock.mockReturnValue(of(null));
+            service.findTripSummariesByTripBlockId.mockReturnValue(
+                of([member, base, other, prev]),
+            );
+            (
+                connectRows('before')[0].querySelector(
+                    '[data-testid="connect-button"]',
+                ) as HTMLButtonElement
+            ).click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const config = confirm.open.mock.calls[0][0];
+            expect(config.data.title).toBe('グループに追加する');
+            expect(config.data.html).toBe(
+                '<p>3001列車をB2216K列車が所属するグループに追加しますか？</p>',
+            );
+            expect(config.data.goButtonText).toBe('追加する');
+            expect(service.addTripToTripBlock).toHaveBeenCalledWith('bb', {
+                tripId: prev.tripId,
+            });
+            expect(
+                service.findTripSummariesByTripBlockId,
+            ).toHaveBeenLastCalledWith('bb', { forceReload: true });
+            expect(service.findTripSummaries).toHaveBeenLastCalledWith({
+                calendarId: 'c1',
+                tripDirection: 0,
+                forceReload: true,
+            });
+            expect(rows()).toHaveLength(4);
+            expect(connectRows('before')).toHaveLength(0);
+            expect(notification.open).toHaveBeenCalledWith(
+                'グループに追加しました',
+                'OK',
+            );
+        });
+
+        it('確認でキャンセルしたら書き込まない', async () => {
+            confirm.open.mockReturnValue({ afterClosed: () => of(false) });
+            (
+                connectRows('after')[0].querySelector(
+                    '[data-testid="connect-button"]',
+                ) as HTMLButtonElement
+            ).click();
+            await fixture.whenStable();
+            expect(service.addTripToTripBlock).not.toHaveBeenCalled();
+        });
+
+        it('候補が無いときは、駅名を添えた文を出す', async () => {
+            service.findTripSummaries.mockReturnValue(of([base]));
+            fixture = TestBed.createComponent(AdminTripsGroupDialogComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            el = fixture.nativeElement;
+
+            expect(
+                el.querySelector('[data-testid="connect-before-empty"]'),
+            ).toHaveTextContent('目黒で 5 分以内に着く列車はありません');
+            expect(
+                el.querySelector('[data-testid="connect-after-empty"]'),
+            ).toHaveTextContent('海老名を 5 分以内に出る列車はありません');
+        });
+
+        it('候補の一覧を取れないときは、候補の欄を出さない', async () => {
+            service.findTripSummaries.mockReturnValue(
+                throwError(() => new Error('offline')),
+            );
+            fixture = TestBed.createComponent(AdminTripsGroupDialogComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            el = fixture.nativeElement;
+
+            expect(
+                el.querySelector('[data-testid="connect-title"]'),
+            ).toBeNull();
+            expect(rows()).toHaveLength(3);
+        });
+
+        it('番号を打って足す欄と、除外のボタンは残る', () => {
+            expect(
+                el.querySelector('[data-testid="group-query"]'),
+            ).not.toBeNull();
+            expect(
+                el.querySelector('[data-testid="group-remove"]'),
+            ).not.toBeNull();
+        });
     });
 });

@@ -662,6 +662,50 @@ describe('AdminTripsComponent', () => {
             expect(rows(el)).toHaveLength(2);
         });
 
+        it('停車駅で絞っていても、窓に渡す候補は絞っていない一覧（相手が停車駅の一覧に無くても候補に出せる）', async () => {
+            const stopping = trip('S1', {
+                stationDays: 1,
+                stationTime: '07:31:00',
+            });
+            const nonStopping = trip('N1');
+            const el = await setup(
+                {
+                    calendar_id: REGULAR,
+                    trip_direction: '0',
+                    stop_station_id: ST3,
+                },
+                [stopping, nonStopping],
+            );
+            tripBlockService.findTripSummaries.mockImplementation(
+                (params: { stationId?: string }) =>
+                    of(params.stationId ? [stopping] : [stopping, nonStopping]),
+            );
+            // 停車駅を変えて、停車駅つきの取り直しを走らせる
+            params.next(
+                paramMap({
+                    calendar_id: REGULAR,
+                    trip_direction: '0',
+                    stop_station_id: ST1,
+                }),
+            );
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(tripBlockService.findTripSummaries).toHaveBeenCalledWith(
+                expect.objectContaining({ stationId: ST1 }),
+            );
+            expect(rows(el)).toHaveLength(1);
+            matDialog.open.mockReturnValue({
+                afterClosed: () => of(undefined),
+            });
+            openMenu(el, 0);
+            clickMenuItem('trips-group');
+            await fixture.whenStable();
+            const data = matDialog.open.mock.calls[0][1].data;
+            expect(
+                data.candidates.map((t: TripSummaryDto) => t.tripNumber),
+            ).toEqual(['S1', 'N1']);
+        });
+
         it('Esc や背景のクリックで閉じられないようにする（変えたことを取りこぼさないため）', async () => {
             await openWith({ changed: false });
             expect(matDialog.open.mock.calls[0][1].disableClose).toBe(true);
