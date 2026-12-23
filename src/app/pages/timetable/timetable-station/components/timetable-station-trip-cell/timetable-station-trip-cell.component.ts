@@ -33,6 +33,7 @@ import { SpecialTripMark } from 'src/app/shared/special-trip-note/special-trip-n
 import { TripLabelComponent } from 'src/app/shared/trip-label/trip-label.component';
 import { TimetableStationFindLastStopStationPipe } from '../../pipes/timetable-station-find-last-stop-station.pipe';
 import { TimetableStationFindOtherTripsInSameTripBlockPipe } from '../../pipes/timetable-station-find-other-trips-in-same-trip-block.pipe';
+import { pageTripEdit } from 'src/app/shared/trip-edit/page-trip-edit';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
 /**
@@ -68,6 +69,7 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
     ],
 })
 export class TimetableStationTripCellComponent {
+    protected readonly pageTripEdit = pageTripEdit;
     /** 運用番号のチップから、見ているダイヤの運用別時刻表へ */
     protected readonly operationTimetableLink = operationTimetableLink;
     readonly #operationPostDialog = inject(OperationPostDialogService);

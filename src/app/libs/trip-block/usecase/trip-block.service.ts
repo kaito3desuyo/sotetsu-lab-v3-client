@@ -13,6 +13,7 @@ import {
     TripBlockDetailsDto,
     TripBlockWithTripsDto,
 } from './dtos/trip-block-details.dto';
+import { TripSummaryDto } from './dtos/trip-summary.dto';
 
 @Injectable({ providedIn: 'root' })
 export class TripBlockService {
@@ -61,6 +62,25 @@ export class TripBlockService {
         forceReload?: boolean;
     }): Observable<TripBlockWithTripsDto | null> {
         return this.#tripBlockQuery.findOneById(params);
+    }
+
+    findTripSummaries(params: {
+        calendarId: string;
+        tripDirection: number;
+        stationId?: string;
+        forceReload?: boolean;
+    }): Observable<TripSummaryDto[]> {
+        return this.#tripBlockQuery.findTripSummaries(params);
+    }
+
+    findTripSummariesByTripBlockId(
+        tripBlockId: string,
+        opts?: { forceReload?: boolean },
+    ): Observable<TripSummaryDto[]> {
+        return this.#tripBlockQuery.findTripSummariesByTripBlockId(
+            tripBlockId,
+            opts,
+        );
     }
 
     createMany(

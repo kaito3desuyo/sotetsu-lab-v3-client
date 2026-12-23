@@ -123,6 +123,14 @@ describe('AdminRegularTimetableDetailComponent', () => {
         row(ID_OLD, 'weekday', '2026-03-14', '2027-03-12'),
     ];
 
+    it('「このダイヤの列車」が管理の列車のページへ、このダイヤを指定して移る', async () => {
+        const el = await setup(ID_NEW, ROWS);
+        expect(el.querySelector('[data-testid="trips-link"]')).toHaveAttribute(
+            'href',
+            `/admin/trips;calendar_id=${ID_NEW}`,
+        );
+    });
+
     it('見出しに改正の日とダイヤの名前を出す', async () => {
         const el = await setup(ID_NEW, ROWS);
         expect(el.querySelector('h2')).toHaveTextContent(

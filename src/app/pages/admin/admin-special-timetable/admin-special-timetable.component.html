@@ -157,6 +157,15 @@
                                 <button
                                     mat-menu-item
                                     type="button"
+                                    data-testid="special-trips"
+                                    (click)="openTrips(special)"
+                                >
+                                    <mat-icon>train</mat-icon>
+                                    <span>列車</span>
+                                </button>
+                                <button
+                                    mat-menu-item
+                                    type="button"
                                     data-testid="special-operations"
                                     (click)="openOperations(special)"
                                 >

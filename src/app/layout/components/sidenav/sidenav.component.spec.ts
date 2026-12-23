@@ -137,12 +137,13 @@ describe('SidenavComponent', () => {
             },
         );
 
-        it('editor には「管理」の下に投稿管理・列車の追加・定期ダイヤ・臨時ダイヤの 4 行を出す', () => {
+        it('editor には「管理」の下に投稿管理・列車の追加・列車・定期ダイヤ・臨時ダイヤの 5 行を出す', () => {
             const element = render('editor');
             expect(headings(element)).toContain('管理');
             expect(adminRows(element)).toEqual([
                 ['投稿管理', '/admin/moderation'],
                 ['列車の追加', '/admin/timetable/add'],
+                ['列車', '/admin/trips'],
                 ['定期ダイヤ', '/admin/regular-timetable'],
                 ['臨時ダイヤ', '/admin/special-timetable'],
             ]);
@@ -190,11 +191,12 @@ describe('SidenavComponent', () => {
             ).not.toHaveClass('is-active');
         });
 
-        it('manager には定期ダイヤ・祝日・改造の記録を足した 6 行をこの順に出す', () => {
+        it('manager には定期ダイヤ・祝日・改造の記録を足した 7 行をこの順に出す', () => {
             const element = render('manager');
             expect(adminRows(element)).toEqual([
                 ['投稿管理', '/admin/moderation'],
                 ['列車の追加', '/admin/timetable/add'],
+                ['列車', '/admin/trips'],
                 ['定期ダイヤ', '/admin/regular-timetable'],
                 ['臨時ダイヤ', '/admin/special-timetable'],
                 ['祝日', '/admin/holidays'],

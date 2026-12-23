@@ -195,6 +195,7 @@ describe('AdminSpecialTimetableComponent', () => {
         'special-add-trip-outbound',
         'special-assign-operations',
         'special-replaced',
+        'special-trips',
         'special-operations',
         'special-delete',
     ];
@@ -239,6 +240,7 @@ describe('AdminSpecialTimetableComponent', () => {
             'special-add-trip-inbound',
             'special-add-trip-outbound',
             'special-assign-operations',
+            'special-trips',
             'special-operations',
         ]);
     });
@@ -837,6 +839,14 @@ describe('AdminSpecialTimetableComponent', () => {
                 '/admin/timetable',
                 'add',
                 { calendar_id: 'S1', trip_direction: 1 },
+            ]);
+        });
+
+        it('「列車」が管理の列車のページへ臨時ダイヤを指定して移動する', () => {
+            click('special-trips', fixture.nativeElement);
+            expect(navigate).toHaveBeenCalledWith([
+                '/admin/trips',
+                { calendar_id: 'S1' },
             ]);
         });
 

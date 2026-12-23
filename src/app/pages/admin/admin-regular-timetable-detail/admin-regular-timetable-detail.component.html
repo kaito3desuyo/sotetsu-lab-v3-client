@@ -79,6 +79,17 @@
                     >選択中 {{ selectedIds().length }} 件</span
                 >
                 <span class="tw-flex-1"></span>
+                <a
+                    mat-stroked-button
+                    class="app-button app-button-secondary"
+                    data-testid="trips-link"
+                    [routerLink]="[
+                        '/admin/trips',
+                        { calendar_id: c.calendarId },
+                    ]"
+                >
+                    このダイヤの列車
+                </a>
                 <button
                     mat-stroked-button
                     class="app-button app-button-secondary"

@@ -43,6 +43,7 @@
                             visit.trip.trip?.tripClass?.tripClassColor
                         "
                         [tripNumber]="visit.trip.trip?.tripNumber"
+                        [edit]="pageTripEdit(visit.trip.trip, calendarId())"
                         [link]="link(visit.trip)"
                     ></app-trip-label>
                     @if (visit.passing) {

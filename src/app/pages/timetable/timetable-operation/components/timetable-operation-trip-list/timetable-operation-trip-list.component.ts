@@ -17,6 +17,7 @@ import { map } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
+import { pageTripEdit } from 'src/app/shared/trip-edit/page-trip-edit';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { TripLabelComponent } from 'src/app/shared/trip-label/trip-label.component';
@@ -56,6 +57,7 @@ const WIDE_QUERY = '(min-width: 1280px)';
     },
 })
 export class TimetableOperationTripListComponent {
+    protected readonly pageTripEdit = pageTripEdit;
     readonly rows = input<OperationDayRow[]>([]);
     /** rows と同じ並びの進み具合 */
     readonly states = input<FormationRowProgress[]>([]);

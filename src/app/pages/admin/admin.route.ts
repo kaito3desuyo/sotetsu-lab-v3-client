@@ -44,6 +44,13 @@ export const ADMIN_ROUTES: Routes = [
                 ]),
             },
             {
+                path: 'trips',
+                loadChildren: () =>
+                    import('./admin-trips/admin-trips.route').then(
+                        (mod) => mod.ADMIN_TRIPS_ROUTES,
+                    ),
+            },
+            {
                 path: 'moderation/users/:userId',
                 loadChildren: () =>
                     import('./admin-moderation-user/admin-moderation-user.route').then(

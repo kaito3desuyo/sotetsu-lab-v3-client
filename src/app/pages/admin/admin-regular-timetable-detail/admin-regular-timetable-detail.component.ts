@@ -13,7 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs/operators';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
@@ -35,6 +35,7 @@ import { diffOperationNumbers } from './utils/previous-calendar-diff.util';
         MatButtonModule,
         MatCheckboxModule,
         MatProgressBarModule,
+        RouterLink,
         EmptyStateComponent,
         NotFoundContentComponent,
     ],

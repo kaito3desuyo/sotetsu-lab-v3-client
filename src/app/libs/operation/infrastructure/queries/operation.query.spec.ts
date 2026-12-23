@@ -61,7 +61,7 @@ describe('OperationQuery', () => {
         TestBed.resetTestingModule();
     });
 
-    it('臨時を選んで取るときだけ、fields[trip] に calendarId を足す', () => {
+    it('定期でも臨時でも、fields[trip] に calendarId を含める（列車番号からの編集の URL に使う）', () => {
         const { query, controller } = setup();
 
         query
@@ -90,7 +90,7 @@ describe('OperationQuery', () => {
         );
         expect(params.get('fields[operation]')).toBe('operationNumber');
         expect(params.get('fields[trip]')).toBe(
-            'tripNumber,tripDirection,tripBlockId,tripClassId,depotIn,depotOut',
+            'tripNumber,tripDirection,tripBlockId,tripClassId,depotIn,depotOut,calendarId',
         );
         expect(params.get('fields[time]')).toBe(
             'stationId,arrivalTime,departureTime',

@@ -131,6 +131,7 @@
                 "
                 [tripClassColor]="tripClassColor"
                 [tripNumber]="trip().tripNumber"
+                [edit]="pageTripEdit(trip(), calendarId())"
                 [link]="[
                     '/timetable/all-line',
                     {
@@ -214,6 +215,7 @@
                                           }
                             "
                             [tripNumber]="otherTrip.tripNumber"
+                            [edit]="pageTripEdit(otherTrip, calendarId())"
                             [link]="[
                                 '/timetable/all-line',
                                 {
