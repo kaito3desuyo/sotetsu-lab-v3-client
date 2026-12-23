@@ -22,7 +22,10 @@ import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/con
 import { LoadingService } from 'src/app/shared/loading/loading.service';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { adminErrorMessage } from '../../../utils/admin-error-message.util';
-import { filterTripSummaries } from '../../utils/admin-trips-list.util';
+import {
+    EMPTY_ADMIN_TRIPS_FILTER,
+    filterAdminTrips,
+} from '../../utils/admin-trips-filter.util';
 
 const EMPTY_TIME = '—';
 /** 候補は描く本数を絞る（平日ダイヤは 900 本ほどある） */
@@ -95,7 +98,11 @@ export class AdminTripsGroupDialogComponent implements OnInit {
             ...this.#added(),
         ]);
         const rest = this.data.candidates.filter((t) => !inGroup.has(t.tripId));
-        return filterTripSummaries(rest, this.query()).slice(0, MAX_OPTIONS);
+        return filterAdminTrips(
+            rest,
+            { ...EMPTY_ADMIN_TRIPS_FILTER, tripNumber: this.query() },
+            new Map(),
+        ).slice(0, MAX_OPTIONS);
     });
 
     readonly #stationNames = computed(

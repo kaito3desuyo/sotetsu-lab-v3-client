@@ -8,7 +8,10 @@ import {
 } from '@ngrx/signals';
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
-import { filterTripSummaries } from '../utils/admin-trips-list.util';
+import {
+    EMPTY_ADMIN_TRIPS_FILTER,
+    filterAdminTrips,
+} from '../utils/admin-trips-filter.util';
 
 type StoreProps = {
     calendarId: string | null;
@@ -32,7 +35,11 @@ export const AdminTripsStore = signalStore(
     withState<StoreProps>(initialState),
     withComputed(({ trips, tripNumberQuery, loadingQueue }) => ({
         filteredTrips: computed(() =>
-            filterTripSummaries(trips(), tripNumberQuery()),
+            filterAdminTrips(
+                trips(),
+                { ...EMPTY_ADMIN_TRIPS_FILTER, tripNumber: tripNumberQuery() },
+                new Map(),
+            ),
         ),
         isLoading: computed(() => loadingQueue().length > 0),
     })),

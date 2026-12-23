@@ -1,10 +1,6 @@
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
-import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
-import {
-    buildAdminTripsCalendarOptions,
-    filterTripSummaries,
-} from './admin-trips-list.util';
+import { buildAdminTripsCalendarOptions } from './admin-trips-list.util';
 
 function cal(id: string): CalendarDetailsDto {
     return { calendarId: id, calendarName: `定期${id}` } as CalendarDetailsDto;
@@ -21,9 +17,6 @@ function sp(
         parentCalendarIds: parents,
         startDate,
     } as SpecialCalendarDetailsDto;
-}
-function trip(tripNumber: string): TripSummaryDto {
-    return { tripId: tripNumber, tripNumber } as TripSummaryDto;
 }
 
 describe('buildAdminTripsCalendarOptions', () => {
@@ -78,24 +71,5 @@ describe('buildAdminTripsCalendarOptions', () => {
             [sp('s1', ['X'])],
         );
         expect(result.map((o) => o.calendarId)).toEqual(['A']);
-    });
-});
-
-describe('filterTripSummaries', () => {
-    const trips = [trip('B2216K'), trip('A101'), trip('B2217K')];
-
-    it('空や空白だけなら全部を返す', () => {
-        expect(filterTripSummaries(trips, '')).toEqual(trips);
-        expect(filterTripSummaries(trips, '   ')).toEqual(trips);
-    });
-
-    it('大文字小文字を区別せず含むもので絞り、並びを変えない', () => {
-        expect(
-            filterTripSummaries(trips, ' b22 ').map((t) => t.tripNumber),
-        ).toEqual(['B2216K', 'B2217K']);
-    });
-
-    it('当たらなければ空', () => {
-        expect(filterTripSummaries(trips, 'zzz')).toEqual([]);
     });
 });
