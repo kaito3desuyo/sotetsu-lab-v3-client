@@ -229,14 +229,16 @@ export class TripBlockQuery {
     findTripSummaries(params: {
         calendarId: string;
         tripDirection: number;
+        /** 指定すると、その駅の停車日・時刻（stationDays・stationTime）が付く */
+        stationId?: string;
         forceReload?: boolean;
     }): Observable<TripSummaryDto[]> {
-        const { calendarId, tripDirection, forceReload } = params;
+        const { calendarId, tripDirection, stationId, forceReload } = params;
 
         return this.#cache
             .get({
                 name: 'findTripSummaries',
-                params: { calendarId, tripDirection },
+                params: { calendarId, tripDirection, stationId },
                 fetch: () =>
                     this.#http.get<TripSummaryModel[]>(
                         `${this.#v3ApiUrl}/trip-summaries`,
@@ -245,6 +247,7 @@ export class TripBlockQuery {
                                 fromObject: {
                                     calendarId,
                                     tripDirection: String(tripDirection),
+                                    ...(stationId ? { stationId } : {}),
                                 },
                             }),
                             observe: 'response',

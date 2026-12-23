@@ -67,6 +67,7 @@ export class TripBlockService {
     findTripSummaries(params: {
         calendarId: string;
         tripDirection: number;
+        stationId?: string;
         forceReload?: boolean;
     }): Observable<TripSummaryDto[]> {
         return this.#tripBlockQuery.findTripSummaries(params);

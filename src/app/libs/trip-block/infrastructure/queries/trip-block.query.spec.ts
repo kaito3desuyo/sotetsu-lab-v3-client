@@ -411,6 +411,42 @@ describe('TripBlockQuery', () => {
             expect(result).toEqual([row]);
         });
 
+        it('findTripSummaries は stationId があれば付け、無ければ付けない。新しい項目は素通しで出る', () => {
+            const { query, controller } = setup();
+            const withStation = {
+                ...row,
+                operationIds: ['o1', 'o2'],
+                stationDays: 2,
+                stationTime: '00:10:00',
+            };
+            let result: unknown;
+            query
+                .findTripSummaries({
+                    calendarId: 'cal-1',
+                    tripDirection: 1,
+                    stationId: 's5',
+                })
+                .subscribe((r) => (result = r));
+            controller
+                .expectOne(
+                    (r) =>
+                        r.url === `${v3ApiUrl}/trip-summaries` &&
+                        r.params.get('stationId') === 's5',
+                )
+                .flush([withStation]);
+            expect(result).toEqual([withStation]);
+
+            query
+                .findTripSummaries({ calendarId: 'cal-1', tripDirection: 1 })
+                .subscribe();
+            const req = controller.expectOne(
+                (r) => r.url === `${v3ApiUrl}/trip-summaries`,
+            );
+            expect(req.request.params.has('stationId')).toBe(false);
+            req.flush([]);
+            controller.verify();
+        });
+
         it('findTripSummaries は同じ条件ならキャッシュし、forceReload で取り直す', () => {
             const { query, controller } = setup();
             const params = { calendarId: 'cal-1', tripDirection: 0 };

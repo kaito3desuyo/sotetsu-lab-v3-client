@@ -30,6 +30,9 @@ function trip(
         lastStationId: 's2',
         lastDays: 0,
         lastTime: '22:35:00',
+        operationIds: [],
+        stationDays: null,
+        stationTime: null,
         groupSize: 3,
         ...overrides,
     };
