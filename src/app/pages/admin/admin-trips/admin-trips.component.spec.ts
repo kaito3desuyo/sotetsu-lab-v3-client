@@ -631,6 +631,16 @@ describe('AdminTripsComponent', () => {
                 .querySelector('[data-testid="trips-stop"]')
                 ?.textContent?.trim(),
         ).toBe('二俣川 07:31');
+        expect(
+            rows(withStop)[0]
+                .querySelector('[data-testid="trips-stop-time"]')
+                ?.textContent?.trim(),
+        ).toBe('07:31');
+        expect(
+            withStop
+                .querySelector('[data-testid="trips-count"]')
+                ?.textContent?.trim(),
+        ).toBe('上り 1 本・二俣川の時刻');
         fixture.destroy();
         TestBed.resetTestingModule();
         const without = await setup({
@@ -640,6 +650,14 @@ describe('AdminTripsComponent', () => {
         expect(
             rows(without)[0].querySelector('[data-testid="trips-stop"]'),
         ).toBeNull();
+        expect(
+            rows(without)[0].querySelector('[data-testid="trips-stop-time"]'),
+        ).toBeNull();
+        expect(
+            without
+                .querySelector('[data-testid="trips-count"]')
+                ?.textContent?.trim(),
+        ).not.toContain('の時刻');
     });
 
     it('行を押すと編集の画面を開く（メニューの編集と同じ URL）', async () => {

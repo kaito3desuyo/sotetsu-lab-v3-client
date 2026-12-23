@@ -316,9 +316,13 @@ export class AdminTripsComponent {
             '';
         const total = this.trips().length;
         const shown = this.filteredTrips().length;
+        const stopId = this.filter().stopStationId;
+        const stop = stopId
+            ? `・${this.#stationNames().get(stopId) ?? EMPTY_TIME}の時刻`
+            : '';
         return shown === total
-            ? `${direction} ${total} 本`
-            : `${direction} ${total} 本中 ${shown} 本`;
+            ? `${direction} ${total} 本${stop}`
+            : `${direction} ${total} 本中 ${shown} 本${stop}`;
     });
 
     protected readonly band = viewChild(ControlBandComponent);

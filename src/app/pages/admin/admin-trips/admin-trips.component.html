@@ -300,6 +300,18 @@
                                             [label]="trip.tripClassName"
                                             [color]="trip.tripClassColor"
                                         ></app-trip-class-chip>
+                                        @if (
+                                            filter().stopStationId &&
+                                            trip.stationTime !== null
+                                        ) {
+                                            <span
+                                                class="tw-whitespace-nowrap tw-text-sm tw-text-muted md:tw-hidden"
+                                                data-testid="trips-stop-time"
+                                                >{{
+                                                    formatTime(trip.stationTime)
+                                                }}</span
+                                            >
+                                        }
                                     </div>
                                     <div
                                         class="tw-flex tw-flex-row tw-items-baseline tw-justify-end tw-gap-x-3 tw-text-sm md:tw-order-last"
@@ -345,7 +357,7 @@
                                         >
                                         @if (filter().stopStationId) {
                                             <span
-                                                class="tw-whitespace-nowrap tw-text-muted"
+                                                class="tw-hidden tw-whitespace-nowrap tw-text-muted md:tw-inline"
                                                 data-testid="trips-stop"
                                                 >{{ stopTimeText(trip) }}</span
                                             >
