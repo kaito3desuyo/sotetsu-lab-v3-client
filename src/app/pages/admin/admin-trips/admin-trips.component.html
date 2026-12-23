@@ -274,118 +274,196 @@
                     }
                 } @else {
                     <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0">
-                        @for (trip of filteredTrips(); track trip.tripId) {
-                            <li
-                                class="tw-relative tw-flex tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2 last:tw-border-b-0"
-                                data-testid="trips-row"
-                                [attr.data-trip-id]="trip.tripId"
-                            >
-                                <!-- 360px では 1 段目に列車番号・種別・本数、2 段目に始発 → 終着。md 以上は 1 行に並べる -->
-                                <div
-                                    role="link"
-                                    tabindex="0"
-                                    class="tw-grid tw-min-w-0 tw-flex-1 tw-cursor-pointer tw-grid-cols-[minmax(0,1fr)_auto] tw-items-center tw-gap-x-2 tw-gap-y-1 md:tw-flex md:tw-flex-row md:tw-gap-x-4"
-                                    data-testid="trips-open"
-                                    [attr.aria-label]="
-                                        trip.tripNumber + ' を編集'
-                                    "
-                                    (click)="edit(trip)"
-                                    (keydown.enter)="edit(trip)"
-                                    (keydown.space)="
-                                        $event.preventDefault(); edit(trip)
-                                    "
+                        @for (item of listItems(); track item.key) {
+                            @if (item.kind === 'heading') {
+                                <!-- 始発の「時」の見出し。行の数には数えない -->
+                                <li
+                                    class="tw-m-0 tw-mt-6 tw-flex tw-items-baseline tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-pb-2"
+                                    data-testid="trips-hour-heading"
                                 >
-                                    <div
-                                        class="tw-flex tw-flex-row tw-items-center tw-gap-2 md:tw-w-60 md:tw-shrink-0"
+                                    <span
+                                        class="tw-text-sm tw-font-bold tw-text-primary-500"
+                                        >{{ item.hour }}</span
+                                    ><span
+                                        class="tw-text-xs tw-font-bold tw-text-muted"
+                                        >時台</span
                                     >
-                                        <span
-                                            class="tw-text-base tw-font-bold"
-                                            data-testid="trips-number"
-                                            >{{ trip.tripNumber }}</span
-                                        >
-                                        <app-trip-class-chip
-                                            size="sm"
-                                            [label]="trip.tripClassName"
-                                            [color]="trip.tripClassColor"
-                                        ></app-trip-class-chip>
-                                        @if (
-                                            filter().stopStationId &&
-                                            trip.stationTime !== null
-                                        ) {
-                                            <span
-                                                class="tw-whitespace-nowrap tw-text-sm tw-text-muted md:tw-hidden"
-                                                data-testid="trips-stop-time"
-                                                >{{
-                                                    formatTime(trip.stationTime)
-                                                }}</span
-                                            >
-                                        }
-                                    </div>
-                                    <div
-                                        class="tw-flex tw-flex-row tw-items-baseline tw-justify-end tw-gap-x-3 tw-pr-12 tw-text-sm md:tw-order-last md:tw-pr-0"
-                                    >
-                                        <span
-                                            class="tw-whitespace-nowrap md:tw-min-w-24 md:tw-text-right"
-                                            data-testid="trips-operations"
-                                            >{{ operationText(trip) }}</span
-                                        >
-                                        <span
-                                            class="tw-whitespace-nowrap tw-text-muted"
-                                            data-testid="trips-group-size"
-                                            >{{ trip.groupSize }} 本</span
-                                        >
-                                    </div>
-                                    <div
-                                        class="tw-col-span-2 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-2 tw-text-sm md:tw-flex-1 md:tw-gap-x-4"
-                                    >
-                                        <span
-                                            class="tw-whitespace-nowrap"
-                                            data-testid="trips-first"
-                                            >{{
-                                                stationTime(
-                                                    trip.firstStationId,
-                                                    trip.firstTime
-                                                )
-                                            }}</span
-                                        >
-                                        <span
-                                            class="tw-text-muted"
-                                            aria-hidden="true"
-                                            >→</span
-                                        >
-                                        <span
-                                            class="tw-whitespace-nowrap"
-                                            data-testid="trips-last"
-                                            >{{
-                                                stationTime(
-                                                    trip.lastStationId,
-                                                    trip.lastTime
-                                                )
-                                            }}</span
-                                        >
-                                        @if (filter().stopStationId) {
-                                            <span
-                                                class="tw-hidden tw-whitespace-nowrap tw-text-muted md:tw-inline"
-                                                data-testid="trips-stop"
-                                                >{{ stopTimeText(trip) }}</span
-                                            >
-                                        }
-                                    </div>
-                                </div>
-                                <button
-                                    mat-icon-button
-                                    type="button"
-                                    class="!tw-absolute tw-right-0 tw-top-[-4px] md:!tw-relative md:!tw-top-0"
-                                    data-testid="trips-menu"
-                                    [attr.aria-label]="
-                                        trip.tripNumber + ' の操作'
-                                    "
-                                    [matMenuTriggerFor]="actions"
-                                    [matMenuTriggerData]="{ trip: trip }"
+                                </li>
+                            } @else {
+                                @let trip = item.trip;
+                                <li
+                                    class="tw-relative tw-flex tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2 hover:tw-bg-paper-2 md:tw-min-h-[52px] md:tw-py-0"
+                                    data-testid="trips-row"
+                                    [attr.data-trip-id]="trip.tripId"
                                 >
-                                    <mat-icon>more_vert</mat-icon>
-                                </button>
-                            </li>
+                                    <!-- 360px では 1 段目に列車番号・種別・運用・本数、2 段目に始発 → 終着。md 以上は 1 行に並べる -->
+                                    <div
+                                        role="link"
+                                        tabindex="0"
+                                        class="tw-grid tw-min-w-0 tw-flex-1 tw-cursor-pointer tw-grid-cols-[minmax(0,1fr)_auto] tw-items-center tw-gap-x-2 tw-gap-y-1 md:tw-gap-x-2"
+                                        [class]="
+                                            filter().stopStationId
+                                                ? 'md:tw-grid-cols-[4.5rem_4.5rem_6rem_2.75rem_1.25rem_6rem_2.75rem_8rem_minmax(0,1fr)]'
+                                                : 'md:tw-grid-cols-[4.5rem_4.5rem_6rem_2.75rem_1.25rem_6rem_2.75rem_minmax(0,1fr)]'
+                                        "
+                                        data-testid="trips-open"
+                                        [attr.aria-label]="
+                                            trip.tripNumber + ' を編集'
+                                        "
+                                        (click)="edit(trip)"
+                                        (keydown.enter)="edit(trip)"
+                                        (keydown.space)="
+                                            $event.preventDefault(); edit(trip)
+                                        "
+                                    >
+                                        <div
+                                            class="tw-flex tw-flex-row tw-items-center tw-gap-2 md:tw-contents"
+                                        >
+                                            <span
+                                                class="tw-text-base tw-font-bold tw-leading-6"
+                                                data-testid="trips-number"
+                                                >{{ trip.tripNumber }}</span
+                                            >
+                                            <app-trip-class-chip
+                                                size="sm"
+                                                [label]="trip.tripClassName"
+                                                [color]="trip.tripClassColor"
+                                            ></app-trip-class-chip>
+                                            @if (
+                                                filter().stopStationId &&
+                                                trip.stationTime !== null
+                                            ) {
+                                                <span
+                                                    class="tw-whitespace-nowrap tw-text-sm tw-tabular-nums tw-text-muted md:tw-hidden"
+                                                    data-testid="trips-stop-time"
+                                                    >{{
+                                                        formatTime(
+                                                            trip.stationTime
+                                                        )
+                                                    }}</span
+                                                >
+                                            }
+                                        </div>
+                                        <div
+                                            class="tw-flex tw-flex-row tw-items-center tw-justify-end tw-gap-x-2 tw-pr-12 md:tw-order-last md:tw-pr-0"
+                                        >
+                                            <span
+                                                class="tw-flex tw-flex-row tw-items-center tw-gap-1"
+                                                data-testid="trips-operations"
+                                            >
+                                                @for (
+                                                    operation of item.operations;
+                                                    track $index
+                                                ) {
+                                                    <app-operation-number-tag
+                                                        [operationNumber]="
+                                                            operation
+                                                        "
+                                                    ></app-operation-number-tag>
+                                                }
+                                            </span>
+                                            @if (trip.groupSize >= 2) {
+                                                <span
+                                                    class="tw-inline-flex tw-items-center tw-gap-0.5 tw-whitespace-nowrap tw-rounded-full tw-bg-primary-50 tw-px-2 tw-py-0.5 tw-text-xs tw-leading-none tw-text-primary-500"
+                                                    data-testid="trips-group-size"
+                                                    ><mat-icon
+                                                        class="!tw-h-3.5 !tw-w-3.5 !tw-text-sm !tw-leading-none"
+                                                        aria-hidden="true"
+                                                        >link</mat-icon
+                                                    >{{
+                                                        trip.groupSize
+                                                    }}
+                                                    本</span
+                                                >
+                                            }
+                                        </div>
+                                        <div
+                                            class="tw-col-span-2 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-text-sm tw-leading-6 md:tw-contents"
+                                        >
+                                            <span
+                                                class="tw-flex tw-flex-row tw-gap-x-1 md:tw-contents"
+                                                data-testid="trips-first"
+                                            >
+                                                <span
+                                                    class="tw-whitespace-nowrap md:tw-truncate"
+                                                    >{{
+                                                        stationName(
+                                                            trip.firstStationId
+                                                        )
+                                                    }}</span
+                                                >
+                                                @if (
+                                                    trip.firstStationId !== null
+                                                ) {
+                                                    <span
+                                                        class="tw-whitespace-nowrap tw-tabular-nums"
+                                                        >{{
+                                                            formatTime(
+                                                                trip.firstTime
+                                                            )
+                                                        }}</span
+                                                    >
+                                                }
+                                            </span>
+                                            <span
+                                                class="tw-flex tw-h-6 tw-items-center tw-justify-center"
+                                                aria-hidden="true"
+                                                ><mat-icon
+                                                    class="!tw-h-[18px] !tw-w-[18px] !tw-text-[18px] !tw-leading-[18px] tw-text-muted"
+                                                    >east</mat-icon
+                                                ></span
+                                            >
+                                            <span
+                                                class="tw-flex tw-flex-row tw-gap-x-1 md:tw-contents"
+                                                data-testid="trips-last"
+                                            >
+                                                <span
+                                                    class="tw-whitespace-nowrap md:tw-truncate"
+                                                    >{{
+                                                        stationName(
+                                                            trip.lastStationId
+                                                        )
+                                                    }}</span
+                                                >
+                                                @if (
+                                                    trip.lastStationId !== null
+                                                ) {
+                                                    <span
+                                                        class="tw-whitespace-nowrap tw-tabular-nums"
+                                                        >{{
+                                                            formatTime(
+                                                                trip.lastTime
+                                                            )
+                                                        }}</span
+                                                    >
+                                                }
+                                            </span>
+                                            @if (filter().stopStationId) {
+                                                <span
+                                                    class="tw-hidden tw-whitespace-nowrap tw-text-muted md:tw-inline"
+                                                    data-testid="trips-stop"
+                                                    >{{
+                                                        stopTimeText(trip)
+                                                    }}</span
+                                                >
+                                            }
+                                        </div>
+                                    </div>
+                                    <button
+                                        mat-icon-button
+                                        type="button"
+                                        class="!tw-absolute tw-right-0 tw-top-[-4px] md:!tw-relative md:!tw-top-0"
+                                        data-testid="trips-menu"
+                                        [attr.aria-label]="
+                                            trip.tripNumber + ' の操作'
+                                        "
+                                        [matMenuTriggerFor]="actions"
+                                        [matMenuTriggerData]="{ trip: trip }"
+                                    >
+                                        <mat-icon>more_vert</mat-icon>
+                                    </button>
+                                </li>
+                            }
                         }
                     </ul>
                 }

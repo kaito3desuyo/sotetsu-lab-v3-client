@@ -320,7 +320,7 @@ describe('AdminTripsGroupDialogComponent', () => {
             expect(connectRows('before')[0]).toHaveTextContent('各停');
             expect(connectRows('before')[0]).toHaveTextContent('2 分前');
             expect(connectRows('before')[0]).toHaveTextContent(
-                /大和 21:00\s*→\s*目黒 21:38/,
+                /大和 21:00\s*east\s*目黒 21:38/,
             );
             expect(connectRows('before')[0]).toHaveTextContent('前につなぐ');
             expect(connectRows('after').map((r) => r.textContent)).toEqual([

@@ -43,6 +43,7 @@ import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-to
 import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggle-option.type';
 import { FilterChipValue } from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { FilterChipsComponent } from 'src/app/shared/filter-chips/filter-chips.component';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.util';
 import {
@@ -73,13 +74,13 @@ import {
     EMPTY_ADMIN_TRIPS_FILTER,
     adminTripsFilterLabels,
     isAdminTripsFilterActive,
-    operationNumbersOf,
     stationIdOptions,
     tripClassNameOptions,
 } from './utils/admin-trips-filter.util';
 import {
     AdminTripsCalendarOption,
     buildAdminTripsCalendarOptions,
+    buildAdminTripsListItems,
 } from './utils/admin-trips-list.util';
 import {
     addTripCommands,
@@ -166,6 +167,7 @@ function filterParams(
         EmptyStateComponent,
         FilterChipsComponent,
         NotFoundContentComponent,
+        OperationNumberTagComponent,
         SegmentToggleComponent,
         TripClassChipComponent,
     ],
@@ -336,6 +338,14 @@ export class AdminTripsComponent {
 
     readonly #operationNumberMap = computed(
         () => new Map(Object.entries(this.#store.operationNumbers())),
+    );
+
+    /** 一覧の項目。始発の「時」ごとの見出しと列車の行 */
+    protected readonly listItems = computed(() =>
+        buildAdminTripsListItems(
+            this.filteredTrips(),
+            this.#operationNumberMap(),
+        ),
     );
 
     #stationOptions(ids: string[]): { stationId: string; name: string }[] {
@@ -645,14 +655,15 @@ export class AdminTripsComponent {
         return `${name} ${this.formatTime(time)}`;
     }
 
+    /** 駅名。駅が無ければ「—」 */
+    protected stationName(stationId: string | null): string {
+        if (stationId === null) return EMPTY_TIME;
+        return this.#stationNames().get(stationId) ?? EMPTY_TIME;
+    }
+
     /** "HH:mm:ss" の先頭 5 文字。日をまたぐ列車も、全線時刻表と同じくそのまま出す */
     protected formatTime(time: string | null): string {
         return time === null ? EMPTY_TIME : time.slice(0, 5);
-    }
-
-    /** 行の運用番号。2 つ以上は「51K・52K」。引けない id は飛ばし、無ければ空 */
-    protected operationText(trip: TripSummaryDto): string {
-        return operationNumbersOf(trip, this.#operationNumberMap()).join('・');
     }
 
     /** 停車駅で絞っているときの、その駅の時刻（「二俣川 07:31」） */
