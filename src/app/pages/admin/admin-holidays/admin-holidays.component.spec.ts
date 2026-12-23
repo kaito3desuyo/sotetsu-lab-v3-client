@@ -91,7 +91,7 @@ describe('AdminHolidaysComponent', () => {
         expect(
             rows[0].querySelector('[data-testid="holiday-name"]'),
         ).toHaveTextContent('元日');
-        expect(rows[0].getAttribute('aria-label')).toBeNull();
+        expect(rows[0]).not.toHaveAttribute('aria-label');
     });
 
     it('曜日を日付と別の列に出し、土は青・日は赤・ほかは muted', async () => {
