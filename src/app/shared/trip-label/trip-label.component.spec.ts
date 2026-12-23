@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
+import { setAllEntities } from '@ngrx/signals/entities';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { UserState } from 'src/app/global-states/user.state';
 import { provideRouter } from '@angular/router';
 import { TripLabelComponent } from './trip-label.component';
@@ -172,6 +175,33 @@ describe('TripLabelComponent', () => {
             const el = renderWith('editor', false).nativeElement as HTMLElement;
             expect(el.querySelector('button')).toBeNull();
             expect(el.querySelector('a')).not.toBeNull();
+        });
+
+        it('列車のダイヤが臨時ダイヤの一覧にあれば、編集の URL に operation_calendar_id を付けない', async () => {
+            patchState(
+                unprotected(TestBed.inject(SpecialCalendarListState)),
+                setAllEntities(
+                    [{ calendarId: 'sp' } as SpecialCalendarDetailsDto],
+                    {
+                        selectId: (c: SpecialCalendarDetailsDto) =>
+                            c.calendarId,
+                    },
+                ),
+            );
+            const fixture = renderWith('editor', false);
+            fixture.componentRef.setInput('edit', {
+                trip: { calendarId: 'sp', tripBlockId: 'b1' },
+                selected: { calendarId: 'r', isSpecial: false },
+            });
+            fixture.detectChanges();
+            (fixture.nativeElement as HTMLElement)
+                .querySelector<HTMLElement>('button[data-trip-number]')
+                ?.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const href = items()[1].getAttribute('href') ?? '';
+            expect(href).toContain('calendar_id=sp');
+            expect(href).not.toContain('operation_calendar_id');
         });
     });
 });

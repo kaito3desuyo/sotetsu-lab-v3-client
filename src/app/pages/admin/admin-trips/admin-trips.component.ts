@@ -635,7 +635,13 @@ export class AdminTripsComponent {
         );
         notifyNavigationFailure(
             this.#router.navigate(
-                editTripCommands(trip, { calendarId, isSpecial }),
+                editTripCommands(
+                    trip,
+                    { calendarId, isSpecial },
+                    new Set(
+                        this.#specialList.specials().map((s) => s.calendarId),
+                    ),
+                ),
             ),
             this.#notification,
         );

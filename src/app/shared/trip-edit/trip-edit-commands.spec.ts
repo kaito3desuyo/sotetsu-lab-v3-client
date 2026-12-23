@@ -57,4 +57,36 @@ describe('editTripCommands', () => {
             { calendar_id: null, trip_block_id: 'TB3' },
         ]);
     });
+
+    it('列車のダイヤが臨時ダイヤ（一覧にあるもの）なら、定期を選んでいても operation_calendar_id は付けない', () => {
+        expect(
+            editTripCommands(
+                { calendarId: 'S', tripBlockId: 'TB4' },
+                regular,
+                new Set(['S']),
+            ),
+        ).toEqual([
+            '/admin/timetable',
+            'update',
+            { calendar_id: 'S', trip_block_id: 'TB4' },
+        ]);
+    });
+
+    it('臨時ダイヤの一覧があっても、そこに無いダイヤ（運休日つき）の列車には付ける', () => {
+        expect(
+            editTripCommands(
+                { calendarId: 'C', tripBlockId: 'TB1' },
+                regular,
+                new Set(['S']),
+            ),
+        ).toEqual([
+            '/admin/timetable',
+            'update',
+            {
+                calendar_id: 'C',
+                trip_block_id: 'TB1',
+                operation_calendar_id: 'R',
+            },
+        ]);
+    });
 });

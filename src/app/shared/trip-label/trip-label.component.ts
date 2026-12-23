@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
 import { editTripCommands } from '../trip-edit/trip-edit-commands';
 import { toAccessibleNumber } from '../accessible-number.util';
@@ -100,10 +101,15 @@ export class TripLabelComponent {
         selected: { calendarId: string; isSpecial: boolean };
     } | null>();
     readonly #canEdit = inject(UserState).canEditTimetable;
+    readonly #specials = inject(SpecialCalendarListState).specials;
     protected readonly editLink = computed(() => {
         const edit = this.edit();
         return edit && this.#canEdit()
-            ? editTripCommands(edit.trip, edit.selected)
+            ? editTripCommands(
+                  edit.trip,
+                  edit.selected,
+                  new Set(this.#specials().map((s) => s.calendarId)),
+              )
             : null;
     });
     readonly chipSize = input<'sm' | 'md'>('md');

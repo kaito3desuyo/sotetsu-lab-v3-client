@@ -28,6 +28,7 @@ import {
 } from '../../utils/formation-display.util';
 import { FormationRowProgress } from '../../utils/formation-progress.util';
 import { isPassing } from '../../utils/formation-station-filter.util';
+import { pageTripEdit } from 'src/app/shared/trip-edit/page-trip-edit';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
 type TripRow = Extract<FormationDayRow, { kind: 'trip' }>;
@@ -56,6 +57,7 @@ const WIDE_QUERY = '(min-width: 1280px)';
     },
 })
 export class TimetableFormationTripListComponent {
+    protected readonly pageTripEdit = pageTripEdit;
     readonly rows = input<FormationDayRow[]>([]);
     /** rows と同じ並びの進み具合 */
     readonly states = input<FormationRowProgress[]>([]);

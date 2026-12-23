@@ -31,6 +31,7 @@
                                 row.trip.trip?.tripClass?.tripClassColor
                             "
                             [tripNumber]="row.trip.trip?.tripNumber"
+                            [edit]="pageTripEdit(row.trip.trip, calendarId())"
                             [link]="link(row)"
                         ></app-trip-label>
                         <div
@@ -239,6 +240,7 @@
                     [tripClassName]="row.trip.trip?.tripClass?.tripClassName"
                     [tripClassColor]="row.trip.trip?.tripClass?.tripClassColor"
                     [tripNumber]="row.trip.trip?.tripNumber"
+                    [edit]="pageTripEdit(row.trip.trip, calendarId())"
                     [link]="link(row)"
                 ></app-trip-label>
                 <span class="tw-tabular-nums"

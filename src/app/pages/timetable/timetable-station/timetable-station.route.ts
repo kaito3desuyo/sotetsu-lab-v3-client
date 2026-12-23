@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { specialCalendarListResolver } from 'src/app/core/resolvers/special-calendar-list.resolver';
 import { pageResolver } from 'src/app/core/resolvers/page.resolver';
 import { TimetableStationService } from './services/timetable-station.service';
 
@@ -12,6 +13,7 @@ export const TIMETABLE_STATION_ROUTES: Routes = [
         providers: [TimetableStationService],
         resolve: {
             from: pageResolver(),
+            specialCalendars: specialCalendarListResolver,
         },
         data: {
             title: '駅別時刻表',
