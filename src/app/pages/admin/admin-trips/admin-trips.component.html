@@ -258,7 +258,18 @@
                             >
                                 <!-- 360px では 1 段目に列車番号・種別・本数、2 段目に始発 → 終着。md 以上は 1 行に並べる -->
                                 <div
-                                    class="tw-grid tw-min-w-0 tw-flex-1 tw-grid-cols-[minmax(0,1fr)_auto] tw-items-center tw-gap-x-2 tw-gap-y-1 md:tw-flex md:tw-flex-row md:tw-gap-x-4"
+                                    role="link"
+                                    tabindex="0"
+                                    class="tw-grid tw-min-w-0 tw-flex-1 tw-cursor-pointer tw-grid-cols-[minmax(0,1fr)_auto] tw-items-center tw-gap-x-2 tw-gap-y-1 md:tw-flex md:tw-flex-row md:tw-gap-x-4"
+                                    data-testid="trips-open"
+                                    [attr.aria-label]="
+                                        trip.tripNumber + ' を編集'
+                                    "
+                                    (click)="edit(trip)"
+                                    (keydown.enter)="edit(trip)"
+                                    (keydown.space)="
+                                        $event.preventDefault(); edit(trip)
+                                    "
                                 >
                                     <div
                                         class="tw-flex tw-flex-row tw-items-center tw-gap-2 md:tw-w-60 md:tw-shrink-0"
@@ -274,11 +285,20 @@
                                             [color]="trip.tripClassColor"
                                         ></app-trip-class-chip>
                                     </div>
-                                    <span
-                                        class="tw-whitespace-nowrap tw-text-sm tw-text-muted md:tw-order-last"
-                                        data-testid="trips-group-size"
-                                        >{{ trip.groupSize }} 本</span
+                                    <div
+                                        class="tw-flex tw-flex-row tw-items-baseline tw-justify-end tw-gap-x-3 tw-text-sm md:tw-order-last"
                                     >
+                                        <span
+                                            class="tw-whitespace-nowrap md:tw-min-w-24 md:tw-text-right"
+                                            data-testid="trips-operations"
+                                            >{{ operationText(trip) }}</span
+                                        >
+                                        <span
+                                            class="tw-whitespace-nowrap tw-text-muted"
+                                            data-testid="trips-group-size"
+                                            >{{ trip.groupSize }} 本</span
+                                        >
+                                    </div>
                                     <div
                                         class="tw-col-span-2 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-2 tw-text-sm md:tw-flex-1 md:tw-gap-x-4"
                                     >
@@ -307,6 +327,13 @@
                                                 )
                                             }}</span
                                         >
+                                        @if (filter().stopStationId) {
+                                            <span
+                                                class="tw-whitespace-nowrap tw-text-muted"
+                                                data-testid="trips-stop"
+                                                >{{ stopTimeText(trip) }}</span
+                                            >
+                                        }
                                     </div>
                                 </div>
                                 <button

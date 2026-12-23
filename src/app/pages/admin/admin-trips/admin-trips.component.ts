@@ -73,6 +73,7 @@ import {
     EMPTY_ADMIN_TRIPS_FILTER,
     adminTripsFilterLabels,
     isAdminTripsFilterActive,
+    operationNumbersOf,
     stationIdOptions,
     tripClassNameOptions,
 } from './utils/admin-trips-filter.util';
@@ -305,6 +306,10 @@ export class AdminTripsComponent {
     protected readonly tripQueryInput =
         viewChild<ElementRef<HTMLInputElement>>('tripQueryInput');
     readonly #injector = inject(Injector);
+
+    readonly #operationNumberMap = computed(
+        () => new Map(Object.entries(this.#store.operationNumbers())),
+    );
 
     #stationOptions(ids: string[]): { stationId: string; name: string }[] {
         return ids.map((id) => ({
@@ -609,6 +614,16 @@ export class AdminTripsComponent {
     /** "HH:mm:ss" の先頭 5 文字。日をまたぐ列車も、全線時刻表と同じくそのまま出す */
     protected formatTime(time: string | null): string {
         return time === null ? EMPTY_TIME : time.slice(0, 5);
+    }
+
+    /** 行の運用番号。2 つ以上は「51K・52K」。引けない id は飛ばし、無ければ空 */
+    protected operationText(trip: TripSummaryDto): string {
+        return operationNumbersOf(trip, this.#operationNumberMap()).join('・');
+    }
+
+    /** 停車駅で絞っているときの、その駅の時刻（「二俣川 07:31」） */
+    protected stopTimeText(trip: TripSummaryDto): string {
+        return this.stationTime(this.filter().stopStationId, trip.stationTime);
     }
 
     protected edit(trip: TripSummaryDto): void {

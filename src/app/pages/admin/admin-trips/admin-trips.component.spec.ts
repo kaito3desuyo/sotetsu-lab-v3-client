@@ -314,7 +314,7 @@ describe('AdminTripsComponent', () => {
         const row = rows(el)[0];
         const size = row.querySelector('[data-testid="trips-group-size"]');
         const first = row.querySelector('[data-testid="trips-first"]');
-        expect(size?.parentElement).toBe(
+        expect(size?.parentElement?.parentElement).toBe(
             row.querySelector('[data-testid="trips-number"]')?.parentElement
                 ?.parentElement,
         );
@@ -507,6 +507,82 @@ describe('AdminTripsComponent', () => {
                 operation_calendar_id: REGULAR,
             },
         ]);
+    });
+
+    it('行に運用番号を「51K・52K」と並べ、運用の無い列車は空にする', async () => {
+        const el = await setup(
+            { calendar_id: REGULAR, trip_direction: '0' },
+            [trip('A', { operationIds: ['op1', 'op2', 'unknown'] }), trip('B')],
+            false,
+            [
+                { operationId: 'op1', operationNumber: '51K' },
+                { operationId: 'op2', operationNumber: '52K' },
+            ],
+        );
+        const ops = (i: number) =>
+            rows(el)[i].querySelector('[data-testid="trips-operations"]')
+                ?.textContent;
+        expect(ops(0)?.trim()).toBe('51K・52K');
+        expect(ops(1)?.trim()).toBe('');
+    });
+
+    it('停車駅で絞っているときだけ、行にその駅の時刻を出す', async () => {
+        const withStop = await setup(
+            {
+                calendar_id: REGULAR,
+                trip_direction: '0',
+                stop_station_id: ST3,
+            },
+            [trip('A', { stationDays: 1, stationTime: '07:31:00' })],
+        );
+        expect(
+            rows(withStop)[0]
+                .querySelector('[data-testid="trips-stop"]')
+                ?.textContent?.trim(),
+        ).toBe('二俣川 07:31');
+        fixture.destroy();
+        TestBed.resetTestingModule();
+        const without = await setup({
+            calendar_id: REGULAR,
+            trip_direction: '0',
+        });
+        expect(
+            rows(without)[0].querySelector('[data-testid="trips-stop"]'),
+        ).toBeNull();
+    });
+
+    it('行を押すと編集の画面を開く（メニューの編集と同じ URL）', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' }, [
+            trip('C1', { calendarId: OTHER }),
+        ]);
+        const expected = [
+            '/admin/timetable',
+            'update',
+            {
+                calendar_id: OTHER,
+                trip_block_id: 'block-C1',
+                operation_calendar_id: REGULAR,
+            },
+        ];
+        const open = rows(el)[0].querySelector(
+            '[data-testid="trips-open"]',
+        ) as HTMLElement;
+        expect(open).toHaveAttribute('role', 'link');
+        expect(open).toHaveAttribute('tabindex', '0');
+        open.click();
+        expect(router.navigate).toHaveBeenCalledWith(expected);
+        router.navigate.mockClear();
+        open.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        expect(router.navigate).toHaveBeenCalledWith(expected);
+        router.navigate.mockClear();
+        open.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+        expect(router.navigate).toHaveBeenCalledWith(expected);
+    });
+
+    it('⋮ を押しても行の編集は走らない', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' });
+        openMenu(el, 0);
+        expect(router.navigate).not.toHaveBeenCalled();
     });
 
     it('メニューの編集は、臨時ダイヤの列車なら operation_calendar_id を付けない', async () => {
