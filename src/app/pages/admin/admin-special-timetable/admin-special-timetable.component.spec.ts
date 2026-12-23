@@ -191,8 +191,6 @@ describe('AdminSpecialTimetableComponent', () => {
     // body に出た項目を押す
     const ROW_ACTIONS = [
         'special-edit',
-        'special-add-trip-inbound',
-        'special-add-trip-outbound',
         'special-assign-operations',
         'special-replaced',
         'special-trips',
@@ -226,7 +224,7 @@ describe('AdminSpecialTimetableComponent', () => {
         );
     };
 
-    it('editor には作成・編集・置き換える列車・削除を出さず、列車の追加・運用の割り当て・運用を出す', async () => {
+    it('editor には作成・編集・置き換える列車・削除を出さず、運用の割り当て・列車・運用を出す', async () => {
         patchState(unprotected(TestBed.inject(UserState)), {
             role: 'editor',
         });
@@ -237,8 +235,6 @@ describe('AdminSpecialTimetableComponent', () => {
             ),
         ).toBeNull();
         expect(menuItems()).toEqual([
-            'special-add-trip-inbound',
-            'special-add-trip-outbound',
             'special-assign-operations',
             'special-trips',
             'special-operations',
@@ -263,6 +259,146 @@ describe('AdminSpecialTimetableComponent', () => {
         expect(rows[0]).toHaveTextContent(/置き換え/);
         expect(rows[0]).toHaveTextContent(/2 日/);
         expect(fixture.nativeElement.querySelector('h1')).toBeNull();
+    });
+
+    describe('一覧の行の見た目', () => {
+        const render = async (
+            specials: SpecialCalendarDetailsDto[],
+        ): Promise<HTMLElement> => {
+            calendarService.findManySpecial.mockReturnValue(of(specials));
+            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
+            fixture.detectChanges();
+            await tick();
+            return fixture.nativeElement as HTMLElement;
+        };
+        const range = (el: HTMLElement): HTMLElement | null =>
+            el.querySelector('[data-testid="special-date-range"]');
+
+        it.each([
+            [['2026-05-02', '2026-04-18'], '（2026/4/18〜5/2）'],
+            [['2025-12-30', '2026-01-03'], '（2025/12/30〜2026/1/3）'],
+            [['2026-04-04'], '（2026/4/4）'],
+        ])('運転日 %j は %s と出す', async (operatingDates, expected) => {
+            const el = await render([{ ...SPECIAL, operatingDates }]);
+            expect(range(el)).toHaveTextContent(expected);
+        });
+
+        it.each([
+            ['append', '追加', 'tw-text-blue-700'],
+            ['replace', '置き換え', 'tw-text-orange-800'],
+            ['none', '運用なし', 'tw-text-muted'],
+        ] as const)(
+            '運用の持ち方 %s は名前の左の札に「%s」と出す',
+            async (operationMode, label, colorClass) => {
+                const el = await render([{ ...SPECIAL, operationMode }]);
+                const tag = el.querySelector(
+                    '[data-testid="special-mode"]',
+                ) as HTMLElement;
+                expect(tag).toHaveTextContent(label);
+                expect(tag.className).toContain(colorClass);
+                expect(tag.className).toContain('tw-border-solid');
+                expect(
+                    tag.nextElementSibling?.getAttribute('data-testid'),
+                ).toBe('special-name');
+            },
+        );
+
+        it('2 行目は親・運転日・置き換えの 3 つで、置き換えは運用の持ち方によらず出す', async () => {
+            const el = await render([
+                {
+                    ...SPECIAL,
+                    operationMode: 'append',
+                    replacedTripIds: ['T1'],
+                },
+            ]);
+            const meta = el.querySelector(
+                '[data-testid="special-meta"]',
+            ) as HTMLElement;
+            const items = Array.from(meta.children).map((c) =>
+                c.textContent?.replace(/\s+/g, ' ').trim(),
+            );
+            expect(items).toEqual([
+                '親 平日',
+                '運転日 2 日（2027/3/19〜3/22）',
+                '置き換え 1 本',
+            ]);
+            expect(meta).not.toHaveTextContent('・');
+        });
+
+        it('作成ボタンの行の左に件数を出し、0 件では出さない', async () => {
+            const el = await render([
+                SPECIAL,
+                { ...SPECIAL, calendarId: 'S2' },
+            ]);
+            expect(
+                el.querySelector('[data-testid="special-count"]'),
+            ).toHaveTextContent('2 件');
+            const none = await render([]);
+            expect(
+                none.querySelector('[data-testid="special-count"]'),
+            ).toBeNull();
+        });
+
+        it('manager でなくても件数は出す', async () => {
+            patchState(unprotected(TestBed.inject(UserState)), {
+                role: 'editor',
+            });
+            const el = await render([SPECIAL]);
+            expect(
+                el.querySelector('[data-testid="special-count"]'),
+            ).toHaveTextContent('1 件');
+        });
+    });
+
+    describe('メニューの区切り', () => {
+        const dividers = (): number => {
+            (
+                fixture.nativeElement.querySelector(
+                    '[data-testid="special-menu"]',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            return body().querySelectorAll('mat-divider').length;
+        };
+
+        it('manager は 4 つのまとまりの間に線を 3 本引く', () => {
+            expect(dividers()).toBe(3);
+        });
+
+        it('editor は割り当てのまとまりと列車・運用のまとまりの間に 1 本', async () => {
+            patchState(unprotected(TestBed.inject(UserState)), {
+                role: 'editor',
+            });
+            await tick();
+            expect(dividers()).toBe(1);
+        });
+
+        it('editor で運用なしなら、列車・運用だけで線は引かない', async () => {
+            patchState(unprotected(TestBed.inject(UserState)), {
+                role: 'editor',
+            });
+            calendarService.findManySpecial.mockReturnValue(
+                of([{ ...SPECIAL, operationMode: 'none' }]),
+            );
+            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
+            fixture.detectChanges();
+            await tick();
+            expect(dividers()).toBe(0);
+        });
+
+        it('列車の追加の項目は出さない', () => {
+            dividers();
+            expect(
+                body().querySelector(
+                    '[data-testid="special-add-trip-inbound"]',
+                ),
+            ).toBeNull();
+            expect(
+                body().querySelector(
+                    '[data-testid="special-add-trip-outbound"]',
+                ),
+            ).toBeNull();
+        });
     });
 
     it('説明文は置かず、作成ボタンはカードの中の右上に置く', () => {
@@ -808,7 +944,7 @@ describe('AdminSpecialTimetableComponent', () => {
         );
     });
 
-    describe('列車の追加と運用の割り当て', () => {
+    describe('列車・運用の割り当ての移動', () => {
         let navigate: jest.SpyInstance;
         beforeEach(() => {
             navigate = jest
@@ -823,24 +959,6 @@ describe('AdminSpecialTimetableComponent', () => {
             ).click();
             fixture.detectChanges();
         };
-
-        it('「上りの列車を追加」が臨時ダイヤの上りの追加画面へ移動する', () => {
-            click('special-add-trip-inbound', fixture.nativeElement);
-            expect(navigate).toHaveBeenCalledWith([
-                '/admin/timetable',
-                'add',
-                { calendar_id: 'S1', trip_direction: 0 },
-            ]);
-        });
-
-        it('「下りの列車を追加」が臨時ダイヤの下りの追加画面へ移動する', () => {
-            click('special-add-trip-outbound', fixture.nativeElement);
-            expect(navigate).toHaveBeenCalledWith([
-                '/admin/timetable',
-                'add',
-                { calendar_id: 'S1', trip_direction: 1 },
-            ]);
-        });
 
         it('「列車」が管理の列車のページへ臨時ダイヤを指定して移動する', () => {
             click('special-trips', fixture.nativeElement);
@@ -877,9 +995,7 @@ describe('AdminSpecialTimetableComponent', () => {
                 ),
             ).toBeNull();
             expect(
-                body().querySelector(
-                    '[data-testid="special-add-trip-outbound"]',
-                ),
+                body().querySelector('[data-testid="special-trips"]'),
             ).not.toBeNull();
         });
 
