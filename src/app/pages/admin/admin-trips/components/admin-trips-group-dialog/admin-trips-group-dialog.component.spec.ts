@@ -369,10 +369,10 @@ describe('AdminTripsGroupDialogComponent', () => {
         it('見出しと、前・後ろの候補を番号・種別・間・始発から終着で出す（間の短い順）', () => {
             expect(
                 el.querySelector('[data-testid="connect-before-title"]'),
-            ).toHaveTextContent('目黒に着く列車（5 分以内）');
+            ).toHaveTextContent('目黒に着く列車（15 分以内）');
             expect(
                 el.querySelector('[data-testid="connect-after-title"]'),
-            ).toHaveTextContent('海老名を出る列車（5 分以内）');
+            ).toHaveTextContent('海老名を出る列車（15 分以内）');
             expect(connectRows('before')).toHaveLength(1);
             expect(connectRows('before')[0]).toHaveTextContent('3001');
             expect(connectRows('before')[0]).toHaveTextContent('各停');
