@@ -35,6 +35,7 @@ import {
 import { AdminSpecialTimetableService } from './services/admin-special-timetable.service';
 import { AdminSpecialTimetableStore } from './stores/admin-special-timetable.store';
 import { adminErrorMessage } from '../utils/admin-error-message.util';
+import { formatSlashDate } from '../utils/format-date-key.util';
 
 const DIALOG_CONFIG: MatDialogConfig = {
     width: '720px',
@@ -99,6 +100,18 @@ export class AdminSpecialTimetableComponent {
                 (o) => o.value === special.operationMode,
             )?.label ?? ''
         );
+    }
+
+    /** 運用の持ち方の札の色。クラスは全文を書く（Tailwind が拾えるように） */
+    protected modeClass(special: SpecialCalendarDetailsDto): string {
+        switch (special.operationMode) {
+            case 'append':
+                return 'tw-border-blue-700 tw-text-blue-700';
+            case 'replace':
+                return 'tw-border-orange-800 tw-text-orange-800';
+            default:
+                return 'tw-border-grey-700 tw-text-grey-700';
+        }
     }
 
     protected parentNames(special: SpecialCalendarDetailsDto): string {
@@ -178,13 +191,17 @@ export class AdminSpecialTimetableComponent {
         );
     }
 
+    /** 運転日の範囲。「2026/4/18〜5/2」。同じ年なら終わりの年を省く */
     protected dateRange(special: SpecialCalendarDetailsDto): string {
         const dates = special.operatingDates;
         if (dates.length === 0) return '';
         const sorted = [...dates].sort();
-        return sorted.length === 1
-            ? sorted[0]
-            : `${sorted[0]}〜${sorted[sorted.length - 1]}`;
+        const first = sorted[0];
+        const last = sorted[sorted.length - 1];
+        if (first === last) return formatSlashDate(first);
+        return first.slice(0, 4) === last.slice(0, 4)
+            ? `${formatSlashDate(first)}〜${formatSlashDate(last).slice(5)}`
+            : `${formatSlashDate(first)}〜${formatSlashDate(last)}`;
     }
 
     #open<C, D>(component: new (...args: never[]) => C, data: D): void {

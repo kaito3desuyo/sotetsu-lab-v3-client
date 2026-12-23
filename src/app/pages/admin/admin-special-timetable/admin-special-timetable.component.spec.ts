@@ -265,6 +265,95 @@ describe('AdminSpecialTimetableComponent', () => {
         expect(fixture.nativeElement.querySelector('h1')).toBeNull();
     });
 
+    describe('一覧の行の見た目', () => {
+        const render = async (
+            specials: SpecialCalendarDetailsDto[],
+        ): Promise<HTMLElement> => {
+            calendarService.findManySpecial.mockReturnValue(of(specials));
+            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
+            fixture.detectChanges();
+            await tick();
+            return fixture.nativeElement as HTMLElement;
+        };
+        const range = (el: HTMLElement): HTMLElement | null =>
+            el.querySelector('[data-testid="special-date-range"]');
+
+        it.each([
+            [['2026-05-02', '2026-04-18'], '（2026/4/18〜5/2）'],
+            [['2025-12-30', '2026-01-03'], '（2025/12/30〜2026/1/3）'],
+            [['2026-04-04'], '（2026/4/4）'],
+        ])('運転日 %j は %s と出す', async (operatingDates, expected) => {
+            const el = await render([{ ...SPECIAL, operatingDates }]);
+            expect(range(el)).toHaveTextContent(expected);
+        });
+
+        it.each([
+            ['append', '追加', 'tw-text-blue-700'],
+            ['replace', '置き換え', 'tw-text-orange-800'],
+            ['none', '運用なし', 'tw-text-grey-700'],
+        ] as const)(
+            '運用の持ち方 %s は名前の左の札に「%s」と出す',
+            async (operationMode, label, colorClass) => {
+                const el = await render([{ ...SPECIAL, operationMode }]);
+                const tag = el.querySelector(
+                    '[data-testid="special-mode"]',
+                ) as HTMLElement;
+                expect(tag).toHaveTextContent(label);
+                expect(tag.className).toContain(colorClass);
+                expect(tag.className).toContain('tw-border-solid');
+                expect(
+                    tag.nextElementSibling?.getAttribute('data-testid'),
+                ).toBe('special-name');
+            },
+        );
+
+        it('2 行目は親・運転日・置き換えの 3 つで、置き換えは運用の持ち方によらず出す', async () => {
+            const el = await render([
+                {
+                    ...SPECIAL,
+                    operationMode: 'append',
+                    replacedTripIds: ['T1'],
+                },
+            ]);
+            const meta = el.querySelector(
+                '[data-testid="special-meta"]',
+            ) as HTMLElement;
+            const items = Array.from(meta.children).map((c) =>
+                c.textContent?.replace(/\s+/g, ' ').trim(),
+            );
+            expect(items).toEqual([
+                '親 平日',
+                '運転日 2 日（2027/3/19〜3/22）',
+                '置き換え 1 本',
+            ]);
+            expect(meta).not.toHaveTextContent(/・/);
+        });
+
+        it('作成ボタンの行の左に件数を出し、0 件では出さない', async () => {
+            const el = await render([
+                SPECIAL,
+                { ...SPECIAL, calendarId: 'S2' },
+            ]);
+            expect(
+                el.querySelector('[data-testid="special-count"]'),
+            ).toHaveTextContent('2 件');
+            const none = await render([]);
+            expect(
+                none.querySelector('[data-testid="special-count"]'),
+            ).toBeNull();
+        });
+
+        it('manager でなくても件数は出す', async () => {
+            patchState(unprotected(TestBed.inject(UserState)), {
+                role: 'editor',
+            });
+            const el = await render([SPECIAL]);
+            expect(
+                el.querySelector('[data-testid="special-count"]'),
+            ).toHaveTextContent('1 件');
+        });
+    });
+
     it('説明文は置かず、作成ボタンはカードの中の右上に置く', () => {
         const main = fixture.nativeElement.querySelector('main') as HTMLElement;
         expect(main.firstElementChild?.tagName).not.toBe('P');
