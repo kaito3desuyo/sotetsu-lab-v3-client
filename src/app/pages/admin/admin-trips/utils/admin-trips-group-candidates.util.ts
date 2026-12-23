@@ -1,6 +1,6 @@
 import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
 
-/** つなぐ候補。gapMinutes は 0〜5 */
+/** 追加の候補。gapMinutes は 0〜5 */
 export interface GroupCandidate {
     trip: TripSummaryDto;
     gapMinutes: number;

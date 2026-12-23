@@ -19,7 +19,7 @@ export class AdminTripsService {
     /**
      * 選んだダイヤと向きの列車を取り、ストアに置く。古い応答は捨てる。
      * 停車駅を選んでいれば stationId 付きの一覧（trips）に加えて、
-     * つなぐ候補のために絞っていない一覧（unfilteredTrips）も別に取る
+     * 追加の候補のために絞っていない一覧（unfilteredTrips）も別に取る
      */
     fetch(
         calendarId: string,

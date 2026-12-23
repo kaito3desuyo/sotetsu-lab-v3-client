@@ -717,7 +717,11 @@ export class AdminTripsComponent {
                 // Esc や背景のクリックで閉じると、変えたことが伝わらず古い一覧が残る
                 disableClose: true,
                 autoFocus: false,
-                data: { trip, candidates: this.#store.unfilteredTrips() },
+                data: {
+                    trip,
+                    candidates: this.#store.unfilteredTrips(),
+                    operationNumbers: this.#store.operationNumbers(),
+                },
             })
             .afterClosed()
             .subscribe((result) => {
