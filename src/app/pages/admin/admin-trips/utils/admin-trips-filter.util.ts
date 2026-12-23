@@ -1,3 +1,4 @@
+import { baseTripClassName } from 'src/app/shared/trip-class-base-name.util';
 import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
 
 /** 管理の列車の絞り込み条件。欄どうしは「かつ」、空は「すべて」 */
@@ -45,9 +46,9 @@ export function operationNumbersOf(
     });
 }
 
-/** 種別名の選択肢。重複なし・一覧に出た順 */
+/** 種別名の選択肢。系統の「（…）」を落とした名前でまとめる。重複なし・一覧に出た順 */
 export function tripClassNameOptions(trips: TripSummaryDto[]): string[] {
-    return [...new Set(trips.map((t) => t.tripClassName))];
+    return [...new Set(trips.map((t) => baseTripClassName(t.tripClassName)))];
 }
 
 /** 始発駅／終着駅の選択肢。重複なし・null を除く */
@@ -103,7 +104,9 @@ export function filterAdminTrips(
         }
         if (
             filter.tripClassNames.length > 0 &&
-            !filter.tripClassNames.includes(trip.tripClassName)
+            !filter.tripClassNames.includes(
+                baseTripClassName(trip.tripClassName),
+            )
         ) {
             return false;
         }

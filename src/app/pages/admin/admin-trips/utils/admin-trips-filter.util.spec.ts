@@ -128,6 +128,17 @@ describe('filterAdminTrips', () => {
         ).toEqual(['A', 'B', 'C']);
     });
 
+    it('系統付きの名前は系統を落とした名前でまとめて当てる', () => {
+        const trips = [
+            trip('A', { tripClassName: '各停（SO）', tripClassId: 'c1' }),
+            trip('B', { tripClassName: '各停（TY/MG）', tripClassId: 'c2' }),
+            trip('C', { tripClassName: '急行（SO）', tripClassId: 'c3' }),
+        ];
+        expect(
+            nums(filterAdminTrips(trips, f({ tripClassNames: ['各停'] }), ops)),
+        ).toEqual(['A', 'B']);
+    });
+
     it('始発駅・終着駅で絞り、欄どうしは かつ', () => {
         const trips = [
             trip('A', { firstStationId: 's1', lastStationId: 's9' }),
@@ -278,6 +289,14 @@ describe('tripClassNameOptions / stationIdOptions', () => {
     ];
     it('種別名は重複なしで一覧に出た順', () => {
         expect(tripClassNameOptions(trips)).toEqual(['各停', '急行']);
+    });
+    it('系統付きの種別名は系統を落として 1 つにまとめる', () => {
+        const t = [
+            trip('A', { tripClassName: '各停（SO）' }),
+            trip('B', { tripClassName: '急行（SO）' }),
+            trip('C', { tripClassName: '各停（TY/MG）' }),
+        ];
+        expect(tripClassNameOptions(t)).toEqual(['各停', '急行']);
     });
     it('駅は重複なし・null を除く', () => {
         expect(stationIdOptions(trips, 'first')).toEqual(['s2', 's1']);
