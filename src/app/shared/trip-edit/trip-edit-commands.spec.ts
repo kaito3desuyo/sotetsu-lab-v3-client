@@ -48,16 +48,6 @@ describe('editTripCommands', () => {
         ]);
     });
 
-    it('列車のダイヤが null なら operation_calendar_id は付けない', () => {
-        expect(
-            editTripCommands({ calendarId: null, tripBlockId: 'TB3' }, regular),
-        ).toEqual([
-            '/admin/timetable',
-            'update',
-            { calendar_id: null, trip_block_id: 'TB3' },
-        ]);
-    });
-
     it('列車のダイヤが臨時ダイヤ（一覧にあるもの）なら、定期を選んでいても operation_calendar_id は付けない', () => {
         expect(
             editTripCommands(
@@ -88,5 +78,14 @@ describe('editTripCommands', () => {
                 operation_calendar_id: 'R',
             },
         ]);
+    });
+
+    it('列車のダイヤが null なら編集の URL を作らない（calendar_id=null にしない）', () => {
+        expect(
+            editTripCommands({ calendarId: null, tripBlockId: 'TB1' }, regular),
+        ).toBeNull();
+        expect(
+            editTripCommands({ calendarId: null, tripBlockId: 'TB1' }, special),
+        ).toBeNull();
     });
 });

@@ -144,7 +144,8 @@ export class OperationTableCardComponent {
         selected: { calendarId: string; isSpecial: boolean };
     } | null {
         const calendarId = this.calendarId();
-        if (!calendarId) return null;
+        // 列車のダイヤが取れていないときは、calendar_id=null の URL を作らない
+        if (!calendarId || !row.tripCalendarId) return null;
         const specialId = this.specialId();
         return {
             trip: {

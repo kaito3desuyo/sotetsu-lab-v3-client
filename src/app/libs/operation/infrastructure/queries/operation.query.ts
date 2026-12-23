@@ -12,7 +12,7 @@ import { toFieldsParams } from 'src/app/core/utils/to-fields-params';
 import { TripOperationListWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-operation-list-details.dto';
 import { environment } from 'src/environments/environment';
 import {
-    operationTableFields,
+    OPERATION_TABLE_FIELDS,
     OPERATION_TABLE_INCLUDE,
 } from '../../usecase/operation-trips-fields';
 import { OperationCurrentPositionDto } from '../../usecase/dtos/operation-current-position.dto';
@@ -278,9 +278,7 @@ export class OperationQuery {
                                 fromObject: {
                                     ...asSpecialParams(asSpecial),
                                     include: OPERATION_TABLE_INCLUDE,
-                                    ...toFieldsParams(
-                                        operationTableFields(asSpecial),
-                                    ),
+                                    ...toFieldsParams(OPERATION_TABLE_FIELDS),
                                 },
                             }),
                             observe: 'response',

@@ -10,10 +10,11 @@ describe('pageTripEdit', () => {
         });
     });
 
-    it('列車のダイヤが無ければ null として渡す', () => {
-        expect(pageTripEdit({ tripBlockId: 'TB' }, 'R')?.trip.calendarId).toBe(
-            null,
-        );
+    it('列車のダイヤが無ければ（null・undefined とも）渡さない', () => {
+        expect(pageTripEdit({ tripBlockId: 'TB' }, 'R')).toBeNull();
+        expect(
+            pageTripEdit({ calendarId: null, tripBlockId: 'TB' }, 'R'),
+        ).toBeNull();
     });
 
     it('ダイヤか trip block が無ければ渡さない', () => {

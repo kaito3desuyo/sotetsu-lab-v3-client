@@ -117,6 +117,22 @@ describe('OperationTableCardComponent', () => {
             });
         });
 
+        it('列車のダイヤが取れていない行は渡さない（calendar_id=null の URL にしない）', () => {
+            fixture.componentRef.setInput('operationTrip', {
+                ...operationTrip,
+                trips: (
+                    operationTrip as unknown as {
+                        trips: { trip: { calendarId?: string } }[];
+                    }
+                ).trips.map((t) => ({
+                    ...t,
+                    trip: { ...t.trip, calendarId: undefined },
+                })),
+            });
+            fixture.detectChanges();
+            expect(component.editOf(tripRows()[0])).toBeNull();
+        });
+
         it('ダイヤが選ばれていなければ渡さない', () => {
             fixture.componentRef.setInput('calendarId', null);
             fixture.detectChanges();

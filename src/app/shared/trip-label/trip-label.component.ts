@@ -139,7 +139,7 @@ export class TripLabelComponent {
         const specialIds = this.#specialIds();
         return edit && this.#hydrated() && this.#canEdit() && specialIds
             ? editTripCommands(edit.trip, edit.selected, specialIds)
-            : null;
+            : null; // 列車のダイヤが null のときも null（今の <a> のまま）
     });
 
     /**

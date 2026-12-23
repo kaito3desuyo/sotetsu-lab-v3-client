@@ -658,16 +658,14 @@ export class AdminTripsComponent {
         const isSpecial = this.calendarOptions().some(
             (o) => o.calendarId === calendarId && o.isSpecial,
         );
+        const commands = editTripCommands(
+            trip,
+            { calendarId, isSpecial },
+            new Set(this.#specialList.specials().map((s) => s.calendarId)),
+        );
+        if (!commands) return;
         notifyNavigationFailure(
-            this.#router.navigate(
-                editTripCommands(
-                    trip,
-                    { calendarId, isSpecial },
-                    new Set(
-                        this.#specialList.specials().map((s) => s.calendarId),
-                    ),
-                ),
-            ),
+            this.#router.navigate(commands),
             this.#notification,
         );
     }

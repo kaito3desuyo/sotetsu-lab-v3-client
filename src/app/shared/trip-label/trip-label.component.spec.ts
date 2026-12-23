@@ -192,6 +192,21 @@ describe('TripLabelComponent', () => {
             expect(el.querySelector('a')).not.toBeNull();
         });
 
+        it('列車のダイヤが null なら、権限があっても calendar_id=null の編集メニューにせず今のリンクのまま', () => {
+            const fixture = renderWith('editor', false);
+            fixture.componentRef.setInput('edit', {
+                ...edit,
+                trip: { calendarId: null, tripBlockId: 'b1' },
+            });
+            fixture.detectChanges();
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+            expect(el.querySelector('button')).toBeNull();
+            const href = el.querySelector('a')?.getAttribute('href') ?? '';
+            expect(href).toContain('/timetable/all-line');
+            expect(href).not.toContain('calendar_id=null');
+        });
+
         it('列車のダイヤが臨時ダイヤの一覧にあれば、編集の URL に operation_calendar_id を付けない', async () => {
             specials$ = of([{ calendarId: 'sp' } as SpecialCalendarDetailsDto]);
             const fixture = renderWith('editor', false);
