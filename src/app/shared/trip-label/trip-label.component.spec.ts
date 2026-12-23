@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { patchState } from '@ngrx/signals';
+import { unprotected } from '@ngrx/signals/testing';
+import { UserState } from 'src/app/global-states/user.state';
 import { provideRouter } from '@angular/router';
 import { TripLabelComponent } from './trip-label.component';
 
 describe('TripLabelComponent', () => {
     beforeEach(() => {
-        TestBed.configureTestingModule({ providers: [provideRouter([])] });
+        TestBed.configureTestingModule({
+            providers: [provideRouter([{ path: '**', children: [] }])],
+        });
     });
 
     const render = (link?: unknown[]) => {
@@ -67,11 +72,106 @@ describe('TripLabelComponent', () => {
         );
 
         TestBed.resetTestingModule();
-        TestBed.configureTestingModule({ providers: [provideRouter([])] });
+        TestBed.configureTestingModule({
+            providers: [provideRouter([{ path: '**', children: [] }])],
+        });
         const plain = render();
         expect(plain.querySelector('a')).toBeNull();
         expect(plain.querySelector('[data-trip-number]')).not.toHaveAttribute(
             'aria-label',
         );
+    });
+
+    describe('編集メニュー', () => {
+        const link = [
+            '/timetable/all-line',
+            { calendar_id: 'c1', trip_direction: 0, trip_block_id: 'b1' },
+        ];
+        const edit = {
+            trip: { calendarId: 'c1', tripBlockId: 'b1' },
+            selected: { calendarId: 'c1', isSpecial: false },
+        };
+
+        const renderWith = (role: string | null, withEdit: boolean) => {
+            patchState(unprotected(TestBed.inject(UserState)), { role });
+            const fixture = TestBed.createComponent(TripLabelComponent);
+            fixture.componentRef.setInput('tripClassName', '各停');
+            fixture.componentRef.setInput('tripClassColor', '#000000');
+            fixture.componentRef.setInput('tripNumber', '6000');
+            fixture.componentRef.setInput('link', link);
+            if (withEdit) fixture.componentRef.setInput('edit', edit);
+            fixture.detectChanges();
+            return fixture;
+        };
+
+        const items = () =>
+            Array.from(
+                document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+            );
+
+        it('権限があり edit があれば、押すとメニューが開く（リンクにしない）', async () => {
+            const fixture = renderWith('editor', true);
+            const el = fixture.nativeElement as HTMLElement;
+            expect(el.querySelector('a')).toBeNull();
+            const trigger = el.querySelector<HTMLElement>(
+                'button[data-trip-number]',
+            );
+            expect(trigger?.textContent?.trim()).toBe('6000');
+            trigger?.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(items().map((i) => i.textContent?.trim())).toEqual([
+                '全線時刻表で見る',
+                '編集する',
+            ]);
+            expect(items()[0]).toHaveAttribute(
+                'href',
+                expect.stringContaining('/timetable/all-line'),
+            );
+            expect(items()[1]).toHaveAttribute(
+                'href',
+                expect.stringContaining('/admin/timetable/update'),
+            );
+            expect(items()[1]).toHaveAttribute(
+                'href',
+                expect.stringContaining('trip_block_id=b1'),
+            );
+        });
+
+        it('どちらの項目を選んでも linkClicked を出す', async () => {
+            const fixture = renderWith('manager', true);
+            const emitted = jest.fn();
+            fixture.componentInstance.linkClicked.subscribe(emitted);
+            const trigger = (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLElement>('button[data-trip-number]');
+            trigger?.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            items()[0].addEventListener('click', (e) => e.preventDefault());
+            items()[1].addEventListener('click', (e) => e.preventDefault());
+            items()[0].click();
+            expect(emitted).toHaveBeenCalledTimes(1);
+            trigger?.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            items()[1].addEventListener('click', (e) => e.preventDefault());
+            items()[1].click();
+            expect(emitted).toHaveBeenCalledTimes(2);
+        });
+
+        it('権限が無ければ edit があっても今のリンクのまま', () => {
+            const el = renderWith('viewer', true).nativeElement as HTMLElement;
+            expect(el.querySelector('button')).toBeNull();
+            expect(el.querySelector('a')?.getAttribute('href')).toContain(
+                '/timetable/all-line',
+            );
+        });
+
+        it('権限があっても edit が無ければ今のリンクのまま', () => {
+            const el = renderWith('editor', false).nativeElement as HTMLElement;
+            expect(el.querySelector('button')).toBeNull();
+            expect(el.querySelector('a')).not.toBeNull();
+        });
     });
 });

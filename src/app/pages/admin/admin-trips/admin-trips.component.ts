@@ -84,8 +84,9 @@ import {
 import {
     addTripCommands,
     copyTripCommands,
-    editTripCommands,
 } from './utils/admin-trips-navigation.util';
+
+import { editTripCommands } from 'src/app/shared/trip-edit/trip-edit-commands';
 
 const EMPTY_TIME = '—';
 /** 列車番号の入力が止まってから URL に反映するまでの待ち（打鍵ごとに画面の取得が走らないように） */

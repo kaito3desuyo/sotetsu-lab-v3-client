@@ -126,6 +126,7 @@
                                     row.isDeadhead ? null : row.tripClassColor
                                 "
                                 [tripNumber]="row.tripNumber"
+                                [edit]="editOf(row)"
                                 [link]="[
                                     '/timetable',
                                     'all-line',

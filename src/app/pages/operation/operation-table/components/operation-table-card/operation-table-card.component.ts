@@ -70,6 +70,8 @@ export type TripRow = {
     key: string;
     tripDirection: number;
     tripBlockId: string;
+    /** 列車のダイヤ（編集の URL に要る） */
+    tripCalendarId: string | null;
     tripId: string;
     tripNumber: string;
     tripClassName: string;
@@ -135,6 +137,26 @@ export class OperationTableCardComponent {
     readonly groupName = input<string>();
     /** 車両の前後の運用（運番が変わるつながり）。取れなければ空 */
     readonly links = input<OperationItineraryLinkDto[]>([]);
+
+    /** 列車番号のメニューの「編集する」に渡す。臨時の列車は臨時ダイヤ、それ以外は開いているダイヤを選んだものとする */
+    editOf(row: TripRow): {
+        trip: { calendarId: string | null; tripBlockId: string };
+        selected: { calendarId: string; isSpecial: boolean };
+    } | null {
+        const calendarId = this.calendarId();
+        if (!calendarId) return null;
+        const specialId = this.specialId();
+        return {
+            trip: {
+                calendarId: row.tripCalendarId,
+                tripBlockId: row.tripBlockId,
+            },
+            selected:
+                row.isSpecial && specialId
+                    ? { calendarId: specialId, isSpecial: true }
+                    : { calendarId, isSpecial: false },
+        };
+    }
 
     /** 行路図へのリンクの引数。臨時を選んでいるときだけ、ダイヤの組も付ける */
     readonly routeDiagramParams = computed(() => {
@@ -267,6 +289,7 @@ export class OperationTableCardComponent {
                 key: tripOperationList.tripOperationListId,
                 tripDirection: trip.tripDirection,
                 tripBlockId: trip.tripBlockId,
+                tripCalendarId: trip.calendarId ?? null,
                 tripId: trip.tripId,
                 tripNumber: trip.tripNumber,
                 tripClassName,

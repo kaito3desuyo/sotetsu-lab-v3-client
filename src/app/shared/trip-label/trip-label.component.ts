@@ -2,10 +2,14 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    inject,
     input,
     output,
 } from '@angular/core';
+import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
+import { UserState } from 'src/app/global-states/user.state';
+import { editTripCommands } from '../trip-edit/trip-edit-commands';
 import { toAccessibleNumber } from '../accessible-number.util';
 import { omitNullishParams } from '../url-params/url-param';
 import { TripClassChipComponent } from '../trip-class-chip/trip-class-chip.component';
@@ -27,14 +31,40 @@ import { TripClassChipComponent } from '../trip-class-chip/trip-class-chip.compo
             [color]="tripClassColor()"
         ></app-trip-class-chip>
         @if (safeLink(); as link) {
-            <a
-                data-trip-number
-                class="app-hit-area tw-tabular-nums tw-underline tw-underline-offset-2 [color:inherit]"
-                [routerLink]="link"
-                [attr.aria-label]="accessibleName()"
-                (click)="linkClicked.emit()"
-                >{{ tripNumber() }}</a
-            >
+            @if (editLink(); as editTo) {
+                <button
+                    type="button"
+                    data-trip-number
+                    class="app-hit-area tw-cursor-pointer tw-tabular-nums tw-underline tw-underline-offset-2 [background:none] [border:0] [color:inherit] [font:inherit] [padding:0]"
+                    [attr.aria-label]="accessibleName()"
+                    [matMenuTriggerFor]="menu"
+                >
+                    {{ tripNumber() }}
+                </button>
+                <mat-menu #menu="matMenu">
+                    <a
+                        mat-menu-item
+                        [routerLink]="link"
+                        (click)="linkClicked.emit()"
+                        >全線時刻表で見る</a
+                    >
+                    <a
+                        mat-menu-item
+                        [routerLink]="editTo"
+                        (click)="linkClicked.emit()"
+                        >編集する</a
+                    >
+                </mat-menu>
+            } @else {
+                <a
+                    data-trip-number
+                    class="app-hit-area tw-tabular-nums tw-underline tw-underline-offset-2 [color:inherit]"
+                    [routerLink]="link"
+                    [attr.aria-label]="accessibleName()"
+                    (click)="linkClicked.emit()"
+                    >{{ tripNumber() }}</a
+                >
+            }
         } @else {
             <span data-trip-number class="tw-tabular-nums">{{
                 tripNumber()
@@ -42,7 +72,7 @@ import { TripClassChipComponent } from '../trip-class-chip/trip-class-chip.compo
         }
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RouterLink, TripClassChipComponent],
+    imports: [MatMenuModule, RouterLink, TripClassChipComponent],
     host: {
         class: 'tw-inline-flex tw-items-center tw-gap-1 tw-whitespace-nowrap',
     },
@@ -61,6 +91,21 @@ export class TripLabelComponent {
     protected readonly accessibleName = computed(() =>
         toAccessibleNumber('列車', this.tripNumber() ?? ''),
     );
+    /**
+     * 編集の権限がある人にだけ、列車番号を押すとメニュー（全線時刻表で見る・編集する）を出す。
+     * 渡さなければ（権限が無くても）今のリンクのまま。
+     */
+    readonly edit = input<{
+        trip: { calendarId: string | null; tripBlockId: string };
+        selected: { calendarId: string; isSpecial: boolean };
+    } | null>();
+    readonly #canEdit = inject(UserState).canEditTimetable;
+    protected readonly editLink = computed(() => {
+        const edit = this.edit();
+        return edit && this.#canEdit()
+            ? editTripCommands(edit.trip, edit.selected)
+            : null;
+    });
     readonly chipSize = input<'sm' | 'md'>('md');
 
     /** 列車番号のリンクを押したとき（情報パネルを閉じる等、親で処理を挟む用） */

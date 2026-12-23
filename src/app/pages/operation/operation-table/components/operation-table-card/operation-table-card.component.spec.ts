@@ -91,6 +91,39 @@ describe('OperationTableCardComponent', () => {
     const tripRows = () =>
         component.rows().filter((row): row is TripRow => row.kind === 'trip');
 
+    describe('列車番号から編集を開く', () => {
+        it('行ごとに、列車のダイヤと trip block を編集の引数として渡す', () => {
+            fixture.componentRef.setInput('operationTrip', {
+                ...operationTrip,
+                trips: (
+                    operationTrip as unknown as {
+                        trips: { trip: { calendarId?: string } }[];
+                    }
+                ).trips.map((t, i) => ({
+                    ...t,
+                    trip: { ...t.trip, calendarId: i === 0 ? 'cal-1' : 'sp-1' },
+                })),
+            });
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+            const [first, second] = tripRows();
+            expect(component.editOf(first)).toEqual({
+                trip: { calendarId: 'cal-1', tripBlockId: 'block-1' },
+                selected: { calendarId: 'cal-1', isSpecial: false },
+            });
+            expect(component.editOf(second)).toEqual({
+                trip: { calendarId: 'sp-1', tripBlockId: 'block-2' },
+                selected: { calendarId: 'sp-1', isSpecial: true },
+            });
+        });
+
+        it('ダイヤが選ばれていなければ渡さない', () => {
+            fixture.componentRef.setInput('calendarId', null);
+            fixture.detectChanges();
+            expect(component.editOf(tripRows()[0])).toBeNull();
+        });
+    });
+
     it('見出しの運用番号のリンクは「運用 {番号}」の名前を持つ', () => {
         fixture.detectChanges();
 
