@@ -191,8 +191,6 @@ describe('AdminSpecialTimetableComponent', () => {
     // body に出た項目を押す
     const ROW_ACTIONS = [
         'special-edit',
-        'special-add-trip-inbound',
-        'special-add-trip-outbound',
         'special-assign-operations',
         'special-replaced',
         'special-trips',
@@ -226,7 +224,7 @@ describe('AdminSpecialTimetableComponent', () => {
         );
     };
 
-    it('editor には作成・編集・置き換える列車・削除を出さず、列車の追加・運用の割り当て・運用を出す', async () => {
+    it('editor には作成・編集・置き換える列車・削除を出さず、運用の割り当て・列車・運用を出す', async () => {
         patchState(unprotected(TestBed.inject(UserState)), {
             role: 'editor',
         });
@@ -237,8 +235,6 @@ describe('AdminSpecialTimetableComponent', () => {
             ),
         ).toBeNull();
         expect(menuItems()).toEqual([
-            'special-add-trip-inbound',
-            'special-add-trip-outbound',
             'special-assign-operations',
             'special-trips',
             'special-operations',
@@ -326,7 +322,7 @@ describe('AdminSpecialTimetableComponent', () => {
                 '運転日 2 日（2027/3/19〜3/22）',
                 '置き換え 1 本',
             ]);
-            expect(meta).not.toHaveTextContent(/・/);
+            expect(meta).not.toHaveTextContent('・');
         });
 
         it('作成ボタンの行の左に件数を出し、0 件では出さない', async () => {
@@ -351,6 +347,57 @@ describe('AdminSpecialTimetableComponent', () => {
             expect(
                 el.querySelector('[data-testid="special-count"]'),
             ).toHaveTextContent('1 件');
+        });
+    });
+
+    describe('メニューの区切り', () => {
+        const dividers = (): number => {
+            (
+                fixture.nativeElement.querySelector(
+                    '[data-testid="special-menu"]',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            return body().querySelectorAll('mat-divider').length;
+        };
+
+        it('manager は 4 つのまとまりの間に線を 3 本引く', () => {
+            expect(dividers()).toBe(3);
+        });
+
+        it('editor は割り当てのまとまりと列車・運用のまとまりの間に 1 本', async () => {
+            patchState(unprotected(TestBed.inject(UserState)), {
+                role: 'editor',
+            });
+            await tick();
+            expect(dividers()).toBe(1);
+        });
+
+        it('editor で運用なしなら、列車・運用だけで線は引かない', async () => {
+            patchState(unprotected(TestBed.inject(UserState)), {
+                role: 'editor',
+            });
+            calendarService.findManySpecial.mockReturnValue(
+                of([{ ...SPECIAL, operationMode: 'none' }]),
+            );
+            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
+            fixture.detectChanges();
+            await tick();
+            expect(dividers()).toBe(0);
+        });
+
+        it('列車の追加の項目は出さない', () => {
+            dividers();
+            expect(
+                body().querySelector(
+                    '[data-testid="special-add-trip-inbound"]',
+                ),
+            ).toBeNull();
+            expect(
+                body().querySelector(
+                    '[data-testid="special-add-trip-outbound"]',
+                ),
+            ).toBeNull();
         });
     });
 
@@ -897,7 +944,7 @@ describe('AdminSpecialTimetableComponent', () => {
         );
     });
 
-    describe('列車の追加と運用の割り当て', () => {
+    describe('列車・運用の割り当ての移動', () => {
         let navigate: jest.SpyInstance;
         beforeEach(() => {
             navigate = jest
@@ -912,24 +959,6 @@ describe('AdminSpecialTimetableComponent', () => {
             ).click();
             fixture.detectChanges();
         };
-
-        it('「上りの列車を追加」が臨時ダイヤの上りの追加画面へ移動する', () => {
-            click('special-add-trip-inbound', fixture.nativeElement);
-            expect(navigate).toHaveBeenCalledWith([
-                '/admin/timetable',
-                'add',
-                { calendar_id: 'S1', trip_direction: 0 },
-            ]);
-        });
-
-        it('「下りの列車を追加」が臨時ダイヤの下りの追加画面へ移動する', () => {
-            click('special-add-trip-outbound', fixture.nativeElement);
-            expect(navigate).toHaveBeenCalledWith([
-                '/admin/timetable',
-                'add',
-                { calendar_id: 'S1', trip_direction: 1 },
-            ]);
-        });
 
         it('「列車」が管理の列車のページへ臨時ダイヤを指定して移動する', () => {
             click('special-trips', fixture.nativeElement);
@@ -966,9 +995,7 @@ describe('AdminSpecialTimetableComponent', () => {
                 ),
             ).toBeNull();
             expect(
-                body().querySelector(
-                    '[data-testid="special-add-trip-outbound"]',
-                ),
+                body().querySelector('[data-testid="special-trips"]'),
             ).not.toBeNull();
         });
 

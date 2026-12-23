@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -15,7 +16,6 @@ import { Router } from '@angular/router';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { UserState } from 'src/app/global-states/user.state';
-import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
@@ -57,6 +57,7 @@ const escapeHtml = (text: string): string =>
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatButtonModule,
+        MatDividerModule,
         MatIconModule,
         MatMenuModule,
         MatProgressBarModule,
@@ -76,7 +77,6 @@ export class AdminSpecialTimetableComponent {
     protected readonly specials = this.#store.specials;
     protected readonly loaded = this.#store.loaded;
     protected readonly loadError = this.#store.loadError;
-    protected readonly tripDirection = ETripDirection;
     protected readonly isLoading = this.#store.isLoading;
     protected readonly saving = this.#store.saving;
 
@@ -114,6 +114,15 @@ export class AdminSpecialTimetableComponent {
         }
     }
 
+    /** メニューの「運用を割り当てる・置き換える列車」のまとまりに項目があるか */
+    protected hasAssignGroup(special: SpecialCalendarDetailsDto): boolean {
+        return (
+            this.isManager() ||
+            (special.operationMode !== 'none' &&
+                special.parentCalendarIds.length > 0)
+        );
+    }
+
     protected parentNames(special: SpecialCalendarDetailsDto): string {
         const parents = this.#store.parents();
         return special.parentCalendarIds
@@ -144,23 +153,6 @@ export class AdminSpecialTimetableComponent {
                         : '運用を割り当てる',
             };
         });
-    }
-
-    protected addTrip(
-        special: SpecialCalendarDetailsDto,
-        tripDirection: ETripDirection,
-    ): void {
-        notifyNavigationFailure(
-            this.#router.navigate([
-                '/admin/timetable',
-                'add',
-                {
-                    calendar_id: special.calendarId,
-                    trip_direction: tripDirection,
-                },
-            ]),
-            this.#notification,
-        );
     }
 
     protected openTrips(special: SpecialCalendarDetailsDto): void {

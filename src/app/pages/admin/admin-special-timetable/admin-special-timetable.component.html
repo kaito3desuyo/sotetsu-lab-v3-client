@@ -140,29 +140,8 @@
                                         <mat-icon>edit</mat-icon>
                                         <span>編集</span>
                                     </button>
+                                    <mat-divider></mat-divider>
                                 }
-                                <button
-                                    mat-menu-item
-                                    type="button"
-                                    data-testid="special-add-trip-inbound"
-                                    (click)="
-                                        addTrip(special, tripDirection.INBOUND)
-                                    "
-                                >
-                                    <mat-icon>add</mat-icon>
-                                    <span>上りの列車を追加</span>
-                                </button>
-                                <button
-                                    mat-menu-item
-                                    type="button"
-                                    data-testid="special-add-trip-outbound"
-                                    (click)="
-                                        addTrip(special, tripDirection.OUTBOUND)
-                                    "
-                                >
-                                    <mat-icon>add</mat-icon>
-                                    <span>下りの列車を追加</span>
-                                </button>
                                 @if (special.operationMode !== 'none') {
                                     @for (
                                         target of assignTargets(special);
@@ -195,6 +174,9 @@
                                         <span>置き換える列車</span>
                                     </button>
                                 }
+                                @if (hasAssignGroup(special)) {
+                                    <mat-divider></mat-divider>
+                                }
                                 <button
                                     mat-menu-item
                                     type="button"
@@ -214,6 +196,7 @@
                                     <span>運用</span>
                                 </button>
                                 @if (isManager()) {
+                                    <mat-divider></mat-divider>
                                     <button
                                         mat-menu-item
                                         type="button"
