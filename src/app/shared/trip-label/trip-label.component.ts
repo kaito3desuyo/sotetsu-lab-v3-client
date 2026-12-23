@@ -139,12 +139,12 @@ export class TripLabelComponent {
         const specialIds = this.#specialIds();
         return edit && this.#hydrated() && this.#canEdit() && specialIds
             ? editTripCommands(edit.trip, edit.selected, specialIds)
-            : null; // 列車のダイヤが null のときも null（今の <a> のまま）
+            : null; // 列車のダイヤが null のときも null（今のリンクのまま）
     });
 
     /**
-     * ハイドレーションが終わったか。サーバーは権限が無いので `<a>` を描く。ブラウザの編集者が
-     * 最初の描画からボタンにすると、サーバーの HTML と食い違うので、最初の描画は必ず `<a>` にする
+     * ハイドレーションが終わったか。サーバーは権限が無いので リンクを描く。ブラウザの編集者が
+     * 最初の描画からボタンにすると、サーバーの HTML と食い違うので、最初の描画は必ず リンクにする
      */
     readonly #hydrated = signal(false);
 

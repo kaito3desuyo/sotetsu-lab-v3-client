@@ -74,6 +74,7 @@
                     @if (member.tripId !== data.trip.tripId) {
                         <button
                             mat-stroked-button
+                            class="app-button-secondary"
                             type="button"
                             data-testid="group-remove"
                             (click)="remove(member)"
@@ -158,6 +159,7 @@
                                 </div>
                                 <button
                                     mat-stroked-button
+                                    class="app-button-secondary"
                                     type="button"
                                     data-testid="connect-button"
                                     (click)="connectTo(candidate.trip)"
@@ -241,6 +243,7 @@
                                 </div>
                                 <button
                                     mat-stroked-button
+                                    class="app-button-secondary"
                                     type="button"
                                     data-testid="connect-button"
                                     (click)="connectTo(candidate.trip)"
