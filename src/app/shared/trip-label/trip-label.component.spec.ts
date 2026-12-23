@@ -4,6 +4,7 @@ import { unprotected } from '@ngrx/signals/testing';
 import { Observable, of, Subject } from 'rxjs';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
 import { provideRouter } from '@angular/router';
 import { TripLabelComponent } from './trip-label.component';
@@ -208,6 +209,36 @@ describe('TripLabelComponent', () => {
             const href = items()[1].getAttribute('href') ?? '';
             expect(href).toContain('calendar_id=sp');
             expect(href).not.toContain('operation_calendar_id');
+        });
+
+        it('最初の描画は必ず <a>（サーバーの HTML と合わせる）で、描画のあとにメニューへ切り替える', () => {
+            patchState(unprotected(TestBed.inject(UserState)), {
+                role: 'editor',
+            });
+            const fixture = TestBed.createComponent(TripLabelComponent);
+            fixture.componentRef.setInput('tripNumber', '6000');
+            fixture.componentRef.setInput('link', link);
+            fixture.componentRef.setInput('edit', edit);
+            const el = fixture.nativeElement as HTMLElement;
+            // 臨時の一覧は resolver がサーバーでも取るので、最初の描画の時点で届いている
+            TestBed.inject(SpecialCalendarListState).ensureLoaded();
+            expect(TestBed.inject(SpecialCalendarListState).loaded()).toBe(
+                true,
+            );
+            // 描画の途中の状態は DOM の変更の記録で見る（detectChanges は afterNextRender のあとまで繰り返す）
+            const observer = new MutationObserver(() => undefined);
+            observer.observe(el, { childList: true, subtree: true });
+            fixture.detectChanges();
+            const added = observer
+                .takeRecords()
+                .flatMap((r) => Array.from(r.addedNodes))
+                .filter((n): n is HTMLElement => n instanceof HTMLElement)
+                .map((n) => n.tagName)
+                .filter((t) => t === 'A' || t === 'BUTTON');
+            observer.disconnect();
+            expect(added[0]).toBe('A');
+            expect(el.querySelector('a[data-trip-number]')).toBeNull();
+            expect(el.querySelector('button[data-trip-number]')).not.toBeNull();
         });
 
         it('ゲスト（権限なし）では臨時ダイヤの一覧を取らない', () => {

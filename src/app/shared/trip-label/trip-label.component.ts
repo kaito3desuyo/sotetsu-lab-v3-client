@@ -1,11 +1,13 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    afterNextRender,
     computed,
     effect,
     inject,
     input,
     output,
+    signal,
 } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
@@ -15,6 +17,11 @@ import { editTripCommands } from '../trip-edit/trip-edit-commands';
 import { toAccessibleNumber } from '../accessible-number.util';
 import { omitNullishParams } from '../url-params/url-param';
 import { TripClassChipComponent } from '../trip-class-chip/trip-class-chip.component';
+
+interface TripLabelEdit {
+    trip: { calendarId: string | null; tripBlockId: string };
+    selected: { calendarId: string; isSpecial: boolean };
+}
 
 /**
  * 「種別 列車番号」の共通部品（ユーザー指示 2026-10-05）。
@@ -97,10 +104,7 @@ export class TripLabelComponent {
      * 編集の権限がある人にだけ、列車番号を押すとメニュー（全線時刻表で見る・編集する）を出す。
      * 渡さなければ（権限が無くても）今のリンクのまま。
      */
-    readonly edit = input<{
-        trip: { calendarId: string | null; tripBlockId: string };
-        selected: { calendarId: string; isSpecial: boolean };
-    } | null>();
+    readonly edit = input<TripLabelEdit | null | undefined>();
     readonly #canEdit = inject(UserState).canEditTimetable;
     readonly #specialList = inject(SpecialCalendarListState);
     /** 臨時ダイヤの id。一覧が届いていない間は null（臨時か判定できないので、メニューを出さずリンクのままにする） */
@@ -112,12 +116,19 @@ export class TripLabelComponent {
     protected readonly editLink = computed(() => {
         const edit = this.edit();
         const specialIds = this.#specialIds();
-        return edit && this.#canEdit() && specialIds
+        return edit && this.#hydrated() && this.#canEdit() && specialIds
             ? editTripCommands(edit.trip, edit.selected, specialIds)
             : null;
     });
 
+    /**
+     * ハイドレーションが終わったか。サーバーは権限が無いので `<a>` を描く。ブラウザの編集者が
+     * 最初の描画からボタンにすると、サーバーの HTML と食い違うので、最初の描画は必ず `<a>` にする
+     */
+    readonly #hydrated = signal(false);
+
     constructor() {
+        afterNextRender(() => this.#hydrated.set(true));
         // 編集できる人で、edit が渡されたときだけ臨時ダイヤの一覧を取る（ゲストと SSR では取らない）
         effect(() => {
             if (this.#canEdit() && this.edit()) {
