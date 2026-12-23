@@ -17,7 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { lastValueFrom } from 'rxjs';
 import { ErrorHandlerService } from 'src/app/core/services/error-handler.service';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -38,7 +38,11 @@ import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-to
 import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggle-option.type';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.util';
-import { parseUuid, readUrlParam } from 'src/app/shared/url-params/url-param';
+import {
+    parseIntInRange,
+    parseUuid,
+    readUrlParam,
+} from 'src/app/shared/url-params/url-param';
 import {
     formatCalendarSummaryLabel,
     formatCalendarSummaryPart,
@@ -57,6 +61,11 @@ import {
 import { AdminTripsService } from './services/admin-trips.service';
 import { AdminTripsStore } from './stores/admin-trips.store';
 import {
+    AdminTripsFilter,
+    EMPTY_ADMIN_TRIPS_FILTER,
+    isAdminTripsFilterActive,
+} from './utils/admin-trips-filter.util';
+import {
     AdminTripsCalendarOption,
     buildAdminTripsCalendarOptions,
 } from './utils/admin-trips-list.util';
@@ -69,6 +78,63 @@ import {
 const EMPTY_TIME = '—';
 /** 列車番号の入力が止まってから URL に反映するまでの待ち（打鍵ごとに画面の取得が走らないように） */
 const QUERY_URL_DEBOUNCE_MS = 300;
+
+/** 時の上限（翌日の 0 時過ぎは 24・25 時台。余裕を見て 47 まで） */
+const MAX_HOUR = 47;
+const parseHour = parseIntInRange(0, MAX_HOUR);
+
+/** URL の matrix から絞り込み条件を読む。欠けた名前・読めない値は空 */
+function readFilter(paramMap: ParamMap): AdminTripsFilter {
+    const station = (name: string): string | null => {
+        const param = readUrlParam(paramMap.get(name), parseUuid);
+        return param.kind === 'ok' ? param.value : null;
+    };
+    const hour = (name: string): number | null => {
+        const param = readUrlParam(paramMap.get(name), parseHour);
+        return param.kind === 'ok' ? param.value : null;
+    };
+    const group = paramMap.get('group');
+    return {
+        tripNumber: paramMap.get('trip_number') ?? '',
+        operationNumber: paramMap.get('operation_number') ?? '',
+        tripClassNames: (paramMap.get('trip_class_names') ?? '')
+            .split(',')
+            .filter((name) => name !== ''),
+        firstStationId: station('first_station_id'),
+        lastStationId: station('last_station_id'),
+        stopStationId: station('stop_station_id'),
+        fromHour: hour('from_hour'),
+        toHour: hour('to_hour'),
+        group: group === 'multi' || group === 'single' ? group : null,
+    };
+}
+
+/** 条件を matrix の値にする。空の条件は付けない */
+function filterParams(
+    filter: AdminTripsFilter,
+): Record<string, string | number> {
+    return {
+        ...(filter.tripNumber !== '' ? { trip_number: filter.tripNumber } : {}),
+        ...(filter.operationNumber !== ''
+            ? { operation_number: filter.operationNumber }
+            : {}),
+        ...(filter.tripClassNames.length > 0
+            ? { trip_class_names: filter.tripClassNames.join(',') }
+            : {}),
+        ...(filter.firstStationId !== null
+            ? { first_station_id: filter.firstStationId }
+            : {}),
+        ...(filter.lastStationId !== null
+            ? { last_station_id: filter.lastStationId }
+            : {}),
+        ...(filter.stopStationId !== null
+            ? { stop_station_id: filter.stopStationId }
+            : {}),
+        ...(filter.fromHour !== null ? { from_hour: filter.fromHour } : {}),
+        ...(filter.toHour !== null ? { to_hour: filter.toHour } : {}),
+        ...(filter.group !== null ? { group: filter.group } : {}),
+    };
+}
 
 /** 管理の列車のページ（編集者・管理者向け）。ダイヤと向きで列車を探し、編集・コピー・グループ・削除に進む */
 @Component({
@@ -108,7 +174,10 @@ export class AdminTripsComponent {
 
     protected readonly calendarId = this.#store.calendarId;
     protected readonly tripDirection = this.#store.tripDirection;
-    protected readonly tripNumberQuery = this.#store.tripNumberQuery;
+    protected readonly filter = this.#store.filter;
+    protected readonly tripNumberQuery = computed(
+        () => this.#store.filter().tripNumber,
+    );
     protected readonly trips = this.#store.trips;
     protected readonly filteredTrips = this.#store.filteredTrips;
     protected readonly isLoading = this.#store.isLoading;
@@ -171,8 +240,8 @@ export class AdminTripsComponent {
         ]);
     });
 
-    protected readonly filterActive = computed(
-        () => this.tripNumberQuery().trim() !== '',
+    protected readonly filterActive = computed(() =>
+        isAdminTripsFilterActive(this.#store.filter()),
     );
 
     protected readonly countText = computed(() => {
@@ -187,6 +256,7 @@ export class AdminTripsComponent {
     });
 
     #fetchedKey: string | null = null;
+    #operationKey: string | null = null;
     #queryTimer: ReturnType<typeof setTimeout> | null = null;
 
     constructor() {
@@ -220,6 +290,7 @@ export class AdminTripsComponent {
                     return;
                 }
                 this.notFound.set(false);
+                const urlFilter = readFilter(paramMap);
 
                 // ダイヤが無ければ、欄の先頭（今日の定期ダイヤがあればそれ）に置き換える
                 if (calendarParam.kind === 'missing') {
@@ -230,7 +301,7 @@ export class AdminTripsComponent {
                         directionParam.kind === 'ok'
                             ? directionParam.value
                             : ETripDirection.INBOUND,
-                        paramMap.get('trip_number') ?? '',
+                        urlFilter,
                         true,
                     );
                     return;
@@ -239,28 +310,39 @@ export class AdminTripsComponent {
                     this.#navigate(
                         calendarParam.value,
                         ETripDirection.INBOUND,
-                        paramMap.get('trip_number') ?? '',
+                        urlFilter,
                         true,
                     );
                     return;
                 }
 
-                const key = `${calendarParam.value}/${directionParam.value}`;
+                // 停車駅が変わったら一覧を取り直す（api が駅を通る列車の時刻を返す）
+                const key = `${calendarParam.value}/${directionParam.value}/${urlFilter.stopStationId ?? ''}`;
+                const calendarDirectionKey = `${calendarParam.value}/${directionParam.value}`;
                 // ダイヤか向きが変わったら、待っている URL の更新は古い条件のものなので捨てる
-                if (key !== this.#fetchedKey) this.#clearQueryTimer();
+                if (!this.#fetchedKey?.startsWith(`${calendarDirectionKey}/`)) {
+                    this.#clearQueryTimer();
+                }
                 // 入力の途中（URL への反映待ち）は、打ち込んだ文字を URL の古い値で戻さない
+                const typing = this.#queryTimer !== null;
+                const current = this.#store.filter();
                 this.#store.setCondition({
                     calendarId: calendarParam.value,
                     tripDirection: directionParam.value,
-                    tripNumberQuery:
-                        this.#queryTimer !== null
-                            ? this.tripNumberQuery()
-                            : (paramMap.get('trip_number') ?? ''),
+                    filter: typing
+                        ? {
+                              ...urlFilter,
+                              tripNumber: current.tripNumber,
+                              operationNumber: current.operationNumber,
+                          }
+                        : urlFilter,
                 });
-                // 絞り込みの文字だけが変わったときは取り直さない
+                this.#fetchOperationNumbers(calendarParam.value);
+                // 取り直しが要る条件（ダイヤ・向き・停車駅）が変わっていなければ取り直さない
                 if (key === this.#fetchedKey) return;
                 this.#fetchedKey = key;
                 this.#store.setTrips([]);
+                this.#store.setUnfilteredTrips([]);
                 this.#fetch(false);
             });
     }
@@ -274,6 +356,7 @@ export class AdminTripsComponent {
         // 取得中の応答が、見つからない表示のあとで何かを書かないようにする
         this.#store.nextFetchSeq();
         this.#fetchedKey = null;
+        this.#operationKey = null;
         this.notFound.set(true);
     }
 
@@ -292,7 +375,12 @@ export class AdminTripsComponent {
         if (!keepList) this.loaded.set(false);
         this.loadError.set(false);
         this.#service
-            .fetch(calendarId, this.tripDirection(), forceReload)
+            .fetch(
+                calendarId,
+                this.tripDirection(),
+                this.#store.filter().stopStationId,
+                forceReload,
+            )
             .subscribe((result) => {
                 if (result === 'stale') return;
                 if (result === 'failed') {
@@ -304,6 +392,27 @@ export class AdminTripsComponent {
             });
     }
 
+    /**
+     * 運用番号の対応を、選んだダイヤのぶん取る。臨時ダイヤなら親の定期ダイヤのぶんも
+     * （定期の列車に臨時の運用の id が混ざることがあるため）。ダイヤが変わったときだけ取り直す
+     */
+    #fetchOperationNumbers(calendarId: string): void {
+        if (calendarId === this.#operationKey) return;
+        this.#operationKey = calendarId;
+        this.#store.setOperationNumbers({});
+        const special = this.#specialList
+            .specials()
+            .find((s) => s.calendarId === calendarId);
+        const ids = [
+            ...new Set([calendarId, ...(special?.parentCalendarIds ?? [])]),
+        ];
+        this.#service.fetchOperationNumbers(ids).subscribe((result) => {
+            if (result === 'failed') {
+                this.#notification.open('運用番号を取得できませんでした', 'OK');
+            }
+        });
+    }
+
     protected reload(): void {
         this.#fetch(true);
     }
@@ -311,7 +420,7 @@ export class AdminTripsComponent {
     #navigate(
         calendarId: string,
         tripDirection: number,
-        tripNumber: string,
+        filter: AdminTripsFilter,
         replaceUrl: boolean,
     ): void {
         this.#clearQueryTimer();
@@ -322,9 +431,7 @@ export class AdminTripsComponent {
                     {
                         calendar_id: calendarId,
                         trip_direction: tripDirection,
-                        ...(tripNumber !== ''
-                            ? { trip_number: tripNumber }
-                            : {}),
+                        ...filterParams(filter),
                     },
                 ],
                 { replaceUrl },
@@ -334,23 +441,13 @@ export class AdminTripsComponent {
     }
 
     protected onCalendarChange(calendarId: string): void {
-        this.#navigate(
-            calendarId,
-            this.tripDirection(),
-            this.tripNumberQuery(),
-            false,
-        );
+        this.#navigate(calendarId, this.tripDirection(), this.filter(), false);
     }
 
     protected onDirectionChange(value: string | number): void {
         const calendarId = this.calendarId();
         if (!calendarId) return;
-        this.#navigate(
-            calendarId,
-            Number(value),
-            this.tripNumberQuery(),
-            false,
-        );
+        this.#navigate(calendarId, Number(value), this.filter(), false);
     }
 
     /** ダイヤの欄の表記。定期は「2026/3/14改正 平日ダイヤ」、臨時は名前のみ */
@@ -363,33 +460,59 @@ export class AdminTripsComponent {
               });
     }
 
-    /** 操作帯の「解除」。列車番号の絞り込みを空にする */
+    /** 操作帯の「解除」。ダイヤと向き以外の条件を空にする */
     protected onClearFilter(): void {
-        const calendarId = this.calendarId();
-        if (!calendarId) return;
-        this.#store.setCondition({
-            calendarId,
-            tripDirection: this.tripDirection(),
-            tripNumberQuery: '',
-        });
-        this.#navigate(calendarId, this.tripDirection(), '', true);
+        this.#applyFilter(EMPTY_ADMIN_TRIPS_FILTER, true);
+    }
+
+    /** 選んだ条件をすぐ画面に反映し、URL は履歴を積まずに置き換える */
+    protected onFilterChange(patch: Partial<AdminTripsFilter>): void {
+        this.#applyFilter({ ...this.filter(), ...patch }, true);
     }
 
     protected onQueryInput(event: Event): void {
+        this.#onTextInput({
+            tripNumber: (event.target as HTMLInputElement).value,
+        });
+    }
+
+    protected onOperationInput(event: Event): void {
+        this.#onTextInput({
+            operationNumber: (event.target as HTMLInputElement).value,
+        });
+    }
+
+    #applyFilter(filter: AdminTripsFilter, replaceUrl: boolean): void {
         const calendarId = this.calendarId();
         if (!calendarId) return;
-        const text = (event.target as HTMLInputElement).value;
-        // 画面は先に絞り、URL は履歴を積まずに置き換える
         this.#store.setCondition({
             calendarId,
             tripDirection: this.tripDirection(),
-            tripNumberQuery: text,
+            filter,
         });
-        // URL は入力が止まってから、履歴を積まずに置き換える
+        this.#navigate(calendarId, this.tripDirection(), filter, replaceUrl);
+    }
+
+    /** 文字を打つ欄（列車番号・運用番号）。画面は先に絞り、URL は入力が止まってから置き換える */
+    #onTextInput(patch: Partial<AdminTripsFilter>): void {
+        const calendarId = this.calendarId();
+        if (!calendarId) return;
+        const filter = { ...this.filter(), ...patch };
+        this.#store.setCondition({
+            calendarId,
+            tripDirection: this.tripDirection(),
+            filter,
+        });
         this.#clearQueryTimer();
         this.#queryTimer = setTimeout(() => {
             this.#queryTimer = null;
-            this.#navigate(calendarId, this.tripDirection(), text, true);
+            // 待つ間に別の欄も打たれているので、書く時点の条件を使う
+            this.#navigate(
+                calendarId,
+                this.tripDirection(),
+                this.filter(),
+                true,
+            );
         }, QUERY_URL_DEBOUNCE_MS);
     }
 
@@ -460,7 +583,7 @@ export class AdminTripsComponent {
                 // Esc や背景のクリックで閉じると、変えたことが伝わらず古い一覧が残る
                 disableClose: true,
                 autoFocus: false,
-                data: { trip, candidates: this.trips() },
+                data: { trip, candidates: this.#store.unfilteredTrips() },
             })
             .afterClosed()
             .subscribe((result) => {

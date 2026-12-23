@@ -9,6 +9,7 @@ import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { CalendarSelectDialogService } from 'src/app/shared/calendar-select-dialog/services/calendar-select-dialog.service';
@@ -16,10 +17,15 @@ import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/con
 import { LoadingService } from 'src/app/shared/loading/loading.service';
 import { AdminTripsComponent } from './admin-trips.component';
 import { AdminTripsService } from './services/admin-trips.service';
+import { AdminTripsStore } from './stores/admin-trips.store';
+import { EMPTY_ADMIN_TRIPS_FILTER } from './utils/admin-trips-filter.util';
 
 const REGULAR = '11111111-1111-4111-8111-111111111111';
 const SPECIAL = '22222222-2222-4222-8222-222222222222';
 const OTHER = '33333333-3333-4333-8333-333333333333';
+const ST1 = '44444444-4444-4444-8444-444444444444';
+const ST2 = '55555555-5555-4555-8555-555555555555';
+const ST3 = '66666666-6666-4666-8666-666666666666';
 
 function trip(
     tripNumber: string,
@@ -56,6 +62,7 @@ describe('AdminTripsComponent', () => {
         findTripSummaries: jest.fn(),
         deleteTripFromTripBlock: jest.fn(),
     };
+    const operationService = { findManyByCalendarId: jest.fn() };
     const confirm = { open: jest.fn() };
     const calendarSelect = { open: jest.fn() };
     const matDialog = { open: jest.fn() };
@@ -74,12 +81,14 @@ describe('AdminTripsComponent', () => {
             trip('A101', { firstTime: null, lastStationId: null }),
         ],
         failFetch = false,
+        operations: { operationId: string; operationNumber: string }[] = [],
     ): Promise<HTMLElement> {
         jest.resetAllMocks();
         router.navigate.mockResolvedValue(true);
         tripBlockService.findTripSummaries.mockReturnValue(
             failFetch ? throwError(() => new Error('offline')) : of(trips),
         );
+        operationService.findManyByCalendarId.mockReturnValue(of(operations));
         params = new BehaviorSubject(paramMap(initial));
         await TestBed.configureTestingModule({
             imports: [AdminTripsComponent, NoopAnimationsModule],
@@ -88,6 +97,7 @@ describe('AdminTripsComponent', () => {
                 { provide: ActivatedRoute, useValue: { paramMap: params } },
                 { provide: Router, useValue: router },
                 { provide: TripBlockService, useValue: tripBlockService },
+                { provide: OperationService, useValue: operationService },
                 { provide: ConfirmDialogService, useValue: confirm },
                 {
                     provide: CalendarSelectDialogService,
@@ -662,6 +672,211 @@ describe('AdminTripsComponent', () => {
             expect(tripBlockService.findTripSummaries).not.toHaveBeenCalled();
             expect(rows(el)).toHaveLength(2);
             expect(loading.close).toHaveBeenCalled();
+        });
+    });
+
+    describe('URL の条件', () => {
+        const store = () => TestBed.inject(AdminTripsStore);
+
+        it('URL の名前をすべて読んでストアに入れ、欠けた名前は空にする', async () => {
+            await setup({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+                trip_number: 'B22',
+                operation_number: '51K',
+                trip_class_names: '各停,快速',
+                first_station_id: ST1,
+                last_station_id: ST2,
+                stop_station_id: ST3,
+                from_hour: '6',
+                to_hour: '24',
+                group: 'multi',
+            });
+            expect(store().filter()).toEqual({
+                tripNumber: 'B22',
+                operationNumber: '51K',
+                tripClassNames: ['各停', '快速'],
+                firstStationId: ST1,
+                lastStationId: ST2,
+                stopStationId: ST3,
+                fromHour: 6,
+                toHour: 24,
+                group: 'multi',
+            });
+            params.next(
+                paramMap({ calendar_id: REGULAR, trip_direction: '0' }),
+            );
+            expect(store().filter()).toEqual(EMPTY_ADMIN_TRIPS_FILTER);
+        });
+
+        it('数でない時・UUID でない駅・知らない group は無視する', async () => {
+            await setup({
+                calendar_id: REGULAR,
+                trip_direction: '0',
+                from_hour: 'abc',
+                to_hour: '7.5',
+                stop_station_id: 'undefined',
+                first_station_id: 'x',
+                group: 'many',
+            });
+            expect(store().filter()).toEqual(EMPTY_ADMIN_TRIPS_FILTER);
+            expect(tripBlockService.findTripSummaries).toHaveBeenCalledWith({
+                calendarId: REGULAR,
+                tripDirection: 0,
+                forceReload: false,
+            });
+        });
+
+        it('定期ダイヤなら選んだダイヤだけ、臨時ダイヤなら臨時と親の運用を取る', async () => {
+            await setup({ calendar_id: REGULAR, trip_direction: '0' });
+            expect(operationService.findManyByCalendarId).toHaveBeenCalledTimes(
+                1,
+            );
+            expect(operationService.findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: REGULAR,
+            });
+            fixture.destroy();
+            TestBed.resetTestingModule();
+            await setup({ calendar_id: SPECIAL, trip_direction: '0' });
+            const ids = operationService.findManyByCalendarId.mock.calls.map(
+                (c) => c[0].calendarId,
+            );
+            expect(ids.sort()).toEqual([REGULAR, SPECIAL].sort());
+        });
+
+        it('運用番号の対応を使って、列車の運用番号で絞る', async () => {
+            const el = await setup(
+                {
+                    calendar_id: REGULAR,
+                    trip_direction: '0',
+                    operation_number: '52k',
+                },
+                [
+                    trip('A', { operationIds: ['o1', 'o2'] }),
+                    trip('B', { operationIds: ['o9'] }),
+                ],
+                false,
+                [
+                    { operationId: 'o1', operationNumber: '51K' },
+                    { operationId: 'o2', operationNumber: '52K' },
+                ],
+            );
+            expect(rows(el)).toHaveLength(1);
+            expect(rows(el)[0]).toHaveTextContent('A');
+        });
+
+        it('stop_station_id が変わったら stationId 付きで取り直し、ほかの条件の変化では取り直さない', async () => {
+            await setup({ calendar_id: REGULAR, trip_direction: '0' });
+            tripBlockService.findTripSummaries.mockClear();
+            params.next(
+                paramMap({
+                    calendar_id: REGULAR,
+                    trip_direction: '0',
+                    group: 'multi',
+                    from_hour: '6',
+                }),
+            );
+            expect(tripBlockService.findTripSummaries).not.toHaveBeenCalled();
+            params.next(
+                paramMap({
+                    calendar_id: REGULAR,
+                    trip_direction: '0',
+                    stop_station_id: ST1,
+                }),
+            );
+            expect(tripBlockService.findTripSummaries).toHaveBeenCalledWith({
+                calendarId: REGULAR,
+                tripDirection: 0,
+                stationId: ST1,
+                forceReload: false,
+            });
+            tripBlockService.findTripSummaries.mockClear();
+            params.next(
+                paramMap({ calendar_id: REGULAR, trip_direction: '0' }),
+            );
+            expect(tripBlockService.findTripSummaries).toHaveBeenCalledTimes(1);
+            expect(
+                tripBlockService.findTripSummaries.mock.calls[0][0],
+            ).not.toHaveProperty('stationId');
+        });
+
+        it('運用番号の入力も止まってから 1 回だけ URL に書き、ダイヤが変われば捨てる', async () => {
+            jest.useFakeTimers();
+            try {
+                const el = await setup({
+                    calendar_id: REGULAR,
+                    trip_direction: '0',
+                    trip_number: 'B',
+                });
+                router.navigate.mockClear();
+                const input = el.querySelector(
+                    '[data-testid="trips-operation-query"]',
+                ) as HTMLInputElement | null;
+                // 欄の見た目は Task 4。ここでは入力の口（メソッド）を直接呼ぶ
+                const component = fixture.componentInstance as unknown as {
+                    onOperationInput: (e: Event) => void;
+                };
+                const fake = (text: string) =>
+                    ({ target: { value: text } }) as unknown as Event;
+                expect(input).toBeNull();
+                for (const text of ['5', '51', '51K']) {
+                    component.onOperationInput(fake(text));
+                    jest.advanceTimersByTime(100);
+                }
+                expect(router.navigate).not.toHaveBeenCalled();
+                jest.advanceTimersByTime(300);
+                expect(router.navigate).toHaveBeenCalledTimes(1);
+                expect(router.navigate).toHaveBeenCalledWith(
+                    [
+                        '/admin/trips',
+                        {
+                            calendar_id: REGULAR,
+                            trip_direction: 0,
+                            trip_number: 'B',
+                            operation_number: '51K',
+                        },
+                    ],
+                    { replaceUrl: true },
+                );
+                router.navigate.mockClear();
+                component.onOperationInput(fake('9'));
+                jest.advanceTimersByTime(100);
+                params.next(
+                    paramMap({ calendar_id: OTHER, trip_direction: '0' }),
+                );
+                jest.advanceTimersByTime(500);
+                expect(router.navigate).not.toHaveBeenCalled();
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('条件を選ぶと、空でない名前だけを matrix に付けて URL を置き換える', async () => {
+            await setup({ calendar_id: REGULAR, trip_direction: '0' });
+            router.navigate.mockClear();
+            const component = fixture.componentInstance as unknown as {
+                onFilterChange: (patch: Record<string, unknown>) => void;
+            };
+            component.onFilterChange({
+                tripClassNames: ['各停', '快速'],
+                fromHour: 0,
+                group: 'single',
+                stopStationId: ST1,
+            });
+            expect(router.navigate).toHaveBeenCalledWith(
+                [
+                    '/admin/trips',
+                    {
+                        calendar_id: REGULAR,
+                        trip_direction: 0,
+                        trip_class_names: '各停,快速',
+                        stop_station_id: ST1,
+                        from_hour: 0,
+                        group: 'single',
+                    },
+                ],
+                { replaceUrl: true },
+            );
         });
     });
 
