@@ -47,3 +47,11 @@ export function generateOperationSortNumber(num: string): string {
         return num;
     }
 }
+
+/** 運用番号の比べ方（記号なし → G → K）。`sort` にそのまま渡せる。 */
+export function compareOperationNumbers(a: string, b: string): number {
+    return (
+        Number(generateOperationSortNumber(a)) -
+        Number(generateOperationSortNumber(b))
+    );
+}

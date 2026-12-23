@@ -1,4 +1,7 @@
-import { generateOperationSortNumber } from './generate-operation-sort-number';
+import {
+    compareOperationNumbers,
+    generateOperationSortNumber,
+} from './generate-operation-sort-number';
 
 const sortNumber = (num: string) => Number(generateOperationSortNumber(num));
 
@@ -41,6 +44,21 @@ describe('generateOperationSortNumber', () => {
             '16K',
             '16K(変)',
             '26K',
+        ]);
+    });
+});
+
+describe('compareOperationNumbers', () => {
+    it('記号なし → G → K の順に並べる', () => {
+        const list = ['01K', '12', '31G', '11K', '11', '100', '11G'];
+        expect([...list].sort(compareOperationNumbers)).toEqual([
+            '11',
+            '12',
+            '100',
+            '11G',
+            '31G',
+            '01K',
+            '11K',
         ]);
     });
 });
