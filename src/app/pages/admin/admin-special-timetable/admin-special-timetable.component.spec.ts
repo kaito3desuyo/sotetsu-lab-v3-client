@@ -286,7 +286,7 @@ describe('AdminSpecialTimetableComponent', () => {
         it.each([
             ['append', '追加', 'tw-text-blue-700'],
             ['replace', '置き換え', 'tw-text-orange-800'],
-            ['none', '運用なし', 'tw-text-grey-700'],
+            ['none', '運用なし', 'tw-text-muted'],
         ] as const)(
             '運用の持ち方 %s は名前の左の札に「%s」と出す',
             async (operationMode, label, colorClass) => {

@@ -110,7 +110,7 @@ export class AdminSpecialTimetableComponent {
             case 'replace':
                 return 'tw-border-orange-800 tw-text-orange-800';
             default:
-                return 'tw-border-grey-700 tw-text-grey-700';
+                return 'tw-border-muted tw-text-muted';
         }
     }
 
