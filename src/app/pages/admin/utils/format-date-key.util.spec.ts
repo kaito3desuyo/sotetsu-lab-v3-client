@@ -2,6 +2,7 @@ import {
     formatMonthDayWeek,
     formatSlashDate,
     formatSlashDateWeek,
+    splitMonthDayWeek,
 } from './format-date-key.util';
 
 describe('formatSlashDate', () => {
@@ -20,5 +21,15 @@ describe('formatMonthDayWeek', () => {
 describe('formatSlashDateWeek', () => {
     it('年/月/日（曜日）にする', () => {
         expect(formatSlashDateWeek('2028-01-01')).toBe('2028/1/1（土）');
+    });
+});
+
+describe('splitMonthDayWeek', () => {
+    it('月日・曜日・曜日の番号に分ける', () => {
+        expect(splitMonthDayWeek('2026-01-03')).toEqual({
+            monthDay: '1/3',
+            weekday: '土',
+            dayOfWeek: 6,
+        });
     });
 });
