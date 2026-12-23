@@ -85,7 +85,34 @@ describe('AdminHolidaysComponent', () => {
         ).toHaveTextContent('2026 年');
         const rows = el.querySelectorAll('[data-testid="holiday-row"]');
         expect(rows.length).toBe(1);
-        expect(rows[0]).toHaveTextContent('1/1（木） 元日');
+        expect(
+            rows[0].querySelector('[data-testid="holiday-date"]'),
+        ).toHaveTextContent('1/1');
+        expect(
+            rows[0].querySelector('[data-testid="holiday-name"]'),
+        ).toHaveTextContent('元日');
+        expect(rows[0]).not.toHaveAttribute('aria-label');
+    });
+
+    it('曜日を日付と別の列に出し、土は青・日は赤・ほかは muted', async () => {
+        const el = await setup([
+            holiday('2026-01-01', '元日'),
+            holiday('2026-01-03', '年末年始'),
+            holiday('2026-02-11', '建国記念の日'),
+            holiday('2026-11-01', 'テスト日'),
+        ]);
+
+        const week = (i: number): HTMLElement =>
+            el.querySelectorAll('[data-testid="holiday-weekday"]')[
+                i
+            ] as HTMLElement;
+        expect(week(0).textContent?.trim()).toBe('木曜');
+        expect(week(0).className).toContain('tw-text-muted');
+        expect(week(1).textContent?.trim()).toBe('土曜');
+        expect(week(1).className).toContain('tw-text-blue-700');
+        expect(week(3).textContent?.trim()).toBe('日曜');
+        expect(week(3).className).toContain('tw-text-red-700');
+        expect(week(0).querySelector('.tw-sr-only')).not.toBeNull();
     });
 
     it('年を切り替えると、その年を取り直す', async () => {

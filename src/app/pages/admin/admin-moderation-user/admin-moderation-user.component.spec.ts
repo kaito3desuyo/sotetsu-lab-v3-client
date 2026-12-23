@@ -187,6 +187,76 @@ describe('AdminModerationUserComponent', () => {
         expect(text).toContain('3');
     });
 
+    it('冒頭のカードは名前の見出しと、項目・値の dl（表示名・役割・登録・目撃・初投稿・最終）', async () => {
+        await render();
+
+        const card = byId('moderation-user-summary') as HTMLElement;
+        expect(card.querySelector('h2')).toHaveTextContent('tetsu_x');
+        const terms = Array.from(card.querySelectorAll('dt')).map((e) =>
+            e.textContent?.trim(),
+        );
+        expect(terms).toEqual([
+            '表示名',
+            '役割',
+            '登録',
+            '目撃',
+            '初投稿',
+            '最終',
+        ]);
+        const values = Array.from(card.querySelectorAll('dd')).map((e) =>
+            e.textContent?.replace(/\s+/g, ' ').trim(),
+        );
+        expect(values[0]).toBe('てつ');
+        expect(values[1]).toBe('投稿者（reporter）');
+        expect(values[3]).toBe('14 件（うち無効 3 件）');
+    });
+
+    it('BAN のボタンは塗りつぶしの赤でなく、赤い枠線と赤い字', async () => {
+        await render({ role: 'manager' });
+
+        const button = byId('ban-button') as HTMLElement;
+        expect(button).toHaveClass('mat-mdc-outlined-button');
+        expect(button).not.toHaveClass('mat-mdc-unelevated-button');
+        expect(button.className).toContain('tw-text-red-700');
+        expect(button.className).toContain('tw-border-red-700');
+    });
+
+    it('目撃は app-operation-number-tag で出し、md 未満は 2 段の一覧に出す', async () => {
+        await render({
+            sightings: [
+                sighting('s1'),
+                sighting('s3', {
+                    invalidated: true,
+                    invalidatedBy: { userId: 'u9', username: 'editor1' },
+                }),
+            ],
+        });
+
+        const row = el().querySelectorAll('tbody tr')[0];
+        expect(row.querySelector('app-operation-number-tag')).toHaveTextContent(
+            '10A',
+        );
+        expect(row.querySelector('.tw-tabular-nums')).not.toBeNull();
+        const items = el().querySelectorAll(
+            '[data-testid="moderation-user-sighting-item"]',
+        );
+        expect(items).toHaveLength(2);
+        const first = items[0].querySelector(
+            '[data-testid="moderation-user-sighting-line1"]',
+        ) as HTMLElement;
+        expect(first.querySelector('input[type="checkbox"]')).not.toBeNull();
+        expect(first).toHaveTextContent('11/2 19:00:05');
+        expect(
+            first.querySelector('app-operation-number-tag'),
+        ).toHaveTextContent('10A');
+        expect(
+            first.querySelector('a[href*="/timetable/formation"]'),
+        ).not.toBeNull();
+        expect(first).toHaveTextContent('有効');
+        expect(items[1]).toHaveTextContent('editor1');
+        expect(items[0].closest('ul')?.className).toContain('md:tw-hidden');
+    });
+
     it('EDITOR には BAN と手がかりの段が無く、手がかりも取りに行かない', async () => {
         await render({ role: 'editor' });
 

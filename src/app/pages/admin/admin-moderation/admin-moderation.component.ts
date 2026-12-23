@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -11,6 +12,7 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { OperationSightingRecentDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-recent.dto';
 import { AppButtonComponent } from 'src/app/shared/app-button/app-button.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { formatTokyoDateTime } from '../utils/format-tokyo-date-time.util';
 import { AdminModerationService } from './services/admin-moderation.service';
@@ -23,6 +25,8 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         FormationNumberLinkComponent,
+        NgTemplateOutlet,
+        OperationNumberTagComponent,
         RouterLink,
         MatTableModule,
         AppButtonComponent,

@@ -24,3 +24,14 @@ export function formatSlashDateWeek(dateKey: string): string {
     const week = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
     return `${y}/${m}/${d}（${week}）`;
 }
+
+/** '2027-03-22' → { monthDay: '3/22', weekday: '月', dayOfWeek: 1 }。曜日は日付の文字列から求める */
+export function splitMonthDayWeek(dateKey: string): {
+    monthDay: string;
+    weekday: string;
+    dayOfWeek: number;
+} {
+    const { y, m, d } = parse(dateKey);
+    const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    return { monthDay: `${m}/${d}`, weekday: WEEKDAYS[dayOfWeek], dayOfWeek };
+}
