@@ -241,6 +241,40 @@ describe('TripLabelComponent', () => {
             expect(el.querySelector('button[data-trip-number]')).not.toBeNull();
         });
 
+        it('edit に毎回新しいオブジェクトを渡しても、中身が同じなら editLink を組み直さない', () => {
+            const fixture = renderWith('editor', true);
+            const el = fixture.nativeElement as HTMLElement;
+            const before = (
+                fixture.componentInstance as unknown as {
+                    editLink: () => unknown;
+                }
+            ).editLink();
+            fixture.componentRef.setInput('edit', {
+                trip: { ...edit.trip },
+                selected: { ...edit.selected },
+            });
+            fixture.detectChanges();
+            const after = (
+                fixture.componentInstance as unknown as {
+                    editLink: () => unknown;
+                }
+            ).editLink();
+            expect(after).toBe(before);
+            expect(el.querySelector('button[data-trip-number]')).not.toBeNull();
+            fixture.componentRef.setInput('edit', {
+                trip: { ...edit.trip, tripBlockId: 'b2' },
+                selected: { ...edit.selected },
+            });
+            fixture.detectChanges();
+            expect(
+                (
+                    fixture.componentInstance as unknown as {
+                        editLink: () => unknown;
+                    }
+                ).editLink(),
+            ).not.toBe(before);
+        });
+
         it('ゲスト（権限なし）では臨時ダイヤの一覧を取らない', () => {
             renderWith(null, true);
             expect(findManySpecial).not.toHaveBeenCalled();

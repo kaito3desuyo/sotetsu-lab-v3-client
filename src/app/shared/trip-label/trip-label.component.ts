@@ -23,6 +23,20 @@ interface TripLabelEdit {
     selected: { calendarId: string; isSpecial: boolean };
 }
 
+/** ホストが毎回新しいオブジェクトを渡しても、中身が同じなら等しいとみなす */
+function isSameTripLabelEdit(
+    a: TripLabelEdit | null | undefined,
+    b: TripLabelEdit | null | undefined,
+): boolean {
+    if (!a || !b) return a === b;
+    return (
+        a.trip.calendarId === b.trip.calendarId &&
+        a.trip.tripBlockId === b.trip.tripBlockId &&
+        a.selected.calendarId === b.selected.calendarId &&
+        a.selected.isSpecial === b.selected.isSpecial
+    );
+}
+
 /**
  * 「種別 列車番号」の共通部品（ユーザー指示 2026-10-05）。
  *
@@ -105,6 +119,13 @@ export class TripLabelComponent {
      * 渡さなければ（権限が無くても）今のリンクのまま。
      */
     readonly edit = input<TripLabelEdit | null | undefined>();
+    /**
+     * edit の中身が同じなら等しいとみなす。ホストがテンプレートで毎回新しいオブジェクトを渡しても、
+     * effect と editLink（routerLink）を組み直さない（input には equal を付けられないので computed で挟む）
+     */
+    readonly #editValue = computed(() => this.edit(), {
+        equal: isSameTripLabelEdit,
+    });
     readonly #canEdit = inject(UserState).canEditTimetable;
     readonly #specialList = inject(SpecialCalendarListState);
     /** 臨時ダイヤの id。一覧が届いていない間は null（臨時か判定できないので、メニューを出さずリンクのままにする） */
@@ -114,7 +135,7 @@ export class TripLabelComponent {
             : null,
     );
     protected readonly editLink = computed(() => {
-        const edit = this.edit();
+        const edit = this.#editValue();
         const specialIds = this.#specialIds();
         return edit && this.#hydrated() && this.#canEdit() && specialIds
             ? editTripCommands(edit.trip, edit.selected, specialIds)
@@ -131,7 +152,7 @@ export class TripLabelComponent {
         afterNextRender(() => this.#hydrated.set(true));
         // 編集できる人で、edit が渡されたときだけ臨時ダイヤの一覧を取る（ゲストと SSR では取らない）
         effect(() => {
-            if (this.#canEdit() && this.edit()) {
+            if (this.#canEdit() && this.#editValue()) {
                 this.#specialList.ensureLoaded();
             }
         });
