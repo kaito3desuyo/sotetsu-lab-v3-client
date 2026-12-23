@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { ErrorHandlerService } from 'src/app/core/services/error-handler.service';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
@@ -423,6 +423,24 @@ describe('AdminTripsGroupDialogComponent', () => {
                 el.querySelector('[data-testid="connect-title"]'),
             ).toBeNull();
             expect(rows()).toHaveLength(3);
+        });
+
+        it('メンバーの読み込み前は、候補の一覧が届いていても候補の欄を出さない', async () => {
+            service.findTripSummariesByTripBlockId.mockReturnValue(
+                new Subject<TripSummaryDto[]>(),
+            );
+            fixture = TestBed.createComponent(AdminTripsGroupDialogComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            el = fixture.nativeElement;
+
+            expect(
+                el.querySelector('[data-testid="connect-title"]'),
+            ).toBeNull();
+            expect(
+                el.querySelector('[data-testid="connect-button"]'),
+            ).toBeNull();
         });
 
         it('番号を打って足す欄と、除外のボタンは残る', () => {
