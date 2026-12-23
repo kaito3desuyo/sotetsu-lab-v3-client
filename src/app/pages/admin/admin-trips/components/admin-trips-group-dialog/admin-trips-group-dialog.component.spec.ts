@@ -126,6 +126,61 @@ describe('AdminTripsGroupDialogComponent', () => {
 
     beforeEach(setup);
 
+    it('題は「番号 のグループ」で、一覧の上に「グループの列車」の見出しを出す', () => {
+        expect(
+            el
+                .querySelector('[data-testid="group-title"]')
+                ?.textContent?.trim(),
+        ).toBe('B2216K のグループ');
+        const headings = Array.from(el.querySelectorAll('h3')).map((h) =>
+            h.textContent?.trim(),
+        );
+        expect(headings[0]).toBe('グループの列車');
+    });
+
+    it('行に運用番号の札を運用ごとに出す', async () => {
+        const withOps = trip('B2216K', {
+            tripBlockId: 'bb',
+            operationIds: ['op1', 'op2', 'unknown'],
+        });
+        TestBed.resetTestingModule();
+        service.findTripSummariesByTripBlockId.mockReturnValue(of([withOps]));
+        service.findTripSummaries.mockReturnValue(of([withOps]));
+        await TestBed.configureTestingModule({
+            imports: [AdminTripsGroupDialogComponent, NoopAnimationsModule],
+            providers: [
+                {
+                    provide: MAT_DIALOG_DATA,
+                    useValue: {
+                        trip: withOps,
+                        candidates: [withOps],
+                        operationNumbers: { op1: '51K', op2: '52K' },
+                    },
+                },
+                { provide: MatDialogRef, useValue: dialogRef },
+                { provide: TripBlockService, useValue: service },
+                { provide: ConfirmDialogService, useValue: confirm },
+                { provide: NotificationService, useValue: notification },
+                { provide: ErrorHandlerService, useValue: errorHandler },
+                { provide: LoadingService, useValue: loading },
+                {
+                    provide: RouteStationListState,
+                    useValue: { stations: () => [] },
+                },
+            ],
+        }).compileComponents();
+        fixture = TestBed.createComponent(AdminTripsGroupDialogComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const tags = Array.from(
+            fixture.nativeElement.querySelectorAll(
+                '[data-testid="group-row"] app-operation-number-tag',
+            ),
+        ).map((t) => (t as HTMLElement).textContent?.trim());
+        expect(tags).toEqual(['51K', '52K']);
+    });
+
     it('開いた列車を先頭に「この列車」と出し、その行には除外のボタンを出さない', () => {
         expect(service.findTripSummariesByTripBlockId).toHaveBeenCalledWith(
             'bb',
@@ -137,7 +192,7 @@ describe('AdminTripsGroupDialogComponent', () => {
             other.tripId,
         ]);
         expect(rows()[0]).toHaveTextContent(/この列車/);
-        expect(rows()[0]).toHaveTextContent(/目黒 21:40/);
+        expect(rows()[0]).toHaveTextContent(/目黒\s*21:40/);
         expect(
             rows()[0].querySelector('[data-testid="group-remove"]'),
         ).toBeNull();
@@ -297,7 +352,7 @@ describe('AdminTripsGroupDialogComponent', () => {
         expect(dialogRef.close).toHaveBeenLastCalledWith({ changed: true });
     });
 
-    describe('つなぐ候補', () => {
+    describe('追加の候補', () => {
         const connectRows = (side: 'before' | 'after') =>
             Array.from(
                 el.querySelectorAll(`[data-testid="connect-${side}-row"]`),
@@ -313,23 +368,28 @@ describe('AdminTripsGroupDialogComponent', () => {
 
         it('見出しと、前・後ろの候補を番号・種別・間・始発から終着で出す（間の短い順）', () => {
             expect(
-                el.querySelector('[data-testid="connect-title"]'),
-            ).toHaveTextContent('つなぐ候補');
+                el.querySelector('[data-testid="connect-before-title"]'),
+            ).toHaveTextContent('目黒に着く列車（15 分以内）');
+            expect(
+                el.querySelector('[data-testid="connect-after-title"]'),
+            ).toHaveTextContent('海老名を出る列車（15 分以内）');
             expect(connectRows('before')).toHaveLength(1);
             expect(connectRows('before')[0]).toHaveTextContent('3001');
             expect(connectRows('before')[0]).toHaveTextContent('各停');
             expect(connectRows('before')[0]).toHaveTextContent('2 分前');
             expect(connectRows('before')[0]).toHaveTextContent(
-                /大和 21:00\s*→\s*目黒 21:38/,
+                /大和\s*21:00\s*east\s*目黒\s*21:38/,
             );
-            expect(connectRows('before')[0]).toHaveTextContent('前につなぐ');
+            expect(connectRows('before')[0]).toHaveTextContent(
+                'グループに追加',
+            );
             expect(connectRows('after').map((r) => r.textContent)).toEqual([
                 expect.stringContaining('3003'),
                 expect.stringContaining('3002'),
             ]);
             expect(connectRows('after')[0]).toHaveTextContent('0 分後');
             expect(connectRows('after')[1]).toHaveTextContent('1 分後');
-            expect(connectRows('after')[1]).toHaveTextContent('後ろにつなぐ');
+            expect(connectRows('after')[1]).toHaveTextContent('グループに追加');
         });
 
         it('すでに同じグループの列車は候補にしない', () => {
@@ -344,7 +404,7 @@ describe('AdminTripsGroupDialogComponent', () => {
             ).toBe(true);
         });
 
-        it('「前につなぐ」は今の「グループに追加」と同じ確認と書き込みで、候補と一覧を取り直す', async () => {
+        it('候補のボタンは今の「グループに追加」と同じ確認と書き込みで、候補と一覧を取り直す', async () => {
             service.addTripToTripBlock.mockReturnValue(of(null));
             service.findTripSummariesByTripBlockId.mockReturnValue(
                 of([member, base, other, prev]),
@@ -403,10 +463,10 @@ describe('AdminTripsGroupDialogComponent', () => {
 
             expect(
                 el.querySelector('[data-testid="connect-before-empty"]'),
-            ).toHaveTextContent('目黒で 5 分以内に着く列車はありません');
+            ).toHaveTextContent('ありません');
             expect(
                 el.querySelector('[data-testid="connect-after-empty"]'),
-            ).toHaveTextContent('海老名を 5 分以内に出る列車はありません');
+            ).toHaveTextContent('ありません');
         });
 
         it('候補の一覧を取れないときは、候補の欄を出さない', async () => {
@@ -420,7 +480,7 @@ describe('AdminTripsGroupDialogComponent', () => {
             el = fixture.nativeElement;
 
             expect(
-                el.querySelector('[data-testid="connect-title"]'),
+                el.querySelector('[data-testid="connect-before-title"]'),
             ).toBeNull();
             expect(rows()).toHaveLength(3);
         });
@@ -436,7 +496,7 @@ describe('AdminTripsGroupDialogComponent', () => {
             el = fixture.nativeElement;
 
             expect(
-                el.querySelector('[data-testid="connect-title"]'),
+                el.querySelector('[data-testid="connect-before-title"]'),
             ).toBeNull();
             expect(
                 el.querySelector('[data-testid="connect-button"]'),

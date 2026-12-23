@@ -20,7 +20,7 @@ type StoreProps = {
     filter: AdminTripsFilter;
     /** 停車駅を渡して取った一覧（停車駅がなければ unfilteredTrips と同じ） */
     trips: TripSummaryDto[];
-    /** 停車駅で絞っていない一覧。グループのつなぐ候補はここから探す */
+    /** 停車駅で絞っていない一覧。グループの追加の候補はここから探す */
     unfilteredTrips: TripSummaryDto[];
     /** 運用の id → 運用番号 */
     operationNumbers: Record<string, string>;

@@ -41,7 +41,7 @@ function trip(
         tripClassName: '各停',
         tripClassColor: '#123456',
         firstStationId: 's1',
-        firstDays: 0,
+        firstDays: 1,
         firstTime: '21:40:00',
         lastStationId: 's2',
         lastDays: 0,
@@ -209,14 +209,14 @@ describe('AdminTripsComponent', () => {
         expect(first).toHaveTextContent('各停');
         expect(
             first.querySelector('[data-testid="trips-first"]')?.textContent,
-        ).toBe('目黒 21:40');
+        ).toBe('目黒21:40');
         expect(
             first.querySelector('[data-testid="trips-last"]')?.textContent,
-        ).toBe('海老名 22:35');
+        ).toBe('海老名22:35');
         expect(
             first.querySelector('[data-testid="trips-group-size"]')
                 ?.textContent,
-        ).toBe('3 本');
+        ).toContain('3 本');
         expect(
             el.querySelector('[data-testid="trips-count"]')?.textContent,
         ).toContain('下り 2 本');
@@ -227,7 +227,7 @@ describe('AdminTripsComponent', () => {
         const second = rows(el)[1];
         expect(
             second.querySelector('[data-testid="trips-first"]')?.textContent,
-        ).toBe('目黒 —');
+        ).toBe('目黒—');
         expect(
             second.querySelector('[data-testid="trips-last"]')?.textContent,
         ).toBe('—');
@@ -239,7 +239,7 @@ describe('AdminTripsComponent', () => {
         ]);
         expect(
             el.querySelector('[data-testid="trips-last"]')?.textContent,
-        ).toBe('海老名 00:47');
+        ).toBe('海老名00:47');
     });
 
     it('ダイヤの欄は定期ダイヤの下に臨時を続け、臨時は字下げする', async () => {
@@ -600,7 +600,7 @@ describe('AdminTripsComponent', () => {
         ]);
     });
 
-    it('行に運用番号を「51K・52K」と並べ、運用の無い列車は空にする', async () => {
+    it('行の運用番号は app-operation-number-tag で運用ごとに並べ、運用の無い列車は何も出さない', async () => {
         const el = await setup(
             { calendar_id: REGULAR, trip_direction: '0' },
             [trip('A', { operationIds: ['op1', 'op2', 'unknown'] }), trip('B')],
@@ -610,11 +610,58 @@ describe('AdminTripsComponent', () => {
                 { operationId: 'op2', operationNumber: '52K' },
             ],
         );
-        const ops = (i: number) =>
-            rows(el)[i].querySelector('[data-testid="trips-operations"]')
-                ?.textContent;
-        expect(ops(0)?.trim()).toBe('51K・52K');
-        expect(ops(1)?.trim()).toBe('');
+        const tags = (i: number) =>
+            Array.from(
+                rows(el)[i].querySelectorAll(
+                    '[data-testid="trips-operations"] app-operation-number-tag',
+                ),
+            ).map((t) => t.textContent?.trim());
+        expect(tags(0)).toEqual(['51K', '52K']);
+        expect(tags(1)).toEqual([]);
+        expect(
+            rows(el)[1]
+                .querySelector('[data-testid="trips-operations"]')
+                ?.textContent?.trim(),
+        ).toBe('');
+    });
+
+    it('始発の時の見出しが時ごとに 1 つ出る（0 時過ぎは 24 時台）。見出しは行の数に数えない', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' }, [
+            trip('A', { firstTime: '07:10:00' }),
+            trip('B', { firstTime: '07:40:00' }),
+            trip('C', { firstTime: '08:05:00' }),
+            trip('D', { firstDays: 2, firstTime: '00:30:00' }),
+        ]);
+        const headings = Array.from(
+            el.querySelectorAll('[data-testid="trips-hour-heading"]'),
+        );
+        expect(headings.map((h) => h.textContent)).toEqual([
+            '7時台',
+            '8時台',
+            '24時台',
+        ]);
+        expect(headings[0].tagName).toBe('LI');
+        expect(headings[0]).not.toHaveAttribute('role');
+        expect(rows(el)).toHaveLength(4);
+        // 見出しは、その時の最初の行の前にある
+        expect(headings[0].nextElementSibling).toBe(rows(el)[0]);
+        expect(headings[1].nextElementSibling).toBe(rows(el)[2]);
+        expect(headings[2].nextElementSibling).toBe(rows(el)[3]);
+    });
+
+    it('グループの札は 2 本以上のときだけ出す', async () => {
+        const el = await setup({ calendar_id: REGULAR, trip_direction: '0' }, [
+            trip('A', { groupSize: 1 }),
+            trip('B', { groupSize: 2 }),
+        ]);
+        expect(
+            rows(el)[0].querySelector('[data-testid="trips-group-size"]'),
+        ).toBeNull();
+        const badge = rows(el)[1].querySelector(
+            '[data-testid="trips-group-size"]',
+        );
+        expect(badge?.textContent).toContain('2 本');
+        expect(badge?.classList).toContain('tw-rounded-full');
     });
 
     it('停車駅で絞っているときだけ、行にその駅の時刻を出す', async () => {
