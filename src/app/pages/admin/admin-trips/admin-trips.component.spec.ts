@@ -82,13 +82,18 @@ describe('AdminTripsComponent', () => {
         ],
         failFetch = false,
         operations: { operationId: string; operationNumber: string }[] = [],
+        failOperations = false,
     ): Promise<HTMLElement> {
         jest.resetAllMocks();
         router.navigate.mockResolvedValue(true);
         tripBlockService.findTripSummaries.mockReturnValue(
             failFetch ? throwError(() => new Error('offline')) : of(trips),
         );
-        operationService.findManyByCalendarId.mockReturnValue(of(operations));
+        operationService.findManyByCalendarId.mockReturnValue(
+            failOperations
+                ? throwError(() => new Error('offline'))
+                : of(operations),
+        );
         params = new BehaviorSubject(paramMap(initial));
         await TestBed.configureTestingModule({
             imports: [AdminTripsComponent, NoopAnimationsModule],
@@ -480,6 +485,92 @@ describe('AdminTripsComponent', () => {
         );
         expect(el.querySelector('app-empty-state')).not.toBeNull();
         expect(rows(el)).toHaveLength(0);
+    });
+
+    it('取得した一覧が 0 本なら「このダイヤと方向の列車はありません」で、解除は出さない', async () => {
+        const el = await setup(
+            { calendar_id: REGULAR, trip_direction: '0' },
+            [],
+        );
+        expect(el.querySelector('app-empty-state')).toHaveTextContent(
+            'このダイヤと方向の列車はありません',
+        );
+        expect(el.querySelector('app-empty-state app-button')).toBeNull();
+    });
+
+    it('条件で 0 本になったら「条件に合う列車はありません」と解除のボタンを出し、解除で条件を空にする', async () => {
+        const el = await setup({
+            calendar_id: REGULAR,
+            trip_direction: '0',
+            trip_number: 'ZZZ',
+        });
+        const empty = el.querySelector('app-empty-state') as HTMLElement;
+        expect(empty).toHaveTextContent('条件に合う列車はありません');
+        expect(empty).not.toHaveTextContent('列車番号に合う');
+        const clear = empty.querySelector('app-button button') as HTMLElement;
+        expect(clear).toHaveTextContent('解除');
+        router.navigate.mockClear();
+        clear.click();
+        expect(router.navigate).toHaveBeenCalledTimes(1);
+        expect(router.navigate.mock.calls[0][0][1]).toEqual({
+            calendar_id: REGULAR,
+            trip_direction: 0,
+        });
+    });
+
+    it('停車駅の絞り込みで取得が 0 本のときも、条件の文言と解除を出す', async () => {
+        const el = await setup(
+            {
+                calendar_id: REGULAR,
+                trip_direction: '0',
+                stop_station_id: ST3,
+            },
+            [],
+        );
+        const empty = el.querySelector('app-empty-state') as HTMLElement;
+        expect(empty).toHaveTextContent('条件に合う列車はありません');
+        expect(empty.querySelector('app-button')).not.toBeNull();
+    });
+
+    it('運用番号の取得に失敗したら、運用番号で絞っているときに知らせて「再読み込み」で取り直す', async () => {
+        const el2 = await setup(
+            {
+                calendar_id: REGULAR,
+                trip_direction: '0',
+                operation_number: '51K',
+            },
+            [trip('A', { operationIds: ['o1'] })],
+            false,
+            [],
+            true,
+        );
+        const alert = el2.querySelector(
+            '[data-testid="trips-operation-error"]',
+        );
+        expect(alert).toHaveTextContent('運用番号を読み込めませんでした');
+        operationService.findManyByCalendarId.mockReturnValue(
+            of([{ operationId: 'o1', operationNumber: '51K' }]),
+        );
+        (alert?.querySelector('app-button button') as HTMLElement).click();
+        fixture.detectChanges();
+        expect(operationService.findManyByCalendarId).toHaveBeenCalledTimes(2);
+        expect(
+            el2.querySelector('[data-testid="trips-operation-error"]'),
+        ).toBeNull();
+        expect(rows(el2)).toHaveLength(1);
+    });
+
+    it('運用番号で絞っていないときは、取得に失敗しても一覧の上に知らせを出さない', async () => {
+        const el = await setup(
+            { calendar_id: REGULAR, trip_direction: '0' },
+            undefined,
+            false,
+            [],
+            true,
+        );
+        expect(
+            el.querySelector('[data-testid="trips-operation-error"]'),
+        ).toBeNull();
     });
 
     it('「列車を追加」は選んでいるダイヤと向きで追加の画面へ飛ぶ', async () => {

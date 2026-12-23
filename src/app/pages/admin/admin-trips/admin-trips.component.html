@@ -238,16 +238,32 @@
                         列車を追加
                     </button>
                 </div>
-                @if (filteredTrips().length === 0) {
+                @if (operationLoadFailedWhileFiltering()) {
+                    <!-- 運用番号の対応が無いと、運用番号で絞った全行が落ちる。原因を知らせて取り直せるようにする -->
                     <app-empty-state
-                        icon="search_off"
-                        headingLevel="h2"
-                        [message]="
-                            trips().length === 0
-                                ? 'このダイヤと方向の列車はありません'
-                                : '列車番号に合う列車はありません'
-                        "
+                        icon="error_outline"
+                        message="運用番号を読み込めませんでした"
+                        actionLabel="再読み込み"
+                        data-testid="trips-operation-error"
+                        (actionClick)="reload()"
                     ></app-empty-state>
+                }
+                @if (filteredTrips().length === 0) {
+                    @if (emptyByCondition()) {
+                        <app-empty-state
+                            icon="search_off"
+                            headingLevel="h2"
+                            message="条件に合う列車はありません"
+                            actionLabel="条件を解除"
+                            (actionClick)="onClearFilter()"
+                        ></app-empty-state>
+                    } @else {
+                        <app-empty-state
+                            icon="search_off"
+                            headingLevel="h2"
+                            message="このダイヤと方向の列車はありません"
+                        ></app-empty-state>
+                    }
                 } @else {
                     <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0">
                         @for (trip of filteredTrips(); track trip.tripId) {

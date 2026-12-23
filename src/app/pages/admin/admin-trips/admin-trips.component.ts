@@ -261,6 +261,24 @@ export class AdminTripsComponent {
         isAdminTripsFilterActive(this.#store.filter()),
     );
 
+    /**
+     * 空の理由が絞り込みか。停車駅は取得の条件なので、取得が 0 本でも条件のせいになる。
+     * 条件が無くて取得が 0 本なら、そのダイヤと向きに列車が無い
+     */
+    protected readonly emptyByCondition = computed(
+        () =>
+            this.trips().length > 0 ||
+            this.#store.filter().stopStationId !== null,
+    );
+
+    protected readonly operationLoadError = signal(false);
+    /** 運用番号の取得に失敗していて、運用番号で絞っている（全行が落ちて見える）とき */
+    protected readonly operationLoadFailedWhileFiltering = computed(
+        () =>
+            this.operationLoadError() &&
+            this.#store.filter().operationNumber.trim() !== '',
+    );
+
     protected readonly hourOptions = ADMIN_TRIPS_HOUR_OPTIONS;
     protected readonly groupOptions = [
         { value: null, label: 'すべて' },
@@ -471,6 +489,7 @@ export class AdminTripsComponent {
     #fetchOperationNumbers(calendarId: string): void {
         if (calendarId === this.#operationKey) return;
         this.#operationKey = calendarId;
+        this.operationLoadError.set(false);
         this.#store.setOperationNumbers({});
         const special = this.#specialList
             .specials()
@@ -480,12 +499,18 @@ export class AdminTripsComponent {
         ];
         this.#service.fetchOperationNumbers(ids).subscribe((result) => {
             if (result === 'failed') {
+                // 次の条件の変化と「再読み込み」で取り直せるように、取得済みの印を戻す
+                this.#operationKey = null;
+                this.operationLoadError.set(true);
                 this.#notification.open('運用番号を取得できませんでした', 'OK');
             }
         });
     }
 
     protected reload(): void {
+        this.#operationKey = null;
+        const calendarId = this.calendarId();
+        if (calendarId) this.#fetchOperationNumbers(calendarId);
         this.#fetch(true);
     }
 
