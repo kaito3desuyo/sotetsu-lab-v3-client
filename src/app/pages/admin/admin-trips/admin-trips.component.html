@@ -65,10 +65,122 @@
                     matInput
                     type="text"
                     autocomplete="off"
+                    #tripQueryInput
                     data-testid="trips-query"
                     [value]="tripNumberQuery()"
                     (input)="onQueryInput($event)"
                 />
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-48" subscriptSizing="dynamic">
+                <mat-label>運用番号</mat-label>
+                <input
+                    matInput
+                    type="text"
+                    autocomplete="off"
+                    data-testid="trips-operation-query"
+                    [value]="filter().operationNumber"
+                    (input)="onOperationInput($event)"
+                />
+            </mat-form-field>
+        </div>
+        <div class="tw-mt-4" data-testid="trips-class-row">
+            <p class="tw-m-0 tw-mb-2 tw-text-xs tw-text-muted">種別</p>
+            <div data-testid="trips-class-chips">
+                <app-filter-chips
+                    ariaLabel="種別で絞り込み"
+                    mode="multiple"
+                    [options]="classChipOptions()"
+                    [selected]="filter().tripClassNames"
+                    (selectedChange)="onClassChange($event)"
+                ></app-filter-chips>
+            </div>
+        </div>
+        <div
+            class="tw-mt-4 tw-flex tw-flex-col tw-gap-3 md:tw-flex-row md:tw-flex-wrap md:tw-items-center"
+            data-testid="trips-station-row"
+        >
+            <mat-form-field class="md:tw-w-44" subscriptSizing="dynamic">
+                <mat-label>始発駅</mat-label>
+                <mat-select
+                    data-testid="trips-first-station"
+                    [value]="filter().firstStationId"
+                    (valueChange)="onFilterChange({ firstStationId: $event })"
+                >
+                    <mat-option [value]="null">すべて</mat-option>
+                    @for (o of firstStationOptions(); track o.stationId) {
+                        <mat-option [value]="o.stationId">{{
+                            o.name
+                        }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-44" subscriptSizing="dynamic">
+                <mat-label>終着駅</mat-label>
+                <mat-select
+                    data-testid="trips-last-station"
+                    [value]="filter().lastStationId"
+                    (valueChange)="onFilterChange({ lastStationId: $event })"
+                >
+                    <mat-option [value]="null">すべて</mat-option>
+                    @for (o of lastStationOptions(); track o.stationId) {
+                        <mat-option [value]="o.stationId">{{
+                            o.name
+                        }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-44" subscriptSizing="dynamic">
+                <mat-label>停車駅</mat-label>
+                <mat-select
+                    data-testid="trips-stop-station"
+                    [value]="filter().stopStationId"
+                    (valueChange)="onFilterChange({ stopStationId: $event })"
+                >
+                    <mat-option [value]="null">すべて</mat-option>
+                    @for (o of stopStationOptions(); track o.stationId) {
+                        <mat-option [value]="o.stationId">{{
+                            o.name
+                        }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-36" subscriptSizing="dynamic">
+                <mat-label>何時台から</mat-label>
+                <mat-select
+                    data-testid="trips-from-hour"
+                    [value]="filter().fromHour"
+                    (valueChange)="onFilterChange({ fromHour: $event })"
+                >
+                    <mat-option [value]="null">指定なし</mat-option>
+                    @for (h of hourOptions; track h) {
+                        <mat-option [value]="h">{{ h }}時台</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-36" subscriptSizing="dynamic">
+                <mat-label>何時台まで</mat-label>
+                <mat-select
+                    data-testid="trips-to-hour"
+                    [value]="filter().toHour"
+                    (valueChange)="onFilterChange({ toHour: $event })"
+                >
+                    <mat-option [value]="null">指定なし</mat-option>
+                    @for (h of hourOptions; track h) {
+                        <mat-option [value]="h">{{ h }}時台</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-36" subscriptSizing="dynamic">
+                <mat-label>グループ</mat-label>
+                <mat-select
+                    data-testid="trips-group-filter"
+                    [value]="filter().group"
+                    (valueChange)="onFilterChange({ group: $event })"
+                >
+                    @for (o of groupOptions; track o.label) {
+                        <mat-option [value]="o.value">{{ o.label }}</mat-option>
+                    }
+                </mat-select>
             </mat-form-field>
         </div>
     </app-control-band>

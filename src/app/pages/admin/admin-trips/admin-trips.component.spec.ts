@@ -147,6 +147,9 @@ describe('AdminTripsComponent', () => {
                         stations: () => [
                             { stationId: 's1', stationName: '目黒' },
                             { stationId: 's2', stationName: '海老名' },
+                            { stationId: ST1, stationName: '目黒' },
+                            { stationId: ST2, stationName: '海老名' },
+                            { stationId: ST3, stationName: '二俣川' },
                         ],
                     },
                 },
@@ -812,13 +815,13 @@ describe('AdminTripsComponent', () => {
                 const input = el.querySelector(
                     '[data-testid="trips-operation-query"]',
                 ) as HTMLInputElement | null;
-                // 欄の見た目は Task 4。ここでは入力の口（メソッド）を直接呼ぶ
+                // 入力の口（メソッド）を直接呼ぶ
                 const component = fixture.componentInstance as unknown as {
                     onOperationInput: (e: Event) => void;
                 };
                 const fake = (text: string) =>
                     ({ target: { value: text } }) as unknown as Event;
-                expect(input).toBeNull();
+                expect(input).not.toBeNull();
                 for (const text of ['5', '51', '51K']) {
                     component.onOperationInput(fake(text));
                     jest.advanceTimersByTime(100);
@@ -877,6 +880,163 @@ describe('AdminTripsComponent', () => {
                 ],
                 { replaceUrl: true },
             );
+        });
+    });
+
+    describe('操作の帯の 3 段と要約の行', () => {
+        const stationTrips = [
+            trip('A', {
+                tripClassName: '各停',
+                firstStationId: ST1,
+                lastStationId: ST3,
+            }),
+            trip('B', {
+                tripClassName: '快速',
+                firstStationId: ST2,
+                lastStationId: ST3,
+            }),
+        ];
+
+        async function setupBand(
+            initial: Record<string, string> = {},
+        ): Promise<HTMLElement> {
+            const el = await setup(
+                { calendar_id: REGULAR, trip_direction: '0', ...initial },
+                stationTrips,
+            );
+            return el;
+        }
+
+        const byId = (el: HTMLElement, id: string) =>
+            el.querySelector(`[data-testid="${id}"]`) as HTMLElement;
+
+        function openSelect(el: HTMLElement, id: string): string[] {
+            byId(el, id).click();
+            fixture.detectChanges();
+            return Array.from(document.querySelectorAll('mat-option')).map(
+                (o) => o.textContent?.trim() ?? '',
+            );
+        }
+
+        it('1 段目にダイヤ・方向・列車番号・運用番号の欄が並ぶ', async () => {
+            const el = await setupBand();
+            const row = byId(el, 'trips-condition');
+            for (const id of [
+                'trips-calendar',
+                'trips-direction',
+                'trips-query',
+                'trips-operation-query',
+            ]) {
+                expect(
+                    row.querySelector(`[data-testid="${id}"]`),
+                ).not.toBeNull();
+            }
+        });
+
+        it('2 段目に、一覧にある種別をチップで出し、選ぶと trip_class_names を URL に書く', async () => {
+            const el = await setupBand();
+            const chips = Array.from(
+                byId(el, 'trips-class-chips').querySelectorAll(
+                    'mat-chip-option',
+                ),
+            );
+            expect(chips.map((c) => c.textContent?.trim())).toEqual([
+                '各停',
+                '快速',
+            ]);
+            router.navigate.mockClear();
+            (chips[1].querySelector('button') as HTMLButtonElement).click();
+            fixture.detectChanges();
+            expect(router.navigate.mock.calls.at(-1)?.[0][1]).toMatchObject({
+                trip_class_names: '快速',
+            });
+            expect(rows(el)).toHaveLength(1);
+        });
+
+        it('3 段目の始発駅は一覧に出る駅のみ。選ぶと first_station_id を書く', async () => {
+            const el = await setupBand();
+            const labels = openSelect(el, 'trips-first-station');
+            expect(labels).toEqual(['すべて', '目黒', '海老名']);
+        });
+
+        it('時間帯は「何時台」の 2 つの欄で、選択肢は 4〜25 時台', async () => {
+            const el = await setupBand();
+            const labels = openSelect(el, 'trips-from-hour');
+            expect(labels[0]).toBe('指定なし');
+            expect(labels.slice(1)).toHaveLength(22);
+            expect(labels[1]).toBe('4時台');
+            expect(labels.at(-1)).toBe('25時台');
+            expect(byId(el, 'trips-to-hour')).not.toBeNull();
+        });
+
+        it('グループは「すべて／2 本以上／1 本だけ」。選ぶと group を書く', async () => {
+            const el = await setupBand();
+            const labels = openSelect(el, 'trips-group-filter');
+            expect(labels).toEqual(['すべて', '2 本以上', '1 本だけ']);
+            router.navigate.mockClear();
+            (document.querySelectorAll('mat-option')[1] as HTMLElement).click();
+            fixture.detectChanges();
+            expect(router.navigate.mock.calls.at(-1)?.[0][1]).toMatchObject({
+                group: 'multi',
+            });
+        });
+
+        it('運用番号の欄に打つと一覧が絞られる', async () => {
+            const el = await setup(
+                { calendar_id: REGULAR, trip_direction: '0' },
+                [
+                    trip('A', { operationIds: ['o1'] }),
+                    trip('B', { operationIds: ['o2'] }),
+                ],
+                false,
+                [
+                    { operationId: 'o1', operationNumber: '51K' },
+                    { operationId: 'o2', operationNumber: '52K' },
+                ],
+            );
+            const input = byId(el, 'trips-operation-query') as HTMLInputElement;
+            input.value = '52';
+            input.dispatchEvent(new Event('input'));
+            fixture.detectChanges();
+            expect(rows(el)).toHaveLength(1);
+            expect(rows(el)[0]).toHaveTextContent('B');
+        });
+
+        it('帯を開くと列車番号の欄にフォーカスが移る', async () => {
+            const el = await setupBand();
+            const input = byId(el, 'trips-query') as HTMLInputElement;
+            expect(input).not.toHaveFocus();
+            byId(el, 'control-band-toggle').click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(input).toHaveFocus();
+        });
+
+        it('要約の行に使っている条件を並べ、「解除」でダイヤと向き以外を空にする', async () => {
+            const el = await setupBand({
+                trip_number: 'A1',
+                operation_number: '51K',
+                trip_class_names: '各停,快速',
+                first_station_id: ST1,
+                last_station_id: ST3,
+                stop_station_id: ST1,
+                from_hour: '7',
+                to_hour: '8',
+                group: 'multi',
+            });
+            const summary = byId(el, 'control-band-summary');
+            expect(summary).toHaveTextContent(
+                '絞り込み中：A1・運用 51K・各停・快速・始発 目黒・終着 二俣川・目黒 7〜8時台・2 本以上',
+            );
+            router.navigate.mockClear();
+            byId(el, 'control-band-clear').click();
+            fixture.detectChanges();
+            expect(router.navigate).toHaveBeenCalledWith(
+                ['/admin/trips', { calendar_id: REGULAR, trip_direction: 0 }],
+                { replaceUrl: true },
+            );
+            expect(summary).toHaveTextContent('絞り込み：なし');
         });
     });
 

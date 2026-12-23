@@ -3,10 +3,15 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
+    Injector,
     PLATFORM_ID,
+    afterNextRender,
     computed,
+    effect,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -36,6 +41,8 @@ import { LoadingService } from 'src/app/shared/loading/loading.service';
 import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-found-content.component';
 import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-toggle.component';
 import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggle-option.type';
+import { FilterChipValue } from 'src/app/shared/filter-chips/filter-chip-option.type';
+import { FilterChipsComponent } from 'src/app/shared/filter-chips/filter-chips.component';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.util';
 import {
@@ -61,9 +68,13 @@ import {
 import { AdminTripsService } from './services/admin-trips.service';
 import { AdminTripsStore } from './stores/admin-trips.store';
 import {
+    ADMIN_TRIPS_HOUR_OPTIONS,
     AdminTripsFilter,
     EMPTY_ADMIN_TRIPS_FILTER,
+    adminTripsFilterLabels,
     isAdminTripsFilterActive,
+    stationIdOptions,
+    tripClassNameOptions,
 } from './utils/admin-trips-filter.util';
 import {
     AdminTripsCalendarOption,
@@ -151,6 +162,7 @@ function filterParams(
         MatSelectModule,
         ControlBandComponent,
         EmptyStateComponent,
+        FilterChipsComponent,
         NotFoundContentComponent,
         SegmentToggleComponent,
         TripClassChipComponent,
@@ -225,7 +237,10 @@ export class AdminTripsComponent {
         const direction = tripDirectionLabel.get(
             this.tripDirection() as ETripDirection,
         );
-        const query = this.tripNumberQuery().trim();
+        const labels = adminTripsFilterLabels(
+            this.filter(),
+            (id) => this.#stationNames().get(id) ?? EMPTY_TIME,
+        );
         return joinSummaryParts([
             option?.isSpecial
                 ? option.label
@@ -236,12 +251,43 @@ export class AdminTripsComponent {
                     })
                   : null,
             option ? direction : null,
-            option ? formatFilterPart(query === '' ? [] : [query]) : null,
+            option ? formatFilterPart(labels) : null,
         ]);
     });
 
     protected readonly filterActive = computed(() =>
         isAdminTripsFilterActive(this.#store.filter()),
+    );
+
+    protected readonly hourOptions = ADMIN_TRIPS_HOUR_OPTIONS;
+    protected readonly groupOptions = [
+        { value: null, label: 'すべて' },
+        { value: 'multi', label: '2 本以上' },
+        { value: 'single', label: '1 本だけ' },
+    ] as const;
+
+    /** 種別のチップ。選んだダイヤと向きの一覧にある種別のみ（停車駅で絞る前の一覧から） */
+    protected readonly classChipOptions = computed(() =>
+        tripClassNameOptions(this.#store.unfilteredTrips()).map((name) => ({
+            value: name,
+            label: name,
+        })),
+    );
+    protected readonly firstStationOptions = computed(() =>
+        this.#stationOptions(
+            stationIdOptions(this.#store.unfilteredTrips(), 'first'),
+        ),
+    );
+    protected readonly lastStationOptions = computed(() =>
+        this.#stationOptions(
+            stationIdOptions(this.#store.unfilteredTrips(), 'last'),
+        ),
+    );
+    /** 停車駅は路線の全駅から選ぶ */
+    protected readonly stopStationOptions = computed(() =>
+        this.#stations
+            .stations()
+            .map((s) => ({ stationId: s.stationId, name: s.stationName })),
     );
 
     protected readonly countText = computed(() => {
@@ -255,6 +301,18 @@ export class AdminTripsComponent {
             : `${direction} ${total} 本中 ${shown} 本`;
     });
 
+    protected readonly band = viewChild(ControlBandComponent);
+    protected readonly tripQueryInput =
+        viewChild<ElementRef<HTMLInputElement>>('tripQueryInput');
+    readonly #injector = inject(Injector);
+
+    #stationOptions(ids: string[]): { stationId: string; name: string }[] {
+        return ids.map((id) => ({
+            stationId: id,
+            name: this.#stationNames().get(id) ?? EMPTY_TIME,
+        }));
+    }
+
     #fetchedKey: string | null = null;
     #operationKey: string | null = null;
     #queryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -263,6 +321,14 @@ export class AdminTripsComponent {
         // 管理のページはサーバーで描かない（ブラウザで取る）
         if (isPlatformServer(inject(PLATFORM_ID))) return;
         inject(DestroyRef).onDestroy(() => this.#clearQueryTimer());
+        // 帯が開いたら列車番号の欄に入力の印（フォーカス）を置く
+        effect(() => {
+            if (!this.band()?.open()) return;
+            afterNextRender(
+                () => this.tripQueryInput()?.nativeElement.focus(),
+                { injector: this.#injector },
+            );
+        });
         this.#route.paramMap
             .pipe(takeUntilDestroyed(inject(DestroyRef)))
             .subscribe((paramMap) => {
@@ -468,6 +534,10 @@ export class AdminTripsComponent {
     /** 選んだ条件をすぐ画面に反映し、URL は履歴を積まずに置き換える */
     protected onFilterChange(patch: Partial<AdminTripsFilter>): void {
         this.#applyFilter({ ...this.filter(), ...patch }, true);
+    }
+
+    protected onClassChange(values: FilterChipValue[]): void {
+        this.onFilterChange({ tripClassNames: values.map(String) });
     }
 
     protected onQueryInput(event: Event): void {

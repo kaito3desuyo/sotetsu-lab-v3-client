@@ -1,6 +1,7 @@
 import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
 import {
     EMPTY_ADMIN_TRIPS_FILTER,
+    adminTripsFilterLabels,
     filterAdminTrips,
     isAdminTripsFilterActive,
     operationNumbersOf,
@@ -301,5 +302,36 @@ describe('isAdminTripsFilterActive', () => {
         expect(isAdminTripsFilterActive(f({ fromHour: 0 }))).toBe(true);
         expect(isAdminTripsFilterActive(f({ toHour: 0 }))).toBe(true);
         expect(isAdminTripsFilterActive(f({ group: 'single' }))).toBe(true);
+    });
+});
+
+describe('adminTripsFilterLabels', () => {
+    const name = (id: string) => `駅${id}`;
+
+    it('空の条件は空', () => {
+        expect(adminTripsFilterLabels(EMPTY_ADMIN_TRIPS_FILTER, name)).toEqual(
+            [],
+        );
+    });
+
+    it('停車駅と時間帯は「駅 7〜8時台」、停車駅だけなら「に停車」', () => {
+        const base = { ...EMPTY_ADMIN_TRIPS_FILTER, stopStationId: 'a' };
+        expect(
+            adminTripsFilterLabels({ ...base, fromHour: 7, toHour: 8 }, name),
+        ).toEqual(['駅a 7〜8時台']);
+        expect(adminTripsFilterLabels(base, name)).toEqual(['駅aに停車']);
+    });
+
+    it('停車駅なしの時間帯は始発の時刻。片側だけなら以降・以前、同じ時なら 1 つ', () => {
+        const f = EMPTY_ADMIN_TRIPS_FILTER;
+        expect(adminTripsFilterLabels({ ...f, fromHour: 24 }, name)).toEqual([
+            '始発 24時台以降',
+        ]);
+        expect(adminTripsFilterLabels({ ...f, toHour: 6 }, name)).toEqual([
+            '始発 6時台以前',
+        ]);
+        expect(
+            adminTripsFilterLabels({ ...f, fromHour: 7, toHour: 7 }, name),
+        ).toEqual(['始発 7時台']);
     });
 });

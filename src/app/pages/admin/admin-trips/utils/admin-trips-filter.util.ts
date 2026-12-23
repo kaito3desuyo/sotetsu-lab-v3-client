@@ -134,3 +134,47 @@ export function filterAdminTrips(
         return true;
     });
 }
+
+/** 時間帯の選択肢（何時台）。0 時過ぎは 24・25 時台 */
+export const ADMIN_TRIPS_HOUR_OPTIONS: readonly number[] = Array.from(
+    { length: 22 },
+    (_, i) => i + 4,
+);
+
+function hourRangeLabel(from: number | null, to: number | null): string {
+    if (from !== null && to !== null) {
+        return from === to ? `${from}時台` : `${from}〜${to}時台`;
+    }
+    if (from !== null) return `${from}時台以降`;
+    return `${to}時台以前`;
+}
+
+/** 要約の行に並べる、使っている条件の文。条件の欄の順に並べる */
+export function adminTripsFilterLabels(
+    filter: AdminTripsFilter,
+    stationName: (stationId: string) => string,
+): string[] {
+    const labels: string[] = [];
+    const tripNumber = filter.tripNumber.trim();
+    if (tripNumber !== '') labels.push(tripNumber);
+    const operationNumber = filter.operationNumber.trim();
+    if (operationNumber !== '') labels.push(`運用 ${operationNumber}`);
+    labels.push(...filter.tripClassNames);
+    if (filter.firstStationId !== null) {
+        labels.push(`始発 ${stationName(filter.firstStationId)}`);
+    }
+    if (filter.lastStationId !== null) {
+        labels.push(`終着 ${stationName(filter.lastStationId)}`);
+    }
+    const hasHour = filter.fromHour !== null || filter.toHour !== null;
+    const range = hasHour ? hourRangeLabel(filter.fromHour, filter.toHour) : '';
+    if (filter.stopStationId !== null) {
+        const name = stationName(filter.stopStationId);
+        labels.push(hasHour ? `${name} ${range}` : `${name}に停車`);
+    } else if (hasHour) {
+        labels.push(`始発 ${range}`);
+    }
+    if (filter.group === 'multi') labels.push('2 本以上');
+    if (filter.group === 'single') labels.push('1 本だけ');
+    return labels;
+}
