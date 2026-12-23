@@ -21,16 +21,17 @@
         (clear)="onClearFilter()"
     >
         <div
-            class="tw-flex tw-flex-col tw-gap-3 md:tw-max-w-[48rem] md:tw-flex-row md:tw-items-center"
+            class="tw-flex tw-flex-col tw-gap-3 md:tw-flex-row md:tw-flex-wrap md:tw-items-center"
             data-testid="trips-condition"
         >
             <mat-form-field
-                class="tw-min-w-0 md:tw-flex-1"
+                class="tw-min-w-0 md:tw-w-72 md:tw-flex-none"
                 subscriptSizing="dynamic"
             >
                 <mat-label>ダイヤ</mat-label>
                 <mat-select
                     data-testid="trips-calendar"
+                    [panelWidth]="null"
                     [value]="calendarId()"
                     (valueChange)="onCalendarChange($event)"
                 >
