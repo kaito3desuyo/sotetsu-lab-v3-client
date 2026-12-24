@@ -1,0 +1,174 @@
+<section class="tw-flex tw-flex-col tw-gap-4 tw-p-6">
+    <header class="tw-flex tw-flex-col tw-gap-1">
+        <p class="tw-m-0 tw-text-sm tw-text-muted" data-testid="dialog-kicker">
+            <span aria-hidden="true" class="tw-text-accent-deep">{{
+                symbol
+            }}</span>
+            運転日注意
+        </p>
+        <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1">
+            <h2 class="tw-m-0 tw-text-lg tw-font-bold">
+                {{ data.tripNumber }}
+            </h2>
+            <app-trip-class-chip
+                size="md"
+                [label]="data.tripClass?.tripClassName | tripClassShortName"
+                [color]="data.tripClass?.tripClassColor"
+            ></app-trip-class-chip>
+            <span class="tw-text-sm tw-tabular-nums" data-testid="endpoints"
+                >{{ data.origin.stationName }} {{ data.origin.time }} →
+                {{ data.destination.stationName }}
+                {{ data.destination.time }}</span
+            >
+        </div>
+    </header>
+
+    @if (showNav()) {
+        <div
+            class="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-border-0 tw-border-b tw-border-t tw-border-solid tw-border-rule tw-px-2 tw-py-1"
+            data-testid="calendar-nav"
+        >
+            <button
+                mat-button
+                type="button"
+                aria-label="前の月"
+                data-testid="calendar-prev"
+                [disabled]="!canGoPrev()"
+                (click)="shift(-1)"
+            >
+                ‹
+            </button>
+            <span
+                class="tw-font-medium tw-tabular-nums"
+                data-testid="calendar-range"
+                >{{ rangeLabel() }}</span
+            >
+            <button
+                mat-button
+                type="button"
+                aria-label="次の月"
+                data-testid="calendar-next"
+                [disabled]="!canGoNext()"
+                (click)="shift(1)"
+            >
+                ›
+            </button>
+        </div>
+    }
+
+    <div
+        class="tw-grid tw-gap-6"
+        [style.grid-template-columns]="
+            'repeat(' + visibleMonths().length + ', minmax(0, 1fr))'
+        "
+    >
+        @for (view of monthViews(); track view.month) {
+            <div class="tw-min-w-0" data-testid="calendar-month">
+                <h3 class="tw-m-0 tw-mb-1 tw-text-base tw-font-bold">
+                    {{ view.label }}
+                </h3>
+                <div
+                    class="tw-grid tw-grid-cols-7"
+                    role="table"
+                    [attr.aria-label]="view.label + 'の暦'"
+                >
+                    <div class="tw-contents" role="row">
+                        @for (weekday of weekdays; track weekday.label) {
+                            <div
+                                class="tw-py-1 tw-text-center tw-text-xs"
+                                [class]="
+                                    weekday.isRed
+                                        ? 'tw-font-bold tw-text-accent-deep'
+                                        : 'tw-text-muted'
+                                "
+                                role="columnheader"
+                            >
+                                {{ weekday.label }}
+                            </div>
+                        }
+                    </div>
+                    @for (week of view.weeks; track $index) {
+                        <div class="tw-contents" role="row">
+                            @for (cell of week; track $index) {
+                                <div
+                                    class="tw-flex tw-h-8 tw-items-center tw-justify-center"
+                                    role="cell"
+                                >
+                                    @if (cell; as cell) {
+                                        <span
+                                            class="tw-inline-flex tw-h-7 tw-w-7 tw-items-center tw-justify-center tw-rounded tw-text-xs tw-tabular-nums"
+                                            [class]="
+                                                cell.marked
+                                                    ? kind === 'run'
+                                                        ? 'tw-bg-structure tw-font-bold tw-text-white'
+                                                        : 'tw-border tw-border-solid tw-border-structure tw-font-bold ' +
+                                                          (cell.isRed
+                                                              ? 'tw-text-accent-deep'
+                                                              : 'tw-text-ink')
+                                                    : cell.isRed
+                                                      ? 'tw-font-bold tw-text-accent-deep'
+                                                      : 'tw-text-muted'
+                                            "
+                                            [style.background-image]="
+                                                cell.marked && kind === 'cancel'
+                                                    ? hatch
+                                                    : null
+                                            "
+                                            [attr.data-date]="cell.date"
+                                            [attr.data-day-kind]="
+                                                cell.marked ? kind : null
+                                            "
+                                            [attr.data-red]="
+                                                cell.isRed ? 'true' : null
+                                            "
+                                            >{{ cell.day }}
+                                            @if (cell.marked) {
+                                                <span class="tw-sr-only">{{
+                                                    kindLabel
+                                                }}</span>
+                                            }
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div
+        class="tw-flex tw-items-center tw-gap-2 tw-text-sm"
+        data-testid="legend"
+    >
+        <span
+            aria-hidden="true"
+            class="tw-inline-block tw-h-4 tw-w-4 tw-rounded"
+            [class]="
+                kind === 'run'
+                    ? 'tw-bg-structure'
+                    : 'tw-border tw-border-solid tw-border-structure'
+            "
+            [style.background-image]="kind === 'cancel' ? hatch : null"
+        ></span>
+        <span>{{ kindLabel }}</span>
+    </div>
+
+    <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-2 tw-p-0">
+        @for (entry of data.detail.entries; track $index) {
+            <li
+                class="tw-flex tw-flex-wrap tw-gap-x-3 tw-gap-y-1 tw-text-sm"
+                data-testid="entry"
+            >
+                <span class="tw-text-muted">{{ datesOf(entry) }}</span>
+                <span>{{ entryVerb }}</span>
+                <span class="tw-font-bold">{{ entry.calendarName }}</span>
+            </li>
+        }
+    </ul>
+
+    <div class="tw-flex tw-justify-end">
+        <button mat-button type="button" (click)="close()">閉じる</button>
+    </div>
+</section>

@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { PageEvent } from '@angular/material/paginator';
@@ -519,13 +520,37 @@ export class TimetableAllLineComponent {
             this.calendarId(),
         );
         if (!detail) return;
+        const endpoints = this.endpoints().get(trip.tripId);
+        const monthCount = new Set(
+            detail.entries.flatMap((entry) =>
+                entry.dateKeys.map((key) => key.slice(0, 7)),
+            ),
+        ).size;
+        // 暦の月の数（最大 3）に幅を合わせる。画面が狭ければ 1 か月ずつ出す
+        const width = ['340px', '340px', '520px', '720px'][
+            Math.min(3, monthCount)
+        ];
         this.#dialog.open<
             TimetableAllLineSpecialDaysDialogComponent,
             TimetableAllLineSpecialDaysDialogData
         >(TimetableAllLineSpecialDaysDialogComponent, {
-            width: '360px',
+            width,
+            maxWidth: 'calc(100vw - 32px)',
             autoFocus: 'dialog',
-            data: { tripNumber: event.tripNumber, detail },
+            data: {
+                tripNumber: event.tripNumber,
+                tripClass: trip.tripClass,
+                origin: {
+                    stationName: endpoints?.originName ?? '',
+                    time: endpoints?.originTime ?? '',
+                },
+                destination: {
+                    stationName: endpoints?.terminusName ?? '',
+                    time: endpoints?.terminusTime ?? '',
+                },
+                detail,
+                today: railwayDateKey(),
+            },
         });
     }
 

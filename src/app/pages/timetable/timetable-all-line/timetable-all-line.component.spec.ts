@@ -451,6 +451,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                                     calendarId: 'sp-1',
                                     calendarName: '花博臨',
                                     dates: '3/19',
+                                    operatingDates: ['2027-03-19'],
                                     replacedTripIds: ['t'],
                                 },
                             ],
@@ -501,8 +502,18 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                 tripNumber: '3824',
                 detail: {
                     mark: 'cancellable',
-                    entries: [{ calendarName: '花博臨', dates: '3/19' }],
+                    entries: [
+                        {
+                            calendarName: '花博臨',
+                            dates: '3/19',
+                            dateKeys: ['2027-03-19'],
+                        },
+                    ],
                 },
+                today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+                tripClass: undefined,
+                origin: { stationName: '', time: '' },
+                destination: { stationName: '', time: '' },
             });
         });
 

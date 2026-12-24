@@ -1,43 +1,63 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    signal,
+} from '@angular/core';
+import {
+    takeUntilDestroyed,
+    toObservable,
+    toSignal,
+} from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { SpecialTripDetail } from 'src/app/shared/special-trip-note/special-trip-note.util';
+import { catchError, filter, map, of, switchMap } from 'rxjs';
+import { buildHolidayNames } from 'src/app/core/utils/holiday-names.util';
+import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
+import { CalendarDateDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-date-details.dto';
+import {
+    buildMonthWeeks,
+    monthPeriod,
+} from 'src/app/pages/records/shared/records-month.util';
+import {
+    SpecialTripDetail,
+    specialTripMarkSymbol,
+} from 'src/app/shared/special-trip-note/special-trip-note.util';
+import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
+import { TripClassShortNamePipe } from 'src/app/core/pipes/trip-class-short-name.pipe';
+import {
+    buildRunDayMonths,
+    initialMonthIndex,
+} from './utils/run-day-months.util';
 
 export interface TimetableAllLineSpecialDaysDialogData {
     tripNumber: string;
+    tripClass?: { tripClassName: string; tripClassColor?: string | null };
+    /** 表の始発駅・始発時刻と同じ文字列 */
+    origin: { stationName: string; time: string };
+    /** 表の終着駅・終着時刻と同じ文字列 */
+    destination: { stationName: string; time: string };
     detail: SpecialTripDetail;
+    /** 今日（4 時区切りの鉄道日）'YYYY-MM-DD' */
+    today: string;
 }
 
-/** 全線時刻表の ◆・◇ を選択したときに開く、その列車の運転日（運休日）のダイアログ */
+const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
+const WIDE_QUERY = '(min-width: 600px)';
+/** 運休日の斜線（紺の細い線） */
+const HATCH =
+    'repeating-linear-gradient(135deg, var(--color-structure) 0 1px, transparent 1px 4px)';
+
+/**
+ * 全線時刻表の ◆・◇ を選択したときに開く、その列車の運転日注意のダイアログ。
+ * 運転日（◆）・運休日（◇）を月の暦に描き、下に臨時ダイヤごとの日付を並べる。
+ */
 @Component({
     selector: 'app-timetable-all-line-special-days-dialog',
-    imports: [MatButtonModule],
-    template: `
-        <section class="tw-flex tw-flex-col tw-gap-4 tw-p-6">
-            <h2 class="tw-m-0 tw-text-lg tw-font-bold">
-                {{ data.tripNumber }}の{{ dateLabel }}
-            </h2>
-            <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-5 tw-p-0">
-                @for (entry of data.detail.entries; track $index) {
-                    <li class="tw-flex tw-flex-col tw-gap-1">
-                        <span class="tw-text-sm tw-text-muted">ダイヤ</span>
-                        <span>{{ entry.calendarName }}</span>
-                        <span class="tw-text-sm tw-text-muted">{{
-                            dateLabel
-                        }}</span>
-                        <span>{{
-                            entry.dates === '' ? '運転日なし' : entry.dates
-                        }}</span>
-                    </li>
-                }
-            </ul>
-            <div class="tw-flex tw-justify-end">
-                <button mat-button type="button" (click)="close()">
-                    閉じる
-                </button>
-            </div>
-        </section>
-    `,
+    templateUrl: './timetable-all-line-special-days-dialog.component.html',
+    imports: [MatButtonModule, TripClassChipComponent, TripClassShortNamePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimetableAllLineSpecialDaysDialogComponent {
@@ -45,12 +65,121 @@ export class TimetableAllLineSpecialDaysDialogComponent {
         inject<MatDialogRef<TimetableAllLineSpecialDaysDialogComponent>>(
             MatDialogRef,
         );
+    readonly #calendarDateService = inject(CalendarDateService);
+    readonly #breakpointObserver = inject(BreakpointObserver);
     readonly data =
         inject<TimetableAllLineSpecialDaysDialogData>(MAT_DIALOG_DATA);
 
+    protected readonly weekdays = WEEKDAYS.map((label, index) => ({
+        label,
+        isRed: index >= 5,
+    }));
+    protected readonly hatch = HATCH;
+    protected readonly symbol = specialTripMarkSymbol(this.data.detail.mark);
     /** ◆ は運転日、◇ は運休日 */
-    readonly dateLabel =
-        this.data.detail.mark === 'special' ? '運転日' : '運休日';
+    protected readonly kind: 'run' | 'cancel' =
+        this.data.detail.mark === 'special' ? 'run' : 'cancel';
+    protected readonly kindLabel = this.kind === 'run' ? '運転日' : '運休日';
+    /** 臨時ダイヤごとの行で、日付の後ろに置く語 */
+    protected readonly entryVerb = this.kind === 'run' ? '運転' : '運休';
+
+    readonly #dateKeys = new Set(
+        this.data.detail.entries.flatMap((entry) => entry.dateKeys),
+    );
+    readonly #months = buildRunDayMonths([...this.#dateKeys]);
+
+    readonly #wide = toSignal(
+        this.#breakpointObserver
+            .observe(WIDE_QUERY)
+            .pipe(map((state) => state.matches)),
+        { initialValue: this.#breakpointObserver.isMatched(WIDE_QUERY) },
+    );
+    protected readonly perPage = computed(() => (this.#wide() ? 3 : 1));
+
+    readonly #requestedStart = signal(
+        initialMonthIndex(this.#months, this.data.today),
+    );
+    /** 出している最初の月の位置。最後の組が欠けないように、末尾から数えて収まる位置までに留める */
+    protected readonly start = computed(() =>
+        Math.max(
+            0,
+            Math.min(
+                this.#requestedStart(),
+                this.#months.length - this.perPage(),
+            ),
+        ),
+    );
+    protected readonly visibleMonths = computed(() =>
+        this.#months.slice(this.start(), this.start() + this.perPage()),
+    );
+    protected readonly canGoPrev = computed(() => this.start() > 0);
+    protected readonly canGoNext = computed(
+        () => this.start() + this.perPage() < this.#months.length,
+    );
+    protected readonly showNav = computed(
+        () => this.#months.length > this.perPage(),
+    );
+    protected readonly rangeLabel = computed(() => {
+        const months = this.visibleMonths();
+        const first = months[0];
+        const last = months[months.length - 1];
+        if (!first || !last) return '';
+        const label = (month: string, withYear: boolean) =>
+            `${withYear ? `${month.slice(0, 4)}年` : ''}${Number(month.slice(5))}月`;
+        if (first === last) return label(first, true);
+        return `${label(first, true)}〜${label(last, first.slice(0, 4) !== last.slice(0, 4))}`;
+    });
+
+    /** 出している月の祝日。取れなければ空（祝日の赤を付けないだけ） */
+    readonly #calendarDates = toSignal(
+        toObservable(this.visibleMonths).pipe(
+            filter((months) => months.length > 0),
+            switchMap((months) =>
+                this.#calendarDateService
+                    .findMany({
+                        from: monthPeriod(months[0]).from,
+                        to: monthPeriod(months[months.length - 1]).to,
+                    })
+                    .pipe(catchError(() => of([] as CalendarDateDetailsDto[]))),
+            ),
+            takeUntilDestroyed(),
+        ),
+        { initialValue: [] as CalendarDateDetailsDto[] },
+    );
+    readonly #holidays = computed(() =>
+        buildHolidayNames(this.#calendarDates()),
+    );
+
+    protected readonly monthViews = computed(() =>
+        this.visibleMonths().map((month) => ({
+            month,
+            label: `${month.slice(0, 4)}年${Number(month.slice(5))}月`,
+            weeks: buildMonthWeeks(month).map((week) =>
+                week.map((date, column) => {
+                    if (!date) return null;
+                    const holidayName = this.#holidays()[date] ?? null;
+                    return {
+                        date,
+                        day: Number(date.slice(8)),
+                        // 月曜始まりなので、右の 2 列が土曜・日曜
+                        isRed: column >= 5 || holidayName !== null,
+                        marked: this.#dateKeys.has(date),
+                    };
+                }),
+            ),
+        })),
+    );
+
+    shift(direction: -1 | 1): void {
+        this.#requestedStart.set(
+            Math.max(0, this.start() + direction * this.perPage()),
+        );
+    }
+
+    /** 日付の欄。運転日の無い臨時は「運転日なし」 */
+    protected datesOf(entry: { dates: string }): string {
+        return entry.dates === '' ? '運転日なし' : entry.dates;
+    }
 
     close(): void {
         this.#dialogRef.close();

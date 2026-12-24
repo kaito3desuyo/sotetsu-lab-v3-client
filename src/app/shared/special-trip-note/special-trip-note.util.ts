@@ -26,6 +26,8 @@ export interface SpecialTripContext {
         calendarId: string;
         calendarName: string;
         dates: string;
+        /** `dates` に出した日（開いた定期ダイヤが走る日だけ・昇順・重複なし）'YYYY-MM-DD' */
+        operatingDates: readonly string[];
         /** この臨時の日に運休させる、定期の列車の id */
         replacedTripIds: readonly string[];
     }[];
@@ -44,6 +46,8 @@ export function buildSpecialTripContext(params: {
     today: string;
 }): SpecialTripContext {
     const { openCalendarId, specials, runsOn, today } = params;
+    const runningDates = (dates: readonly string[]) =>
+        [...new Set(dates)].filter(runsOn).sort();
     const format = (dates: readonly string[]) =>
         formatDateRanges(dates, { runsOn, today });
 
@@ -59,6 +63,7 @@ export function buildSpecialTripContext(params: {
             calendarId: special.calendarId,
             calendarName: special.calendarName,
             dates: format(special.operatingDates),
+            operatingDates: runningDates(special.operatingDates),
             replacedTripIds: special.replacedTripIds,
         })),
         cancelDates: cancelDates === '' ? null : cancelDates,
@@ -118,6 +123,8 @@ export interface SpecialTripDetailEntry {
     calendarName: string;
     /** 続く日をまとめた文字列。運転日が無ければ空 */
     dates: string;
+    /** `dates` の元の日。'YYYY-MM-DD'・昇順 */
+    dateKeys: readonly string[];
 }
 
 export interface SpecialTripDetail {
@@ -159,6 +166,7 @@ export function describeSpecialTrip(
         entries: picked.map((special) => ({
             calendarName: special.calendarName,
             dates: special.dates,
+            dateKeys: special.operatingDates,
         })),
     };
 }

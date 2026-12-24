@@ -43,6 +43,7 @@ describe('buildSpecialTripContext', () => {
                 calendarId: 'sp-1',
                 calendarName: '花博臨',
                 dates: '3/19〜3/20、9/26',
+                operatingDates: ['2026-03-19', '2026-03-20', '2026-09-26'],
                 replacedTripIds: [],
             },
         ]);
@@ -169,7 +170,14 @@ describe('describeSpecialTrip', () => {
         calendarName: string,
         dates: string,
         replacedTripIds: string[] = [],
-    ) => ({ calendarId, calendarName, dates, replacedTripIds });
+    ) => ({
+        calendarId,
+        calendarName,
+        dates,
+        operatingDates:
+            dates === '' ? [] : [`2026-0${dates.replace('3/', '3-')}`],
+        replacedTripIds,
+    });
     const context = {
         openCalendarId: 'reg',
         specials: [
@@ -191,7 +199,13 @@ describe('describeSpecialTrip', () => {
             ),
         ).toEqual({
             mark: 'special',
-            entries: [{ calendarName: '臨時A', dates: '3/18' }],
+            entries: [
+                {
+                    calendarName: '臨時A',
+                    dates: '3/18',
+                    dateKeys: ['2026-03-18'],
+                },
+            ],
         });
     });
 
@@ -204,8 +218,16 @@ describe('describeSpecialTrip', () => {
                 'reg',
             )?.entries,
         ).toEqual([
-            { calendarName: '臨時A', dates: '3/18' },
-            { calendarName: '臨時B', dates: '3/19' },
+            {
+                calendarName: '臨時A',
+                dates: '3/18',
+                dateKeys: ['2026-03-18'],
+            },
+            {
+                calendarName: '臨時B',
+                dates: '3/19',
+                dateKeys: ['2026-03-19'],
+            },
         ]);
     });
 
@@ -228,7 +250,7 @@ describe('describeSpecialTrip', () => {
                 'special',
                 'reg',
             )?.entries,
-        ).toEqual([{ calendarName: '臨時C', dates: '' }]);
+        ).toEqual([{ calendarName: '臨時C', dates: '', dateKeys: [] }]);
     });
 
     it('context が無いか、開いたダイヤと違うときは null', () => {
@@ -249,12 +271,14 @@ describe('buildSpecialTripMarks', () => {
                 calendarId: 'sp-1',
                 calendarName: '花博臨',
                 dates: '3/19〜9/26',
+                operatingDates: [],
                 replacedTripIds: [],
             },
             {
                 calendarId: 'sp-2',
                 calendarName: '未使用',
                 dates: '1/1',
+                operatingDates: [],
                 replacedTripIds: [],
             },
         ],
@@ -326,6 +350,7 @@ describe('buildSpecialTripMarks', () => {
                             calendarId: 'sp-1',
                             calendarName: '花博臨',
                             dates: '',
+                            operatingDates: [],
                             replacedTripIds: [],
                         },
                     ],
