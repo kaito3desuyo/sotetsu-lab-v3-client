@@ -26,7 +26,7 @@
 ## Review Focus
 
 - ◇ の列車がどの臨時の `replacedTripIds` にも入っていないとき（運休日つきダイヤの列車だが元の臨時が引けない）: ダイアログは運休日のある臨時を全部出す。Task 1 の spec で固定する。
-- 1 つの列車を 2 つの臨時が置き換えているとき: ダイアログに臨時ごとに名前と日付が並ぶ。Task 1 の spec で固定する。
+- 1 つの列車を 2 つの臨時が運休させているとき: ダイアログに臨時ごとに名前と日付が並ぶ。Task 1 の spec で固定する。
 - 運転日が空の臨時（日付を全部消した臨時）: 日付の欄に「運転日なし」と出す（今の注記と同じ文言）。Task 1 の spec で固定する。
 - ダイヤを切り替えた直後（context が前のダイヤのまま）: 印を出さない今の守り（`openCalendarId` の照合）をダイアログの中身にも効かせ、null を返す。Task 1 の spec で固定する。
 - 印の無い列車の枠: ボタンにしない（押せる物を増やさない）。Task 2 の spec で固定する。
@@ -48,7 +48,8 @@
 
 - [ ] **Step 1: 失敗する spec を書く**（既存の spec の書き方に合わせる）
   - `buildSpecialTripContext`: `operationMode: 'append'` で `replacedTripIds: ['t1']`、`operatingDates: ['2026-03-18']` の臨時だけのとき、`cancelDates` が null でない。`replacedTripIds: []` の append だけなら null のまま。
-  - `buildSpecialTripMarks`: 上の append＋置き換えの context で、運休日つきダイヤの列車に `'cancellable'` が付く。
+  - `buildSpecialTripContext`: 自分の列車を持たない `operationMode: 'none'` の臨時で `replacedTripIds: ['t1']` のとき（運休だけさせる臨時）も、`cancelDates` が null でない。
+  - `buildSpecialTripMarks`: 上の append＋運休の context で、運休日つきダイヤの列車に `'cancellable'` が付く。
   - `describeSpecialTrip`:
     - ◆: 列車の `calendarId` の臨時 1 件 → `{ mark: 'special', entries: [{ calendarName, dates }] }`。
     - ◇: `tripId` を `replacedTripIds` に含む臨時が 2 つ → その 2 件（context の並び順）。
@@ -66,7 +67,7 @@ Expected: 新しい spec が FAIL
   - `describeSpecialTrip` を足す。
 
 - [ ] **Step 4: spec を流して通るのを見る**（TZ なしと `TZ=UTC`）。`special-trip-note.service.spec.ts` も流す。
-- [ ] **Step 5: コミット** `fix: :bug: 運用を足す臨時でも、置き換えた列車に運休の ◇ を付ける`
+- [ ] **Step 5: コミット** `fix: :bug: 運用を足す臨時でも、運休させる列車に ◇ を付ける`
 
 ---
 
