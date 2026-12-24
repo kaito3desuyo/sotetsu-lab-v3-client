@@ -354,14 +354,22 @@ export class OperationQuery {
         calendarId: string;
         stationId: string;
         afterSeconds: number;
+        /** 臨時ダイヤ S の日として探す。無ければ定期の日の候補だけ */
+        asSpecial?: string;
         forceReload?: boolean;
     }): Observable<NextSegmentCandidateDto[]> {
-        const { calendarId, stationId, afterSeconds, forceReload } = params;
+        const { calendarId, stationId, afterSeconds, asSpecial, forceReload } =
+            params;
 
         return this.#cache
             .get({
                 name: 'findManyNextSegmentCandidates',
-                params: { calendarId, stationId, afterSeconds },
+                params: {
+                    calendarId,
+                    stationId,
+                    afterSeconds,
+                    ...asSpecialParams(asSpecial),
+                },
                 fetch: () =>
                     this.#http.get<NextSegmentCandidateDto[]>(
                         `${this.#v3ApiUrl}/next-operation-candidates`,
@@ -370,6 +378,7 @@ export class OperationQuery {
                                 calendarId,
                                 stationId,
                                 afterSeconds: String(afterSeconds),
+                                ...asSpecialParams(asSpecial),
                             },
                             observe: 'response',
                             cache: this.#invalidator.requestCache('timetable'),
