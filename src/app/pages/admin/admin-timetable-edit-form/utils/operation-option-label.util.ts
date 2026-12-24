@@ -25,31 +25,63 @@ export function nearestOperatingDateLabel(
     return `${month}/${day}`;
 }
 
+/** 選んだ運番 1 つぶんの表示（運番号と、重なるときだけ添える運転日） */
+export interface SelectedOperationLabel {
+    operationId: string;
+    calendarId: string;
+    label: string;
+}
+
 /**
- * 閉じた運用番号の欄に出す文字。選んだ運番を選択肢の並びの順に「・」でつなぐ（括弧は添えない）。
- * 同じ運番号を 2 つ以上選んだときだけ、臨時ダイヤの運番の後ろに直近の運転日を「（M/D）」で添える
+ * 選んだ運番を選択肢の並びの順に並べ、それぞれの表示を付ける。
+ * 同じ運番号を 2 つ以上選んだときのみ、臨時ダイヤの運番の後ろに直近の運転日を「（M/D）」で添える
  */
-export function describeSelectedOperations(
+export function selectedOperationLabels(
     operationIds: readonly string[],
     groups: readonly OperationOptionGroup[],
     today: string,
-): string {
+): SelectedOperationLabel[] {
     const selected = groups.flatMap((group) =>
         group.operations
             .filter((o) => operationIds.includes(o.operationId))
-            .map((o) => ({ group, number: o.operationNumber })),
+            .map((o) => ({
+                group,
+                operationId: o.operationId,
+                number: o.operationNumber,
+            })),
     );
     const counts = new Map<string, number>();
     for (const { number } of selected) {
         counts.set(number, (counts.get(number) ?? 0) + 1);
     }
-    return selected
-        .map(({ group, number }) => {
-            if ((counts.get(number) ?? 0) < 2 || group.kind !== 'special') {
-                return number;
-            }
+    return selected.map(({ group, operationId, number }) => {
+        let label = number;
+        if ((counts.get(number) ?? 0) >= 2 && group.kind === 'special') {
             const date = nearestOperatingDateLabel(group.operatingDates, today);
-            return date ? `${number}（${date}）` : number;
-        })
+            if (date) label = `${number}（${date}）`;
+        }
+        return { operationId, calendarId: group.calendarId, label };
+    });
+}
+
+/** 閉じた運用番号の欄に出す、運番ごとの表示（選択肢の並びの順） */
+export function describeSelectedOperationItems(
+    operationIds: readonly string[],
+    groups: readonly OperationOptionGroup[],
+    today: string,
+): string[] {
+    return selectedOperationLabels(operationIds, groups, today).map(
+        (o) => o.label,
+    );
+}
+
+/** 閉じた運用番号の欄に出す文字。選んだ運番の表示を「・」でつなぐ（括弧は添えない） */
+export function describeSelectedOperations(
+    operationIds: readonly string[],
+    groups: readonly OperationOptionGroup[],
+    today: string,
+): string {
+    return selectedOperationLabels(operationIds, groups, today)
+        .map((o) => o.label)
         .join('・');
 }

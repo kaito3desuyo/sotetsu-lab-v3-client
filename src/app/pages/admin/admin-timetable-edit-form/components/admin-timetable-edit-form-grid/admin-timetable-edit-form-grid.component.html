@@ -98,6 +98,7 @@
                         >
                             <mat-select
                                 aria-label="運用番号"
+                                class="focus-visible:!tw-outline-none"
                                 multiple
                                 [panelWidth]="operationPanelWidth"
                                 [formControl]="
@@ -105,7 +106,23 @@
                                 "
                             >
                                 <mat-select-trigger>
-                                    {{ col.operationLabel }}
+                                    <!-- 列が狭いので折り返して全部見せる（省略記号で切らない）。運番ごとに切れない単位にし、「・」のあとでだけ折り返す -->
+                                    <span
+                                        class="tw-flex tw-flex-wrap tw-whitespace-normal"
+                                    >
+                                        @for (
+                                            item of col.operationLabelItems;
+                                            track $index;
+                                            let last = $last
+                                        ) {
+                                            <span
+                                                class="tw-whitespace-nowrap"
+                                                >{{
+                                                    last ? item : item + '・'
+                                                }}</span
+                                            >
+                                        }
+                                    </span>
                                 </mat-select-trigger>
                                 @for (
                                     group of visibleOperationGroups();
@@ -193,6 +210,7 @@
                             <!-- 種別は塗りチップにしない（ユーザー指示 2026-08-22）。系統付きの正式名を文字色で -->
                             <mat-select
                                 aria-label="種別"
+                                class="focus-visible:!tw-outline-none"
                                 [formControl]="
                                     col.tripForm.controls.tripClassId
                                 "

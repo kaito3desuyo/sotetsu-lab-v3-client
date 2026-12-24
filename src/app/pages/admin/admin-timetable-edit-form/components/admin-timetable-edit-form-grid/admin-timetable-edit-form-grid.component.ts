@@ -49,8 +49,10 @@ import {
     OperationOptionGroup,
 } from '../../utils/operation-option-groups.util';
 import {
+    describeSelectedOperationItems,
     describeSelectedOperations,
     selectedOperationIdSet,
+    selectedOperationLabels,
 } from '../../utils/operation-option-label.util';
 import {
     normalizeTimeDigits,
@@ -100,8 +102,11 @@ export class AdminTimetableEditFormGridComponent {
     readonly operationGroups = input<OperationOptionGroup[]>([]);
     readonly tripClasses = input<TripClassDetailsDto[]>([]);
 
-    /** 選択肢の一覧の幅。393px でも臨時ダイヤの名前が 2 行以内に収まる */
-    readonly operationPanelWidth = 'min(24rem, calc(100vw - 32px))';
+    /**
+     * 選択肢の一覧の幅。393px でも臨時ダイヤの名前が 2 行以内に収まる。
+     * 狭い画面では一覧が欄の右端に揃うため、左に余白が残る幅（72px 引き）にして、左端からはみ出させない
+     */
+    readonly operationPanelWidth = 'min(24rem, calc(100vw - 72px))';
 
     /** 「ほかの臨時ダイヤも出す」を押したか */
     readonly showsAllGroups = signal(false);
@@ -407,10 +412,17 @@ export class AdminTimetableEditFormGridComponent {
             this.#today,
         );
 
+        const operationLabelItems = describeSelectedOperationItems(
+            tripForm.controls.operationIds.value,
+            this.operationGroups(),
+            this.#today,
+        );
+
         return {
             tripIndex,
             tripForm,
             operationLabel,
+            operationLabelItems,
             nextOperations: this.#buildNextOperations(
                 tripForm,
                 times,
@@ -450,35 +462,28 @@ export class AdminTimetableEditFormGridComponent {
             tripForm.controls.tripOperationLists.value.filter(
                 isEditableSegment,
             );
-        const groups = this.operationGroups();
         const result: IAdminTimetableEditFormNextOperation[] = [];
-        for (const group of groups) {
-            for (const operation of group.operations) {
-                if (
-                    !tripForm.controls.operationIds.value.includes(
-                        operation.operationId,
-                    )
-                ) {
-                    continue;
-                }
-                const own = segments.filter(
-                    (o) => o.operationId === operation.operationId,
-                );
-                if (own.length > 1) continue;
-                const partial =
-                    own[0]?.spansTrip === false && own[0].endStationId;
-                result.push({
-                    operationId: operation.operationId,
-                    operationNumber: operation.operationNumber,
-                    calendarId: group.calendarId,
-                    stationId: partial ? own[0].endStationId! : endStationId,
-                    arrivalTime: partial
-                        ? (times.find(
-                              (t) => t.stationId === own[0].endStationId,
-                          )?.arrivalTime ?? null)
-                        : endArrivalTime,
-                });
-            }
+        // 閉じた欄と同じ決まりで、同じ運番号が重なるときは運転日を添える
+        for (const selected of selectedOperationLabels(
+            tripForm.controls.operationIds.value,
+            this.operationGroups(),
+            this.#today,
+        )) {
+            const own = segments.filter(
+                (o) => o.operationId === selected.operationId,
+            );
+            if (own.length > 1) continue;
+            const partial = own[0]?.spansTrip === false && own[0].endStationId;
+            result.push({
+                operationId: selected.operationId,
+                operationNumber: selected.label,
+                calendarId: selected.calendarId,
+                stationId: partial ? own[0].endStationId! : endStationId,
+                arrivalTime: partial
+                    ? (times.find((t) => t.stationId === own[0].endStationId)
+                          ?.arrivalTime ?? null)
+                    : endArrivalTime,
+            });
         }
         return result;
     }

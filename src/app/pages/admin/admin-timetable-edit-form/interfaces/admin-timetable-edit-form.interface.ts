@@ -122,6 +122,8 @@ export interface IAdminTimetableEditFormGridTripView {
     tripForm: IAdminTimetableEditFormTrip;
     /** 閉じた運用番号の欄に出す、選んだ運番（「54・16K(変)」） */
     operationLabel: string;
+    /** operationLabel を運番ごとに分けたもの。閉じた欄で、運番の途中で折り返さないため */
+    operationLabelItems: string[];
     nextOperations: IAdminTimetableEditFormNextOperation[];
     tripNumber: string;
     destination: string;

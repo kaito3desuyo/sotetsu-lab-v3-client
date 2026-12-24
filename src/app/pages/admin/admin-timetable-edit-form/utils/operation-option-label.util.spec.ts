@@ -3,6 +3,7 @@ import { OperationOptionGroup } from './operation-option-groups.util';
 import {
     describeSelectedOperations,
     nearestOperatingDateLabel,
+    selectedOperationLabels,
 } from './operation-option-label.util';
 
 const op = (operationId: string, operationNumber: string) =>
@@ -60,5 +61,21 @@ describe('nearestOperatingDateLabel', () => {
             nearestOperatingDateLabel(['2026-11-01', '2026-12-01'], today),
         ).toBe('12/1');
         expect(nearestOperatingDateLabel([], today)).toBeNull();
+    });
+});
+
+describe('selectedOperationLabels', () => {
+    it('閉じた欄と同じ決まりで、運番ごとの表示と運番のダイヤを返す', () => {
+        expect(
+            selectedOperationLabels(['r12', 'a12', 'r54'], groups, today),
+        ).toEqual([
+            { operationId: 'r54', calendarId: 'reg', label: '54' },
+            { operationId: 'r12', calendarId: 'reg', label: '12K(変)' },
+            {
+                operationId: 'a12',
+                calendarId: 'sp-a',
+                label: '12K(変)（3/18）',
+            },
+        ]);
     });
 });

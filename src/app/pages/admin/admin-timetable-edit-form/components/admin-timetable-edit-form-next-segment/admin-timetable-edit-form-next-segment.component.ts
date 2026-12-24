@@ -30,9 +30,13 @@ export function arrivalTimeToSeconds(time: string): number {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MatFormFieldModule, MatSelectModule, SecondsToHhmmPipe],
     template: `
+        <!-- 見出しは欄の枠に載せず上に置く。運番の名前と運転日が長くても折り返して全部見せる -->
+        <div class="tw-mb-0.5 tw-break-words tw-text-xs tw-text-muted">
+            次の運用（{{ operationNumber() }}）
+        </div>
         <mat-form-field class="tw-w-full" subscriptSizing="dynamic">
-            <mat-label>次の運用（{{ operationNumber() }}）</mat-label>
             <mat-select
+                class="focus-visible:!tw-outline-none"
                 [aria-label]="
                     '次の運用（' +
                     operationNumber() +

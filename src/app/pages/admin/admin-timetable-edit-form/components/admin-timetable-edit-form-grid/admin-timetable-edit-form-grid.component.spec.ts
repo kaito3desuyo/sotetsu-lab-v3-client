@@ -44,6 +44,13 @@ const GROUPS: OperationOptionGroup[] = [
         operatingDates: ['2000-01-01'],
         operations: [op('op-old', '12K(変)')],
     },
+    {
+        calendarId: 'cal-future2',
+        label: '別の先の臨時の日',
+        kind: 'special',
+        operatingDates: ['2999-02-02'],
+        operations: [op('op-sp2', '16K(変)')],
+    },
 ];
 
 const NORMAL: Row[] = [
@@ -608,6 +615,7 @@ describe('AdminTimetableEditFormGridComponent', () => {
             expect(groupLabels(overlay)).toEqual([
                 '平日ダイヤ',
                 '先の臨時の日',
+                '別の先の臨時の日',
             ]);
         });
 
@@ -632,6 +640,7 @@ describe('AdminTimetableEditFormGridComponent', () => {
                 '平日ダイヤ',
                 '先の臨時の日',
                 '過去の臨時の日',
+                '別の先の臨時の日',
             ]);
         });
 
@@ -643,6 +652,24 @@ describe('AdminTimetableEditFormGridComponent', () => {
             expect(fixture.nativeElement).not.toHaveTextContent(
                 'ほかの臨時ダイヤも出す',
             );
+        });
+
+        it('同じ運番号を 2 つ選ぶと、「次の運用」の見出しにも閉じた欄と同じ運転日を添える', () => {
+            setup([
+                makeTrip('3030', NORMAL, 1, [], ['op-sp', 'op-sp2', 'op-1']),
+            ]);
+            fixture.detectChanges();
+
+            const captions = Array.from(
+                fixture.nativeElement.querySelectorAll(
+                    'app-admin-timetable-edit-form-next-segment',
+                ),
+            ).map((el) =>
+                (el as HTMLElement).textContent!.replace(/\s+/g, ' '),
+            );
+            expect(captions[0]).toContain('次の運用（54）');
+            expect(captions[1]).toContain('次の運用（16K(変)（1/1））');
+            expect(captions[2]).toContain('次の運用（16K(変)（2/2））');
         });
 
         it('閉じた欄は、選んだ運番を選択肢の並びの順に「・」でつなぐ', async () => {
