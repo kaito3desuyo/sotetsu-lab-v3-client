@@ -91,7 +91,7 @@ export class AdminTimetableEditFormComponent {
     readonly visibleStationIds = computed(() =>
         this.#store.sortedVisibleStations().map((s) => s.stationId),
     );
-    readonly operations = this.#store.operations;
+    readonly operationGroups = this.#store.operationGroups;
     readonly tripClasses = this.#store.tripClasses;
     readonly trips = this.#store.trips;
     readonly copySourceCandidates = this.#store.copySourceCandidates;

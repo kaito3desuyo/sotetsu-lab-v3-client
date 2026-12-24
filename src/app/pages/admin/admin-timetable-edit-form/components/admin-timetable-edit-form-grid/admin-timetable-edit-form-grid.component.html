@@ -98,25 +98,46 @@
                         >
                             <mat-select
                                 aria-label="運用番号"
+                                multiple
+                                [panelWidth]="operationPanelWidth"
                                 [formControl]="
-                                    col.tripForm.controls.operationId
+                                    col.tripForm.controls.operationIds
                                 "
                             >
+                                <mat-select-trigger>
+                                    {{ col.operationLabel }}
+                                </mat-select-trigger>
                                 @for (
-                                    operation of operations();
-                                    track operation.operationId
+                                    group of visibleOperationGroups();
+                                    track group.calendarId
                                 ) {
-                                    <mat-option [value]="operation.operationId">
-                                        {{ operation.operationNumber }}
-                                    </mat-option>
+                                    <mat-optgroup [label]="group.label">
+                                        @for (
+                                            operation of group.operations;
+                                            track operation.operationId
+                                        ) {
+                                            <mat-option
+                                                [value]="operation.operationId"
+                                            >
+                                                {{ operation.operationNumber }}
+                                            </mat-option>
+                                        }
+                                    </mat-optgroup>
                                 }
                             </mat-select>
-                            @if (col.tripForm.controls.operationId.disabled) {
-                                <mat-hint>
-                                    区間が複数あるため、ここでは変更できません
-                                </mat-hint>
-                            }
                         </mat-form-field>
+                        @if (hiddenOperationGroupCount() > 0) {
+                            <button
+                                type="button"
+                                mat-button
+                                color="primary"
+                                (click)="onShowAllGroups()"
+                            >
+                                ほかの臨時ダイヤも出す（{{
+                                    hiddenOperationGroupCount()
+                                }}）
+                            </button>
+                        }
                     </td>
                 }
             </tr>
@@ -134,16 +155,21 @@
                             colspan="3"
                             class="tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-border-r-rule-strong tw-bg-white tw-p-1"
                         >
-                            @if (hasSingleSegment(col.tripForm)) {
-                                <app-admin-timetable-edit-form-next-segment
-                                    [tripForm]="col.tripForm"
-                                    [operationCalendarId]="
-                                        operationCalendarId()
-                                    "
-                                    [stationId]="col.endStationId"
-                                    [arrivalTime]="col.endArrivalTime"
-                                />
-                            }
+                            <div class="tw-flex tw-flex-col tw-gap-1">
+                                @for (
+                                    next of col.nextOperations;
+                                    track next.operationId
+                                ) {
+                                    <app-admin-timetable-edit-form-next-segment
+                                        [tripForm]="col.tripForm"
+                                        [operationId]="next.operationId"
+                                        [operationNumber]="next.operationNumber"
+                                        [calendarId]="next.calendarId"
+                                        [stationId]="next.stationId"
+                                        [arrivalTime]="next.arrivalTime"
+                                    />
+                                }
+                            </div>
                         </td>
                     }
                 </tr>

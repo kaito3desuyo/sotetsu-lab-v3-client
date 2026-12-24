@@ -4,7 +4,10 @@ import { OperationService } from 'src/app/libs/operation/usecase/operation.servi
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray, FormBuilder } from '@angular/forms';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
+import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { IAdminTimetableEditFormTrip } from '../../interfaces/admin-timetable-edit-form.interface';
+import { OperationOptionGroup } from '../../utils/operation-option-groups.util';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { EAdminTimetableEditFormStopType } from '../../enums/admin-timetable-edit-form.enum';
 import { AdminTimetableEditFormValidator } from '../../validators/admin-timetable-edit-form.validator';
 import { AdminTimetableEditFormGridComponent } from './admin-timetable-edit-form-grid.component';
@@ -15,6 +18,33 @@ type Row = [EAdminTimetableEditFormStopType, string | null, string | null];
 const stations = ['海老名', 'かしわ台', '大和', '二俣川'].map(
     (stationName, i) => ({ stationId: `s${i}`, stationName }),
 ) as StationDetailsDto[];
+
+const op = (operationId: string, operationNumber: string) =>
+    ({ operationId, operationNumber }) as OperationDetailsDto;
+
+const GROUPS: OperationOptionGroup[] = [
+    {
+        calendarId: 'cal-reg',
+        label: '平日ダイヤ',
+        kind: 'regular',
+        operatingDates: [],
+        operations: [op('op-1', '54'), op('op-2', '55'), op('new', '16K')],
+    },
+    {
+        calendarId: 'cal-future',
+        label: '先の臨時の日',
+        kind: 'special',
+        operatingDates: ['2999-01-01'],
+        operations: [op('op-sp', '16K(変)')],
+    },
+    {
+        calendarId: 'cal-past',
+        label: '過去の臨時の日',
+        kind: 'special',
+        operatingDates: ['2000-01-01'],
+        operations: [op('op-old', '12K(変)')],
+    },
+];
 
 const NORMAL: Row[] = [
     [S.STOP, null, '11:54'],
@@ -32,13 +62,15 @@ function makeTrip(
         operationId: string;
         editable?: boolean;
     }[] = [],
+    operationIds: string[] = segmentCount ? ['op-1'] : [],
 ): IAdminTimetableEditFormTrip {
     const fb = new FormBuilder();
     return fb.group({
         tripNumber: [tripNumber],
         tripDirection: [0],
         tripClassId: [''],
-        operationId: [''],
+        operationIds: [operationIds],
+        nextByOperationId: [{}],
         calendarId: ['cal-1'],
         tripOperationLists: [
             Array.from({ length: segmentCount ?? 0 }, (_, i) => ({
@@ -46,7 +78,6 @@ function makeTrip(
                 operationId: 'op-1',
             })).concat(extraSegments as never[]),
         ],
-        nextTripOperationListId: [null],
         depotIn: [false],
         depotOut: [false],
         times: fb.array(
@@ -75,6 +106,7 @@ describe('AdminTimetableEditFormGridComponent', () => {
         trips: IAdminTimetableEditFormTrip[],
         compact = false,
         rows: StationDetailsDto[] = stations,
+        groups: OperationOptionGroup[] = GROUPS,
     ): void {
         tripsForm = new FormArray(trips);
         fixture = TestBed.createComponent(AdminTimetableEditFormGridComponent);
@@ -87,6 +119,7 @@ describe('AdminTimetableEditFormGridComponent', () => {
             trips.map((_, i) => i),
         );
         fixture.componentRef.setInput('compact', compact);
+        fixture.componentRef.setInput('operationGroups', groups);
         fixture.detectChanges();
     }
 
@@ -500,18 +533,21 @@ describe('AdminTimetableEditFormGridComponent', () => {
         expect(times().valid).toBe(true);
     });
 
-    it('「次の運用」は区間が 1 つの列車にだけ出す', () => {
+    it('「次の運用」は、選んだ運番のうち区間が 0 か 1 の運番ごとに出す（区間が 2 つ以上の運番には出さない）', () => {
         setup([
             makeTrip('3030', NORMAL, 1),
             makeTrip('3031', NORMAL, 2),
             makeTrip('3032', NORMAL),
+            makeTrip('3033', NORMAL, 1, [], ['op-1', 'new']),
         ]);
 
         expect(
             fixture.nativeElement.querySelectorAll(
                 'app-admin-timetable-edit-form-next-segment',
             ),
-        ).toHaveLength(1);
+        ).toHaveLength(3);
+        expect(fixture.nativeElement).toHaveTextContent('次の運用（54）');
+        expect(fixture.nativeElement).toHaveTextContent('次の運用（16K）');
     });
 
     it('扱えない区間（親の運用の写し）が足されていても、扱える区間が 1 つなら「次の運用」を出す', () => {
@@ -528,9 +564,98 @@ describe('AdminTimetableEditFormGridComponent', () => {
         ).toHaveLength(1);
     });
 
-    it('区間が 2 つ以上の列車しかなければ「次の運用」の行ごと出さない', () => {
+    it('区間が 2 つ以上の運番しか選んでいなければ「次の運用」の行ごと出さない', () => {
         setup([makeTrip('3031', NORMAL, 2)]);
 
         expect(fixture.nativeElement).not.toHaveTextContent('次の運用');
+    });
+
+    it('「区間が複数あるため…」のヒントは出さない', () => {
+        setup([makeTrip('3031', NORMAL, 2)]);
+
+        expect(fixture.nativeElement).not.toHaveTextContent(
+            '区間が複数あるため',
+        );
+    });
+
+    describe('運用番号のマルチセレクト', () => {
+        const openSelect = async (): Promise<HTMLElement> => {
+            (
+                fixture.nativeElement.querySelector(
+                    'mat-select[aria-label="運用番号"] .mat-mdc-select-trigger',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            return TestBed.inject(OverlayContainer).getContainerElement();
+        };
+        const groupLabels = (overlay: HTMLElement) =>
+            Array.from(overlay.querySelectorAll('mat-optgroup')).map((el) =>
+                el
+                    .querySelector('.mat-mdc-optgroup-label')!
+                    .textContent!.trim(),
+            );
+
+        it('multiple で、まとまりごとに見出しを出す。運転日が過去の臨時は既定で出さない', async () => {
+            setup([makeTrip('3030', NORMAL)]);
+            const overlay = await openSelect();
+
+            expect(
+                fixture.nativeElement.querySelector(
+                    'mat-select[aria-label="運用番号"]',
+                ).className,
+            ).toContain('mat-mdc-select');
+            expect(groupLabels(overlay)).toEqual([
+                '平日ダイヤ',
+                '先の臨時の日',
+            ]);
+        });
+
+        it('「ほかの臨時ダイヤも出す（N）」を押すと全部出し、ボタンは消える', async () => {
+            setup([makeTrip('3030', NORMAL)]);
+            const button = (): HTMLButtonElement | undefined =>
+                Array.from(
+                    fixture.nativeElement.querySelectorAll('button'),
+                ).find((b) =>
+                    (b as HTMLElement).textContent!.includes(
+                        'ほかの臨時ダイヤも出す',
+                    ),
+                ) as HTMLButtonElement | undefined;
+
+            expect(button()?.textContent).toContain('（1）');
+            button()!.click();
+            fixture.detectChanges();
+
+            expect(button()).toBeUndefined();
+            const overlay = await openSelect();
+            expect(groupLabels(overlay)).toEqual([
+                '平日ダイヤ',
+                '先の臨時の日',
+                '過去の臨時の日',
+            ]);
+        });
+
+        it('すでに運番を付けている過去の臨時は、既定で出す。出さないものが無ければボタンも出ない', async () => {
+            setup([makeTrip('3030', NORMAL, 1, [], ['op-old'])]);
+            const overlay = await openSelect();
+
+            expect(groupLabels(overlay)).toContain('過去の臨時の日');
+            expect(fixture.nativeElement).not.toHaveTextContent(
+                'ほかの臨時ダイヤも出す',
+            );
+        });
+
+        it('閉じた欄は、選んだ運番を選択肢の並びの順に「・」でつなぐ', async () => {
+            setup([makeTrip('3030', NORMAL, 1, [], ['op-sp', 'op-1'])]);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(
+                fixture.nativeElement.querySelector(
+                    'mat-select[aria-label="運用番号"] .mat-mdc-select-value',
+                ),
+            ).toHaveTextContent('54・16K(変)');
+        });
     });
 });
