@@ -9,6 +9,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { of, startWith, switchMap } from 'rxjs';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { SecondsToHhmmPipe } from 'src/app/core/pipes/seconds-to-hhmm.pipe';
 import { NextSegmentCandidateDto } from 'src/app/libs/operation/usecase/dtos/next-segment-candidate.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -66,6 +67,12 @@ export function arrivalTimeToSeconds(time: string): number {
 })
 export class AdminTimetableEditFormNextSegmentComponent {
     readonly #operationService = inject(OperationService);
+    readonly #specialList = inject(SpecialCalendarListState);
+
+    constructor() {
+        // 臨時ダイヤの一覧（取っていなければ 1 回だけ取る）。日の判定に使う
+        this.#specialList.ensureLoaded();
+    }
 
     readonly tripForm = input.required<IAdminTimetableEditFormTrip>();
     /** 次の運用を選ぶ運番（運用の id） */
@@ -110,20 +117,40 @@ export class AdminTimetableEditFormNextSegmentComponent {
         control.setValue({ ...control.value, [this.operationId()]: value });
     }
 
+    /**
+     * 候補を取る日の臨時ダイヤ。運用のダイヤが臨時ならそれ、そうでなく列車のダイヤが臨時ならそれ、
+     * どちらでもなければ無し（定期の日）
+     */
+    readonly #asSpecial = computed(() => {
+        const specialIds = new Set(
+            this.#specialList.specials().map((s) => s.calendarId),
+        );
+        const operationCalendarId = this.calendarId();
+        if (specialIds.has(operationCalendarId)) {
+            return operationCalendarId;
+        }
+        const tripCalendarId = this.tripForm().controls.calendarId.value;
+        return tripCalendarId && specialIds.has(tripCalendarId)
+            ? tripCalendarId
+            : undefined;
+    });
+
     readonly candidates = toSignal(
         toObservable(
             computed(() => ({
                 calendarId: this.calendarId(),
                 stationId: this.stationId(),
                 arrivalTime: this.arrivalTime(),
+                asSpecial: this.#asSpecial(),
             })),
         ).pipe(
-            switchMap(({ calendarId, stationId, arrivalTime }) =>
+            switchMap(({ calendarId, stationId, arrivalTime, asSpecial }) =>
                 calendarId && stationId && arrivalTime
                     ? this.#operationService.findManyNextSegmentCandidates({
                           calendarId,
                           stationId,
                           afterSeconds: arrivalTimeToSeconds(arrivalTime),
+                          ...(asSpecial === undefined ? {} : { asSpecial }),
                       })
                     : of([] as NextSegmentCandidateDto[]),
             ),

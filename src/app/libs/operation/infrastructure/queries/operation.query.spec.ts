@@ -413,6 +413,34 @@ describe('OperationQuery', () => {
             ]);
         });
 
+        it('findManyNextSegmentCandidates は asSpecial を付け、無ければ付けず、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+            const p = {
+                calendarId: 'cal-1',
+                stationId: 'st',
+                afterSeconds: 60,
+            };
+
+            query.findManyNextSegmentCandidates(p).subscribe();
+            query
+                .findManyNextSegmentCandidates({ ...p, asSpecial: 'S' })
+                .subscribe();
+            query
+                .findManyNextSegmentCandidates({ ...p, asSpecial: 'T' })
+                .subscribe();
+            query
+                .findManyNextSegmentCandidates({ ...p, asSpecial: 'S' })
+                .subscribe();
+
+            const reqs = controller.match(() => true);
+            reqs.forEach((r) => r.flush([]));
+            expect(reqs.map((r) => r.request.params.get('asSpecial'))).toEqual([
+                null,
+                'S',
+                'T',
+            ]);
+        });
+
         it("asSpecial つきの取得も 'timetable' で reload で取り直す", () => {
             const { query, controller, invalidator } = setup();
             query

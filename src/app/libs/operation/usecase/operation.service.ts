@@ -78,6 +78,7 @@ export class OperationService {
         calendarId: string;
         stationId: string;
         afterSeconds: number;
+        asSpecial?: string;
         forceReload?: boolean;
     }): Observable<NextSegmentCandidateDto[]> {
         return this.#operationQuery.findManyNextSegmentCandidates(params);
