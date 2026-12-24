@@ -50,6 +50,8 @@ export class TimetableOperationHeaderComponent {
     readonly positionStations = input<StationDetailsDto[]>([]);
     readonly positionTripClasses = input<TripClassDetailsDto[]>([]);
     readonly calendarId = input<string | undefined>(undefined);
+    /** その日の臨時のダイヤの id。現在位置の列車が臨時なら種別の左隣に ◆ を出す */
+    readonly specialCalendarIds = input<ReadonlySet<string>>(new Set());
 
     /** その運用の記録（月ごとのカレンダー）へのリンク。見ている日があればその月で開く */
     protected readonly recordsLink = computed(() => {

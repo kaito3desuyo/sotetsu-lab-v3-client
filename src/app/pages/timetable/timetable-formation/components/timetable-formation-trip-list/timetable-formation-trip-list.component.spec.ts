@@ -504,6 +504,40 @@ describe('TimetableFormationTripListComponent（臨時の列車の ◆）', () =
         expect(rows[1].querySelector('app-special-trip-mark')).toBeNull();
     });
 
+    it('広い画面の右カードの見出しにも、臨時の列車なら種別の左隣に ◆ を出す', () => {
+        const f = create([withCalendar('sp-1')], ['future'], true);
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+        const detail = () =>
+            (f.nativeElement as HTMLElement).querySelector(
+                '[data-testid="trip-detail"]',
+            );
+        (f.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')
+            ?.click();
+        f.detectChanges();
+
+        const mark = detail()?.querySelector('app-special-trip-mark');
+        expect(mark?.textContent?.trim()).toBe('◆');
+        expect(mark?.nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+    });
+
+    it('広い画面の右カードの見出しは、定期の列車なら ◆ を出さない', () => {
+        const f = create([withCalendar('reg')], ['future'], true);
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+        (f.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')
+            ?.click();
+        f.detectChanges();
+
+        expect(
+            (f.nativeElement as HTMLElement).querySelector(
+                '[data-testid="trip-detail"] app-special-trip-mark',
+            ),
+        ).toBeNull();
+    });
+
     it('臨時の id が渡されなければ ◆ を出さない', () => {
         const f = create([withCalendar('sp-1')], ['future']);
 

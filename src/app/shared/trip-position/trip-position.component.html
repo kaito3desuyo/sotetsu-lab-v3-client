@@ -11,10 +11,10 @@
 >
     @if (!!current) {
         <!-- ◆ は種別の左隣（運用表・時刻表と同じ）。臨時ダイヤの列車だけ。
-             tw-translate-y-[-1px] は運用表と同じ光学補正 -->
+             ここの種別チップは sm（14.5px）で、箱の中心は ◆ とそろう（実測で差 0。運用表の -1px の補正は要らない） -->
         @if (isSpecial()) {
             <app-special-trip-mark
-                class="-tw-mr-1 tw-translate-y-[-1px] tw-text-xs"
+                class="-tw-mr-1 tw-text-xs"
                 mark="special"
             ></app-special-trip-mark>
         }
