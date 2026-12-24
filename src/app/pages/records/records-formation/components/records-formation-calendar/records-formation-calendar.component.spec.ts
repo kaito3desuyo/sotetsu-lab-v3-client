@@ -84,6 +84,27 @@ describe('RecordsFormationCalendarComponent', () => {
         expect(day.querySelector('app-operation-number-tag')).toBeNull();
     });
 
+    it('途中入出庫の写しで同じ運番が続くときは 1 つにまとめる', () => {
+        const fixture = create({
+            '2026-11-05': [
+                sighting('a', '31K'),
+                sighting('b', '31K', {
+                    carriedFromSightingId: 'a',
+                    sightedAsOperation: {
+                        operationId: 'o',
+                        operationNumber: '31K',
+                    },
+                }),
+            ],
+        });
+        const tags = [
+            ...cell(fixture, '2026-11-05').querySelectorAll(
+                'app-operation-number-tag',
+            ),
+        ].map((e) => e.textContent?.replace(/\s+/g, ''));
+        expect(tags).toEqual(['31K']);
+    });
+
     it('推定の目撃（sightedAsOperation 付き）の運番には「?」が付き、直接の目撃には付かない', () => {
         const fixture = create({
             '2026-11-05': [

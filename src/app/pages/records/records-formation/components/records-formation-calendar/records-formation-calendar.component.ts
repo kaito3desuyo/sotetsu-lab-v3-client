@@ -10,6 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
+import { collapseRepeated } from '../../../shared/collapse-repeated.util';
 import {
     buildMonthWeeks,
     shiftMonth,
@@ -93,12 +94,16 @@ export class RecordsFormationCalendarComponent {
         return buildMonthWeeks(this.month()).map((week) =>
             week.map((date, column) => {
                 if (!date) return null;
-                const entries = (byDate[date] ?? []).map((s) => ({
-                    id: s.operationSightingId,
-                    // 運用が付いていない目撃は、番号を出さず「不明」と書く
-                    operationNumber: s.operation?.operationNumber ?? null,
-                    inferred: !!s.sightedAsOperation,
-                }));
+                const entries = collapseRepeated(
+                    (byDate[date] ?? []).map((s) => ({
+                        id: s.operationSightingId,
+                        // 運用が付いていない目撃は、番号を出さず「不明」と書く
+                        operationNumber: s.operation?.operationNumber ?? null,
+                        inferred: !!s.sightedAsOperation,
+                    })),
+                    // 途中入出庫の写しで同じ運番が続くときは 1 つにまとめる
+                    (entry) => entry.operationNumber,
+                );
                 const holidayName = this.holidays()[date] ?? null;
                 return {
                     date,

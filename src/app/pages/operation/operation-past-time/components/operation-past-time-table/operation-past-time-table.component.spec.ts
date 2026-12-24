@@ -287,6 +287,45 @@ describe('OperationPastTimeTableComponent', () => {
         });
     });
 
+    it('1 マスで続けて同じ運用の写しは、目撃 1 件のタグにまとめる', () => {
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-31', operationNumber: '31K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+            },
+            {
+                operationSightingId: 's-1#2',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+                sightedAsOperation: {
+                    operationId: 'o-31',
+                    operationNumber: '31K',
+                },
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tags = fixture.debugElement.queryAll(
+            By.directive(OperationNumberTagComponent),
+        );
+        expect(tags.map((d) => d.componentInstance.inferred())).toEqual([
+            false,
+        ]);
+    });
+
     describe('引き継いだ目撃', () => {
         const setupCell = () => {
             TestBed.inject(OperationPastTimeStore).setCalendars([
