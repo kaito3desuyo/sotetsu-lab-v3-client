@@ -65,7 +65,8 @@ describe('buildTripFormGroup', () => {
                 tripClassId: '',
                 tripDirection: ETripDirection.INBOUND,
                 calendarId: 'calendar',
-                operationId: '',
+                operationIds: [],
+                nextByOperationId: {},
             }),
         );
         expect(form.getRawValue().times.map((t) => t.stopType)).toEqual([
@@ -102,19 +103,20 @@ describe('buildTripFormGroup', () => {
                 tripId: 'trip-1',
                 tripBlockId: 'block-1',
                 depotIn: true,
-                operationId: 'op-12',
+                operationIds: ['op-12'],
+                nextByOperationId: { 'op-12': null },
             }),
         );
     });
 
-    it('運用番号を入れるのは更新のときだけ', () => {
+    it('運番を入れるのは更新のときだけ', () => {
         const form = buildTripFormGroup({
             ...base,
             mode: EAdminTimetableEditFormMode.COPY,
             trip,
         });
 
-        expect(form.getRawValue().operationId).toBe('');
+        expect(form.getRawValue().operationIds).toEqual([]);
     });
 
     describe('ほかのダイヤの運用の割り当てを持つ列車', () => {
@@ -142,11 +144,11 @@ describe('buildTripFormGroup', () => {
                 editableOperationIds: new Set(['op-regular']),
             });
 
-            expect(form.controls.operationId.value).toBe('op-regular');
-            expect(form.controls.operationId.disabled).toBe(false);
-            expect(form.controls.nextTripOperationListId.value).toBe(
-                'next-regular',
-            );
+            expect(form.controls.operationIds.value).toEqual(['op-regular']);
+            expect(form.controls.operationIds.disabled).toBe(false);
+            expect(form.controls.nextByOperationId.value).toEqual({
+                'op-regular': 'next-regular',
+            });
             expect(
                 form
                     .getRawValue()
@@ -165,18 +167,80 @@ describe('buildTripFormGroup', () => {
                 editableOperationIds: new Set(['op-other']),
             });
 
-            expect(form.controls.operationId.value).toBe('');
-            expect(form.controls.operationId.disabled).toBe(false);
+            expect(form.controls.operationIds.value).toEqual([]);
+            expect(form.controls.operationIds.disabled).toBe(false);
         });
 
-        it('扱える運用の指定が無ければ、今までどおり 2 つ以上で欄を止める', () => {
+        it('扱える運用の指定が無ければ、どの割り当ても運番の欄に入れる', () => {
             const form = buildTripFormGroup({
                 ...base,
                 mode: EAdminTimetableEditFormMode.UPDATE,
                 trip: mixed,
             });
 
-            expect(form.controls.operationId.disabled).toBe(true);
+            expect(form.controls.operationIds.value).toEqual([
+                'op-regular',
+                'op-special',
+            ]);
+            expect(form.controls.operationIds.disabled).toBe(false);
+        });
+    });
+
+    describe('区間が複数ある列車', () => {
+        const withSegments = (
+            segments: Partial<
+                NonNullable<TripDetailsDto['tripOperationLists']>[number]
+            >[],
+        ) =>
+            buildTripFormGroup({
+                ...base,
+                mode: EAdminTimetableEditFormMode.UPDATE,
+                trip: {
+                    ...trip,
+                    tripOperationLists: segments,
+                } as TripDetailsDto,
+            });
+
+        it('途中で交代する運番も運番の欄に入る。次の運用は区間が 1 つの運番だけ持つ', () => {
+            const form = withSegments([
+                {
+                    tripOperationListId: 's1',
+                    operationId: 'op-18K',
+                    startStationId: 'a',
+                    endStationId: 'b',
+                    nextTripOperationListId: 'n1',
+                },
+                {
+                    tripOperationListId: 's2',
+                    operationId: 'op-02K',
+                    startStationId: 'b',
+                    endStationId: 'c',
+                    nextTripOperationListId: null,
+                },
+            ]);
+
+            expect(form.controls.operationIds.value).toEqual([
+                'op-18K',
+                'op-02K',
+            ]);
+            expect(form.controls.nextByOperationId.value).toEqual({
+                'op-18K': 'n1',
+                'op-02K': null,
+            });
+            expect(
+                form.getRawValue().tripOperationLists.map((o) => o.spansTrip),
+            ).toEqual([false, false]);
+        });
+
+        it('同じ運番が 2 行あれば運番は 1 つにまとめ、次の運用は持たない。区間はまとめない', () => {
+            const form = withSegments([
+                { tripOperationListId: 's1', operationId: 'op-63K' },
+                { tripOperationListId: 's2', operationId: 'op-63K' },
+            ]);
+
+            expect(form.controls.operationIds.value).toEqual(['op-63K']);
+            expect(form.controls.nextByOperationId.value).toEqual({});
+            expect(form.getRawValue().tripOperationLists).toHaveLength(2);
         });
     });
 });
