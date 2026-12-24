@@ -1,9 +1,15 @@
-import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import {
+    HttpClient,
+    HttpContext,
+    HttpErrorResponse,
+    HttpParams,
+    HttpResponse,
+} from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isUndefined, omitBy } from 'es-toolkit';
-import { Observable, of } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, of, throwError } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { QueryCache } from 'src/app/core/query-cache/query-cache';
 import { requireBody } from 'src/app/core/utils/require-body';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
@@ -306,7 +312,11 @@ export class OperationQuery {
             );
     }
 
-    /** api は無い ID に 404 でなく 200 と空の本文を返すので、そのときは null */
+    /**
+     * api は無い ID に 404 でなく 200 と空の本文を返すので、そのときは null。
+     * date を付けたとき、運用のダイヤがその日に走らないと api は 422 を返す。それも「その日の列車が無い」として null
+     * （asSpecial との併用などほかの 422 や、date の無い取得の失敗はエラーのまま）
+     */
     findOneWithTrips(
         params: {
             operationId: string;
@@ -323,17 +333,35 @@ export class OperationQuery {
                 name: 'findOneWithTrips',
                 params: omitBy({ operationId, asSpecial, date }, isUndefined),
                 fetch: () =>
-                    this.#http.get<OperationTripsModel>(
-                        `${this.#v3ApiUrl}/${operationId}/trips`,
-                        {
-                            params: {
-                                ...asSpecialParams(asSpecial),
-                                ...(date === undefined ? {} : { date }),
+                    this.#http
+                        .get<OperationTripsModel>(
+                            `${this.#v3ApiUrl}/${operationId}/trips`,
+                            {
+                                params: {
+                                    ...asSpecialParams(asSpecial),
+                                    ...(date === undefined ? {} : { date }),
+                                },
+                                observe: 'response',
+                                cache: this.#invalidator.requestCache(
+                                    'timetable',
+                                ),
                             },
-                            observe: 'response',
-                            cache: this.#invalidator.requestCache('timetable'),
-                        },
-                    ),
+                        )
+                        .pipe(
+                            catchError((error: unknown) =>
+                                date !== undefined &&
+                                error instanceof HttpErrorResponse &&
+                                error.status === 422
+                                    ? of(
+                                          new HttpResponse<OperationTripsModel>(
+                                              {
+                                                  body: null,
+                                              },
+                                          ),
+                                      )
+                                    : throwError(() => error),
+                            ),
+                        ),
                 forceReload,
             })
             .pipe(
