@@ -65,6 +65,31 @@ describe('collapseRepeatedSightings', () => {
         ).toEqual(['a', 'b']);
     });
 
+    it('目撃どうしはまとめない（どちらのメニューも押せるように残す）', () => {
+        expect(
+            ids(
+                collapseRepeatedSightings(
+                    [
+                        s('a', '31K'),
+                        s('b', '31K'),
+                        s('c', '31K', { copy: true }),
+                    ],
+                    numberOf,
+                ),
+            ),
+        ).toEqual(['a', 'b']);
+    });
+
+    it('残すのは元の DTO そのもの', () => {
+        const a = s('a', '31K');
+        expect(
+            collapseRepeatedSightings(
+                [a, s('b', '31K', { copy: true })],
+                numberOf,
+            )[0],
+        ).toBe(a);
+    });
+
     it('離れて同じ運用が戻るときはまとめない', () => {
         expect(
             ids(
