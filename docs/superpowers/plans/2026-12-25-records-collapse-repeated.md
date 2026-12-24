@@ -119,3 +119,46 @@ git commit -F <msg>   # fix: :lipstick: 記録の暦で続けて同じ番号を 
 - [ ] **Step 10: 実物を撮る**
 
 手元の 2026 年 10 月で、運用の記録の 04K・38K と、編成の記録の 3101 を撮る。04K の平日が「5188」のような番号 1 つ、38K の 10/1 が「3106 › 3109」、3101 の 10/2 が「31K」になることを確かめる。
+
+### Task 2: 運用の記録の要約の「?」を暦にそろえる
+
+**Files:**
+- Modify: `src/app/pages/records/records-operation/utils/operation-page.util.ts`（`buildTodayEntry`・`buildLastEntry`・`buildSummaryEntries`）
+- Test: `src/app/pages/records/records-operation/utils/operation-page.util.spec.ts`
+
+**Interfaces:**
+- Consumes: Task 1 の `collapseRepeated`
+- Produces: `buildTodayEntry(summary, today, todaySightings: readonly OperationSightingDetailsDto[] = [])`
+
+- [ ] **Step 1: spec を足す**
+  - `buildLastEntry`: 最後の日が「5188 の目撃 › 5188 の写し」なら `{ formationNumber: '5188', inferred: false }`。全部写しなら `inferred: true` のまま。
+  - `buildTodayEntry`: 断面が推定（`sightedAsOperation` あり・推定の編成 5188）で、今日の目撃が「5188 の目撃 › 5188 の写し」なら `inferred: false`。今日の目撃の最後が別の編成、または今日の目撃が無いなら今のまま `inferred: true`。
+- [ ] **Step 2: 落ちることを確かめる** — `--testPathPatterns=operation-page.util` で足した it が FAIL。
+- [ ] **Step 3: 直す** — `buildLastEntry` はその日の目撃を `collapseRepeated(…, (x) => x.formationNumber)` にかけた最後を使う。`buildTodayEntry` は、推定のとき、今日の目撃をまとめた最後が同じ編成番号で `inferred: false` なら `inferred` を false にする。`buildSummaryEntries` は `state.sightingsByDate[state.today] ?? []` を渡す。
+- [ ] **Step 4: 通ることを確かめる** — 同じコマンドで PASS。
+- [ ] **Step 5: コミット** — `fix: :lipstick: 運用の記録の要約の「?」を暦と同じ決まりにする`
+
+### Task 3: 過去の運用の表でも続けて同じ運用をまとめる
+
+**Files:**
+- Create: `src/app/pages/operation/operation-past-time/utils/collapse-repeated-sightings.util.ts` と spec
+- Modify: `src/app/pages/operation/operation-past-time/components/operation-past-time-table/operation-past-time-table.component.ts`・`.html`
+- Test: 上の util の spec と、表の component の spec
+
+**Interfaces:**
+- Produces: `collapseRepeatedSightings(sightings: readonly OperationSightingDetailsDto[], numberOf: (s: OperationSightingDetailsDto) => string | null): OperationSightingDetailsDto[]`
+
+- [ ] **Step 1: 関数の spec を書く**
+  - 「31K の目撃 › 31K の写し」は目撃 1 件になる。
+  - 「31K の写し › 31K の目撃」も目撃 1 件になる（写しから始まっても目撃を残す）。
+  - 全部写しなら最初の写し。
+  - 無効化した 31K の目撃と、有効な 31K の目撃は 2 件のまま。
+  - 「16K › 15K › 16K」は 3 件のまま。
+  - 空なら空。入力を書き換えない。
+- [ ] **Step 2: 落ちることを確かめる**
+- [ ] **Step 3: 関数を書く** — 隣と番号が同じで、どちらも無効化されていなければまとめる。まとめた区間の代表は、写しでない最初の目撃、無ければ最初の写し。返すのは元の DTO（複製しない。メニューの callback が元の目撃を受け取るため）。
+- [ ] **Step 4: 表で使う** — component に、`operationSightings()` の各編成・各日をこの関数にかけた computed を置き、テンプレートの `@for` はそれを回す。番号は `operations()` の operationId → operationNumber で引く。
+- [ ] **Step 5: 表の spec に 1 件足す** — ある編成のある日が「31K の目撃 › 31K の写し」なら、タグが 1 つで「?」が無い。
+- [ ] **Step 6: 通ることを確かめる** — `--testPathPatterns=operation-past-time|collapse-repeated|records-` を TZ なしと UTC で。tsc・ng lint・prettier。
+- [ ] **Step 7: コミット** — `fix: :lipstick: 過去の運用の表で続けて同じ運用を 1 つにまとめる`
+- [ ] **Step 8: 実物を撮る** — 手元の 10 月の過去の運用の表で、3101 の 10/2 が「31K」になること。
