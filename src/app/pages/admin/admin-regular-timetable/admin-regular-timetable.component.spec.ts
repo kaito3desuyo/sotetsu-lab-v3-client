@@ -119,7 +119,8 @@ describe('AdminRegularTimetableComponent', () => {
         expect(rows[0].tagName).toBe('A');
         expect(rows[0]).toHaveAttribute('href', '/admin/regular-timetable/W2');
         expect(rows[0]).toHaveTextContent(/2999\/3\/13〜/);
-        expect(rows[0]).toHaveTextContent(/運用 105・列車 1869/);
+        expect(rows[0]).toHaveTextContent(/運用 105/);
+        expect(rows[0]).toHaveTextContent(/列車 1869 本/);
         expect(rows[2]).toHaveTextContent(/2026\/3\/14〜2999\/3\/12/);
     });
 
@@ -128,6 +129,84 @@ describe('AdminRegularTimetableComponent', () => {
         const rows = el.querySelectorAll('[data-testid="regular-row"]');
         expect(rows[3]).toHaveTextContent(/曜日の指定なし/);
         expect(rows[2]).not.toHaveTextContent(/曜日の指定なし/);
+    });
+
+    it('改正の数を「N 件」で出す', async () => {
+        const el = await setup('manager');
+        expect(
+            el.querySelector('[data-testid="revision-count"]'),
+        ).toHaveTextContent('2 件');
+    });
+
+    it('改正ごとに状態の札を出す', async () => {
+        const ended = [
+            row('WE', 'weekday', '2020-03-14', '2020-12-31'),
+            row('HE', 'holiday', '2020-03-14', '2020-12-31'),
+        ];
+        const el = await setup('manager', [...ROWS, ...ended]);
+        const chips = Array.from(
+            el.querySelectorAll('[data-testid="revision-status"]'),
+        );
+        expect(
+            chips.map((c) => [
+                c.getAttribute('data-status'),
+                c.textContent?.trim(),
+            ]),
+        ).toEqual([
+            ['planned', '予定'],
+            ['running', '運転中'],
+            ['ended', '終了'],
+        ]);
+    });
+
+    it('行に走る曜日の升を出す', async () => {
+        const weekday = {
+            ...row('WX', 'weekday', '2026-03-14', null),
+            monday: true,
+            tuesday: true,
+            wednesday: true,
+            thursday: true,
+            friday: true,
+        };
+        const el = await setup('manager', [
+            weekday,
+            row('HX', 'holiday', '2026-03-14', null),
+        ]);
+        const strip = el.querySelector('[data-testid="weekday-strip"]');
+        expect(strip).toHaveAttribute(
+            'aria-label',
+            '走る曜日: 月・火・水・木・金',
+        );
+        const cells = Array.from(
+            strip?.querySelectorAll('[data-testid="weekday-cell"]') ?? [],
+        );
+        expect(cells.map((c) => c.textContent?.trim())).toEqual([
+            '月',
+            '火',
+            '水',
+            '木',
+            '金',
+            '土',
+            '日',
+        ]);
+        expect(cells.map((c) => c.getAttribute('data-on'))).toEqual([
+            'true',
+            'true',
+            'true',
+            'true',
+            'true',
+            'false',
+            'false',
+        ]);
+    });
+
+    it('行に期間・運用・列車を名前の付いた値で出す', async () => {
+        const el = await setup('manager');
+        const meta = el.querySelector('[data-testid="regular-meta"]');
+        expect(meta).toHaveTextContent('期間');
+        expect(meta).toHaveTextContent('運用');
+        expect(meta).toHaveTextContent('列車');
+        expect(meta).toHaveTextContent('1869 本');
     });
 
     it('ページ名と同じ見出しも説明文も置かない', async () => {
