@@ -9,6 +9,18 @@ export function specialTripMarkSymbol(mark: SpecialTripMark): string {
     return mark === 'special' ? '◆' : '◇';
 }
 
+/**
+ * 列車が臨時ダイヤの列車か。列車のダイヤ（calendarId）が、その日の臨時のダイヤの id の集合にあるかで決める。
+ * 現在位置・時刻表の ◆ はすべてこれで判定する（各画面に判定を散らさない）。
+ */
+export function isSpecialCalendarTrip(
+    trip: { calendarId?: string | null } | null | undefined,
+    specialCalendarIds: ReadonlySet<string>,
+): boolean {
+    const calendarId = trip?.calendarId;
+    return !!calendarId && specialCalendarIds.has(calendarId);
+}
+
 /** 注記の 1 行。`text` に印は含めない（描く側が `mark` から付ける） */
 export interface SpecialTripNote {
     key: string;

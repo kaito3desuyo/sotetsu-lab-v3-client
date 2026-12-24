@@ -3,6 +3,7 @@ import {
     buildSpecialTripContext,
     buildSpecialTripMarks,
     describeSpecialTrip,
+    isSpecialCalendarTrip,
 } from './special-trip-note.util';
 
 const special = (
@@ -399,5 +400,38 @@ describe('buildSpecialTripMarks', () => {
         expect(
             marksOf(null, [{ tripId: 's', calendarId: 'sp-1' }]).marks.size,
         ).toBe(0);
+    });
+});
+
+describe('isSpecialCalendarTrip', () => {
+    const specialIds = new Set(['sp-1', 'sp-2']);
+
+    it('列車のダイヤが臨時の id の集合にあれば臨時の列車', () => {
+        expect(isSpecialCalendarTrip({ calendarId: 'sp-1' }, specialIds)).toBe(
+            true,
+        );
+        expect(isSpecialCalendarTrip({ calendarId: 'sp-2' }, specialIds)).toBe(
+            true,
+        );
+    });
+
+    it('定期のダイヤの列車は臨時ではない', () => {
+        expect(isSpecialCalendarTrip({ calendarId: 'reg' }, specialIds)).toBe(
+            false,
+        );
+    });
+
+    it('ダイヤが無い列車・列車が無いときは臨時ではない', () => {
+        expect(isSpecialCalendarTrip({ calendarId: null }, specialIds)).toBe(
+            false,
+        );
+        expect(isSpecialCalendarTrip({}, specialIds)).toBe(false);
+        expect(isSpecialCalendarTrip(undefined, specialIds)).toBe(false);
+    });
+
+    it('臨時の id の集合が空なら臨時ではない', () => {
+        expect(isSpecialCalendarTrip({ calendarId: 'sp-1' }, new Set())).toBe(
+            false,
+        );
     });
 });

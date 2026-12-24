@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import { OperationCurrentPositionDto } from 'src/app/libs/operation/usecase/dtos/operation-current-position.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
@@ -20,6 +21,12 @@ const expecting = (formationId: string) =>
     ({
         expectedSighting: { formation: { formationId } },
     }) as OperationSightingTimeCrossSectionDto;
+
+/** 今日の臨時のダイヤ（◆ の判定に使う）。実物は HTTP で取るので差し替える */
+const todaysCalendarListStub = {
+    provide: TodaysCalendarListState,
+    useValue: { todaysSpecialCalendarIds: signal(new Set(['sp-1'])) },
+};
 
 const deviceStorageStub = {
     provide: DeviceStorage,
@@ -41,6 +48,7 @@ async function createTable(
                 provide: AgencyListState,
                 useValue: { agencies: signal([]) },
             },
+            todaysCalendarListStub,
         ],
     })
         .overrideComponent(OperationRealTimeOperationTableComponent, {
@@ -101,6 +109,7 @@ describe('OperationRealTimeOperationTableComponent', () => {
                     provide: AgencyListState,
                     useValue: { agencies: signal([]) },
                 },
+                todaysCalendarListStub,
             ],
         })
             .overrideComponent(OperationRealTimeOperationTableComponent, {
@@ -145,6 +154,10 @@ describe('OperationRealTimeOperationTableComponent', () => {
 
         expect(classes.contains('2xl:tw-grid-cols-2')).toBe(true);
         expect(classes.contains('xl:tw-grid-cols-2')).toBe(false);
+    });
+
+    it('今日の臨時のダイヤの id をカードへ渡す（現在位置の ◆ の判定用）', () => {
+        expect([...component.specialCalendarIds()]).toEqual(['sp-1']);
     });
 
     it('運用群は運用番号で、会社は予想編成の所属会社で絞り込む', () => {
