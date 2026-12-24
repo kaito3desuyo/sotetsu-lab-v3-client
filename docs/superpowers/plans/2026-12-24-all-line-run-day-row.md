@@ -96,3 +96,35 @@ Expected: 新しい spec が FAIL
 - [ ] **Step 4: spec を流して通るのを見る**（TZ なしと `TZ=UTC`）。全線時刻表の配下の spec と `special-trip-note` の spec、`src/app/design-*.spec.ts`・button-voice・design-link・design-heading の spec も流す。tsc（`npx tsc -p tsconfig.app.json --noEmit` と spec 用）・`npx ng lint`・触ったファイルの prettier も通す。
 - [ ] **Step 5: 実物での確認はコントローラーが行う**（手元の DB に臨時の列車を入れて見る）。担当は spec と静的検査までで止める。
 - [ ] **Step 6: コミット** `feat: :sparkles: 全線時刻表に運転日の行を足し、印を押すと運転日を出す`
+
+---
+
+### Task 3: ダイアログを暦の形にする（2026-12-24 ユーザーの指示で追加）
+
+設計の「印のある枠を押すと、ダイアログを開く」の節が要件の原典。Task 2 のダイアログ（`timetable-all-line-special-days-dialog`）を作り直す。見本の画像は `/home/seapolis/Projects/sotetsu-lab-v3/.playwright-mcp/mock5-regular.png`（◇）・`mock6-special-1280.png`（◆・PC）・`mock6-special-393.png`（◆・393px）。ただし暦の曜日と色は見本でなく運用の記録の暦に揃える（月曜始まり・土日祝が赤）。
+
+**Files:**
+- Move: `src/app/pages/records/shared/holiday-names.util.ts`（＋ spec があれば）→ `src/app/core/utils/holiday-names.util.ts`。records の 2 か所の import を直す。
+- Modify: `src/app/shared/special-trip-note/special-trip-note.util.ts`・spec
+- Modify: ダイアログの部品と spec、`timetable-all-line.component.ts`・spec
+- Modify: `src/app/shared/special-trip-note/special-trip-mark.component.ts`（aria-label）
+
+**Interfaces:**
+- `SpecialTripContext.specials` の要素に `operatingDates: readonly string[]`（`YYYY-MM-DD`）を足す。
+- `SpecialTripDetailEntry` に `dateKeys: readonly string[]`（`YYYY-MM-DD`・昇順）を足す。`dates`（`formatDateRanges` の文字列）は残す。
+- ダイアログの `MAT_DIALOG_DATA`: `{ tripNumber: string; tripClass: <表の種別のチップに渡している型>; origin: { stationName: string; time: string }; destination: { stationName: string; time: string }; detail: SpecialTripDetail; today: string }`。時刻は表の始発時刻・終着時刻と同じ文字列。`today` は `railwayDateKey()`。
+- 暦の月の組み立ては純粋関数に分ける: `buildRunDayMonths(dateKeys: readonly string[]): string[]`（`YYYY-MM` の昇順・重複なし）と `initialMonthIndex(months: readonly string[], today: string): number`（今日の月以後で最初の月。無ければ最後の月）。置き場所はダイアログの隣の `utils/`。
+
+- [ ] **Step 1: 失敗する spec を書く**
+  - `buildRunDayMonths(['2026-04-04','2026-04-18','2026-05-02'])` → `['2026-04','2026-05']`。
+  - `initialMonthIndex(['2026-04','2026-05'], '2026-12-24')` → `1`（今日以後に無いので最後）。`initialMonthIndex(['2026-11','2027-01','2027-03'], '2026-12-24')` → `1`。
+  - ダイアログ: 1 行目に「◆ 運転日注意」（◇ なら「◇ 運転日注意」）。列車番号・種別・「かしわ台 439 → 横浜 515」が出る。運転日の日の枠に運転日の印（spec では class か data 属性で見分ける）、運休日の日に運休日の印。凡例は 1 つだけ。臨時ごとの行に日付の並び・「運転」か「運休」・名前。幅 600px 以上で 3 か月、狭いと 1 か月。月が多いと ‹ › で送れ、端では押せない。祝日の日が赤（`calendarDateService.findMany` をスタブして確かめる）。
+  - 記号の aria-label: ◆「運転日の限られた列車」、◇「運休日のある列車」。
+- [ ] **Step 2: spec を流して落ちるのを見る**
+- [ ] **Step 3: 実装する**
+  - 暦のマス・曜日の見出し・赤の色・月の見出しの作りは `records-operation-calendar` の html と class を写して揃える（新しい色を作らない。紺は `tw-bg-structure` などの既存の token、斜線は `repeating-linear-gradient` を scss か style で）。
+  - 幅は `BreakpointObserver`（`(min-width: 600px)`）で決める。ダイアログの幅は中身に合わせ、`maxWidth: 'calc(100vw - 32px)'`。
+  - 祝日は、表示している月の範囲を `calendarDateService.findMany` で取り、`buildHolidayNames` で引く。取れなかったら祝日の赤を付けないだけにする（ダイアログは開く）。
+  - 文言は設計のとおり。説明の文を足さない。
+- [ ] **Step 4: spec を流して通るのを見る**（TZ なしと `TZ=UTC`。records の spec も流す）。design-*.spec・button-voice・design-link・design-heading、tsc・ng lint・prettier も。
+- [ ] **Step 5: コミット** `feat: :sparkles: 運転日注意のダイアログを月の暦で出す`
