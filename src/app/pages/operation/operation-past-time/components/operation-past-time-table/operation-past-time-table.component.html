@@ -124,7 +124,7 @@
                                      （4 案を実物で比較してユーザーが選択 2026-09-24） -->
                                 <td class="tw-align-top">
                                     @if (
-                                        operationSightings()?.[
+                                        cellSightings()?.[
                                             formation.formationId
                                         ]?.[calendar.date]
                                     ) {
@@ -132,7 +132,7 @@
                                             class="tw-flex tw-w-[8rem] tw-flex-row tw-flex-wrap tw-items-center tw-gap-y-1"
                                         >
                                             @for (
-                                                sighting of operationSightings()[
+                                                sighting of cellSightings()[
                                                     formation.formationId
                                                 ][calendar.date];
                                                 track sighting.operationSightingId;
