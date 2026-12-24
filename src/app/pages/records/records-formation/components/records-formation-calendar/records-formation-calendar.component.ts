@@ -13,9 +13,11 @@ import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag
 import {
     buildMonthWeeks,
     shiftMonth,
+    WeekdayTone,
+    weekdayTone,
 } from '../../../shared/records-month.util';
 
-const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 interface CalendarEntry {
     id: string;
@@ -29,8 +31,8 @@ interface CalendarCell {
     date: string;
     day: number;
     isToday: boolean;
-    /** 土曜・日曜・祝日 */
-    isRed: boolean;
+    /** 日曜・祝日は sunday、土曜は saturday */
+    tone: WeekdayTone;
     /** 祝日名。祝日でなければ null */
     holidayName: string | null;
     entries: CalendarEntry[];
@@ -73,7 +75,7 @@ export class RecordsFormationCalendarComponent {
 
     protected readonly weekdays = WEEKDAYS.map((label, index) => ({
         label,
-        isRed: index >= 5,
+        tone: weekdayTone(index, false),
     }));
 
     protected readonly monthLabels = computed(() => {
@@ -100,8 +102,7 @@ export class RecordsFormationCalendarComponent {
                 const holidayName = this.holidays()[date] ?? null;
                 return {
                     date,
-                    // 月曜始まりなので、右の 2 列が土曜・日曜
-                    isRed: column >= 5 || holidayName !== null,
+                    tone: weekdayTone(column, holidayName !== null),
                     holidayName,
                     day: Number(date.slice(8)),
                     isToday: date === this.today(),
