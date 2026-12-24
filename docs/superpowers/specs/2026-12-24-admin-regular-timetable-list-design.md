@@ -63,7 +63,8 @@ A を選び、曜日を升で見せる形を加えた。
 ## 週の始まりの統一
 
 - `pages/records/shared/records-month.util.ts` の `buildMonthWeeks` を日曜始まりにする。月の外の日を null で埋める形と、各週が 7 つの要素の形は変えない。
-- 運用の記録の暦・編成の記録の暦の曜日の見出し（`WEEKDAYS`）を日・月・火・水・木・金・土の順にする。土日と祝日を赤くする決まりは、列の番号を日曜 0・土曜 6 に合わせて直す。色はそのまま。
+- 運用の記録の暦・編成の記録の暦の曜日の見出し（`WEEKDAYS`）を日・月・火・水・木・金・土の順にする。
+- 2 つの暦の色を、全線時刻表の運転日の暦にそろえる。今は土日と祝日をどれも橙の太字（`tw-text-accent-deep`）で書いている。これを、日曜と祝日は `tw-text-sunday`、土曜は `tw-text-saturday` の太字に変える。祝日の名前の小さい字も `tw-text-sunday` にする。見出しの曜日も同じ色にする。今の `isRed` は日曜・祝日と土曜を分けて持つ形（運転日の暦の `dayTone` と同じ `'sunday' | 'saturday' | 'weekday'`）に直す。
 - 全線時刻表の運転日の暦（`timetable-all-line-special-days-dialog`）にある、月曜始まりを日曜始まりに組み直す `buildSundayWeeks` は要らなくなるので消し、`buildMonthWeeks` をそのまま使う。
 - 日付を選ぶ欄はもう日曜始まりなので変えない。
 - 運用の記録の `operation-calendar.util.ts` の `getDay()` は、曜日で日のダイヤを決めるだけで、並びには関わらないので変えない。
