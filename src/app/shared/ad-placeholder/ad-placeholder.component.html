@@ -1,20 +1,26 @@
 <div
     #box
-    class="ad-placeholder-stripes tw-relative tw-flex tw-w-full tw-items-center tw-justify-center tw-overflow-hidden tw-border tw-border-dashed tw-border-grey-400 tw-bg-white"
+    data-ad-frame
+    class="tw-relative tw-flex tw-w-full tw-items-center tw-justify-center tw-overflow-hidden tw-border"
     [class]="
-        size() === 'tall' ? 'tw-h-[102px] lg:tw-h-[252px]' : 'tw-h-[102px]'
+        (size() === 'tall' ? 'tw-h-[102px] lg:tw-h-[252px]' : 'tw-h-[102px]') +
+        (filled()
+            ? ' ad-placeholder-filled tw-border-transparent'
+            : ' ad-placeholder-stripes tw-border-dashed tw-border-grey-400 tw-bg-white')
     "
 >
-    <span
-        class="tw-rounded tw-bg-white tw-px-2 tw-text-xs tw-text-muted"
-        >広告</span
-    >
+    @if (!filled()) {
+        <span class="tw-rounded tw-bg-white tw-px-2 tw-text-xs tw-text-muted"
+            >広告</span
+        >
+    }
     @if (rendered()) {
         @for (k of [renderKey()]; track k) {
             <app-adsense-unit
                 class="tw-absolute tw-inset-0 tw-z-10"
                 [adSlot]="adSlot()"
                 [height]="boxHeight()"
+                (status)="filled.set($event === 'filled')"
             ></app-adsense-unit>
         }
     }
