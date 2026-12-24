@@ -36,9 +36,11 @@
             <div
                 class="tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-py-1 tw-text-center tw-text-xs last:tw-border-r-0"
                 [class]="
-                    weekday.isRed
-                        ? 'tw-font-bold tw-text-accent-deep'
-                        : 'tw-text-muted'
+                    weekday.tone === 'sunday'
+                        ? 'tw-font-bold tw-text-sunday'
+                        : weekday.tone === 'saturday'
+                          ? 'tw-font-bold tw-text-saturday'
+                          : 'tw-text-muted'
                 "
                 role="columnheader"
             >
@@ -99,18 +101,20 @@
             [class]="
                 cell.isToday
                     ? 'tw-bg-structure tw-font-bold tw-text-white'
-                    : cell.isRed
-                      ? 'tw-font-bold tw-text-accent-deep'
-                      : 'tw-text-muted'
+                    : cell.tone === 'sunday'
+                      ? 'tw-font-bold tw-text-sunday'
+                      : cell.tone === 'saturday'
+                        ? 'tw-font-bold tw-text-saturday'
+                        : 'tw-text-muted'
             "
             [attr.data-today]="cell.isToday ? 'true' : null"
-            [attr.data-red]="cell.isRed ? 'true' : null"
+            [attr.data-tone]="cell.tone"
             data-testid="day-number"
             >{{ cell.day }}</span
         >
         @if (cell.holidayName) {
             <span
-                class="tw-sr-only tw-truncate tw-text-[10px] tw-text-accent-deep md:tw-not-sr-only"
+                class="tw-sr-only tw-truncate tw-text-[10px] tw-text-sunday md:tw-not-sr-only"
                 data-testid="holiday-name"
                 >{{ cell.holidayName }}</span
             >

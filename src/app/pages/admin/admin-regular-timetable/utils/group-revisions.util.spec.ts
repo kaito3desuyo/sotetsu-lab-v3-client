@@ -88,4 +88,42 @@ describe('groupRevisions', () => {
         expect(group.canOperate).toBe(false);
         expect(group.canCancel).toBe(false);
     });
+    describe('status', () => {
+        const today = '2026-03-14';
+        const status = (rs: RegularTimetableDto[]) =>
+            groupRevisions(rs, today)[0].status;
+
+        it('始まりが今日より後なら planned', () => {
+            expect(status([row('A', 'weekday', '2026-04-01', null)])).toBe(
+                'planned',
+            );
+        });
+
+        it('始まりが今日で終わりの日なしなら running', () => {
+            expect(status([row('A', 'weekday', '2026-03-14', null)])).toBe(
+                'running',
+            );
+        });
+
+        it('終わりの日が今日なら running', () => {
+            expect(
+                status([row('A', 'weekday', '2025-03-15', '2026-03-14')]),
+            ).toBe('running');
+        });
+
+        it('終わりの日がすべて今日より前なら ended', () => {
+            expect(
+                status([row('A', 'weekday', '2025-03-15', '2026-03-13')]),
+            ).toBe('ended');
+        });
+
+        it('終わりの日が無い行が 1 つでもあれば running', () => {
+            expect(
+                status([
+                    row('A', 'weekday', '2025-03-15', '2026-03-13'),
+                    row('B', 'holiday', '2025-03-15', null),
+                ]),
+            ).toBe('running');
+        });
+    });
 });
