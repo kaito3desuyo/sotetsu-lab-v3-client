@@ -34,6 +34,8 @@ type StoreProps = {
     /** その日の編成の formationId → 編成番号（目撃の一覧は編成を付けて返さない） */
     formationNumberById: Record<string, string>;
     calendar: CalendarDetailsDto | null;
+    /** その日に有効な臨時ダイヤの id（列車の ◆ の判定に使う） */
+    specialCalendarIds: string[];
     /** その営業日の全編成の目撃 */
     sightings: OperationSightingDetailsDto[];
     tripsByOperationId: Record<string, OperationTripsDto>;
@@ -64,6 +66,7 @@ const initialState: StoreProps = {
     formation: null,
     formationNumberById: {},
     calendar: null,
+    specialCalendarIds: [],
     sightings: [],
     tripsByOperationId: {},
     links: [],
@@ -195,6 +198,7 @@ export const TimetableFormationStore = signalStore(
                     ...params,
                     formation: null,
                     calendar: null,
+                    specialCalendarIds: [],
                     sightings: [],
                     tripsByOperationId: {},
                     links: [],
@@ -223,6 +227,9 @@ export const TimetableFormationStore = signalStore(
             },
             setCalendar(calendar: CalendarDetailsDto | null): void {
                 patchState(store, { calendar });
+            },
+            setSpecialCalendarIds(specialCalendarIds: string[]): void {
+                patchState(store, { specialCalendarIds });
             },
             setSightings(sightings: OperationSightingDetailsDto[]): void {
                 patchState(store, { sightings });

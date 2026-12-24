@@ -126,6 +126,10 @@ export class TimetableFormationComponent {
     protected readonly calendarId = computed(
         () => this.#store.calendar()?.calendarId,
     );
+    /** その日の臨時のダイヤの id（列車の ◆ の判定に使う） */
+    protected readonly specialCalendarIds = computed(
+        () => new Set(this.#store.specialCalendarIds()),
+    );
 
     /** ストアの中身が、いま URL で見ている編成・日のものか（前の訪問の残りを出さない） */
     protected readonly ready = computed(

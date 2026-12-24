@@ -469,3 +469,44 @@ describe('TimetableFormationTripListComponent', () => {
         expect(t).toContain('△ 湘南台 21:17 入庫');
     });
 });
+
+describe('TimetableFormationTripListComponent（臨時の列車の ◆）', () => {
+    const withCalendar = (calendarId: string | null) => {
+        const base = trip() as Extract<FormationDayRow, { kind: 'trip' }>;
+        return {
+            ...base,
+            trip: {
+                ...base.trip,
+                trip: { ...base.trip.trip, calendarId },
+            },
+        } as FormationDayRow;
+    };
+    const marks = (f: ComponentFixture<unknown>) =>
+        (f.nativeElement as HTMLElement).querySelectorAll(
+            '[data-testid="trip-list"] app-special-trip-mark',
+        );
+
+    it('臨時のダイヤの列車の行にだけ、種別の左隣に ◆ を出す', () => {
+        const f = create(
+            [withCalendar('sp-1'), withCalendar('reg')],
+            ['future', 'future'],
+        );
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+
+        expect(marks(f)).toHaveLength(1);
+        expect(marks(f)[0].textContent?.trim()).toBe('◆');
+        expect(marks(f)[0].nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+        const rows = (f.nativeElement as HTMLElement).querySelectorAll(
+            '[data-testid="trip-list"] > li',
+        );
+        expect(rows[0].querySelector('app-special-trip-mark')).not.toBeNull();
+        expect(rows[1].querySelector('app-special-trip-mark')).toBeNull();
+    });
+
+    it('臨時の id が渡されなければ ◆ を出さない', () => {
+        const f = create([withCalendar('sp-1')], ['future']);
+
+        expect(marks(f)).toHaveLength(0);
+    });
+});

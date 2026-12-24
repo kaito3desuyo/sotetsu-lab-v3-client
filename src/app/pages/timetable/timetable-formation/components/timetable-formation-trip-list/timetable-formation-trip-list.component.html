@@ -21,19 +21,32 @@
                         class="tw-col-span-full tw-grid tw-grid-cols-subgrid tw-items-center tw-px-3 tw-py-2"
                     >
                         <!-- 狭い画面は種別と列車番号を 2 段に積む。1 列目が細くなり、運用番号の札を足しても「羽沢横浜国大」が 1 行に収まる（360px で確かめた） -->
-                        <app-trip-label
-                            class="tw-col-start-1 tw-font-bold max-xl:tw-flex-col max-xl:tw-items-start max-xl:tw-gap-0.5"
-                            chipSize="sm"
-                            [tripClassName]="
-                                row.trip.trip?.tripClass?.tripClassName
-                            "
-                            [tripClassColor]="
-                                row.trip.trip?.tripClass?.tripClassColor
-                            "
-                            [tripNumber]="row.trip.trip?.tripNumber"
-                            [edit]="pageTripEdit(row.trip.trip, calendarId())"
-                            [link]="link(row)"
-                        ></app-trip-label>
+                        <!-- ◆ は種別の左隣（運用表・駅別時刻表と同じ）。臨時ダイヤの列車だけ。狭い画面は 2 段に積んだ種別の高さに合わせて上に寄せる -->
+                        <div
+                            class="tw-col-start-1 tw-flex tw-flex-row tw-items-start tw-gap-1 xl:tw-items-center"
+                        >
+                            @if (isSpecial(row)) {
+                                <app-special-trip-mark
+                                    class="tw-shrink-0 tw-text-xs"
+                                    mark="special"
+                                ></app-special-trip-mark>
+                            }
+                            <app-trip-label
+                                class="tw-font-bold max-xl:tw-flex-col max-xl:tw-items-start max-xl:tw-gap-0.5"
+                                chipSize="sm"
+                                [tripClassName]="
+                                    row.trip.trip?.tripClass?.tripClassName
+                                "
+                                [tripClassColor]="
+                                    row.trip.trip?.tripClass?.tripClassColor
+                                "
+                                [tripNumber]="row.trip.trip?.tripNumber"
+                                [edit]="
+                                    pageTripEdit(row.trip.trip, calendarId())
+                                "
+                                [link]="link(row)"
+                            ></app-trip-label>
+                        </div>
                         <div
                             data-testid="trip-stations"
                             class="tw-col-start-2 tw-grid tw-min-w-0 tw-grid-cols-[auto_auto_auto_1fr] tw-items-center tw-gap-x-1.5 tw-text-[13px] tw-leading-snug xl:tw-flex xl:tw-flex-row xl:tw-gap-x-1 xl:tw-text-sm"

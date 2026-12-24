@@ -392,6 +392,27 @@ describe('OperationQuery', () => {
             ]);
         });
 
+        it('findOneWithTrips は date を付け、無ければ付けず、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+
+            query.findOneWithTrips({ operationId: 'op-1' }).subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-04' })
+                .subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-11' })
+                .subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-04' })
+                .subscribe();
+
+            expect(urlsOf(controller).sort()).toEqual([
+                `${url}/op-1/trips`,
+                `${url}/op-1/trips?date=2026-04-04`,
+                `${url}/op-1/trips?date=2026-04-11`,
+            ]);
+        });
+
         it('findManyItineraryLinks は calendarId と一緒に asSpecial を付け、違えば別の要求にする', () => {
             const { query, controller } = setup();
 

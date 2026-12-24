@@ -307,22 +307,29 @@ export class OperationQuery {
     }
 
     /** api は無い ID に 404 でなく 200 と空の本文を返すので、そのときは null */
-    findOneWithTrips(params: {
-        operationId: string;
-        asSpecial?: string;
-        forceReload?: boolean;
-    }): Observable<OperationTripsDto | null> {
-        const { operationId, asSpecial, forceReload } = params;
+    findOneWithTrips(
+        params: {
+            operationId: string;
+            forceReload?: boolean;
+        } & (
+            | { asSpecial?: string; date?: never }
+            | { date?: string; asSpecial?: never }
+        ),
+    ): Observable<OperationTripsDto | null> {
+        const { operationId, asSpecial, date, forceReload } = params;
 
         return this.#cache
             .get({
                 name: 'findOneWithTrips',
-                params: omitBy({ operationId, asSpecial }, isUndefined),
+                params: omitBy({ operationId, asSpecial, date }, isUndefined),
                 fetch: () =>
                     this.#http.get<OperationTripsModel>(
                         `${this.#v3ApiUrl}/${operationId}/trips`,
                         {
-                            params: asSpecialParams(asSpecial),
+                            params: {
+                                ...asSpecialParams(asSpecial),
+                                ...(date === undefined ? {} : { date }),
+                            },
                             observe: 'response',
                             cache: this.#invalidator.requestCache('timetable'),
                         },
