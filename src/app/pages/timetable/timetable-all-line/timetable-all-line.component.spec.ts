@@ -437,6 +437,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             calendarId: string,
             mark: 'special' | 'cancellable',
             contextCalendarId = 'cal-1',
+            endpoints?: Record<string, string>,
         ) => {
             const CAL = 'cal-1';
             await setUp({ calendar_id: CAL, trip_direction: '0' }, [
@@ -486,6 +487,11 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                 .spyOn(dialog, 'open')
                 .mockReturnValue(undefined as never);
             const fixture = TestBed.createComponent(TimetableAllLineComponent);
+            if (endpoints) {
+                Object.defineProperty(fixture.componentInstance, 'endpoints', {
+                    value: () => new Map([['t', endpoints]]),
+                });
+            }
             fixture.componentInstance.onSpecialMarkSelected({
                 tripId: 't',
                 tripNumber: '3824',
@@ -514,6 +520,30 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                 tripClass: undefined,
                 origin: { stationName: '', time: '' },
                 destination: { stationName: '', time: '' },
+            });
+        });
+
+        it('始発・終着の時刻は、管理の列車の一覧と同じ「HH:mm」で渡す', async () => {
+            const open = await openDialog('cancel-1', 'cancellable', 'cal-1', {
+                originName: 'かしわ台',
+                originTime: '-439',
+                originClock: '04:39',
+                terminusName: '横浜',
+                terminusTime: '-515',
+                terminusClock: '05:15',
+            });
+
+            const data = open.mock.calls[0][1]?.data as {
+                origin: unknown;
+                destination: unknown;
+            };
+            expect(data?.origin).toEqual({
+                stationName: 'かしわ台',
+                time: '04:39',
+            });
+            expect(data?.destination).toEqual({
+                stationName: '横浜',
+                time: '05:15',
             });
         });
 

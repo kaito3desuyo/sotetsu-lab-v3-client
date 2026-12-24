@@ -12,6 +12,7 @@ import {
     toSignal,
 } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { catchError, filter, map, of, switchMap } from 'rxjs';
 import { buildHolidayNames } from 'src/app/core/utils/holiday-names.util';
@@ -35,20 +36,47 @@ import {
 export interface TimetableAllLineSpecialDaysDialogData {
     tripNumber: string;
     tripClass?: { tripClassName: string; tripClassColor?: string | null };
-    /** 表の始発駅・始発時刻と同じ文字列 */
+    /** 始発駅と、始発時刻（「04:39」。管理の列車の一覧と同じ書き方） */
     origin: { stationName: string; time: string };
-    /** 表の終着駅・終着時刻と同じ文字列 */
+    /** 終着駅と、終着時刻（「05:15」） */
     destination: { stationName: string; time: string };
     detail: SpecialTripDetail;
     /** 今日（4 時区切りの鉄道日）'YYYY-MM-DD' */
     today: string;
 }
 
-const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+/** 暦の日の色。日曜と祝日は赤、土曜は青、ほかは本文の色 */
+function dayTone(
+    column: number,
+    isHoliday: boolean,
+): 'sunday' | 'saturday' | 'weekday' {
+    if (column === 0 || isHoliday) return 'sunday';
+    return column === 6 ? 'saturday' : 'weekday';
+}
+
+/** 月の週ごとの日付を日曜始まりで返す（records の月曜始まりの週を 1 日ずらす） */
+function buildSundayWeeks(month: string): (string | null)[][] {
+    const cells = buildMonthWeeks(month).flat();
+    // 月曜始まりの先頭の空きから 1 日ぶん前へ詰める: 日曜始まりでは日曜が先頭
+    const leading = cells.findIndex((cell) => cell !== null);
+    const days = cells.filter((cell): cell is string => cell !== null);
+    const sundayLeading = (leading + 1) % 7;
+    const padded: (string | null)[] = [
+        ...Array.from({ length: sundayLeading }, (): null => null),
+        ...days,
+    ];
+    while (padded.length % 7 !== 0) padded.push(null);
+    const weeks: (string | null)[][] = [];
+    for (let i = 0; i < padded.length; i += 7)
+        weeks.push(padded.slice(i, i + 7));
+    return weeks;
+}
+
 const WIDE_QUERY = '(min-width: 600px)';
 /** 運休日の斜線（紺の細い線） */
 const HATCH =
-    'repeating-linear-gradient(135deg, var(--color-structure) 0 1px, transparent 1px 4px)';
+    'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-structure) 30%, transparent) 0 1px, transparent 1px 5px)';
 
 /**
  * 全線時刻表の ◆・◇ を選択したときに開く、その列車の運転日注意のダイアログ。
@@ -57,7 +85,12 @@ const HATCH =
 @Component({
     selector: 'app-timetable-all-line-special-days-dialog',
     templateUrl: './timetable-all-line-special-days-dialog.component.html',
-    imports: [MatButtonModule, TripClassChipComponent, TripClassShortNamePipe],
+    imports: [
+        MatButtonModule,
+        MatIconModule,
+        TripClassChipComponent,
+        TripClassShortNamePipe,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimetableAllLineSpecialDaysDialogComponent {
@@ -70,11 +103,23 @@ export class TimetableAllLineSpecialDaysDialogComponent {
     readonly data =
         inject<TimetableAllLineSpecialDaysDialogData>(MAT_DIALOG_DATA);
 
+    /** 日曜始まり。日曜は赤、土曜は青 */
     protected readonly weekdays = WEEKDAYS.map((label, index) => ({
         label,
-        isRed: index >= 5,
+        tone: dayTone(index, false),
     }));
     protected readonly hatch = HATCH;
+    protected readonly dayToneClass = {
+        sunday: 'tw-text-sunday',
+        saturday: 'tw-text-saturday',
+        weekday: 'tw-text-ink',
+    } as const;
+    /** 平日の曜日の見出しは減衰色 */
+    protected readonly headerToneClass = {
+        sunday: 'tw-text-sunday',
+        saturday: 'tw-text-saturday',
+        weekday: 'tw-text-muted',
+    } as const;
     protected readonly symbol = specialTripMarkSymbol(this.data.detail.mark);
     /** ◆ は運転日、◇ は運休日 */
     protected readonly kind: 'run' | 'cancel' =
@@ -154,15 +199,14 @@ export class TimetableAllLineSpecialDaysDialogComponent {
         this.visibleMonths().map((month) => ({
             month,
             label: `${month.slice(0, 4)}年${Number(month.slice(5))}月`,
-            weeks: buildMonthWeeks(month).map((week) =>
+            weeks: buildSundayWeeks(month).map((week) =>
                 week.map((date, column) => {
                     if (!date) return null;
                     const holidayName = this.#holidays()[date] ?? null;
                     return {
                         date,
                         day: Number(date.slice(8)),
-                        // 月曜始まりなので、右の 2 列が土曜・日曜
-                        isRed: column >= 5 || holidayName !== null,
+                        tone: dayTone(column, holidayName !== null),
                         marked: this.#dateKeys.has(date),
                     };
                 }),

@@ -15,10 +15,22 @@
                 [label]="data.tripClass?.tripClassName | tripClassShortName"
                 [color]="data.tripClass?.tripClassColor"
             ></app-trip-class-chip>
-            <span class="tw-text-sm tw-tabular-nums" data-testid="endpoints"
-                >{{ data.origin.stationName }} {{ data.origin.time }} →
-                {{ data.destination.stationName }}
-                {{ data.destination.time }}</span
+            <span
+                class="tw-flex tw-h-6 tw-flex-wrap tw-items-center tw-gap-x-1 tw-text-sm tw-tabular-nums"
+                data-testid="endpoints"
+                ><span class="tw-whitespace-nowrap"
+                    >{{ data.origin.stationName }} {{ data.origin.time }}</span
+                ><span
+                    class="tw-flex tw-h-6 tw-items-center tw-justify-center"
+                    aria-hidden="true"
+                    ><mat-icon
+                        class="!tw-h-[18px] !tw-w-[18px] !tw-text-[18px] !tw-leading-[18px] tw-text-muted"
+                        >east</mat-icon
+                    ></span
+                ><span class="tw-whitespace-nowrap"
+                    >{{ data.destination.stationName }}
+                    {{ data.destination.time }}</span
+                ></span
             >
         </div>
     </header>
@@ -76,11 +88,8 @@
                         @for (weekday of weekdays; track weekday.label) {
                             <div
                                 class="tw-py-1 tw-text-center tw-text-xs"
-                                [class]="
-                                    weekday.isRed
-                                        ? 'tw-font-bold tw-text-accent-deep'
-                                        : 'tw-text-muted'
-                                "
+                                [class]="headerToneClass[weekday.tone]"
+                                [attr.data-tone]="weekday.tone"
                                 role="columnheader"
                             >
                                 {{ weekday.label }}
@@ -101,13 +110,8 @@
                                                 cell.marked
                                                     ? kind === 'run'
                                                         ? 'tw-bg-structure tw-font-bold tw-text-white'
-                                                        : 'tw-border tw-border-solid tw-border-structure tw-font-bold ' +
-                                                          (cell.isRed
-                                                              ? 'tw-text-accent-deep'
-                                                              : 'tw-text-ink')
-                                                    : cell.isRed
-                                                      ? 'tw-font-bold tw-text-accent-deep'
-                                                      : 'tw-text-muted'
+                                                        : 'tw-border tw-border-solid tw-border-structure tw-font-bold tw-text-structure'
+                                                    : dayToneClass[cell.tone]
                                             "
                                             [style.background-image]="
                                                 cell.marked && kind === 'cancel'
@@ -118,10 +122,17 @@
                                             [attr.data-day-kind]="
                                                 cell.marked ? kind : null
                                             "
-                                            [attr.data-red]="
-                                                cell.isRed ? 'true' : null
-                                            "
-                                            >{{ cell.day }}
+                                            [attr.data-tone]="cell.tone"
+                                            ><span
+                                                [class]="
+                                                    cell.marked &&
+                                                    kind === 'cancel'
+                                                        ? 'tw-rounded-sm tw-bg-white tw-px-1'
+                                                        : ''
+                                                "
+                                                data-testid="day-number"
+                                                >{{ cell.day }}</span
+                                            >
                                             @if (cell.marked) {
                                                 <span class="tw-sr-only">{{
                                                     kindLabel

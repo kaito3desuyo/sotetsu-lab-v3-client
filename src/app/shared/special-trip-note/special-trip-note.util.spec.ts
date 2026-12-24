@@ -242,6 +242,44 @@ describe('describeSpecialTrip', () => {
         ).toEqual(['臨時A', '臨時B', '臨時D']);
     });
 
+    it('臨時は最初の日付の早い順に並べ、日付の無い臨時は最後', () => {
+        const ctx = {
+            openCalendarId: 'reg',
+            cancelDates: 'x',
+            specials: [
+                {
+                    calendarId: 'a',
+                    calendarName: '臨時A',
+                    dates: '4/18、5/2',
+                    operatingDates: ['2026-04-18', '2026-05-02'],
+                    replacedTripIds: ['t1'],
+                },
+                {
+                    calendarId: 'n',
+                    calendarName: '臨時N',
+                    dates: '',
+                    operatingDates: [],
+                    replacedTripIds: ['t1'],
+                },
+                {
+                    calendarId: 'b',
+                    calendarName: '臨時B',
+                    dates: '4/4',
+                    operatingDates: ['2026-04-04'],
+                    replacedTripIds: ['t1'],
+                },
+            ],
+        };
+        expect(
+            describeSpecialTrip(
+                ctx,
+                { tripId: 't1', calendarId: 'c' },
+                'cancellable',
+                'reg',
+            )?.entries.map((e) => e.calendarName),
+        ).toEqual(['臨時B', '臨時A', '臨時N']);
+    });
+
     it('運転日の無い臨時の dates は空文字', () => {
         expect(
             describeSpecialTrip(

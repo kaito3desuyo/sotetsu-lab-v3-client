@@ -161,9 +161,15 @@ export function describeSpecialTrip(
                       (special) => special.replacedTripIds.length > 0,
                   );
     }
+    // 最初の日付の早い順に並べる（日付の無い臨時は最後）
+    const firstDate = (special: (typeof picked)[number]) =>
+        special.operatingDates[0] ?? '9999-99-99';
+    const byFirstDate = [...picked].sort((a, b) =>
+        firstDate(a).localeCompare(firstDate(b)),
+    );
     return {
         mark,
-        entries: picked.map((special) => ({
+        entries: byFirstDate.map((special) => ({
             calendarName: special.calendarName,
             dates: special.dates,
             dateKeys: special.operatingDates,

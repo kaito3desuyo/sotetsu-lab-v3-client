@@ -4,6 +4,7 @@ import {
     hasVisibleStop,
     hiddenStopsAround,
     tripEndpoints,
+    clockOf,
 } from './trip-endpoints.util';
 
 /** 停車順（配列順）に stopSequence を振った列車 */
@@ -79,8 +80,10 @@ describe('tripEndpoints', () => {
         expect(tripEndpoints(t, names)).toEqual({
             originName: '新宿',
             originTime: '-958',
+            originClock: '09:58',
             terminusName: '海老名',
             terminusTime: '1052',
+            terminusClock: '10:52',
         });
     });
 
@@ -92,6 +95,25 @@ describe('tripEndpoints', () => {
         const result = tripEndpoints(t, names);
         expect(result.originTime).toBe('-958');
         expect(result.terminusTime).toBe('1052');
+        expect(result.originClock).toBe('09:58');
+    });
+
+    it('時刻の書き方は「HH:mm」', () => {
+        const t = trip('t', [
+            ['新宿', null, '04:39:00'],
+            ['海老名', '05:15:00', null],
+        ]);
+        const result = tripEndpoints(t, names);
+        expect(result.originClock).toBe('04:39');
+        expect(result.terminusClock).toBe('05:15');
+    });
+});
+
+describe('clockOf', () => {
+    it('"HH:mm:ss" の先頭 5 文字。日をまたぐ列車は 24 時以降もそのまま', () => {
+        expect(clockOf('04:39:00')).toBe('04:39');
+        expect(clockOf('24:10:00')).toBe('24:10');
+        expect(clockOf(null)).toBe('');
     });
 });
 

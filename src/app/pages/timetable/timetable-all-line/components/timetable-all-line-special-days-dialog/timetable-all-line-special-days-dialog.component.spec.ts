@@ -18,8 +18,8 @@ describe('TimetableAllLineSpecialDaysDialogComponent', () => {
     const baseData: TimetableAllLineSpecialDaysDialogData = {
         tripNumber: '6000',
         tripClass: { tripClassName: '各駅停車', tripClassColor: '#000000' },
-        origin: { stationName: 'かしわ台', time: '439' },
-        destination: { stationName: '横浜', time: '515' },
+        origin: { stationName: 'かしわ台', time: '04:39' },
+        destination: { stationName: '横浜', time: '05:15' },
         today: '2026-12-24',
         detail: {
             mark: 'special',
@@ -69,6 +69,13 @@ describe('TimetableAllLineSpecialDaysDialogComponent', () => {
     };
     const text = (selector: string) =>
         root.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+    /** 始発側と終着側の文字（矢印の mat-icon を除く） */
+    const endpoints = () =>
+        [
+            ...root.querySelectorAll(
+                '[data-testid="endpoints"] > span.tw-whitespace-nowrap',
+            ),
+        ].map((e) => e.textContent?.replace(/\s+/g, ' ').trim());
     const entryRows = () =>
         [...root.querySelectorAll('[data-testid="entry"]')].map((e) =>
             [...e.children].map((c) => c.textContent?.trim()).join(' '),
@@ -87,9 +94,20 @@ describe('TimetableAllLineSpecialDaysDialogComponent', () => {
         expect(root.querySelector('app-trip-class-chip')).toHaveTextContent(
             '各停',
         );
-        expect(text('[data-testid="endpoints"]')).toBe(
-            'かしわ台 439 → 横浜 515',
-        );
+        expect(endpoints()).toEqual(['かしわ台 04:39', '横浜 05:15']);
+        // 矢印は管理の列車の一覧と同じ mat-icon（読み上げからは外す）
+        const arrow = root.querySelector('[data-testid="endpoints"] mat-icon');
+        expect(arrow).toHaveTextContent('east');
+        expect(arrow?.parentElement).toHaveAttribute('aria-hidden', 'true');
+        expect(text('[data-testid="endpoints"]')).not.toContain('-');
+    });
+
+    it('日をまたぐ終着時刻は 24 時以降のまま出す', () => {
+        create({
+            ...baseData,
+            destination: { stationName: '横浜', time: '24:10' },
+        });
+        expect(endpoints()).toEqual(['かしわ台 04:39', '横浜 24:10']);
     });
 
     it('◇ は 1 行目が「◇ 運転日注意」', () => {
@@ -225,51 +243,67 @@ describe('TimetableAllLineSpecialDaysDialogComponent', () => {
         });
     });
 
-    describe('祝日と曜日の赤', () => {
-        it('祝日の日と土日が赤。取れた祝日名は findMany の期間で引く', () => {
+    describe('祝日と曜日の色', () => {
+        const tone = (date: string) =>
+            root
+                .querySelector(`[data-date="${date}"]`)
+                ?.getAttribute('data-tone');
+
+        it('日曜と祝日は赤、土曜は青、平日は本文の色。祝日は findMany の期間で引く', () => {
             create(baseData, {
                 calendarDates: [{ date: '2027-01-11', memo: '成人の日' }],
             });
-            const red = (date: string) =>
-                root
-                    .querySelector(`[data-date="${date}"]`)
-                    ?.getAttribute('data-red');
-            // 1/1 は金曜（運転日だが赤ではない）、1/2 は土曜、1/11 は月曜の祝日
-            expect(red('2027-01-01')).toBeNull();
-            expect(red('2027-01-02')).toBe('true');
-            expect(red('2027-01-11')).toBe('true');
-            expect(red('2027-01-12')).toBeNull();
+            // 2027-01-01 は金曜、1/2 は土曜、1/3 は日曜、1/11 は月曜の祝日
+            expect(tone('2027-01-01')).toBe('weekday');
+            expect(tone('2027-01-02')).toBe('saturday');
+            expect(tone('2027-01-03')).toBe('sunday');
+            expect(tone('2027-01-11')).toBe('sunday');
+            expect(tone('2027-01-12')).toBe('weekday');
+            expect(root.querySelector('[data-date="2027-01-02"]')).toHaveClass(
+                'tw-text-saturday',
+            );
+            expect(root.querySelector('[data-date="2027-01-03"]')).toHaveClass(
+                'tw-text-sunday',
+            );
+            expect(root.querySelector('[data-date="2027-01-12"]')).toHaveClass(
+                'tw-text-ink',
+            );
             expect(findMany).toHaveBeenCalledWith({
                 from: '2027-01-01',
                 to: '2027-01-31',
             });
         });
 
-        it('曜日の見出しは月曜始まりで、土日が赤', () => {
+        it('曜日の見出しは日曜始まりで、日曜は赤・土曜は青・平日は muted', () => {
             create(baseData);
             const heads = [...root.querySelectorAll('[role="columnheader"]')];
             expect(heads.map((h) => h.textContent?.trim())).toEqual([
+                '日',
                 '月',
                 '火',
                 '水',
                 '木',
                 '金',
                 '土',
-                '日',
             ]);
-            expect(heads[5]).toHaveClass('tw-text-accent-deep');
-            expect(heads[6]).toHaveClass('tw-text-accent-deep');
-            expect(heads[0]).not.toHaveClass('tw-text-accent-deep');
+            expect(heads[0]).toHaveClass('tw-text-sunday');
+            expect(heads[6]).toHaveClass('tw-text-saturday');
+            expect(heads[1]).toHaveClass('tw-text-muted');
         });
 
-        it('祝日が取れなくても暦は出る（赤は土日のみ）', () => {
+        it('1 日は金曜の列（6 列目）に置く', () => {
+            create(baseData);
+            const cells = [...root.querySelectorAll('[role="cell"]')];
+            const index = cells.findIndex((c) =>
+                c.querySelector('[data-date="2027-01-01"]'),
+            );
+            expect(index).toBe(5);
+        });
+
+        it('祝日が取れなくても暦は出る（赤は日曜のみ）', () => {
             create(baseData, { calendarDates: 'error' });
             expect(months()).toEqual(['2027年1月']);
-            expect(
-                root
-                    .querySelector('[data-date="2027-01-11"]')
-                    ?.getAttribute('data-red'),
-            ).toBeNull();
+            expect(tone('2027-01-11')).toBe('weekday');
         });
     });
 

@@ -542,11 +542,11 @@ export class TimetableAllLineComponent {
                 tripClass: trip.tripClass,
                 origin: {
                     stationName: endpoints?.originName ?? '',
-                    time: endpoints?.originTime ?? '',
+                    time: endpoints?.originClock ?? '',
                 },
                 destination: {
                     stationName: endpoints?.terminusName ?? '',
-                    time: endpoints?.terminusTime ?? '',
+                    time: endpoints?.terminusClock ?? '',
                 },
                 detail,
                 today: railwayDateKey(),
