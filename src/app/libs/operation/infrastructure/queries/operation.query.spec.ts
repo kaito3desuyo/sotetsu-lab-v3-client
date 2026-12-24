@@ -318,6 +318,51 @@ describe('OperationQuery', () => {
         controller.verify();
     });
 
+    it('運用の行路: date を付けて 422（その日に走らないダイヤの運用）が返ったら null にする', () => {
+        const { query, controller } = setup();
+        let result: unknown = 'unset';
+        let failed = false;
+
+        query
+            .findOneWithTrips({ operationId: 'op-x', date: '2026-04-04' })
+            .subscribe({
+                next: (value) => (result = value),
+                error: () => (failed = true),
+            });
+        controller
+            .expectOne(`${url}/op-x/trips?date=2026-04-04`)
+            .flush(
+                { message: 'x' },
+                { status: 422, statusText: 'Unprocessable' },
+            );
+
+        expect(failed).toBe(false);
+        expect(result).toBeNull();
+        controller.verify();
+    });
+
+    it('運用の行路: date が無い 422 と、date を付けても 422 以外の失敗は、そのままエラーにする', () => {
+        const { query, controller } = setup();
+        const errors: number[] = [];
+        const record = (e: { status: number }) => errors.push(e.status);
+
+        query
+            .findOneWithTrips({ operationId: 'op-a', asSpecial: 'sp-1' })
+            .subscribe({ error: record });
+        controller
+            .expectOne((r) => r.url === `${url}/op-a/trips`)
+            .flush('x', { status: 422, statusText: 'Unprocessable' });
+        query
+            .findOneWithTrips({ operationId: 'op-b', date: '2026-04-04' })
+            .subscribe({ error: record });
+        controller
+            .expectOne(`${url}/op-b/trips?date=2026-04-04`)
+            .flush('x', { status: 500, statusText: 'Server' });
+
+        expect(errors).toEqual([422, 500]);
+        controller.verify();
+    });
+
     describe('asSpecial（臨時ダイヤの日を指定する）', () => {
         const urlsOf = (controller: HttpTestingController) => {
             const reqs = controller.match(() => true);
@@ -389,6 +434,27 @@ describe('OperationQuery', () => {
                 `${url}/op-1/trips`,
                 `${url}/op-1/trips?asSpecial=S`,
                 `${url}/op-1/trips?asSpecial=T`,
+            ]);
+        });
+
+        it('findOneWithTrips は date を付け、無ければ付けず、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+
+            query.findOneWithTrips({ operationId: 'op-1' }).subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-04' })
+                .subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-11' })
+                .subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-04' })
+                .subscribe();
+
+            expect(urlsOf(controller).sort()).toEqual([
+                `${url}/op-1/trips`,
+                `${url}/op-1/trips?date=2026-04-04`,
+                `${url}/op-1/trips?date=2026-04-11`,
             ]);
         });
 

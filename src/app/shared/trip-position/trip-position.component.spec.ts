@@ -26,6 +26,7 @@ function tol(params: {
     depotIn?: boolean;
     depotOut?: boolean;
     id?: string;
+    calendarId?: string | null;
 }): TripOperationListWithTimesDto {
     return {
         tripOperationListId: params.id ?? 'tol',
@@ -34,6 +35,7 @@ function tol(params: {
             tripClassId: 'tc-rapid',
             tripDirection: 0,
             tripBlockId: 'tb',
+            calendarId: params.calendarId ?? null,
             depotIn: params.depotIn ?? false,
             depotOut: params.depotOut ?? false,
         },
@@ -63,6 +65,69 @@ describe('TripPositionComponent', () => {
         fixture = TestBed.createComponent(TripPositionComponent);
         fixture.componentRef.setInput('stations', stations);
         fixture.componentRef.setInput('tripClasses', tripClasses);
+    });
+
+    describe('臨時の列車の ◆', () => {
+        const running = (calendarId: string | null) => ({
+            current: tol({
+                from: 's-yokohama',
+                fromTime: '11:17:00',
+                to: 's-ebina',
+                toTime: '11:53:00',
+                calendarId,
+            }),
+        });
+        const mark = (): HTMLElement | null =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-special-trip-mark',
+            );
+
+        it('臨時のダイヤの列車は種別の左隣に ◆ を出す', () => {
+            fixture.componentRef.setInput(
+                'specialCalendarIds',
+                new Set(['sp-1']),
+            );
+            const text = render(running('sp-1'));
+
+            expect(mark()?.textContent?.trim()).toBe('◆');
+            expect(mark()?.nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+            expect(text).toBe('◆ 快速 2021 横浜 11:17 → 海老名 11:53');
+        });
+
+        it('定期のダイヤの列車には出さない', () => {
+            fixture.componentRef.setInput(
+                'specialCalendarIds',
+                new Set(['sp-1']),
+            );
+            render(running('reg'));
+
+            expect(mark()).toBeNull();
+        });
+
+        it('臨時の id が渡されなければ出さない', () => {
+            render(running('sp-1'));
+
+            expect(mark()).toBeNull();
+        });
+
+        it('現在の列車が無い（出庫前など）ときは出さない', () => {
+            fixture.componentRef.setInput(
+                'specialCalendarIds',
+                new Set(['sp-1']),
+            );
+            render({
+                next: tol({
+                    from: 's-yokohama',
+                    fromTime: '11:17:00',
+                    to: 's-ebina',
+                    toTime: '11:53:00',
+                    calendarId: 'sp-1',
+                    depotOut: true,
+                }),
+            });
+
+            expect(mark()).toBeNull();
+        });
     });
 
     it('走行中は種別・列番と発着を出す', () => {

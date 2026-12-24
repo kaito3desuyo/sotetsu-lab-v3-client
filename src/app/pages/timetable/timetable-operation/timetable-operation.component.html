@@ -51,6 +51,7 @@
                 [positionStations]="stations()"
                 [positionTripClasses]="tripClasses()"
                 [calendarId]="calendarId()"
+                [specialCalendarIds]="specialCalendarIds()"
             ></app-timetable-operation-header>
         }
 
@@ -106,6 +107,7 @@
                     [states]="progress().states"
                     [stationNames]="stationNames()"
                     [calendarId]="calendarId()"
+                    [specialCalendarIds]="specialCalendarIds()"
                     [date]="date()"
                 ></app-timetable-operation-trip-list>
             }
