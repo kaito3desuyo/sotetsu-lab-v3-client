@@ -22,14 +22,20 @@ export interface SpecialTripNote {
  */
 export interface SpecialTripContext {
     openCalendarId: string;
-    specials: { calendarId: string; calendarName: string; dates: string }[];
-    /** 運休日（置き換える臨時の運転日の和）。無ければ null */
+    specials: {
+        calendarId: string;
+        calendarName: string;
+        dates: string;
+        /** この臨時の日に運休させる、定期の列車の id */
+        replacedTripIds: readonly string[];
+    }[];
+    /** 運休日（列車を運休させる臨時の運転日の和）。無ければ null */
     cancelDates: string | null;
 }
 
 /**
  * 臨時の一覧から、注記に出す日付の文言を作る。
- * 運休日は、開いた定期ダイヤを親に持つ replace の臨時で、列車を置き換えているものの運転日の和（ADR-0026 決定 7）。
+ * 運休日は、運用の持ち方（operationMode）に関係なく、運休させる列車（replacedTripIds）を持つ臨時の運転日の和（ADR-0026）。
  */
 export function buildSpecialTripContext(params: {
     openCalendarId: string;
@@ -43,11 +49,7 @@ export function buildSpecialTripContext(params: {
 
     const cancelDates = format(
         specials
-            .filter(
-                (special) =>
-                    special.operationMode === 'replace' &&
-                    special.replacedTripIds.length > 0,
-            )
+            .filter((special) => special.replacedTripIds.length > 0)
             .flatMap((special) => special.operatingDates),
     );
 
@@ -57,6 +59,7 @@ export function buildSpecialTripContext(params: {
             calendarId: special.calendarId,
             calendarName: special.calendarName,
             dates: format(special.operatingDates),
+            replacedTripIds: special.replacedTripIds,
         })),
         cancelDates: cancelDates === '' ? null : cancelDates,
     };
@@ -109,4 +112,53 @@ export function buildSpecialTripMarks(
         });
     }
     return { marks, notes };
+}
+
+export interface SpecialTripDetailEntry {
+    calendarName: string;
+    /** 続く日をまとめた文字列。運転日が無ければ空 */
+    dates: string;
+}
+
+export interface SpecialTripDetail {
+    mark: SpecialTripMark;
+    entries: SpecialTripDetailEntry[];
+}
+
+/**
+ * 印を押した列車 1 本の、運転日（◆）または運休日（◇）の中身を作る。
+ * ◇ は、その列車を運休させる臨時を並べる。元の臨時が引けないときは、運休させる列車を持つ臨時を全部並べる。
+ * context が無い、または開いたダイヤの文脈でないときは null。
+ */
+export function describeSpecialTrip(
+    context: SpecialTripContext | null,
+    trip: { tripId: string; calendarId?: string | null },
+    mark: SpecialTripMark,
+    openCalendarId: string | null,
+): SpecialTripDetail | null {
+    if (!context || context.openCalendarId !== openCalendarId) return null;
+
+    let picked: SpecialTripContext['specials'];
+    if (mark === 'special') {
+        picked = context.specials.filter(
+            (special) => special.calendarId === trip.calendarId,
+        );
+    } else {
+        const owners = context.specials.filter((special) =>
+            special.replacedTripIds.includes(trip.tripId),
+        );
+        picked =
+            owners.length > 0
+                ? owners
+                : context.specials.filter(
+                      (special) => special.replacedTripIds.length > 0,
+                  );
+    }
+    return {
+        mark,
+        entries: picked.map((special) => ({
+            calendarName: special.calendarName,
+            dates: special.dates,
+        })),
+    };
 }
