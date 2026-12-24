@@ -29,8 +29,6 @@ type StoreProps = {
     tripDirection: ETripDirection | null;
     tripBlockId: string | null;
     calendar: CalendarDetailsDto | null;
-    /** 運用だけを開いた臨時ダイヤの id（URL の operation_calendar_id）。あれば運用の選択肢はそのダイヤの運用だけ */
-    operationCalendarId: string | null;
     /** 開いたダイヤが臨時のときの、臨時だけの項目 */
     specialCalendar: SpecialCalendarDetailsDto | null;
     /** 臨時のコピー元の候補を出す親の定期ダイヤ */
@@ -61,7 +59,6 @@ const initialProps: StoreProps = {
     tripDirection: null,
     tripBlockId: null,
     calendar: null,
-    operationCalendarId: null,
     specialCalendar: null,
     parentCalendars: [],
     copySourceCalendarId: null,
@@ -178,9 +175,6 @@ export const AdminTimetableEditFormStore = signalStore(
             },
             setCalendar(calendar: CalendarDetailsDto): void {
                 patchState(store, { calendar });
-            },
-            setOperationCalendarId(operationCalendarId: string | null): void {
-                patchState(store, { operationCalendarId });
             },
             setSpecialCalendar(
                 specialCalendar: SpecialCalendarDetailsDto | null,

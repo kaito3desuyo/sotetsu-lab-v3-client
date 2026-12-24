@@ -7,13 +7,13 @@ import { EAdminTimetableEditFormMode } from '../enums/admin-timetable-edit-form.
 export type AdminTimetableEditFormDraftContext = {
     mode: EAdminTimetableEditFormMode | null;
     calendarId: string | null;
-    /** 運用だけを開いたダイヤ。古い下書きには無い（null 扱い） */
-    operationCalendarId?: string | null;
     tripDirection: ETripDirection | null;
     tripBlockId: string | null;
 };
 
 export type AdminTimetableEditFormDraft = AdminTimetableEditFormDraftContext & {
+    /** 古い下書きには operationCalendarId が付いていることがある。照合では読まない */
+    operationCalendarId?: string | null;
     trips: unknown[];
     savedAt: number;
 };
@@ -37,8 +37,6 @@ export function draftMatchesContext(
     return (
         draft.mode === context.mode &&
         draft.calendarId === context.calendarId &&
-        (draft.operationCalendarId ?? null) ===
-            (context.operationCalendarId ?? null) &&
         draft.tripDirection === context.tripDirection &&
         draft.tripBlockId === context.tripBlockId
     );

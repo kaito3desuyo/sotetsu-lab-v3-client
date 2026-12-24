@@ -705,16 +705,7 @@ export class AdminTripsComponent {
     }
 
     protected edit(trip: TripSummaryDto): void {
-        const calendarId = this.calendarId();
-        if (!calendarId) return;
-        const isSpecial = this.calendarOptions().some(
-            (o) => o.calendarId === calendarId && o.isSpecial,
-        );
-        const commands = editTripCommands(
-            trip,
-            { calendarId, isSpecial },
-            new Set(this.#specialList.specials().map((s) => s.calendarId)),
-        );
+        const commands = editTripCommands(trip);
         if (!commands) return;
         notifyNavigationFailure(
             this.#router.navigate(commands),

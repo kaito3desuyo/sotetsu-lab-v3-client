@@ -98,7 +98,6 @@ export class AdminTimetableEditFormComponent {
     readonly parentCalendars = this.#store.parentCalendars;
     readonly copySourceCalendarId = this.#store.copySourceCalendarId;
     readonly editableOperationIds = this.#store.editableOperationIds;
-    readonly operationCalendarId = this.#store.operationCalendarId;
     readonly selectedTripBlockId = this.#store.tripBlockId;
     readonly isSaveTripsIndividually = this.#store.isSaveTripsIndividually;
     readonly lastSubmittedAt = toSignal(
@@ -175,18 +174,13 @@ export class AdminTimetableEditFormComponent {
                     paramMap.get('trip_block_id'),
                     parseUuid,
                 );
-                const operationCalendarIdParam = readUrlParam(
-                    paramMap.get('operation_calendar_id'),
-                    parseUuid,
-                );
 
                 // 値があるのに不正（"undefined"・"abc" など）なら、見つからない表示にして取得しない。
                 // 下書き・設定は消さない。前の URL の取得の結果が今の URL に効かないよう世代を進める
                 if (
                     calendarIdParam.kind === 'invalid' ||
                     tripDirectionParam.kind === 'invalid' ||
-                    tripBlockIdParam.kind === 'invalid' ||
-                    operationCalendarIdParam.kind === 'invalid'
+                    tripBlockIdParam.kind === 'invalid'
                 ) {
                     this.#store.nextFetchSeq();
                     this.#store.setMode(mode);
@@ -232,11 +226,6 @@ export class AdminTimetableEditFormComponent {
                 this.#store.resetForNewSession();
                 this.#store.setMode(mode);
                 this.#store.setCalendarId(calendarId);
-                this.#store.setOperationCalendarId(
-                    operationCalendarIdParam.kind === 'ok'
-                        ? operationCalendarIdParam.value
-                        : null,
-                );
                 if (tripDirection !== null) {
                     this.#store.setTripDirection(tripDirection);
                 }
