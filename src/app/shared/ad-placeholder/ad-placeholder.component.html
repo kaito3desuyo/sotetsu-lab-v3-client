@@ -1,11 +1,11 @@
 <div
     #box
     data-ad-frame
-    class="tw-relative tw-flex tw-w-full tw-items-center tw-justify-center tw-overflow-hidden tw-border"
+    class="tw-relative tw-box-border tw-flex tw-w-full tw-items-center tw-justify-center tw-overflow-hidden tw-border"
     [class]="
         (size() === 'tall' ? 'tw-h-[102px] lg:tw-h-[252px]' : 'tw-h-[102px]') +
         (filled()
-            ? ' ad-placeholder-filled tw-border-transparent'
+            ? ' ad-placeholder-filled'
             : ' ad-placeholder-stripes tw-border-dashed tw-border-grey-400 tw-bg-white')
     "
 >

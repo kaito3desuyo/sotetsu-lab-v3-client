@@ -168,6 +168,8 @@ describe('AdPlaceholderComponent', () => {
 
             expect(frame().className).not.toContain('ad-placeholder-stripes');
             expect(frame().className).toContain('ad-placeholder-filled');
+            // 縁の 2px を高さに含めたまま（届いても枠の高さを変えない）
+            expect(frame().className).toContain('tw-box-border');
             expect(fixture.nativeElement).not.toHaveTextContent('広告');
         });
 
