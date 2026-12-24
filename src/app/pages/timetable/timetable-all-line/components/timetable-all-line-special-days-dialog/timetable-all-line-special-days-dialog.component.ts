@@ -17,7 +17,7 @@ export interface TimetableAllLineSpecialDaysDialogData {
             <h2 class="tw-m-0 tw-text-lg tw-font-bold">
                 {{ data.tripNumber }}の{{ dateLabel }}
             </h2>
-            <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-3 tw-p-0">
+            <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-5 tw-p-0">
                 @for (entry of data.detail.entries; track $index) {
                     <li class="tw-flex tw-flex-col tw-gap-1">
                         <span class="tw-text-sm tw-text-muted">ダイヤ</span>
