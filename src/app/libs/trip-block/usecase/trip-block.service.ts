@@ -66,7 +66,8 @@ export class TripBlockService {
 
     findTripSummaries(params: {
         calendarId: string;
-        tripDirection: number;
+        /** 省くと上り・下りの両方 */
+        tripDirection?: number;
         stationId?: string;
         forceReload?: boolean;
     }): Observable<TripSummaryDto[]> {

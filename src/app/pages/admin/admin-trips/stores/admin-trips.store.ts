@@ -16,7 +16,8 @@ import {
 
 type StoreProps = {
     calendarId: string | null;
-    tripDirection: number;
+    /** null は上り・下りの両方 */
+    tripDirection: number | null;
     filter: AdminTripsFilter;
     /** 停車駅を渡して取った一覧（停車駅がなければ unfilteredTrips と同じ） */
     trips: TripSummaryDto[];
@@ -61,7 +62,7 @@ export const AdminTripsStore = signalStore(
             isLatestOperation: (seq: number): boolean => seq === operationSeq,
             setCondition(condition: {
                 calendarId: string | null;
-                tripDirection: number;
+                tripDirection: number | null;
                 filter: AdminTripsFilter;
             }): void {
                 patchState(store, condition);

@@ -1,4 +1,4 @@
-import { isPlatformServer } from '@angular/common';
+import { NgTemplateOutlet, isPlatformServer } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -90,6 +90,8 @@ import {
 import { editTripCommands } from 'src/app/shared/trip-edit/trip-edit-commands';
 
 const EMPTY_TIME = '—';
+/** 向きの切り替えの「両方」。URL には trip_direction を書かない（向きが無い URL が「両方」） */
+const DIRECTION_BOTH = 'both';
 /** 列車番号の入力が止まってから URL に反映するまでの待ち（打鍵ごとに画面の取得が走らないように） */
 const QUERY_URL_DEBOUNCE_MS = 300;
 
@@ -166,6 +168,7 @@ function filterParams(
         ControlBandComponent,
         EmptyStateComponent,
         FilterChipsComponent,
+        NgTemplateOutlet,
         NotFoundContentComponent,
         OperationNumberTagComponent,
         SegmentToggleComponent,
@@ -190,6 +193,8 @@ export class AdminTripsComponent {
 
     protected readonly calendarId = this.#store.calendarId;
     protected readonly tripDirection = this.#store.tripDirection;
+    protected readonly inbound = ETripDirection.INBOUND;
+    protected readonly outbound = ETripDirection.OUTBOUND;
     protected readonly filter = this.#store.filter;
     protected readonly tripNumberQuery = computed(
         () => this.#store.filter().tripNumber,
@@ -204,9 +209,31 @@ export class AdminTripsComponent {
     protected readonly loadError = signal(false);
 
     protected readonly directionOptions: readonly SegmentToggleOption[] = [
+        { value: DIRECTION_BOTH, label: '両方' },
         { value: ETripDirection.INBOUND, label: '上り' },
         { value: ETripDirection.OUTBOUND, label: '下り' },
     ];
+
+    /** 向きの切り替えの値。向きが無ければ「両方」 */
+    protected readonly directionValue = computed(
+        () => this.tripDirection() ?? DIRECTION_BOTH,
+    );
+    /** 両方のときだけ、行に「上り」「下り」の印を出す */
+    protected readonly bothDirections = computed(
+        () => this.tripDirection() === null,
+    );
+    /** 行の md 以上の列。両方のときは列車番号の後ろに印の列を足す（Tailwind が拾えるよう全文を書く） */
+    protected readonly rowColumns = computed(() => {
+        const stop = this.filter().stopStationId !== null;
+        if (this.bothDirections()) {
+            return stop
+                ? 'md:tw-grid-cols-[4.5rem_2rem_4.5rem_6rem_2.75rem_1.25rem_6rem_2.75rem_8rem_minmax(0,1fr)]'
+                : 'md:tw-grid-cols-[4.5rem_2rem_4.5rem_6rem_2.75rem_1.25rem_6rem_2.75rem_minmax(0,1fr)]';
+        }
+        return stop
+            ? 'md:tw-grid-cols-[4.5rem_4.5rem_6rem_2.75rem_1.25rem_6rem_2.75rem_8rem_minmax(0,1fr)]'
+            : 'md:tw-grid-cols-[4.5rem_4.5rem_6rem_2.75rem_1.25rem_6rem_2.75rem_minmax(0,1fr)]';
+    });
 
     /** ダイヤの欄。定期ダイヤの下に、親にする臨時ダイヤを続ける */
     protected readonly calendarOptions = computed(() =>
@@ -238,9 +265,7 @@ export class AdminTripsComponent {
     /** 操作帯の要約の行。「ダイヤ｜方向｜絞り込み」。狭い幅ではダイヤの短い書き方になる */
     protected readonly bandSummary = computed(() => {
         const option = this.selectedOption();
-        const direction = tripDirectionLabel.get(
-            this.tripDirection() as ETripDirection,
-        );
+        const direction = this.#directionText();
         const labels = adminTripsFilterLabels(
             this.filter(),
             (id) => this.#stationNames().get(id) ?? EMPTY_TIME,
@@ -313,14 +338,14 @@ export class AdminTripsComponent {
     );
 
     protected readonly countText = computed(() => {
+        // 両方のときは向きを書かない
         const direction =
-            tripDirectionLabel.get(this.tripDirection() as ETripDirection) ??
-            '';
+            this.tripDirection() === null ? '' : `${this.#directionText()} `;
         const total = this.trips().length;
         const shown = this.filteredTrips().length;
         return shown === total
-            ? `${direction} ${total} 本`
-            : `${direction} ${total} 本中 ${shown} 本`;
+            ? `${direction}${total} 本`
+            : `${direction}${total} 本中 ${shown} 本`;
     });
 
     /** 停車駅で絞っているときだけ、見出しの後ろに足す「・二俣川の時刻」 */
@@ -347,6 +372,21 @@ export class AdminTripsComponent {
             this.#operationNumberMap(),
         ),
     );
+
+    /** 向きの表記。向きが無ければ「両方」 */
+    #directionText(): string {
+        const direction = this.tripDirection();
+        return direction === null
+            ? '両方'
+            : (tripDirectionLabel.get(direction as ETripDirection) ?? '');
+    }
+
+    /** 行の「上り」「下り」の印の字 */
+    protected directionMark(trip: TripSummaryDto): string {
+        return (
+            tripDirectionLabel.get(trip.tripDirection as ETripDirection) ?? ''
+        );
+    }
 
     #stationOptions(ids: string[]): { stationId: string; name: string }[] {
         return ids.map((id) => ({
@@ -399,34 +439,21 @@ export class AdminTripsComponent {
                 }
                 this.notFound.set(false);
                 const urlFilter = readFilter(paramMap);
+                // 向きが無い URL は「両方」。移り直さない
+                const tripDirection =
+                    directionParam.kind === 'ok' ? directionParam.value : null;
 
                 // ダイヤが無ければ、欄の先頭（今日の定期ダイヤがあればそれ）に置き換える
                 if (calendarParam.kind === 'missing') {
                     const first = this.#defaultCalendarId(options);
                     if (first === null) return;
-                    this.#navigate(
-                        first,
-                        directionParam.kind === 'ok'
-                            ? directionParam.value
-                            : ETripDirection.INBOUND,
-                        urlFilter,
-                        true,
-                    );
-                    return;
-                }
-                if (directionParam.kind === 'missing') {
-                    this.#navigate(
-                        calendarParam.value,
-                        ETripDirection.INBOUND,
-                        urlFilter,
-                        true,
-                    );
+                    this.#navigate(first, tripDirection, urlFilter, true);
                     return;
                 }
 
                 // 停車駅が変わったら一覧を取り直す（api が駅を通る列車の時刻を返す）
-                const key = `${calendarParam.value}/${directionParam.value}/${urlFilter.stopStationId ?? ''}`;
-                const calendarDirectionKey = `${calendarParam.value}/${directionParam.value}`;
+                const key = `${calendarParam.value}/${tripDirection ?? DIRECTION_BOTH}/${urlFilter.stopStationId ?? ''}`;
+                const calendarDirectionKey = `${calendarParam.value}/${tripDirection ?? DIRECTION_BOTH}`;
                 // ダイヤか向きが変わったら、待っている URL の更新は古い条件のものなので捨てる
                 if (!this.#fetchedKey?.startsWith(`${calendarDirectionKey}/`)) {
                     this.#clearQueryTimer();
@@ -436,7 +463,7 @@ export class AdminTripsComponent {
                 const current = this.#store.filter();
                 this.#store.setCondition({
                     calendarId: calendarParam.value,
-                    tripDirection: directionParam.value,
+                    tripDirection,
                     filter: typing
                         ? {
                               ...urlFilter,
@@ -534,7 +561,7 @@ export class AdminTripsComponent {
 
     #navigate(
         calendarId: string,
-        tripDirection: number,
+        tripDirection: number | null,
         filter: AdminTripsFilter,
         replaceUrl: boolean,
     ): void {
@@ -545,7 +572,9 @@ export class AdminTripsComponent {
                     '/admin/trips',
                     {
                         calendar_id: calendarId,
-                        trip_direction: tripDirection,
+                        ...(tripDirection !== null
+                            ? { trip_direction: tripDirection }
+                            : {}),
                         ...filterParams(filter),
                     },
                 ],
@@ -562,7 +591,12 @@ export class AdminTripsComponent {
     protected onDirectionChange(value: string | number): void {
         const calendarId = this.calendarId();
         if (!calendarId) return;
-        this.#navigate(calendarId, Number(value), this.filter(), false);
+        this.#navigate(
+            calendarId,
+            value === DIRECTION_BOTH ? null : Number(value),
+            this.filter(),
+            false,
+        );
     }
 
     /** ダイヤの欄の表記。定期は「2026/3/14改正 平日ダイヤ」、臨時は名前のみ */
@@ -635,13 +669,12 @@ export class AdminTripsComponent {
         }, QUERY_URL_DEBOUNCE_MS);
     }
 
-    protected addTrip(): void {
+    /** 追加の画面へ。両方のときは、メニューで選んだ向きで移る */
+    protected addTrip(tripDirection: number): void {
         const calendarId = this.calendarId();
         if (!calendarId) return;
         notifyNavigationFailure(
-            this.#router.navigate(
-                addTripCommands(calendarId, this.tripDirection()),
-            ),
+            this.#router.navigate(addTripCommands(calendarId, tripDirection)),
             this.#notification,
         );
     }

@@ -56,7 +56,7 @@
                 <app-segment-toggle
                     ariaLabel="方向"
                     [options]="directionOptions"
-                    [value]="tripDirection()"
+                    [value]="directionValue()"
                     (valueChange)="onDirectionChange($event)"
                 ></app-segment-toggle>
             </div>
@@ -195,16 +195,7 @@
             >
                 <!-- 取れなくても、追加の画面へは進める -->
                 <div class="tw-flex tw-flex-row tw-justify-end">
-                    <button
-                        mat-flat-button
-                        class="app-button app-button-primary"
-                        type="button"
-                        data-testid="trips-add"
-                        [disabled]="!calendarId()"
-                        (click)="addTrip()"
-                    >
-                        列車を追加
-                    </button>
+                    <ng-container [ngTemplateOutlet]="addButton"></ng-container>
                 </div>
                 <app-empty-state
                     icon="error_outline"
@@ -235,16 +226,7 @@
                             }}</span>
                         }
                     </p>
-                    <button
-                        mat-flat-button
-                        class="app-button app-button-primary"
-                        type="button"
-                        data-testid="trips-add"
-                        [disabled]="!calendarId()"
-                        (click)="addTrip()"
-                    >
-                        列車を追加
-                    </button>
+                    <ng-container [ngTemplateOutlet]="addButton"></ng-container>
                 </div>
                 @if (operationLoadFailedWhileFiltering()) {
                     <!-- 運用番号の対応が無いと、運用番号で絞った全行が落ちる。原因を知らせて取り直せるようにする -->
@@ -301,11 +283,7 @@
                                         role="link"
                                         tabindex="0"
                                         class="tw-grid tw-min-w-0 tw-flex-1 tw-cursor-pointer tw-grid-cols-[minmax(0,1fr)_auto] tw-items-center tw-gap-x-2 tw-gap-y-1 md:tw-gap-x-2"
-                                        [class]="
-                                            filter().stopStationId
-                                                ? 'md:tw-grid-cols-[4.5rem_4.5rem_6rem_2.75rem_1.25rem_6rem_2.75rem_8rem_minmax(0,1fr)]'
-                                                : 'md:tw-grid-cols-[4.5rem_4.5rem_6rem_2.75rem_1.25rem_6rem_2.75rem_minmax(0,1fr)]'
-                                        "
+                                        [class]="rowColumns()"
                                         data-testid="trips-open"
                                         [attr.aria-label]="
                                             trip.tripNumber + ' を編集'
@@ -324,6 +302,15 @@
                                                 data-testid="trips-number"
                                                 >{{ trip.tripNumber }}</span
                                             >
+                                            @if (bothDirections()) {
+                                                <span
+                                                    class="tw-box-border tw-inline-flex tw-h-4 tw-shrink-0 tw-items-center tw-justify-center tw-rounded tw-border tw-border-solid tw-border-rule-strong tw-px-1 tw-text-[10px] tw-leading-none tw-text-muted"
+                                                    data-testid="trips-direction-mark"
+                                                    >{{
+                                                        directionMark(trip)
+                                                    }}</span
+                                                >
+                                            }
                                             <app-trip-class-chip
                                                 size="sm"
                                                 [label]="trip.tripClassName"
@@ -513,4 +500,52 @@
             <span>削除</span>
         </button>
     </ng-template>
+</mat-menu>
+
+<!-- 列車を追加。両方のときは、上り・下りをメニューで選ぶ -->
+<ng-template #addButton>
+    @if (bothDirections()) {
+        <button
+            mat-flat-button
+            class="app-button app-button-primary"
+            type="button"
+            data-testid="trips-add"
+            [disabled]="!calendarId()"
+            [matMenuTriggerFor]="addMenu"
+        >
+            列車を追加
+        </button>
+    } @else {
+        <button
+            mat-flat-button
+            class="app-button app-button-primary"
+            type="button"
+            data-testid="trips-add"
+            [disabled]="!calendarId()"
+            (click)="addTrip(tripDirection() ?? inbound)"
+        >
+            列車を追加
+        </button>
+    }
+</ng-template>
+
+<mat-menu #addMenu="matMenu" xPosition="before">
+    <button
+        mat-menu-item
+        type="button"
+        data-testid="trips-add-inbound"
+        (click)="addTrip(inbound)"
+    >
+        <mat-icon>add</mat-icon>
+        <span>上りの列車を追加</span>
+    </button>
+    <button
+        mat-menu-item
+        type="button"
+        data-testid="trips-add-outbound"
+        (click)="addTrip(outbound)"
+    >
+        <mat-icon>add</mat-icon>
+        <span>下りの列車を追加</span>
+    </button>
 </mat-menu>
