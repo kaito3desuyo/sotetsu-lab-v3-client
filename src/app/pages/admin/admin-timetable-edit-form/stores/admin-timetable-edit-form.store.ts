@@ -21,6 +21,7 @@ import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { visibleStations } from 'src/app/core/utils/visible-stations.util';
 import { EAdminTimetableEditFormMode } from '../enums/admin-timetable-edit-form.enum';
+import { OperationOptionGroup } from '../utils/operation-option-groups.util';
 
 type StoreProps = {
     mode: EAdminTimetableEditFormMode | null;
@@ -42,6 +43,8 @@ type StoreProps = {
     selectedRouteIds: string[];
     stations: StationDetailsDto[];
     operations: OperationDetailsDto[];
+    /** 運用番号の欄の選択肢。ダイヤごとの見出しのまとまり */
+    operationGroups: OperationOptionGroup[];
     tripClasses: TripClassDetailsDto[];
     copySourceCandidates: TripBlockDetailsDto[];
     targetTripBlock: TripBlockDetailsDto | null;
@@ -67,6 +70,7 @@ const initialProps: StoreProps = {
     selectedRouteIds: [],
     stations: [],
     operations: [],
+    operationGroups: [],
     tripClasses: [],
     copySourceCandidates: [],
     targetTripBlock: null,
@@ -219,6 +223,15 @@ export const AdminTimetableEditFormStore = signalStore(
                 ),
             ): void {
                 patchState(store, { operations, editableOperationIds });
+            },
+            /** まとまりを置き、全部の運用を平らにして operations と editableOperationIds にも入れる */
+            setOperationGroups(operationGroups: OperationOptionGroup[]): void {
+                const operations = operationGroups.flatMap((g) => g.operations);
+                patchState(store, {
+                    operationGroups,
+                    operations,
+                    editableOperationIds: operations.map((o) => o.operationId),
+                });
             },
             setTripClasses(tripClasses: TripClassDetailsDto[]): void {
                 patchState(store, { tripClasses });
