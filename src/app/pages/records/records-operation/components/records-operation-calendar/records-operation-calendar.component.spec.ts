@@ -90,6 +90,23 @@ describe('RecordsOperationCalendarComponent', () => {
         expect(cell(fixture, '2026-11-02').querySelector('a')).toBeNull();
     });
 
+    it('途中入出庫の写しで同じ編成が続くときは 1 つにまとめ、目撃があれば「?」を付けない', () => {
+        const copy = { sightedAsOperation: { operationId: 'o' } };
+        const fixture = create({
+            '2026-11-02': [
+                sighting('a', '5188'),
+                sighting('b', '5188', copy),
+                sighting('c', '5188', copy),
+            ],
+        });
+        const items = [
+            ...cell(fixture, '2026-11-02').querySelectorAll(
+                '[data-testid="formation-entry"]',
+            ),
+        ].map((e) => squash(e.textContent));
+        expect(items).toEqual(['5188']);
+    });
+
     it('推定の目撃（sightedAsOperation 付き）の編成番号には「?」が付き、直接の目撃には付かない', () => {
         const fixture = create({
             '2026-11-02': [
