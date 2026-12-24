@@ -19,14 +19,14 @@
 
                 <!-- 縦にも横にも大きい表なので、この箱の中で縦横スクロールさせる
                      （design.md 面の掟・2026-09-24）。横だけの箱にすると箱がスクロール
-                     コンテナになり、見出し 3 段の縦の sticky がページ基準で効かず流れて
+                     コンテナになり、見出し 4 段の縦の sticky がページ基準で効かず流れて
                      消えていた。高さは px の決め打ちをせず、ページ（画面いっぱいの箱）の残りを
                      カードが全部取り、そのカードの中でページ送りを引いた残りを
                      この箱が取る（tw-flex-1。列車ダイヤグラムと同じ・2026-10-22）。
                      罫線は border-separate + 各セルの右・下で引く（面の掟）。以前は
                      border-collapse の罫線が sticky のセルから外れて消えるのを、疑似要素で
                      描き直して補っていた。外枠は表自身の罫線で閉じるので、箱には枠を付けない。
-                     見出しのセルは余白 0 で 3 段とも 24px ちょうどにする（運用番号のタグ 21.5px に
+                     見出しのセルは余白 0 で 4 段とも 24px ちょうどにする（運用番号のタグ 21.5px に
                      UA の余白が乗ると 24.5px になり、sticky の位置とずれて隙間が透けた） -->
                 <div class="tw-min-h-0 tw-flex-1 tw-overflow-auto">
                     <table
@@ -63,17 +63,6 @@
                                         >
                                             {{ trip.tripNumber }}
                                         </span>
-                                        <!-- ◆ は列車番号の左上の隅に重ねる。番号は 3 文字ぶん（約 27px）に縮めるので、
-                                             40px の列の左右に 6px ほど空く。重ねた枠は幅を持たず、列の幅は変わらない -->
-                                        @if (
-                                            specialMarks().get(trip.tripId);
-                                            as mark
-                                        ) {
-                                            <app-special-trip-mark
-                                                class="tw-absolute tw-left-0 tw-top-0 tw-text-[8px]"
-                                                [mark]="mark"
-                                            ></app-special-trip-mark>
-                                        }
                                     </th>
                                 }
                             </tr>
@@ -172,25 +161,69 @@
                                     </th>
                                 }
                             </tr>
+                            <tr class="tw-h-6">
+                                <th
+                                    class="tw-sticky tw-left-0 tw-top-[72px] tw-z-30 tw-border-0 tw-border-b tw-border-l tw-border-r tw-border-solid tw-border-rule tw-bg-paper-2 tw-px-2 tw-text-right tw-text-sm tw-font-normal tw-text-muted"
+                                    colspan="2"
+                                >
+                                    運転日
+                                </th>
+
+                                @for (trip of trips(); track trip.tripId) {
+                                    <!-- ◆ は臨時ダイヤの列車、◇ は臨時の日に運休する定期の列車。
+                                         印のある枠だけ、枠全体を押せるボタンにする -->
+                                    <th
+                                        class="tw-sticky tw-top-[72px] tw-z-20 tw-w-[40px] tw-min-w-[40px] tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-bg-white tw-p-0"
+                                    >
+                                        @if (
+                                            specialMarks().get(trip.tripId);
+                                            as mark
+                                        ) {
+                                            <button
+                                                type="button"
+                                                class="tw-bg-transparent tw-m-0 tw-flex tw-h-full tw-w-full tw-cursor-pointer tw-items-center tw-justify-center tw-border-0 tw-p-0 tw-text-[14px]"
+                                                [attr.aria-label]="
+                                                    trip.tripNumber +
+                                                    (mark === 'special'
+                                                        ? 'の運転日を見る'
+                                                        : 'の運休日を見る')
+                                                "
+                                                (click)="
+                                                    specialMarkSelect.emit({
+                                                        tripId: trip.tripId,
+                                                        tripNumber:
+                                                            trip.tripNumber,
+                                                        mark,
+                                                    })
+                                                "
+                                            >
+                                                <app-special-trip-mark
+                                                    [mark]="mark"
+                                                ></app-special-trip-mark>
+                                            </button>
+                                        }
+                                    </th>
+                                }
+                            </tr>
                         </thead>
                         <tbody>
                             <!-- 表の上端に列車ごとの始発駅と始発時刻、下端に終着時刻と終着駅を出す
                                  （ユーザー指示 2026-09-24。絞り込みの有無によらず全列車）。駅名は外側、
                                  時刻は本体の側。駅名は列が 40px なので紙の時刻表と同じく縦書き。
                                  絞り込みで始発・終着が隠れた列車は、時刻の欄がここまで「経由なし」で伸びる -->
-                            <!-- 始発駅・始発時刻の 2 段は見出しの直下（72px = 24px × 3 段）に固定し、
+                            <!-- 始発駅・始発時刻の 2 段は見出しの直下（96px = 24px × 4 段）に固定し、
                                  下を二重罫線にして本体と分ける（ユーザー指示 2026-09-24）。始発時刻の段の
                                  固定位置は、縦書きの駅名で高さの変わる始発駅の段を測って決める -->
                             <tr #originNameRow>
                                 <td
                                     colspan="2"
-                                    class="tw-sticky tw-left-0 tw-top-[72px] tw-z-30 tw-border-0 tw-border-b tw-border-l tw-border-r tw-border-solid tw-border-rule tw-bg-paper-2 !tw-px-2 tw-text-right tw-text-sm tw-text-muted"
+                                    class="tw-sticky tw-left-0 tw-top-[96px] tw-z-30 tw-border-0 tw-border-b tw-border-l tw-border-r tw-border-solid tw-border-rule tw-bg-paper-2 !tw-px-2 tw-text-right tw-text-sm tw-text-muted"
                                 >
                                     始発駅
                                 </td>
                                 @for (trip of trips(); track trip.tripId) {
                                     <td
-                                        class="tw-sticky tw-top-[72px] tw-z-20 tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-bg-white tw-py-1 tw-text-center tw-align-top"
+                                        class="tw-sticky tw-top-[96px] tw-z-20 tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-bg-white tw-py-1 tw-text-center tw-align-top"
                                     >
                                         <ng-container
                                             *ngTemplateOutlet="
@@ -209,7 +242,7 @@
                                 <td
                                     colspan="2"
                                     class="tw-sticky tw-left-0 tw-z-30 tw-border-0 tw-border-b-[3px] tw-border-l tw-border-r tw-border-double tw-border-rule tw-bg-paper-2 !tw-px-2 tw-text-right tw-text-sm tw-text-muted"
-                                    [style.top.px]="72 + originNameRowHeight()"
+                                    [style.top.px]="96 + originNameRowHeight()"
                                 >
                                     始発時刻
                                 </td>
@@ -217,7 +250,7 @@
                                     <td
                                         class="dia tw-sticky tw-z-20 tw-border-0 tw-border-b-[3px] tw-border-r tw-border-double tw-border-rule tw-bg-white tw-text-center"
                                         [style.top.px]="
-                                            72 + originNameRowHeight()
+                                            96 + originNameRowHeight()
                                         "
                                         [style.color]="
                                             trip.tripClass.tripClassColor
@@ -689,11 +722,6 @@
                         }
                     </table>
                 </div>
-
-                <app-special-trip-note
-                    class="tw-shrink-0 tw-pt-2"
-                    [notes]="specialNotes()"
-                ></app-special-trip-note>
             } @else {
                 <!-- G12: mockup-07 準拠の3点セット。次アクションは反対方向へ切り替え。 -->
                 <app-empty-state

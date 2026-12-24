@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -54,7 +55,15 @@ import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-f
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { buildStationGroups } from 'src/app/shared/station-groups.util';
 import { formatTimetableAllLineSummaryLead } from './utils/timetable-all-line-summary.util';
-import { buildSpecialTripMarks } from 'src/app/shared/special-trip-note/special-trip-note.util';
+import {
+    buildSpecialTripMarks,
+    describeSpecialTrip,
+    SpecialTripMark,
+} from 'src/app/shared/special-trip-note/special-trip-note.util';
+import {
+    TimetableAllLineSpecialDaysDialogComponent,
+    TimetableAllLineSpecialDaysDialogData,
+} from './components/timetable-all-line-special-days-dialog/timetable-all-line-special-days-dialog.component';
 import { StickyDirectionToggleComponent } from 'src/app/shared/sticky-direction-toggle/sticky-direction-toggle.component';
 import { TodayCalendarButtonComponent } from 'src/app/shared/today-calendar-button/today-calendar-button.component';
 import { TimetableAllLineRouteFilterComponent } from './components/timetable-all-line-route-filter/timetable-all-line-route-filter.component';
@@ -94,6 +103,7 @@ export class TimetableAllLineComponent {
     readonly #error = inject(ErrorHandlerService);
     readonly #notification = inject(NotificationService);
     readonly #store = inject(TimetableAllLineStore);
+    readonly #dialog = inject(MatDialog);
     readonly #confirmDialogService = inject(ConfirmDialogService);
     readonly #calendarSelectDialogService = inject(CalendarSelectDialogService);
     readonly #timetableAllLineService = inject(TimetableAllLineService);
@@ -137,7 +147,7 @@ export class TimetableAllLineComponent {
             : undefined;
     });
 
-    /** 表に出ている列車の ◆ と、表の下の注記（臨時の運転日・運休日） */
+    /** 表に出ている列車の ◆・◇ */
     readonly #specialTrips = computed(() =>
         buildSpecialTripMarks(
             this.#timetableAllLineService.specialTripContext(),
@@ -146,7 +156,6 @@ export class TimetableAllLineComponent {
         ),
     );
     readonly specialMarks = computed(() => this.#specialTrips().marks);
-    readonly specialNotes = computed(() => this.#specialTrips().notes);
     /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用） */
     readonly operationScope = this.#timetableAllLineService.operationScope;
     readonly calendars = this.#calendarListState.calendars;
@@ -493,6 +502,31 @@ export class TimetableAllLineComponent {
         const commands = editTripCommands(trip);
         if (!commands) return;
         this.#router.navigate(commands);
+    }
+
+    /** 運転日の行の ◆・◇ が選ばれたとき、その列車の運転日（運休日）をダイアログで出す */
+    onSpecialMarkSelected(event: {
+        tripId: string;
+        tripNumber: string;
+        mark: SpecialTripMark;
+    }): void {
+        const trip = this.trips().find((t) => t.tripId === event.tripId);
+        if (!trip) return;
+        const detail = describeSpecialTrip(
+            this.#timetableAllLineService.specialTripContext(),
+            trip,
+            event.mark,
+            this.calendarId(),
+        );
+        if (!detail) return;
+        this.#dialog.open<
+            TimetableAllLineSpecialDaysDialogComponent,
+            TimetableAllLineSpecialDaysDialogData
+        >(TimetableAllLineSpecialDaysDialogComponent, {
+            width: '360px',
+            autoFocus: 'dialog',
+            data: { tripNumber: event.tripNumber, detail },
+        });
     }
 
     onClickedCopyButton(trip: TripWithTimesDto): void {
