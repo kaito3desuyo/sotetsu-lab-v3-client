@@ -148,7 +148,7 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
         );
         expect(tag).toHaveClass('!tw-text-[13px]');
     });
-    it('臨時の列車は番号の隣に ◆、運休する列車は ◇ を出し、定期の列車には出さない。注記は表の下に出す', () => {
+    it('見出しの 4 段目は「運転日」。印のある列車の枠だけボタンにし、印の記号を出す', () => {
         fixture.componentRef.setInput('trips', [
             trip,
             { ...trip, tripId: 't2', tripNumber: '102' },
@@ -161,38 +161,60 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
                 ['t3', 'cancellable' as const],
             ]),
         );
-        fixture.componentRef.setInput('specialNotes', [
-            { key: 'sp', mark: 'special', text: '花博臨: 3/19〜9/26 運転' },
-            { key: 'cancel', mark: 'cancellable', text: '3/19〜9/26 は運休' },
-        ]);
         fixture.detectChanges();
 
         const root = fixture.nativeElement as HTMLElement;
-        const headCells = root.querySelectorAll('thead tr:first-child th');
-        // 先頭は「列車番号」の見出し。続く 2 列が t1・t2
-        expect(headCells[1].querySelector('app-special-trip-mark')).toBeNull();
-        expect(headCells[2]).toHaveTextContent('102');
+        const cells = root.querySelectorAll('thead tr:nth-child(4) th');
+        expect(cells[0]).toHaveTextContent('運転日');
+        expect(cells[1].querySelector('button')).toBeNull();
+        const special = cells[2].querySelector('button');
+        expect(special).toHaveAttribute('aria-label', '102の運転日を見る');
+        expect(special).toHaveTextContent('◆');
+        const cancellable = cells[3].querySelector('button');
+        expect(cancellable).toHaveAttribute('aria-label', '103の運休日を見る');
+        expect(cancellable).toHaveTextContent('◇');
+        // 列車番号の枠に印を重ねず、表の下の注記も出さない
         expect(
-            headCells[2].querySelector('app-special-trip-mark'),
-        ).toHaveTextContent('◆');
-        expect(
-            headCells[3].querySelector('app-special-trip-mark'),
-        ).toHaveTextContent('◇');
-        const note = root.querySelector('app-special-trip-note');
-        expect(note?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-            '◆ 花博臨: 3/19〜9/26 運転 ◇ 3/19〜9/26 は運休',
-        );
+            root.querySelector('thead tr:first-child app-special-trip-mark'),
+        ).toBeNull();
+        expect(root.querySelector('app-special-trip-note')).toBeNull();
     });
 
-    it('注記が無ければ何も出さない', () => {
+    it('印のある枠を押すと、列車と印を specialMarkSelect で知らせる', () => {
+        fixture.componentRef.setInput('trips', [
+            { ...trip, tripId: 't2', tripNumber: '102' },
+        ]);
+        fixture.componentRef.setInput(
+            'specialMarks',
+            new Map([['t2', 'special' as const]]),
+        );
+        const emitted: unknown[] = [];
+        fixture.componentInstance.specialMarkSelect.subscribe((e) =>
+            emitted.push(e),
+        );
         fixture.detectChanges();
 
-        expect(
-            (fixture.nativeElement as HTMLElement).querySelector(
-                'app-special-trip-note li',
-            ),
-        ).toBeNull();
+        (fixture.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('thead button')!
+            .click();
+        expect(emitted).toEqual([
+            { tripId: 't2', tripNumber: '102', mark: 'special' },
+        ]);
     });
+
+    it('始発駅の行は 96px、始発時刻の行は 96px に始発駅の行の高さを足した位置に貼り付く', () => {
+        fixture.detectChanges();
+
+        const root = fixture.nativeElement as HTMLElement;
+        expect(
+            root.querySelector('tbody tr:first-child td')?.className,
+        ).toContain('tw-top-[96px]');
+        expect(
+            root.querySelector<HTMLElement>('tbody tr:nth-child(2) td')?.style
+                .top,
+        ).toMatch(/^(9[6-9]|[1-9]\d\d)(\.\d+)?px$/);
+    });
+
     it('運用番号は、列車のダイヤに合う運用の行から出し、「undefined」と出さない', () => {
         const withLists = (
             tripId: string,

@@ -26,11 +26,7 @@ import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dt
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
-import { SpecialTripNoteComponent } from 'src/app/shared/special-trip-note/special-trip-note.component';
-import {
-    SpecialTripMark,
-    SpecialTripNote,
-} from 'src/app/shared/special-trip-note/special-trip-note.util';
+import { SpecialTripMark } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import {
     CalendarOperationScope,
     operationNumberOfList,
@@ -63,7 +59,6 @@ import { TripEndpoints } from '../../utils/trip-endpoints.util';
         EmptyStateComponent,
         OperationNumberTagComponent,
         SpecialTripMarkComponent,
-        SpecialTripNoteComponent,
         TimetableAllLineGetStationNumberingPipe,
         TimetableAllLineGetTimePipe,
         TripClassShortNamePipe,
@@ -100,9 +95,13 @@ export class TimetableAllLineTableComponent {
     );
     /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。無いときは先頭の行 */
     readonly operationScope = input<CalendarOperationScope | null>(null);
-    /** 表の下に出す、臨時の運転日と運休日の注記 */
-    readonly specialNotes = input<readonly SpecialTripNote[]>([]);
 
+    /** 運転日の行の ◆・◇ の枠が押された */
+    readonly specialMarkSelect = output<{
+        tripId: string;
+        tripNumber: string;
+        mark: SpecialTripMark;
+    }>();
     readonly page = output<PageEvent>();
     readonly clickEditButton = output<TripWithTimesDto>();
     readonly clickCopyButton = output<TripWithTimesDto>();

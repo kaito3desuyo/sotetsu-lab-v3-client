@@ -24,7 +24,7 @@ import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-l
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
-import { buildHolidayNames } from '../shared/holiday-names.util';
+import { buildHolidayNames } from 'src/app/core/utils/holiday-names.util';
 import { shiftMonth } from '../shared/records-month.util';
 import { RecordsOperationCalendarComponent } from './components/records-operation-calendar/records-operation-calendar.component';
 import { RecordsOperationControlsComponent } from './components/records-operation-controls/records-operation-controls.component';

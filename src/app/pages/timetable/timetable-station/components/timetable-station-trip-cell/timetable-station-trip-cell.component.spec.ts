@@ -348,7 +348,7 @@ describe('TimetableStationTripCellComponent', () => {
         expect(mark?.nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
         expect(
             mark?.querySelector('[role="img"]')?.getAttribute('aria-label'),
-        ).toBe('臨時の列車');
+        ).toBe('運転日の限られた列車');
     });
 
     it('運休日つきの列車にも ◆ を出し、定期の列車には出さない', async () => {
@@ -358,7 +358,7 @@ describe('TimetableStationTripCellComponent', () => {
             cancellable.nativeElement
                 .querySelector('app-special-trip-mark [role="img"]')
                 ?.getAttribute('aria-label'),
-        ).toBe('臨時ダイヤの運転日に運休する列車');
+        ).toBe('運休日のある列車');
 
         TestBed.resetTestingModule();
         const regular = await createFixture();
