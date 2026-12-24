@@ -326,10 +326,10 @@ describe('AdminTripsComponent', () => {
         expect(first?.parentElement?.contains(size as Element)).toBe(false);
     });
 
-    it('calendar_id が無ければ、今日の定期ダイヤで URL を置き換える', async () => {
+    it('calendar_id が無ければ、今日の定期ダイヤで URL を置き換える（向きは足さない）', async () => {
         await setup({});
         expect(router.navigate).toHaveBeenCalledWith(
-            ['/admin/trips', { calendar_id: OTHER, trip_direction: 0 }],
+            ['/admin/trips', { calendar_id: OTHER }],
             { replaceUrl: true },
         );
         expect(tripBlockService.findTripSummaries).not.toHaveBeenCalled();
@@ -581,6 +581,148 @@ describe('AdminTripsComponent', () => {
             'add',
             { calendar_id: SPECIAL, trip_direction: 1 },
         ]);
+    });
+
+    describe('向きの「両方」', () => {
+        const both = { calendar_id: REGULAR };
+        const mixed = [
+            trip('U1', { tripDirection: 0 }),
+            trip('D1', { tripDirection: 1, firstTime: '21:50:00' }),
+        ];
+        const toggleLabels = (el: HTMLElement): string[] =>
+            Array.from(
+                el.querySelectorAll(
+                    '[data-testid="trips-direction"] mat-button-toggle',
+                ),
+            ).map((e) => e.textContent?.trim() ?? '');
+
+        it('向きが無い URL は移り直さず、tripDirection を渡さずに 1 回で取る', async () => {
+            await setup(both);
+            expect(router.navigate).not.toHaveBeenCalled();
+            expect(notification.open).not.toHaveBeenCalled();
+            expect(tripBlockService.findTripSummaries).toHaveBeenCalledTimes(1);
+            expect(tripBlockService.findTripSummaries).toHaveBeenCalledWith({
+                calendarId: REGULAR,
+                forceReload: false,
+            });
+        });
+
+        it('切り替えは「両方 / 上り / 下り」で、向きが無ければ「両方」を選んでいる', async () => {
+            const el = await setup(both);
+            expect(toggleLabels(el)).toEqual(['両方', '上り', '下り']);
+            expect(
+                el.querySelector(
+                    '[data-testid="trips-direction"] mat-button-toggle-checked, [data-testid="trips-direction"] .mat-button-toggle-checked',
+                ),
+            ).toHaveTextContent('両方');
+            expect(
+                el.querySelector('[data-testid="control-band-summary"]'),
+            ).toHaveTextContent('両方');
+        });
+
+        it('「両方」を選ぶと向きを付けずに URL を移し、上りを選ぶと trip_direction: 0 を付ける', async () => {
+            const el = await setup({ ...both, trip_direction: '0' });
+            const component = fixture.componentInstance as unknown as {
+                onDirectionChange: (v: string | number) => void;
+            };
+            component.onDirectionChange('both');
+            expect(router.navigate).toHaveBeenLastCalledWith(
+                ['/admin/trips', { calendar_id: REGULAR }],
+                { replaceUrl: false },
+            );
+            component.onDirectionChange(0);
+            expect(router.navigate).toHaveBeenLastCalledWith(
+                ['/admin/trips', { calendar_id: REGULAR, trip_direction: 0 }],
+                { replaceUrl: false },
+            );
+            expect(el).toBeTruthy();
+        });
+
+        it('「両方」のときだけ、行の列車番号の横に「上り」「下り」の印を出す', async () => {
+            const el = await setup(both, mixed);
+            const marks = rows(el).map(
+                (r) =>
+                    r
+                        .querySelector('[data-testid="trips-direction-mark"]')
+                        ?.textContent?.trim() ?? null,
+            );
+            expect(marks).toEqual(['上り', '下り']);
+            expect(
+                rows(el)[0]
+                    .querySelector('[data-testid="trips-direction-mark"]')
+                    ?.parentElement?.contains(
+                        rows(el)[0].querySelector(
+                            '[data-testid="trips-number"]',
+                        ),
+                    ),
+            ).toBe(true);
+
+            TestBed.resetTestingModule();
+            const single = await setup(
+                { calendar_id: REGULAR, trip_direction: '0' },
+                mixed,
+            );
+            expect(
+                single.querySelector('[data-testid="trips-direction-mark"]'),
+            ).toBeNull();
+        });
+
+        it('件数は向きを書かずに「N 本」', async () => {
+            const el = await setup(both, mixed);
+            expect(
+                el.querySelector('[data-testid="trips-count"]')?.textContent,
+            ).toContain('2 本');
+            expect(
+                el.querySelector('[data-testid="trips-count"]')?.textContent,
+            ).not.toMatch(/上り|下り/);
+        });
+
+        it('「列車を追加」は上り・下りを選ぶメニューを開き、選ぶと向きを付けて追加の画面へ移る', async () => {
+            const el = await setup(both);
+            (
+                el.querySelector('[data-testid="trips-add"]') as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            expect(router.navigate).not.toHaveBeenCalled();
+            const labels = Array.from(
+                document.querySelectorAll('[data-testid^="trips-add-"]'),
+            ).map((e) => e.textContent?.trim());
+            expect(labels).toEqual([
+                expect.stringContaining('上りの列車を追加'),
+                expect.stringContaining('下りの列車を追加'),
+            ]);
+            clickMenuItem('trips-add-outbound');
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: REGULAR, trip_direction: 1 },
+            ]);
+        });
+
+        it('上りか下りを選んでいるときの「列車を追加」はメニューを開かず、そのまま移る', async () => {
+            const el = await setup({ ...both, trip_direction: '0' });
+            (
+                el.querySelector('[data-testid="trips-add"]') as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            expect(
+                document.querySelector('[data-testid="trips-add-inbound"]'),
+            ).toBeNull();
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: REGULAR, trip_direction: 0 },
+            ]);
+        });
+
+        it('取得に失敗したら、取得の失敗として扱う', async () => {
+            const el = await setup(both, [], true);
+            expect(notification.open).toHaveBeenCalledWith(
+                'データの取得に失敗しました',
+                'OK',
+            );
+            expect(el).toHaveTextContent('データの取得に失敗しました');
+        });
     });
 
     it('メニューの編集は、定期ダイヤを開いていて列車が別のダイヤのものなら operation_calendar_id を付ける', async () => {
