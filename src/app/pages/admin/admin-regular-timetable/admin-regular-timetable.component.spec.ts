@@ -200,6 +200,75 @@ describe('AdminRegularTimetableComponent', () => {
         ]);
     });
 
+    it('土休日ダイヤの行は土・日だけ升が点く', async () => {
+        const holiday = {
+            ...row('HX', 'holiday', '2026-03-14', null),
+            saturday: true,
+            sunday: true,
+        };
+        const el = await setup('manager', [holiday]);
+        const strip = el.querySelector('[data-testid="weekday-strip"]');
+        expect(strip).toHaveAttribute('aria-label', '走る曜日: 土・日');
+        const cells = Array.from(
+            strip?.querySelectorAll('[data-testid="weekday-cell"]') ?? [],
+        );
+        expect(cells.map((c) => c.getAttribute('data-on'))).toEqual([
+            'false',
+            'false',
+            'false',
+            'false',
+            'false',
+            'true',
+            'true',
+        ]);
+    });
+
+    it('other で曜日の値が全部 false の行は升が 1 つも点かない', async () => {
+        const el = await setup('manager', [
+            row('OX', 'other', '2026-03-14', null),
+        ]);
+        const r = el.querySelector('[data-testid="regular-row"]');
+        expect(
+            r?.querySelectorAll('[data-testid="weekday-cell"][data-on="true"]')
+                .length,
+        ).toBe(0);
+        expect(
+            r?.querySelector('[data-testid="weekday-strip"]'),
+        ).toHaveAttribute('aria-label', '曜日の指定なし');
+        expect(r).toHaveTextContent('曜日の指定なし');
+    });
+
+    it('other でも曜日の値が立っていれば、その升だけ点き「曜日の指定なし」も出す', async () => {
+        const other = {
+            ...row('OY', 'other', '2026-03-14', null),
+            monday: true,
+        };
+        const el = await setup('manager', [other]);
+        const r = el.querySelector('[data-testid="regular-row"]');
+        const on = Array.from(
+            r?.querySelectorAll(
+                '[data-testid="weekday-cell"][data-on="true"]',
+            ) ?? [],
+        );
+        expect(on.map((c) => c.textContent?.trim())).toEqual(['月']);
+        expect(r).toHaveTextContent('曜日の指定なし');
+    });
+
+    it('改正が 0 件のとき件数を出さない', async () => {
+        const el = await setup('manager', []);
+        expect(el.querySelector('[data-testid="revision-count"]')).toBeNull();
+    });
+
+    it('状態の札は改正の日の見出しのすぐ右にある', async () => {
+        const el = await setup('manager');
+        const header = el.querySelector('[data-testid="revision-header"]');
+        const h2 = header?.querySelector('h2');
+        expect(h2?.className).not.toContain('tw-flex-1');
+        expect(h2?.nextElementSibling).toBe(
+            header?.querySelector('[data-testid="revision-status"]'),
+        );
+    });
+
     it('行に期間・運用・列車を名前の付いた値で出す', async () => {
         const el = await setup('manager');
         const meta = el.querySelector('[data-testid="regular-meta"]');
