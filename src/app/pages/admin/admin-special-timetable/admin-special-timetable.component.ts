@@ -115,14 +115,6 @@ export class AdminSpecialTimetableComponent {
     }
 
     /** メニューの「運用を割り当てる・置き換える列車」のまとまりに項目があるか */
-    protected hasAssignGroup(special: SpecialCalendarDetailsDto): boolean {
-        return (
-            this.isManager() ||
-            (special.operationMode !== 'none' &&
-                special.parentCalendarIds.length > 0)
-        );
-    }
-
     protected parentNames(special: SpecialCalendarDetailsDto): string {
         const parents = this.#store.parents();
         return special.parentCalendarIds
@@ -136,48 +128,11 @@ export class AdminSpecialTimetableComponent {
     }
 
     /** 「運用を割り当てる」の行き先。親が複数ならそれぞれに 1 項目 */
-    protected assignTargets(
-        special: SpecialCalendarDetailsDto,
-    ): { calendarId: string; label: string }[] {
-        const parents = this.#store.parents();
-        const multiple = special.parentCalendarIds.length > 1;
-        return special.parentCalendarIds.map((calendarId) => {
-            const name =
-                parents.find((p) => p.calendarId === calendarId)
-                    ?.calendarName ?? '';
-            return {
-                calendarId,
-                label:
-                    multiple && name !== ''
-                        ? `運用を割り当てる（${name}）`
-                        : '運用を割り当てる',
-            };
-        });
-    }
-
     protected openTrips(special: SpecialCalendarDetailsDto): void {
         notifyNavigationFailure(
             this.#router.navigate([
                 '/admin/trips',
                 { calendar_id: special.calendarId },
-            ]),
-            this.#notification,
-        );
-    }
-
-    protected assignOperations(
-        special: SpecialCalendarDetailsDto,
-        parentCalendarId: string,
-    ): void {
-        notifyNavigationFailure(
-            this.#router.navigate([
-                'timetable',
-                'all-line',
-                {
-                    calendar_id: parentCalendarId,
-                    trip_direction: 0,
-                    operation_calendar_id: special.calendarId,
-                },
             ]),
             this.#notification,
         );

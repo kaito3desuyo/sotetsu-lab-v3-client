@@ -193,69 +193,6 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
             ),
         ).toBeNull();
     });
-    it('運用の割り当て中は、臨時の運用の行がある列車にその行の番号を出し、無い列車は今までどおり', () => {
-        const withLists = (
-            tripId: string,
-            lists: [string, string][],
-        ): TripDetailsDto =>
-            ({
-                ...trip,
-                tripId,
-                calendarId: 'c1',
-                tripOperationLists: lists.map(
-                    ([operationId, operationNumber]) => ({
-                        operationId,
-                        operation: { operationNumber },
-                    }),
-                ),
-            }) as unknown as TripDetailsDto;
-        fixture.componentRef.setInput('trips', [
-            withLists('has-special', [
-                ['op-regular', '95G'],
-                ['op-special', '91K'],
-            ]),
-            withLists('no-special', [['op-regular2', '96G']]),
-        ]);
-        fixture.componentRef.setInput(
-            'operationScope',
-            buildCalendarOperationScope(
-                'c1',
-                new Map([
-                    [
-                        'c1',
-                        [
-                            {
-                                operationId: 'op-regular',
-                                operationNumber: '95G',
-                            },
-                            {
-                                operationId: 'op-regular2',
-                                operationNumber: '96G',
-                            },
-                        ],
-                    ],
-                    [
-                        'sp-1',
-                        [{ operationId: 'op-special', operationNumber: '91K' }],
-                    ],
-                ]),
-            ),
-        );
-        const tags = (): (string | undefined)[] =>
-            Array.from(
-                (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    'app-operation-number-tag',
-                ),
-            ).map((el) => el.textContent?.trim());
-
-        fixture.detectChanges();
-        expect(tags()).toEqual(['95G', '96G']);
-
-        fixture.componentRef.setInput('assigningCalendarId', 'sp-1');
-        fixture.detectChanges();
-        expect(tags()).toEqual(['91K', '96G']);
-    });
-
     it('運用番号は、列車のダイヤに合う運用の行から出し、「undefined」と出さない', () => {
         const withLists = (
             tripId: string,

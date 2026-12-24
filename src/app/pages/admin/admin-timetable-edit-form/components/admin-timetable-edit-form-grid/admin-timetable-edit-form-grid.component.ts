@@ -17,15 +17,15 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { merge } from 'rxjs';
-import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { tripDirectionLabel } from 'src/app/libs/trip/usecase/constants/trip.constant';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
 import {
     IAdminTimetableEditFormGridCell,
     IAdminTimetableEditFormGridTimeCell,
-    IAdminTimetableEditFormOriginalSegment,
     IAdminTimetableEditFormGridTripView,
+    IAdminTimetableEditFormNextOperation,
     IAdminTimetableEditFormTrip,
     IAdminTimetableEditFormTripTime,
     AdminTimetableEditFormTimeField,
@@ -44,6 +44,16 @@ import {
     findRouteErrors,
 } from '../../utils/admin-timetable-edit-form-route.util';
 import { isEditableSegment } from '../../utils/admin-timetable-edit-form-trip-form.util';
+import {
+    isGroupShownByDefault,
+    OperationOptionGroup,
+} from '../../utils/operation-option-groups.util';
+import {
+    describeSelectedOperationItems,
+    describeSelectedOperations,
+    selectedOperationIdSet,
+    selectedOperationLabels,
+} from '../../utils/operation-option-label.util';
 import {
     normalizeTimeDigits,
     toEditDigits,
@@ -88,10 +98,18 @@ export class AdminTimetableEditFormGridComponent {
     readonly visibleStations = input.required<StationDetailsDto[]>();
     readonly tripIndexes = input.required<number[]>();
     readonly compact = input<boolean>(false);
-    readonly operations = input<OperationDetailsDto[]>([]);
+    /** 運用番号の欄の選択肢。ダイヤごとの見出しのまとまり */
+    readonly operationGroups = input<OperationOptionGroup[]>([]);
     readonly tripClasses = input<TripClassDetailsDto[]>([]);
-    /** 運用だけを開いた臨時ダイヤの id（URL の operation_calendar_id） */
-    readonly operationCalendarId = input<string | null>(null);
+
+    /**
+     * 選択肢の一覧の幅。393px でも臨時ダイヤの名前が 2 行以内に収まる。
+     * 狭い画面では一覧が欄の右端に揃うため、左に余白が残る幅（72px 引き）にして、左端からはみ出させない
+     */
+    readonly operationPanelWidth = 'min(24rem, calc(100vw - 72px))';
+
+    /** 「ほかの臨時ダイヤも出す」を押したか */
+    readonly showsAllGroups = signal(false);
 
     readonly addTrip = output<void>();
     readonly removeTrip = output<number>();
@@ -151,9 +169,32 @@ export class AdminTimetableEditFormGridComponent {
             );
     });
 
-    /** 区間が 1 つの列車がひとつでもあれば「次の運用」の行を出す */
+    /** 今日（4 時区切りの鉄道の日） */
+    readonly #today = railwayDateKey();
+
+    /** 見出しを出すまとまり。既定で出さない臨時は、ボタンで出すまで隠す */
+    readonly visibleOperationGroups = computed(() => {
+        const groups = this.operationGroups();
+        if (this.showsAllGroups()) return groups;
+        const selected = selectedOperationIdSet(
+            this.tripViews().map((view) => view.tripForm),
+        );
+        return groups.filter((g) =>
+            isGroupShownByDefault(g, this.#today, selected),
+        );
+    });
+
+    /** 隠している臨時のまとまりの数 */
+    readonly hiddenOperationGroupCount = computed(() =>
+        this.showsAllGroups()
+            ? 0
+            : this.operationGroups().length -
+              this.visibleOperationGroups().length,
+    );
+
+    /** 「次の運用」の行を出すか（選んだ運番のうち、区間が 0 か 1 の運番がひとつでもあれば） */
     readonly showsNextSegmentRow = computed(() =>
-        this.columns().some((col) => this.hasSingleSegment(col.tripForm)),
+        this.columns().some((col) => col.nextOperations.length > 0),
     );
 
     readonly messages = computed(() =>
@@ -172,11 +213,8 @@ export class AdminTimetableEditFormGridComponent {
         });
     }
 
-    /** 元の区間が 1 つだけの列車（新しい列車は指す側の区間が無いので含まない） */
-    hasSingleSegment(tripForm: IAdminTimetableEditFormTrip): boolean {
-        const segments = (tripForm.get('tripOperationLists')?.value ??
-            []) as IAdminTimetableEditFormOriginalSegment[];
-        return segments.filter(isEditableSegment).length === 1;
+    onShowAllGroups(): void {
+        this.showsAllGroups.set(true);
     }
 
     onToggleStopType(
@@ -368,9 +406,31 @@ export class AdminTimetableEditFormGridComponent {
             messages.push(`${tripNumber}: 停車駅が 2 つ以上必要です`);
         }
 
+        const operationLabel = describeSelectedOperations(
+            tripForm.controls.operationIds.value,
+            this.operationGroups(),
+            this.#today,
+        );
+
+        const operationLabelItems = describeSelectedOperationItems(
+            tripForm.controls.operationIds.value,
+            this.operationGroups(),
+            this.#today,
+        );
+
         return {
             tripIndex,
             tripForm,
+            operationLabel,
+            operationLabelItems,
+            nextOperations: this.#buildNextOperations(
+                tripForm,
+                times,
+                last === null ? null : (stations[last]?.stationId ?? null),
+                last === null || first === last
+                    ? null
+                    : times[last]?.arrivalTime || null,
+            ),
             tripNumber,
             destination:
                 last === null ? '' : (stations[last]?.stationName ?? ''),
@@ -386,5 +446,45 @@ export class AdminTimetableEditFormGridComponent {
             cells,
             messages,
         };
+    }
+
+    /**
+     * 「次の運用」を選ぶ運番。選んだ運番のうち、区間が 0 か 1 つのもの。
+     * 駅と到着時刻は、新しい運番は終着駅、途中で交代する運番はその区間の終わりの駅
+     */
+    #buildNextOperations(
+        tripForm: IAdminTimetableEditFormTrip,
+        times: { stationId: string; arrivalTime: string | null }[],
+        endStationId: string | null,
+        endArrivalTime: string | null,
+    ): IAdminTimetableEditFormNextOperation[] {
+        const segments =
+            tripForm.controls.tripOperationLists.value.filter(
+                isEditableSegment,
+            );
+        const result: IAdminTimetableEditFormNextOperation[] = [];
+        // 閉じた欄と同じ決まりで、同じ運番号が重なるときは運転日を添える
+        for (const selected of selectedOperationLabels(
+            tripForm.controls.operationIds.value,
+            this.operationGroups(),
+            this.#today,
+        )) {
+            const own = segments.filter(
+                (o) => o.operationId === selected.operationId,
+            );
+            if (own.length > 1) continue;
+            const partial = own[0]?.spansTrip === false && own[0].endStationId;
+            result.push({
+                operationId: selected.operationId,
+                operationNumber: selected.label,
+                calendarId: selected.calendarId,
+                stationId: partial ? own[0].endStationId! : endStationId,
+                arrivalTime: partial
+                    ? (times.find((t) => t.stationId === own[0].endStationId)
+                          ?.arrivalTime ?? null)
+                    : endArrivalTime,
+            });
+        }
+        return result;
     }
 }

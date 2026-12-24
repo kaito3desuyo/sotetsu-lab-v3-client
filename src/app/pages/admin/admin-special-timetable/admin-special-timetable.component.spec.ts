@@ -191,7 +191,6 @@ describe('AdminSpecialTimetableComponent', () => {
     // body に出た項目を押す
     const ROW_ACTIONS = [
         'special-edit',
-        'special-assign-operations',
         'special-replaced',
         'special-trips',
         'special-operations',
@@ -224,7 +223,7 @@ describe('AdminSpecialTimetableComponent', () => {
         );
     };
 
-    it('editor には作成・編集・置き換える列車・削除を出さず、運用の割り当て・列車・運用を出す', async () => {
+    it('editor には作成・編集・置き換える列車・削除を出さず、列車・運用を出す', async () => {
         patchState(unprotected(TestBed.inject(UserState)), {
             role: 'editor',
         });
@@ -234,11 +233,7 @@ describe('AdminSpecialTimetableComponent', () => {
                 '[data-testid="special-create"]',
             ),
         ).toBeNull();
-        expect(menuItems()).toEqual([
-            'special-assign-operations',
-            'special-trips',
-            'special-operations',
-        ]);
+        expect(menuItems()).toEqual(['special-trips', 'special-operations']);
     });
 
     it('manager には全部を出す', () => {
@@ -365,15 +360,15 @@ describe('AdminSpecialTimetableComponent', () => {
             expect(dividers()).toBe(3);
         });
 
-        it('editor は割り当てのまとまりと列車・運用のまとまりの間に 1 本', async () => {
+        it('editor は列車・運用だけで線は引かない', async () => {
             patchState(unprotected(TestBed.inject(UserState)), {
                 role: 'editor',
             });
             await tick();
-            expect(dividers()).toBe(1);
+            expect(dividers()).toBe(0);
         });
 
-        it('editor で運用なしなら、列車・運用だけで線は引かない', async () => {
+        it('editor で運用なしでも、列車・運用だけで線は引かない', async () => {
             patchState(unprotected(TestBed.inject(UserState)), {
                 role: 'editor',
             });
@@ -968,70 +963,17 @@ describe('AdminSpecialTimetableComponent', () => {
             ]);
         });
 
-        it('「運用を割り当てる」が親の全線時刻表へ移動する', () => {
-            click('special-assign-operations', fixture.nativeElement);
-            expect(navigate).toHaveBeenCalledWith([
-                'timetable',
-                'all-line',
-                {
-                    calendar_id: 'R1',
-                    trip_direction: 0,
-                    operation_calendar_id: 'S1',
-                },
-            ]);
-        });
-
-        it('運用なしなら「運用を割り当てる」を表示しない', async () => {
-            calendarService.findManySpecial.mockReturnValue(
-                of([{ ...SPECIAL, operationMode: 'none' }]),
-            );
-            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
-            fixture.detectChanges();
-            await tick();
+        it('メニューに「運用を割り当てる」は無い（運用は編集画面の運用番号の欄で選ぶ）', () => {
             openMenu();
             expect(
                 body().querySelector(
                     '[data-testid="special-assign-operations"]',
                 ),
             ).toBeNull();
+            expect(body()).not.toHaveTextContent('運用を割り当てる');
             expect(
                 body().querySelector('[data-testid="special-trips"]'),
             ).not.toBeNull();
-        });
-
-        it('親が 2 つなら親ごとに項目を表示する', async () => {
-            calendarService.findManySpecial.mockReturnValue(
-                of([
-                    {
-                        ...SPECIAL,
-                        operationMode: 'append',
-                        parentCalendarIds: ['R1', 'R2'],
-                    },
-                ]),
-            );
-            fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
-            fixture.detectChanges();
-            await tick();
-            openMenu();
-            const items = Array.from(
-                body().querySelectorAll(
-                    '[data-testid="special-assign-operations"]',
-                ),
-            ) as HTMLElement[];
-            expect(items.map((i) => i.textContent?.trim())).toEqual([
-                expect.stringContaining('運用を割り当てる（平日）'),
-                expect.stringContaining('運用を割り当てる（土休日）'),
-            ]);
-            items[1].click();
-            expect(navigate).toHaveBeenCalledWith([
-                'timetable',
-                'all-line',
-                {
-                    calendar_id: 'R2',
-                    trip_direction: 0,
-                    operation_calendar_id: 'S1',
-                },
-            ]);
         });
     });
 });

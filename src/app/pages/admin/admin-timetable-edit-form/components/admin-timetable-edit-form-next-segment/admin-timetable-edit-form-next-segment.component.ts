@@ -6,10 +6,9 @@ import {
     input,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { of, switchMap } from 'rxjs';
+import { of, startWith, switchMap } from 'rxjs';
 import { SecondsToHhmmPipe } from 'src/app/core/pipes/seconds-to-hhmm.pipe';
 import { NextSegmentCandidateDto } from 'src/app/libs/operation/usecase/dtos/next-segment-candidate.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -23,23 +22,28 @@ export function arrivalTimeToSeconds(time: string): number {
 }
 
 /**
- * 区間が 1 つの列車の「次の運用」。車両が運番を離れて次に入る区間を、
- * 終着駅・到着時刻のあとに始まる区間から選ぶ。
+ * 区間が 0 か 1 つの運番の「次の運用」。車両が運番を離れて次に入る区間を、
+ * 駅・到着時刻のあとに始まる区間から選ぶ。選んだ値は tripForm の nextByOperationId に運番ごとに入れる。
  */
 @Component({
     selector: 'app-admin-timetable-edit-form-next-segment',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        ReactiveFormsModule,
-        MatFormFieldModule,
-        MatSelectModule,
-        SecondsToHhmmPipe,
-    ],
+    imports: [MatFormFieldModule, MatSelectModule, SecondsToHhmmPipe],
     template: `
+        <!-- 見出しは欄の枠に載せず上に置く。運番の名前と運転日が長くても折り返して全部見せる -->
+        <div class="tw-mb-0.5 tw-break-words tw-text-xs tw-text-muted">
+            次の運用（{{ operationNumber() }}）
+        </div>
         <mat-form-field class="tw-w-full" subscriptSizing="dynamic">
             <mat-select
-                aria-label="次の運用（車両が運番を離れるときのみ）"
-                [formControl]="tripForm().controls.nextTripOperationListId"
+                class="focus-visible:!tw-outline-none"
+                [aria-label]="
+                    '次の運用（' +
+                    operationNumber() +
+                    '、車両が運番を離れるときのみ）'
+                "
+                [value]="selectedValue()"
+                (selectionChange)="onSelect($event.value)"
                 [canSelectNullableOptions]="true"
             >
                 <mat-option [value]="null">なし</mat-option>
@@ -64,27 +68,52 @@ export class AdminTimetableEditFormNextSegmentComponent {
     readonly #operationService = inject(OperationService);
 
     readonly tripForm = input.required<IAdminTimetableEditFormTrip>();
-    /** 終着駅 */
-    /** 運用だけを開いた臨時ダイヤの id。あれば候補はそのダイヤの運用から引く */
-    readonly operationCalendarId = input<string | null>(null);
+    /** 次の運用を選ぶ運番（運用の id） */
+    readonly operationId = input.required<string>();
+    /** 欄の見出しに添える運番（例: 54） */
+    readonly operationNumber = input<string>('');
+    /** 候補を探すダイヤ（運番が属するダイヤ） */
+    readonly calendarId = input.required<string>();
+    /** 候補を探す駅（新しい運番は終着駅・途中で交代する運番はその区間の終わりの駅） */
     readonly stationId = input<string | null>(null);
-    /** 終着駅の到着時刻（`HH:mm`） */
+    /** その駅の到着時刻（`HH:mm`） */
     readonly arrivalTime = input<string | null>(null);
+
+    /** 選んでいる値（フォームの nextByOperationId から、この運番のぶんを読む） */
+    readonly selected = toSignal(
+        toObservable(this.tripForm).pipe(
+            switchMap((form) =>
+                form.controls.nextByOperationId.valueChanges.pipe(
+                    startWith(form.controls.nextByOperationId.value),
+                ),
+            ),
+        ),
+        { initialValue: {} as Record<string, string | null> },
+    );
 
     /** 保存されている「次の運用」（元の区間から読む。選び直しても動かない） */
     readonly currentNext = computed(
         () =>
-            this.tripForm().controls.tripOperationLists.value.find(
-                isEditableSegment,
-            )?.nextTripOperationListId ?? null,
+            this.tripForm()
+                .controls.tripOperationLists.value.filter(isEditableSegment)
+                .find((o) => o.operationId === this.operationId())
+                ?.nextTripOperationListId ?? null,
     );
+
+    readonly selectedValue = computed(
+        () => this.selected()[this.operationId()] ?? null,
+    );
+
+    onSelect(value: string | null): void {
+        const control = this.tripForm().controls.nextByOperationId;
+        control.markAsDirty();
+        control.setValue({ ...control.value, [this.operationId()]: value });
+    }
 
     readonly candidates = toSignal(
         toObservable(
             computed(() => ({
-                calendarId:
-                    this.operationCalendarId() ??
-                    this.tripForm().controls.calendarId.value,
+                calendarId: this.calendarId(),
                 stationId: this.stationId(),
                 arrivalTime: this.arrivalTime(),
             })),

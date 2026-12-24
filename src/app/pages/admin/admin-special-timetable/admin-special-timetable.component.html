@@ -142,27 +142,6 @@
                                     </button>
                                     <mat-divider></mat-divider>
                                 }
-                                @if (special.operationMode !== 'none') {
-                                    @for (
-                                        target of assignTargets(special);
-                                        track target.calendarId
-                                    ) {
-                                        <button
-                                            mat-menu-item
-                                            type="button"
-                                            data-testid="special-assign-operations"
-                                            (click)="
-                                                assignOperations(
-                                                    special,
-                                                    target.calendarId
-                                                )
-                                            "
-                                        >
-                                            <mat-icon>assignment</mat-icon>
-                                            <span>{{ target.label }}</span>
-                                        </button>
-                                    }
-                                }
                                 @if (isManager()) {
                                     <button
                                         mat-menu-item
@@ -174,7 +153,7 @@
                                         <span>置き換える列車</span>
                                     </button>
                                 }
-                                @if (hasAssignGroup(special)) {
+                                @if (isManager()) {
                                     <mat-divider></mat-divider>
                                 }
                                 <button

@@ -725,7 +725,7 @@ describe('AdminTripsComponent', () => {
         });
     });
 
-    it('メニューの編集は、定期ダイヤを開いていて列車が別のダイヤのものなら operation_calendar_id を付ける', async () => {
+    it('メニューの編集は、定期ダイヤを開いていて列車が別のダイヤのものでも operation_calendar_id を付けない', async () => {
         const el = await setup({ calendar_id: REGULAR, trip_direction: '0' }, [
             trip('C1', { calendarId: OTHER }),
         ]);
@@ -737,7 +737,6 @@ describe('AdminTripsComponent', () => {
             {
                 calendar_id: OTHER,
                 trip_block_id: 'block-C1',
-                operation_calendar_id: REGULAR,
             },
         ]);
     });
@@ -859,7 +858,6 @@ describe('AdminTripsComponent', () => {
             {
                 calendar_id: OTHER,
                 trip_block_id: 'block-C1',
-                operation_calendar_id: REGULAR,
             },
         ];
         const open = rows(el)[0].querySelector(

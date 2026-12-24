@@ -397,35 +397,27 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             return navigate;
         };
 
-        it('運休日つきの列車は、列車のダイヤのまま開き、運用は開いた定期のものにする', async () => {
+        it('運休日つきの列車は、列車のダイヤのまま開き、operation_calendar_id を付けない', async () => {
             const navigate = await open('cancel-1');
 
             expect(navigate).toHaveBeenCalledWith([
                 '/admin/timetable',
                 'update',
-                {
-                    calendar_id: 'cancel-1',
-                    trip_block_id: 'b-t',
-                    operation_calendar_id: CAL,
-                },
+                { calendar_id: 'cancel-1', trip_block_id: 'b-t' },
             ]);
         });
 
-        it('臨時の運転日の文脈がまだ無い・古いときも、運休日つきの列車には operation_calendar_id を付ける', async () => {
+        it('臨時の運転日の文脈がまだ無い・古いときも、operation_calendar_id を付けない', async () => {
             const navigate = await open('cancel-1', 'previous-calendar');
 
             expect(navigate).toHaveBeenCalledWith([
                 '/admin/timetable',
                 'update',
-                {
-                    calendar_id: 'cancel-1',
-                    trip_block_id: 'b-t',
-                    operation_calendar_id: CAL,
-                },
+                { calendar_id: 'cancel-1', trip_block_id: 'b-t' },
             ]);
         });
 
-        it('臨時の列車と定期の列車には operation_calendar_id を付けない', async () => {
+        it('臨時の列車と定期の列車にも operation_calendar_id を付けない', async () => {
             for (const calendarId of ['sp-1', CAL]) {
                 TestBed.resetTestingModule();
                 const navigate = await open(calendarId);
@@ -1656,7 +1648,7 @@ describe('TimetableAllLineComponent がストアから読む名前', () => {
     });
 });
 
-describe('TimetableAllLineComponent の運用の割り当て', () => {
+describe('TimetableAllLineComponent の古い operation_calendar_id', () => {
     const CAL = '00000000-0000-4000-8000-000000000001';
     const SPECIAL = '00000000-0000-4000-8000-000000000002';
     const trip = (tripId: string, calendarId: string) =>
@@ -1759,68 +1751,27 @@ describe('TimetableAllLineComponent の運用の割り当て', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
-    it('割り当て中は臨時ダイヤの名前つきの案内を出す', async () => {
+    it('operation_calendar_id 付きで開いても、割り当て中の案内は出さない', async () => {
         const { fixture } = await setUp({
             calendar_id: CAL,
             trip_direction: '0',
             operation_calendar_id: SPECIAL,
         });
-        expect(notice(fixture)?.textContent?.replace(/\s+/g, ' ')).toContain(
-            '臨時ダイヤ「花博臨」の運用を割り当て中です。列車の編集画面では、この臨時ダイヤの運用の割り当てと解除を行えます。',
-        );
-    });
-
-    it('名前が引けなければ、名前なしの案内を出す', async () => {
-        const { fixture } = await setUp(
-            {
-                calendar_id: CAL,
-                trip_direction: '0',
-                operation_calendar_id: SPECIAL,
-            },
-            [],
-        );
-        const text = notice(fixture)?.textContent?.replace(/\s+/g, ' ');
-        expect(text).toContain('臨時ダイヤの運用を割り当て中です。');
-        expect(text).not.toContain('「');
-    });
-
-    it('operation_calendar_id が無ければ案内を出さない', async () => {
-        const { fixture } = await setUp({
-            calendar_id: CAL,
-            trip_direction: '0',
-        });
         expect(notice(fixture)).toBeNull();
+        expect(fixture.componentInstance.notFound()).toBe(false);
     });
 
-    it('operation_calendar_id が不正なら見つからない表示にする', async () => {
+    it('operation_calendar_id が不正でも、見つからない表示にしない（無視する）', async () => {
         const { fixture } = await setUp({
             calendar_id: CAL,
             trip_direction: '0',
             operation_calendar_id: 'abc',
         });
-        expect(fixture.componentInstance.notFound()).toBe(true);
+        expect(fixture.componentInstance.notFound()).toBe(false);
         expect(notice(fixture)).toBeNull();
     });
 
-    it('「やめる」は他のパラメータを残して operation_calendar_id だけ外す', async () => {
-        const { fixture, navigate } = await setUp({
-            calendar_id: CAL,
-            trip_direction: '1',
-            operation_calendar_id: SPECIAL,
-        });
-        (
-            (fixture.nativeElement as HTMLElement).querySelector(
-                '[data-testid="all-line-assign-stop"]',
-            ) as HTMLElement
-        ).click();
-        expect(navigate).toHaveBeenCalledWith([
-            'timetable',
-            'all-line',
-            { calendar_id: CAL, trip_direction: '1' },
-        ]);
-    });
-
-    it('編集は、臨時自身の列車以外を operation_calendar_id つきで開く', async () => {
+    it('編集は、operation_calendar_id 付きで開いても付けずに列車のダイヤで開く', async () => {
         const { fixture, navigate } = await setUp({
             calendar_id: CAL,
             trip_direction: '0',
@@ -1830,43 +1781,7 @@ describe('TimetableAllLineComponent の運用の割り当て', () => {
         expect(navigate).toHaveBeenCalledWith([
             '/admin/timetable',
             'update',
-            {
-                calendar_id: CAL,
-                trip_block_id: 'b-t',
-                operation_calendar_id: SPECIAL,
-            },
-        ]);
-    });
-
-    it('編集は、臨時自身の列車には operation_calendar_id を付けない', async () => {
-        const { fixture, navigate } = await setUp({
-            calendar_id: CAL,
-            trip_direction: '0',
-            operation_calendar_id: SPECIAL,
-        });
-        fixture.componentInstance.onClickedEditButton(trip('t', SPECIAL));
-        expect(navigate).toHaveBeenCalledWith([
-            '/admin/timetable',
-            'update',
-            { calendar_id: SPECIAL, trip_block_id: 'b-t' },
-        ]);
-    });
-
-    it('上り下りの切り替えは operation_calendar_id を残す', async () => {
-        const { fixture, navigate } = await setUp({
-            calendar_id: CAL,
-            trip_direction: '0',
-            operation_calendar_id: SPECIAL,
-        });
-        fixture.componentInstance.onToggleDirection();
-        expect(navigate).toHaveBeenCalledWith([
-            'timetable',
-            'all-line',
-            {
-                calendar_id: CAL,
-                trip_direction: 1,
-                operation_calendar_id: SPECIAL,
-            },
+            { calendar_id: CAL, trip_block_id: 'b-t' },
         ]);
     });
 });

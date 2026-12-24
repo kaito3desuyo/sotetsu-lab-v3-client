@@ -37,9 +37,9 @@ const trip = (
     depotOut: false,
     calendarId: 'calendar',
     times: [],
-    operationId: '',
+    operationIds: [],
+    nextByOperationId: {},
     tripOperationLists: [],
-    nextTripOperationListId: null,
     ...overrides,
 });
 
@@ -150,7 +150,7 @@ describe('toTripDtos', () => {
         const [withOperation, withoutOperation] = toTripDtos(
             [
                 trip({
-                    operationId: 'op-12',
+                    operationIds: ['op-12'],
                     times: [
                         time('a', STOP, null, '05:01'),
                         time('b', STOP, '05:10', null),
@@ -172,72 +172,106 @@ describe('toTripDtos', () => {
     });
 });
 
-describe('区間の送り返し', () => {
-    const buildDtos = (overrides: Partial<IAdminTimetableEditFormTripValue>) =>
-        toTripDtos(
-            [
-                trip({
-                    times: [
-                        time('a', STOP, null, '05:01'),
-                        time('b', STOP, '05:10', null),
-                    ],
-                    ...overrides,
-                }),
-            ],
-            EAdminTimetableEditFormMode.UPDATE,
-        );
+describe('区間の組み直し', () => {
+    const stops = [
+        time('a', STOP, null, '05:01'),
+        time('b', STOP, '05:10', null),
+        time('c', STOP, '05:20', null),
+    ];
+    const lists = (overrides: Partial<IAdminTimetableEditFormTripValue>) =>
+        (
+            toTripDtos(
+                [
+                    trip({
+                        tripId: 'trip-1',
+                        times: stops,
+                        ...overrides,
+                    }),
+                ],
+                EAdminTimetableEditFormMode.UPDATE,
+            )[0] as unknown as {
+                tripOperationLists: Record<string, unknown>[];
+            }
+        ).tripOperationLists;
 
-    it('区間が 1 つの列車は id と次の運用を送り返す', () => {
-        const dtos = buildDtos({
-            operationId: 'op-11K',
-            tripOperationLists: [
-                {
-                    id: 'seg-1',
-                    operationId: 'op-11K',
-                    nextTripOperationListId: 'seg-9',
-                },
-            ],
-            nextTripOperationListId: 'seg-9',
-        });
+    const full = {
+        id: 'seg-1',
+        operationId: 'op-11K',
+        startStationId: 'a',
+        endStationId: 'c',
+        nextTripOperationListId: 'seg-9',
+        spansTrip: true,
+    };
 
-        expect(dtos[0].tripOperationLists).toEqual([
-            expect.objectContaining({
+    it('運番 1 本の列車で何も変えない → 区間は今と同じ（id・駅・次の運用）', () => {
+        expect(
+            lists({
+                operationIds: ['op-11K'],
+                nextByOperationId: { 'op-11K': 'seg-9' },
+                tripOperationLists: [full],
+            }),
+        ).toEqual([
+            {
                 id: 'seg-1',
                 operationId: 'op-11K',
+                startStationId: 'a',
+                endStationId: 'c',
                 nextTripOperationListId: 'seg-9',
-            }),
+            },
         ]);
     });
 
-    it('運番を変えても id は残す', () => {
-        const dtos = buildDtos({
-            operationId: 'op-12K',
-            tripOperationLists: [
-                {
-                    id: 'seg-1',
-                    operationId: 'op-11K',
-                    nextTripOperationListId: null,
-                },
+    it('始発から終着までの区間は、始発・終着を直すと駅も今の始発・終着にする', () => {
+        const [seg] = lists({
+            times: [
+                time('a', STOP, null, '05:01'),
+                time('b', STOP, '05:10', null),
             ],
+            operationIds: ['op-11K'],
+            nextByOperationId: { 'op-11K': 'seg-9' },
+            tripOperationLists: [full],
         });
 
-        expect(dtos[0].tripOperationLists[0]).toEqual(
-            expect.objectContaining({
-                id: 'seg-1',
-                operationId: 'op-12K',
-                nextTripOperationListId: null,
-            }),
-        );
+        expect(seg).toMatchObject({ id: 'seg-1', endStationId: 'b' });
     });
 
-    it('区間が 2 つ以上の列車は区間をそのまま送り返す', () => {
+    it('運番を 1 本足すと、足した運番の区間が始発駅から終着駅で 1 行増える', () => {
+        const result = lists({
+            operationIds: ['op-11K', 'op-16K'],
+            nextByOperationId: { 'op-11K': 'seg-9', 'op-16K': 'seg-20' },
+            tripOperationLists: [full],
+        });
+
+        expect(result).toHaveLength(2);
+        expect(result[0]).toMatchObject({ id: 'seg-1' });
+        expect(result[1]).toEqual({
+            id: undefined,
+            operationId: 'op-16K',
+            startStationId: 'a',
+            endStationId: 'c',
+            nextTripOperationListId: 'seg-20',
+        });
+    });
+
+    it('足した運番に次の運用が無ければ null', () => {
+        const result = lists({
+            operationIds: ['op-11K', 'op-16K'],
+            nextByOperationId: { 'op-11K': 'seg-9' },
+            tripOperationLists: [full],
+        });
+
+        expect(result[1]).toMatchObject({ nextTripOperationListId: null });
+    });
+
+    it('途中で交代する区間を持つ運番は、選んだままなら id・駅・次の運用を変えずに送る', () => {
         const original = [
             {
                 id: 's1',
                 operationId: 'op-18K',
                 startStationId: 'a',
                 endStationId: 'b',
-                nextTripOperationListId: null,
+                nextTripOperationListId: 'n1',
+                spansTrip: false,
             },
             {
                 id: 's2',
@@ -245,27 +279,105 @@ describe('区間の送り返し', () => {
                 startStationId: 'b',
                 endStationId: 'c',
                 nextTripOperationListId: null,
+                spansTrip: false,
             },
         ];
-        const dtos = buildDtos({
-            operationId: 'op-18K',
-            tripOperationLists: original,
-        });
 
-        expect(dtos[0].tripOperationLists).toEqual(
-            original.map((o) => expect.objectContaining(o)),
+        expect(
+            lists({
+                operationIds: ['op-18K', 'op-02K'],
+                nextByOperationId: { 'op-18K': 'n1', 'op-02K': null },
+                tripOperationLists: original,
+            }),
+        ).toEqual(
+            original.map(({ spansTrip: _spansTrip, ...segment }) => segment),
         );
     });
 
-    it('新しい列車（区間なし）は今どおり id なしで 1 つ作る', () => {
-        const dtos = buildDtos({ operationId: 'op-11K' });
+    it('同じ運番の区間が 2 行 → 選んだままなら 2 行とも変えずに送る', () => {
+        const original = [
+            { id: 's1', operationId: 'op-63K', nextTripOperationListId: 'n1' },
+            { id: 's2', operationId: 'op-63K', nextTripOperationListId: 'n2' },
+        ];
 
-        expect(dtos[0].tripOperationLists).toEqual([
-            expect.objectContaining({ operationId: 'op-11K' }),
+        const result = lists({
+            operationIds: ['op-63K'],
+            nextByOperationId: {},
+            tripOperationLists: original,
+        });
+
+        expect(result.map((o) => [o.id, o.nextTripOperationListId])).toEqual([
+            ['s1', 'n1'],
+            ['s2', 'n2'],
         ]);
-        expect(
-            (dtos[0].tripOperationLists[0] as { id?: string }).id,
-        ).toBeUndefined();
+    });
+
+    it('選択を外した運番の区間は送らない', () => {
+        const result = lists({
+            operationIds: ['op-11K'],
+            nextByOperationId: { 'op-11K': 'seg-9' },
+            tripOperationLists: [
+                full,
+                {
+                    id: 'seg-2',
+                    operationId: 'op-12K',
+                    nextTripOperationListId: null,
+                    spansTrip: true,
+                },
+            ],
+        });
+
+        expect(result.map((o) => o.id)).toEqual(['seg-1']);
+    });
+
+    it('運番を空にすると、区間は全部消える', () => {
+        expect(lists({ operationIds: [], tripOperationLists: [full] })).toEqual(
+            [],
+        );
+    });
+
+    it('区間が 1 つの運番は、nextByOperationId の値で次の運用を上書きする', () => {
+        const [seg] = lists({
+            operationIds: ['op-11K'],
+            nextByOperationId: { 'op-11K': null },
+            tripOperationLists: [full],
+        });
+
+        expect(seg).toMatchObject({
+            id: 'seg-1',
+            nextTripOperationListId: null,
+        });
+    });
+
+    it('区間が 2 つ以上ある運番は、nextByOperationId があっても次の運用を上書きしない', () => {
+        const result = lists({
+            operationIds: ['op-63K'],
+            nextByOperationId: { 'op-63K': 'other' },
+            tripOperationLists: [
+                {
+                    id: 's1',
+                    operationId: 'op-63K',
+                    nextTripOperationListId: 'n1',
+                },
+                {
+                    id: 's2',
+                    operationId: 'op-63K',
+                    nextTripOperationListId: 'n2',
+                },
+            ],
+        });
+
+        expect(result.map((o) => o.nextTripOperationListId)).toEqual([
+            'n1',
+            'n2',
+        ]);
+    });
+
+    it('新しい列車（区間なし）は id なしで 1 つ作る', () => {
+        const [seg] = lists({ operationIds: ['op-11K'] });
+
+        expect(seg).toMatchObject({ operationId: 'op-11K' });
+        expect(seg['id']).toBeUndefined();
     });
 });
 
@@ -276,6 +388,7 @@ describe('ほかのダイヤの運用の割り当ての送り返し', () => {
         startStationId: 'a',
         endStationId: 'b',
         nextTripOperationListId: 'next-regular',
+        spansTrip: true,
     };
     const special = {
         id: 'list-special',
@@ -304,7 +417,8 @@ describe('ほかのダイヤの運用の割り当ての送り返し', () => {
                         tripId: 'trip-1',
                         times: stops,
                         tripOperationLists: [regular, special],
-                        nextTripOperationListId: 'next-regular',
+                        operationIds: ['op-regular'],
+                        nextByOperationId: { 'op-regular': 'next-regular' },
                         ...overrides,
                     }),
                 ],
@@ -318,11 +432,11 @@ describe('ほかのダイヤの運用の割り当ての送り返し', () => {
             }
         ).tripOperationLists;
 
-    it('運番を変えると、開いたダイヤの割り当てだけが変わり、ほかは id とつながりごと同じ', () => {
-        expect(lists({ operationId: 'op-new' })).toEqual([
+    it('選択肢に無い運番の区間は、id とつながりごと同じで送り返す', () => {
+        expect(lists({})).toEqual([
             {
                 id: 'list-regular',
-                operationId: 'op-new',
+                operationId: 'op-regular',
                 startStationId: 'a',
                 endStationId: 'b',
                 nextTripOperationListId: 'next-regular',
@@ -338,16 +452,16 @@ describe('ほかのダイヤの運用の割り当ての送り返し', () => {
     });
 
     it('運番を空にすると、開いたダイヤの割り当てだけが消える', () => {
-        expect(lists({ operationId: '' }).map((o) => o.id)).toEqual([
-            'list-special',
-        ]);
+        expect(
+            lists({ operationIds: [], nextByOperationId: {} }).map((o) => o.id),
+        ).toEqual(['list-special']);
     });
 
     it('開いたダイヤの割り当てが無い列車に運番を入れると、新しく足してほかは残す', () => {
         const result = lists({
             tripOperationLists: [special],
-            operationId: 'op-new',
-            nextTripOperationListId: null,
+            operationIds: ['op-new'],
+            nextByOperationId: {},
         });
 
         expect(result.map((o) => [o.id, o.operationId])).toEqual([

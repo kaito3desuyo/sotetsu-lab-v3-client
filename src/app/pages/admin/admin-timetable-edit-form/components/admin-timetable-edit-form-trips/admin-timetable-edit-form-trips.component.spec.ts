@@ -50,7 +50,7 @@ describe('AdminTimetableEditFormTripsComponent', () => {
             'visibleStationIds',
             stations.map((s) => s.stationId),
         );
-        fixture.componentRef.setInput('operations', []);
+        fixture.componentRef.setInput('operationGroups', []);
         fixture.componentRef.setInput('tripClasses', []);
         fixture.componentRef.setInput('trips', []);
 
@@ -127,7 +127,8 @@ describe('AdminTimetableEditFormTripsComponent', () => {
         trip.patchValue({
             tripNumber: '3030',
             tripClassId: 'class-1',
-            operationId: 'operation-54',
+            operationIds: ['operation-54'],
+            nextByOperationId: { 'operation-54': 'next-1' },
         });
         (trip.get('times') as FormArray).at(0).patchValue({
             stopType: EAdminTimetableEditFormStopType.STOP,
@@ -191,17 +192,19 @@ describe('AdminTimetableEditFormTripsComponent', () => {
                     nextTripOperationListId: 's9',
                 }),
             ]);
-            expect(form.getRawValue().nextTripOperationListId).toBe('s9');
+            expect(form.getRawValue().nextByOperationId).toEqual({
+                'op-11K': 's9',
+            });
         });
 
-        it('区間が 2 つ以上なら、戻したあとも運番は無効', () => {
+        it('区間が 2 つ以上でも、戻したあとの運番の欄は触れる', () => {
             const form = setup([
                 seg('s1', 'op-18K', null),
                 seg('s2', 'op-02K', null),
             ]);
 
             expect(form.getRawValue().tripOperationLists.length).toBe(2);
-            expect(form.controls.operationId.disabled).toBe(true);
+            expect(form.controls.operationIds.disabled).toBe(false);
         });
 
         it('別のモードで保存した下書きの扱える印は信じず、今の運用で付け直す', () => {
@@ -248,7 +251,7 @@ describe('AdminTimetableEditFormTripsComponent', () => {
             ]);
 
             // 運番を臨時の運用に変えて保存しても、定期の割り当ては変わらない
-            form.patchValue({ operationId: 'op-sp-new' });
+            form.patchValue({ operationIds: ['op-sp', 'op-sp-new'] });
             // toTripDtos を通して送り返しを確かめる
             const dto = toTripDtos(
                 [form.getRawValue()],
@@ -261,7 +264,8 @@ describe('AdminTimetableEditFormTripsComponent', () => {
                     o.nextTripOperationListId,
                 ]),
             ).toEqual([
-                ['l-sp', 'op-sp-new', 'n-sp'],
+                ['l-sp', 'op-sp', 'n-sp'],
+                [undefined, 'op-sp-new', null],
                 ['l-reg', 'op-reg', 'n-reg'],
             ]);
         });
@@ -293,9 +297,8 @@ describe('AdminTimetableEditFormTripsComponent', () => {
             fixture.detectChanges();
 
             expect(
-                component.tripsForm.controls[0].getRawValue()
-                    .nextTripOperationListId,
-            ).toBe('picked');
+                component.tripsForm.controls[0].getRawValue().nextByOperationId,
+            ).toEqual({ 'op-reg': 'picked' });
         });
 
         it('読み込んだ列車に合う tripId がなければそのまま', () => {
