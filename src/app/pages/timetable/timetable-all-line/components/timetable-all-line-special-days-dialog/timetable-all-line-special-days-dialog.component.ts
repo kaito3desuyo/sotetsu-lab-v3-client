@@ -21,6 +21,7 @@ import { CalendarDateDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calen
 import {
     buildMonthWeeks,
     monthPeriod,
+    weekdayTone,
 } from 'src/app/pages/records/shared/records-month.util';
 import {
     SpecialTripDetail,
@@ -46,32 +47,6 @@ export interface TimetableAllLineSpecialDaysDialogData {
 }
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
-/** 暦の日の色。日曜と祝日は赤、土曜は青、ほかは本文の色 */
-function dayTone(
-    column: number,
-    isHoliday: boolean,
-): 'sunday' | 'saturday' | 'weekday' {
-    if (column === 0 || isHoliday) return 'sunday';
-    return column === 6 ? 'saturday' : 'weekday';
-}
-
-/** 月の週ごとの日付を日曜始まりで返す（records の月曜始まりの週を 1 日ずらす） */
-function buildSundayWeeks(month: string): (string | null)[][] {
-    const cells = buildMonthWeeks(month).flat();
-    // 月曜始まりの先頭の空きから 1 日ぶん前へ詰める: 日曜始まりでは日曜が先頭
-    const leading = cells.findIndex((cell) => cell !== null);
-    const days = cells.filter((cell): cell is string => cell !== null);
-    const sundayLeading = (leading + 1) % 7;
-    const padded: (string | null)[] = [
-        ...Array.from({ length: sundayLeading }, (): null => null),
-        ...days,
-    ];
-    while (padded.length % 7 !== 0) padded.push(null);
-    const weeks: (string | null)[][] = [];
-    for (let i = 0; i < padded.length; i += 7)
-        weeks.push(padded.slice(i, i + 7));
-    return weeks;
-}
 
 const WIDE_QUERY = '(min-width: 600px)';
 /** 運休日の斜線（紺の細い線） */
@@ -106,7 +81,7 @@ export class TimetableAllLineSpecialDaysDialogComponent {
     /** 日曜始まり。日曜は赤、土曜は青 */
     protected readonly weekdays = WEEKDAYS.map((label, index) => ({
         label,
-        tone: dayTone(index, false),
+        tone: weekdayTone(index, false),
     }));
     protected readonly hatch = HATCH;
     protected readonly dayToneClass = {
@@ -199,14 +174,14 @@ export class TimetableAllLineSpecialDaysDialogComponent {
         this.visibleMonths().map((month) => ({
             month,
             label: `${month.slice(0, 4)}年${Number(month.slice(5))}月`,
-            weeks: buildSundayWeeks(month).map((week) =>
+            weeks: buildMonthWeeks(month).map((week) =>
                 week.map((date, column) => {
                     if (!date) return null;
                     const holidayName = this.#holidays()[date] ?? null;
                     return {
                         date,
                         day: Number(date.slice(8)),
-                        tone: dayTone(column, holidayName !== null),
+                        tone: weekdayTone(column, holidayName !== null),
                         marked: this.#dateKeys.has(date),
                     };
                 }),
