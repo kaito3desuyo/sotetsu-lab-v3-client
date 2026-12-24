@@ -63,6 +63,33 @@ describe('buildTodayEntry', () => {
             date: '2026-12-08',
         });
     });
+    it('引き継ぎでも、今日の目撃をまとめた最後が同じ編成の目撃なら「?」を付けない', () => {
+        const day = (n: string, as: boolean, id: string) =>
+            ({
+                operationSightingId: id,
+                formation: { formationNumber: n },
+                sightedAsOperation: as ? { operationId: 'o' } : null,
+            }) as never;
+        const summary = {
+            latestSighting: latest('2026-12-08T01:00:00Z', '5188'),
+            expectedSighting: { formation: { formationNumber: '5188' } },
+            sightedAsOperation: { operationId: 'o', operationNumber: '04K' },
+        } as never;
+        expect(
+            buildTodayEntry(summary, '2026-12-08', [
+                day('5188', false, 'a'),
+                day('5188', true, 'b'),
+            ]).inferred,
+        ).toBe(false);
+        // 最後が別の編成、または今日の目撃が無いなら「?」のまま
+        expect(
+            buildTodayEntry(summary, '2026-12-08', [
+                day('5188', false, 'a'),
+                day('5190', true, 'b'),
+            ]).inferred,
+        ).toBe(true);
+        expect(buildTodayEntry(summary, '2026-12-08').inferred).toBe(true);
+    });
     it('最新の目撃が今日でなければ編成は null', () => {
         expect(
             buildTodayEntry(
@@ -90,6 +117,33 @@ describe('buildLastEntry', () => {
             }),
         ).toEqual({ formationNumber: '3', inferred: true, date: '2026-12-05' });
         expect(buildLastEntry({})).toBeNull();
+    });
+});
+
+describe('buildLastEntry（続けて同じ編成）', () => {
+    const s = (n: string, as: boolean, id: string) =>
+        ({
+            operationSightingId: id,
+            formation: { formationNumber: n },
+            sightedAsOperation: as ? { operationId: 'o' } : null,
+        }) as never;
+    it('最後の日が「目撃 › 同じ編成の写し」なら「?」を付けない', () => {
+        expect(
+            buildLastEntry({
+                '2026-12-05': [s('5188', false, 'a'), s('5188', true, 'b')],
+            }),
+        ).toEqual({
+            formationNumber: '5188',
+            inferred: false,
+            date: '2026-12-05',
+        });
+    });
+    it('全部写しなら「?」のまま', () => {
+        expect(
+            buildLastEntry({
+                '2026-12-05': [s('5188', true, 'a'), s('5188', true, 'b')],
+            })?.inferred,
+        ).toBe(true);
     });
 });
 
