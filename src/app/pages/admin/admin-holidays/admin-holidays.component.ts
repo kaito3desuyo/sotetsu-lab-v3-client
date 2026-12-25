@@ -19,8 +19,8 @@ import { HolidayDto } from 'src/app/libs/calendar/usecase/dtos/holiday.dto';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import {
-    formatMonthDayWeek,
     formatSlashDate,
+    splitMonthDayWeek,
 } from '../utils/format-date-key.util';
 import { AdminHolidaysAddComponent } from './components/admin-holidays-add/admin-holidays-add.component';
 import {
@@ -63,7 +63,7 @@ export class AdminHolidaysComponent {
     protected readonly isLoading = this.#store.isLoading;
     protected readonly saving = this.#store.saving;
 
-    protected readonly formatMonthDayWeek = formatMonthDayWeek;
+    protected readonly splitDate = splitMonthDayWeek;
     protected readonly statusMessage = holidayStatusMessage;
 
     constructor() {
@@ -89,6 +89,13 @@ export class AdminHolidaysComponent {
                 this.#notification.open('データの取得に失敗しました', 'OK');
             }
         });
+    }
+
+    /** 土は青、日は赤、ほかは muted */
+    protected weekdayClass(dayOfWeek: number): string {
+        if (dayOfWeek === 6) return 'tw-text-blue-700';
+        if (dayOfWeek === 0) return 'tw-text-red-700';
+        return 'tw-text-muted';
     }
 
     /** 「そろえる」は、片側だけの日で、足す先のダイヤがあるときだけ */

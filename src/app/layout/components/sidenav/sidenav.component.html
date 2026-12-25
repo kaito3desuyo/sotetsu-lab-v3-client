@@ -169,10 +169,10 @@
         @if (canEditTimetable()) {
             <a
                 mat-list-item
-                routerLink="/admin/timetable/add"
-                [class.is-active]="isTimetableEditUrl()"
+                routerLink="/admin/trips"
+                [class.is-active]="isTripsSectionUrl()"
             >
-                <span matListItemTitle>列車の追加</span>
+                <span matListItemTitle>列車</span>
             </a>
             <a
                 mat-list-item

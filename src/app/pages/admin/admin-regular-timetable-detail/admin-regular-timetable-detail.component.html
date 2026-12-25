@@ -65,59 +65,100 @@
             }
 
             <div
-                class="tw-flex tw-flex-wrap tw-items-center tw-gap-x-4 tw-gap-y-1"
+                class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-4 tw-gap-y-2"
             >
-                <mat-checkbox
-                    data-testid="select-all"
-                    [checked]="allSelected()"
-                    [indeterminate]="selectedIds().length > 0 && !allSelected()"
-                    [disabled]="writeLocked() || operations().length === 0"
-                    (change)="selectAll($event.checked)"
-                    >すべて選択</mat-checkbox
-                >
-                <span class="tw-text-sm" data-testid="selected-count"
-                    >選択中 {{ selectedIds().length }} 件</span
-                >
-                <span class="tw-flex-1"></span>
-                <button
-                    mat-stroked-button
-                    class="app-button app-button-secondary"
-                    type="button"
-                    data-testid="operations-add-open"
-                    [disabled]="writeLocked()"
-                    (click)="openAdd()"
-                >
-                    運用を追加
-                </button>
-                <button
-                    mat-stroked-button
-                    class="app-button app-button-secondary"
-                    type="button"
-                    data-testid="operations-remove"
-                    [disabled]="writeLocked() || selectedIds().length === 0"
-                    (click)="removeSelected()"
-                >
-                    選択した運用を削除
-                </button>
+                <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-x-4">
+                    <mat-checkbox
+                        data-testid="select-all"
+                        [checked]="allSelected()"
+                        [indeterminate]="
+                            selectedIds().length > 0 && !allSelected()
+                        "
+                        [disabled]="writeLocked() || operations().length === 0"
+                        (change)="selectAll($event.checked)"
+                        >すべて選択</mat-checkbox
+                    >
+                    <span class="tw-text-sm" data-testid="selected-count"
+                        >選択中 {{ selectedIds().length }} 件</span
+                    >
+                </div>
+                <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+                    <a
+                        mat-stroked-button
+                        class="app-button app-button-secondary"
+                        data-testid="trips-link"
+                        [routerLink]="[
+                            '/admin/trips',
+                            { calendar_id: c.calendarId },
+                        ]"
+                    >
+                        このダイヤの列車
+                    </a>
+                    <button
+                        mat-stroked-button
+                        class="app-button app-button-secondary"
+                        type="button"
+                        data-testid="operations-add-open"
+                        [disabled]="writeLocked()"
+                        (click)="openAdd()"
+                    >
+                        運用を追加
+                    </button>
+                    <button
+                        mat-stroked-button
+                        class="app-button app-button-secondary"
+                        type="button"
+                        data-testid="operations-remove"
+                        [disabled]="writeLocked() || selectedIds().length === 0"
+                        (click)="removeSelected()"
+                    >
+                        選択した運用を削除
+                    </button>
+                </div>
             </div>
 
-            <div
-                class="tw-grid tw-grid-cols-3 tw-gap-1 sm:tw-grid-cols-6 lg:tw-grid-cols-10"
-            >
-                @for (op of operations(); track op.operationId) {
-                    <div
-                        class="tw-flex tw-min-h-[40px] tw-items-center"
-                        data-testid="operation-cell"
+            @for (group of groups(); track group.name) {
+                <div
+                    class="tw-flex tw-flex-col tw-gap-1"
+                    data-testid="operation-group"
+                >
+                    <h3
+                        class="tw-m-0 tw-flex tw-flex-row tw-items-baseline tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-pb-1 tw-text-xs tw-font-bold tw-text-muted"
+                        data-testid="operation-group-heading"
                     >
-                        <mat-checkbox
-                            [checked]="selectedIds().includes(op.operationId)"
-                            [disabled]="writeLocked()"
-                            (change)="toggle(op.operationId)"
-                            >{{ op.operationNumber }}</mat-checkbox
+                        <span data-testid="operation-group-name">{{
+                            group.name
+                        }}</span>
+                        <span
+                            class="tw-font-normal tw-tabular-nums"
+                            data-testid="operation-group-count"
+                            >{{ group.operations.length }}</span
                         >
+                    </h3>
+                    <div
+                        class="tw-grid tw-grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] tw-gap-x-0 tw-gap-y-1 md:tw-grid-cols-[repeat(auto-fill,minmax(6rem,1fr))]"
+                    >
+                        @for (op of group.operations; track op.operationId) {
+                            <div
+                                class="tw-flex tw-min-h-[40px] tw-items-center"
+                                data-testid="operation-cell"
+                            >
+                                <mat-checkbox
+                                    [aria-label]="'運用 ' + op.operationNumber"
+                                    [checked]="
+                                        selectedIds().includes(op.operationId)
+                                    "
+                                    [disabled]="writeLocked()"
+                                    (change)="toggle(op.operationId)"
+                                    ><app-operation-number-tag
+                                        [operationNumber]="op.operationNumber"
+                                    ></app-operation-number-tag
+                                ></mat-checkbox>
+                            </div>
+                        }
                     </div>
-                }
-            </div>
+                </div>
+            }
         </section>
     }
 </main>

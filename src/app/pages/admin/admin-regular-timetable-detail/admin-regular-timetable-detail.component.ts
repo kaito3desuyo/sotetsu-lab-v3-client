@@ -13,17 +13,19 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs/operators';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-found-content.component';
 import { adminErrorMessage } from '../utils/admin-error-message.util';
 import { formatSlashDate } from '../utils/format-date-key.util';
 import { AdminRegularTimetableDetailAddComponent } from './components/admin-regular-timetable-detail-add/admin-regular-timetable-detail-add.component';
 import { AdminRegularTimetableDetailService } from './services/admin-regular-timetable-detail.service';
 import { AdminRegularTimetableDetailStore } from './stores/admin-regular-timetable-detail.store';
+import { groupOperations } from './utils/group-operations.util';
 import { diffOperationNumbers } from './utils/previous-calendar-diff.util';
 
 /** 定期ダイヤ 1 つの運用の管理（編集者・管理者向け）。前のダイヤとの違いを出す */
@@ -35,8 +37,10 @@ import { diffOperationNumbers } from './utils/previous-calendar-diff.util';
         MatButtonModule,
         MatCheckboxModule,
         MatProgressBarModule,
+        RouterLink,
         EmptyStateComponent,
         NotFoundContentComponent,
+        OperationNumberTagComponent,
     ],
 })
 export class AdminRegularTimetableDetailComponent {
@@ -64,6 +68,10 @@ export class AdminRegularTimetableDetailComponent {
         () =>
             this.operations().length > 0 &&
             this.selectedIds().length === this.operations().length,
+    );
+
+    protected readonly groups = computed(() =>
+        groupOperations(this.operations()),
     );
 
     protected readonly diff = computed(() =>

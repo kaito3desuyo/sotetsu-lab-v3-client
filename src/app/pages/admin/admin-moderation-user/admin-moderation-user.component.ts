@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -18,6 +19,7 @@ import { OperationSightingSummaryDto } from 'src/app/libs/operation-sighting/use
 import { UserAccessTraceDto } from 'src/app/libs/user/usecase/dtos/user-access-trace.dto';
 import { AppButtonComponent } from 'src/app/shared/app-button/app-button.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import {
     formatTokyoDateTime,
@@ -56,6 +58,8 @@ const UUID_PATTERN =
         MatButtonModule,
         MatCheckboxModule,
         MatTableModule,
+        NgTemplateOutlet,
+        OperationNumberTagComponent,
         AppButtonComponent,
         EmptyStateComponent,
         SkeletonBarComponent,

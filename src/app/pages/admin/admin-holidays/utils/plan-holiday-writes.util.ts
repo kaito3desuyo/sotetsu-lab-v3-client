@@ -150,7 +150,10 @@ export function planHolidayAlign(holiday: HolidayDto): DateWrite | null {
     return null;
 }
 
-function toPut(rows: readonly CalendarDateDetailsDto[]): PutCalendarDateDto[] {
+/** 読んだ行を PUT の形にする（memo を保つ）。日付の無い行があれば止める */
+export function toPut(
+    rows: readonly CalendarDateDetailsDto[],
+): PutCalendarDateDto[] {
     return rows.map((r) => {
         // 日付の無い行を落として PUT すると、その行が消える。送らずに止める
         if (!r.date) {

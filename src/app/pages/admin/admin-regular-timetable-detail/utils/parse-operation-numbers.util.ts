@@ -1,3 +1,5 @@
+import { compareOperationNumbers } from 'src/app/core/utils/generate-operation-sort-number';
+
 export const MAX_OPERATION_NUMBERS = 200;
 export const MAX_OPERATION_NUMBER_LENGTH = 10;
 
@@ -12,9 +14,6 @@ export interface OperationNumbersPreview {
     tooLong: string[];
     canSubmit: boolean;
 }
-
-const compare = (a: string, b: string): number =>
-    a.localeCompare(b, 'ja', { numeric: true });
 
 /** 貼り付けた運用番号を読み、追加する番号・既にある番号・重複・長すぎる番号に分ける */
 export function parseOperationNumbers(
@@ -38,8 +37,12 @@ export function parseOperationNumbers(
         unique.push(token);
     }
     const existingSet = new Set(existingNumbers);
-    const existing = unique.filter((n) => existingSet.has(n)).sort(compare);
-    const toAdd = unique.filter((n) => !existingSet.has(n)).sort(compare);
+    const existing = unique
+        .filter((n) => existingSet.has(n))
+        .sort(compareOperationNumbers);
+    const toAdd = unique
+        .filter((n) => !existingSet.has(n))
+        .sort(compareOperationNumbers);
     const tooLong = unique.filter(
         (n) => n.length > MAX_OPERATION_NUMBER_LENGTH,
     );

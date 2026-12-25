@@ -244,9 +244,19 @@ html {
 // リング色は面の明度で使い分ける（docs/design.md 色の掟 3）。
 // 旧実装は #001556 単色で、同色の primary-500 を敷いたヘッダー上ではリングが
 // 背景に完全に溶けていた（実測 1.00:1）。
+// 離す間は 1px（2026-12-25 にユーザーが B 案を選んだ。2px だと要素から浮いて見えた）。
+// 太さは 2px から下げない（WCAG 2.4.13 は外周 2px の面積を求める）
 :focus-visible {
     outline: 2px solid var(--color-focus) !important;
-    outline-offset: 2px !important;
+    outline-offset: 1px !important;
+}
+
+// 入力欄とセレクトはクリックでも :focus-visible に当たり、form-field の枠の中にもう 1 本の枠が出ていた。
+// 選ばれたことは form-field の枠の色と太さの変化で分かるので、リングを重ねない。
+// form-field の中のアイコンボタン（日付の暦など）には、今までどおりリングを出す
+.mat-mdc-form-field .mat-mdc-input-element:focus-visible,
+.mat-mdc-form-field .mat-mdc-select:focus-visible {
+    outline: none !important;
 }
 
 // 濃色面（ヘッダー等）では明色リングに切り替える（structure 上で 9.5:1）

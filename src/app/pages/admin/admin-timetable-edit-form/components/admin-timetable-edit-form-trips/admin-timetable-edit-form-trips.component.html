@@ -187,9 +187,8 @@
             [visibleStations]="visibleStations()"
             [tripIndexes]="shownTripIndexes()"
             [compact]="isCompact()"
-            [operations]="operations()"
+            [operationGroups]="operationGroups()"
             [tripClasses]="tripClasses()"
-            [operationCalendarId]="operationCalendarId()"
             (addTrip)="onClickAdd()"
             (removeTrip)="onClickRemove($event)"
         ></app-admin-timetable-edit-form-grid>

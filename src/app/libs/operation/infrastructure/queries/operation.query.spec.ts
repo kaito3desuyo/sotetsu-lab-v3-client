@@ -61,7 +61,7 @@ describe('OperationQuery', () => {
         TestBed.resetTestingModule();
     });
 
-    it('臨時を選んで取るときだけ、fields[trip] に calendarId を足す', () => {
+    it('定期でも臨時でも、fields[trip] に calendarId を含める（列車番号からの編集の URL に使う）', () => {
         const { query, controller } = setup();
 
         query
@@ -90,7 +90,7 @@ describe('OperationQuery', () => {
         );
         expect(params.get('fields[operation]')).toBe('operationNumber');
         expect(params.get('fields[trip]')).toBe(
-            'tripNumber,tripDirection,tripBlockId,tripClassId,depotIn,depotOut',
+            'tripNumber,tripDirection,tripBlockId,tripClassId,depotIn,depotOut,calendarId',
         );
         expect(params.get('fields[time]')).toBe(
             'stationId,arrivalTime,departureTime',
@@ -318,6 +318,91 @@ describe('OperationQuery', () => {
         controller.verify();
     });
 
+    it('運用の行路: date を付けて 422（その日に走らないダイヤの運用）が返ったら null にする', () => {
+        const { query, controller } = setup();
+        let result: unknown = 'unset';
+        let failed = false;
+
+        query
+            .findOneWithTrips({ operationId: 'op-x', date: '2026-04-04' })
+            .subscribe({
+                next: (value) => (result = value),
+                error: () => (failed = true),
+            });
+        controller.expectOne(`${url}/op-x/trips?date=2026-04-04`).flush(
+            {
+                message: '運用がその日の運用ではありません',
+                statusCode: 422,
+            },
+            { status: 422, statusText: 'Unprocessable' },
+        );
+
+        expect(failed).toBe(false);
+        expect(result).toBeNull();
+        controller.verify();
+    });
+
+    it('運用の行路: 422 の reason が operation_not_on_date なら、文言が変わっても null にする', () => {
+        const { query, controller } = setup();
+        let result: unknown = 'unset';
+
+        query
+            .findOneWithTrips({ operationId: 'op-x', date: '2026-04-04' })
+            .subscribe({ next: (value) => (result = value) });
+        controller.expectOne(`${url}/op-x/trips?date=2026-04-04`).flush(
+            {
+                message: '別の言い方',
+                statusCode: 422,
+                reason: 'operation_not_on_date',
+            },
+            { status: 422, statusText: 'Unprocessable' },
+        );
+
+        expect(result).toBeNull();
+        controller.verify();
+    });
+
+    it('運用の行路: date を付けた 422 でも、理由が「その日の運用ではない」以外ならエラーにする', () => {
+        const { query, controller } = setup();
+        let failed = false;
+
+        query
+            .findOneWithTrips({ operationId: 'op-x', date: 'bad' })
+            .subscribe({ error: () => (failed = true) });
+        controller.expectOne(`${url}/op-x/trips?date=bad`).flush(
+            {
+                message: ['date must be a valid ISO 8601 date string'],
+                statusCode: 422,
+            },
+            { status: 422, statusText: 'Unprocessable' },
+        );
+
+        expect(failed).toBe(true);
+        controller.verify();
+    });
+
+    it('運用の行路: date が無い 422 と、date を付けても 422 以外の失敗は、そのままエラーにする', () => {
+        const { query, controller } = setup();
+        const errors: number[] = [];
+        const record = (e: { status: number }) => errors.push(e.status);
+
+        query
+            .findOneWithTrips({ operationId: 'op-a', asSpecial: 'sp-1' })
+            .subscribe({ error: record });
+        controller
+            .expectOne((r) => r.url === `${url}/op-a/trips`)
+            .flush('x', { status: 422, statusText: 'Unprocessable' });
+        query
+            .findOneWithTrips({ operationId: 'op-b', date: '2026-04-04' })
+            .subscribe({ error: record });
+        controller
+            .expectOne(`${url}/op-b/trips?date=2026-04-04`)
+            .flush('x', { status: 500, statusText: 'Server' });
+
+        expect(errors).toEqual([422, 500]);
+        controller.verify();
+    });
+
     describe('asSpecial（臨時ダイヤの日を指定する）', () => {
         const urlsOf = (controller: HttpTestingController) => {
             const reqs = controller.match(() => true);
@@ -392,6 +477,27 @@ describe('OperationQuery', () => {
             ]);
         });
 
+        it('findOneWithTrips は date を付け、無ければ付けず、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+
+            query.findOneWithTrips({ operationId: 'op-1' }).subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-04' })
+                .subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-11' })
+                .subscribe();
+            query
+                .findOneWithTrips({ operationId: 'op-1', date: '2026-04-04' })
+                .subscribe();
+
+            expect(urlsOf(controller).sort()).toEqual([
+                `${url}/op-1/trips`,
+                `${url}/op-1/trips?date=2026-04-04`,
+                `${url}/op-1/trips?date=2026-04-11`,
+            ]);
+        });
+
         it('findManyItineraryLinks は calendarId と一緒に asSpecial を付け、違えば別の要求にする', () => {
             const { query, controller } = setup();
 
@@ -410,6 +516,34 @@ describe('OperationQuery', () => {
                 `${url}/itinerary-links?calendarId=cal-1`,
                 `${url}/itinerary-links?calendarId=cal-1&asSpecial=S`,
                 `${url}/itinerary-links?calendarId=cal-1&asSpecial=T`,
+            ]);
+        });
+
+        it('findManyNextSegmentCandidates は asSpecial を付け、無ければ付けず、違えば別の要求にする', () => {
+            const { query, controller } = setup();
+            const p = {
+                calendarId: 'cal-1',
+                stationId: 'st',
+                afterSeconds: 60,
+            };
+
+            query.findManyNextSegmentCandidates(p).subscribe();
+            query
+                .findManyNextSegmentCandidates({ ...p, asSpecial: 'S' })
+                .subscribe();
+            query
+                .findManyNextSegmentCandidates({ ...p, asSpecial: 'T' })
+                .subscribe();
+            query
+                .findManyNextSegmentCandidates({ ...p, asSpecial: 'S' })
+                .subscribe();
+
+            const reqs = controller.match(() => true);
+            reqs.forEach((r) => r.flush([]));
+            expect(reqs.map((r) => r.request.params.get('asSpecial'))).toEqual([
+                null,
+                'S',
+                'T',
             ]);
         });
 

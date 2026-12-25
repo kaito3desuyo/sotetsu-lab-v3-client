@@ -67,13 +67,27 @@ describe('diffOperationNumbers', () => {
 });
 
 describe('sortOperations', () => {
-    it('番号は数の順に並べる', () => {
+    it('記号なし → G → K の順（サイトの標準）に並べる', () => {
+        const ops = ['01K', '12', '31G', '11K', '11', '11G'].map(
+            (operationNumber) => ({ operationNumber }),
+        );
+        expect(sortOperations(ops).map((o) => o.operationNumber)).toEqual([
+            '11',
+            '12',
+            '11G',
+            '31G',
+            '01K',
+            '11K',
+        ]);
+    });
+
+    it('番号は標準の並べ方の数の順（桁の違いは 0 の数で決まる）', () => {
         const ops = ['10K', '9K', '01K'].map((operationNumber) => ({
             operationNumber,
         }));
         expect(sortOperations(ops).map((o) => o.operationNumber)).toEqual([
-            '01K',
             '9K',
+            '01K',
             '10K',
         ]);
     });

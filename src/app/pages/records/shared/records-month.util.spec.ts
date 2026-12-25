@@ -4,6 +4,7 @@ import {
     monthPeriod,
     parseMonthParam,
     shiftMonth,
+    weekdayTone,
 } from './records-month.util';
 
 // 2026-11-20 の日本時間 12:00 を「今」とする（今の月は 2026-11）
@@ -87,28 +88,39 @@ describe('records-month.util', () => {
     });
 
     describe('buildMonthWeeks', () => {
-        it('2026-11 は月曜始まりで 6 週になり、各週は 7 日分になる', () => {
+        it('2026-11 は日曜始まりで 5 週になり、各週は 7 日分になる', () => {
             const weeks = buildMonthWeeks('2026-11');
-            expect(weeks).toHaveLength(6);
+            expect(weeks).toHaveLength(5);
             weeks.forEach((week) => expect(week).toHaveLength(7));
         });
 
-        it('2026-11 の 1 週目は 11/1（日曜）だけが入り、他は null になる', () => {
+        it('2026-11 の 1 週目は 11/1（日曜）が先頭に入る', () => {
             expect(buildMonthWeeks('2026-11')[0]).toEqual([
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
                 '2026-11-01',
+                '2026-11-02',
+                '2026-11-03',
+                '2026-11-04',
+                '2026-11-05',
+                '2026-11-06',
+                '2026-11-07',
             ]);
         });
 
-        it('2026-11 の最終週は 11/30（月曜）だけが入り、他は null になる', () => {
-            expect(buildMonthWeeks('2026-11')[5]).toEqual([
-                '2026-11-30',
+        it('1 日が土曜の 2026-08 は先頭に空きが 6 つ並び、6 週になる', () => {
+            const weeks = buildMonthWeeks('2026-08');
+            expect(weeks[0]).toEqual([
                 null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                '2026-08-01',
+            ]);
+            expect(weeks).toHaveLength(6);
+            expect(weeks[5]).toEqual([
+                '2026-08-30',
+                '2026-08-31',
                 null,
                 null,
                 null,
@@ -117,8 +129,22 @@ describe('records-month.util', () => {
             ]);
         });
 
-        it('月曜が 1 日の月は最初の週の先頭が 1 日になる', () => {
-            expect(buildMonthWeeks('2026-06')[0][0]).toBe('2026-06-01');
+        it('月曜が 1 日の月は最初の週の日曜が空き、月曜に 1 日が入る', () => {
+            const week = buildMonthWeeks('2026-06')[0];
+            expect(week[0]).toBeNull();
+            expect(week[1]).toBe('2026-06-01');
+        });
+    });
+
+    describe('weekdayTone', () => {
+        it.each([
+            [0, false, 'sunday'],
+            [6, false, 'saturday'],
+            [3, false, 'weekday'],
+            [3, true, 'sunday'],
+            [6, true, 'sunday'],
+        ] as const)('列 %i・祝日 %s は %s', (column, isHoliday, expected) => {
+            expect(weekdayTone(column, isHoliday)).toBe(expected);
         });
     });
 });

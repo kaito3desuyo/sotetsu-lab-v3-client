@@ -66,11 +66,16 @@ export class OperationService {
         return this.#operationQuery.findManyWithTrips(params);
     }
 
-    findOneWithTrips(params: {
-        operationId: string;
-        asSpecial?: string;
-        forceReload?: boolean;
-    }): Observable<OperationTripsDto | null> {
+    findOneWithTrips(
+        params: {
+            operationId: string;
+            forceReload?: boolean;
+        } & (
+            | { asSpecial?: string; date?: never }
+            /** その日の臨時の決まりで列車を選ばせる（'YYYY-MM-DD'・運行日） */
+            | { date?: string; asSpecial?: never }
+        ),
+    ): Observable<OperationTripsDto | null> {
         return this.#operationQuery.findOneWithTrips(params);
     }
 
@@ -78,6 +83,7 @@ export class OperationService {
         calendarId: string;
         stationId: string;
         afterSeconds: number;
+        asSpecial?: string;
         forceReload?: boolean;
     }): Observable<NextSegmentCandidateDto[]> {
         return this.#operationQuery.findManyNextSegmentCandidates(params);

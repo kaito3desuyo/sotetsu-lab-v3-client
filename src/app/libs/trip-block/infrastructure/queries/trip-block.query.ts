@@ -13,7 +13,9 @@ import {
 } from '../../usecase/dtos/trip-block-details.dto';
 import { TripBlockFields } from '../../usecase/trip-block-fields';
 import { TripBlockDtoBuilder } from '../builders/trip-block.dto.builder';
+import { TripSummaryDto } from '../../usecase/dtos/trip-summary.dto';
 import { TripBlockModel } from '../models/trip-block.model';
+import { TripSummaryModel } from '../models/trip-summary.model';
 
 @Injectable({ providedIn: 'root' })
 export class TripBlockQuery {
@@ -221,5 +223,66 @@ export class TripBlockQuery {
                         ) as TripBlockWithTripsDto),
                 ),
             );
+    }
+
+    /** 指定ダイヤ・方向の列車の、始発と終着だけの一覧。tripDirection を省くと上り・下りの両方が返る */
+    findTripSummaries(params: {
+        calendarId: string;
+        tripDirection?: number;
+        /** 指定すると、その駅の停車日・時刻（stationDays・stationTime）が付く */
+        stationId?: string;
+        forceReload?: boolean;
+    }): Observable<TripSummaryDto[]> {
+        const { calendarId, tripDirection, stationId, forceReload } = params;
+
+        return this.#cache
+            .get({
+                name: 'findTripSummaries',
+                params: { calendarId, tripDirection, stationId },
+                fetch: () =>
+                    this.#http.get<TripSummaryModel[]>(
+                        `${this.#v3ApiUrl}/trip-summaries`,
+                        {
+                            params: new HttpParams({
+                                fromObject: {
+                                    calendarId,
+                                    ...(tripDirection !== undefined
+                                        ? {
+                                              tripDirection:
+                                                  String(tripDirection),
+                                          }
+                                        : {}),
+                                    ...(stationId ? { stationId } : {}),
+                                },
+                            }),
+                            observe: 'response',
+                            cache: this.#invalidator.requestCache('timetable'),
+                        },
+                    ),
+                forceReload,
+            })
+            .pipe(map((res) => requireBody(res)));
+    }
+
+    /** 指定した運行ブロックの列車の、始発と終着だけの一覧 */
+    findTripSummariesByTripBlockId(
+        tripBlockId: string,
+        opts?: { forceReload?: boolean },
+    ): Observable<TripSummaryDto[]> {
+        return this.#cache
+            .get({
+                name: 'findTripSummariesByTripBlockId',
+                params: { tripBlockId },
+                fetch: () =>
+                    this.#http.get<TripSummaryModel[]>(
+                        `${this.#v3ApiUrl}/${tripBlockId}/trip-summaries`,
+                        {
+                            observe: 'response',
+                            cache: this.#invalidator.requestCache('timetable'),
+                        },
+                    ),
+                forceReload: opts?.forceReload,
+            })
+            .pipe(map((res) => requireBody(res)));
     }
 }

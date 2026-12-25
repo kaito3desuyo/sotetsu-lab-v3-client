@@ -179,6 +179,38 @@ describe('Service: TimetableOperation', () => {
         expect(store.loaded()).toBe(true);
     });
 
+    it('日付の形: 運用の列車をその日の date で取り、その日の臨時のダイヤの id をストアに入れる', async () => {
+        calendarService.findManyActive.mockReturnValue(
+            of([
+                { calendarId: 'c1', kind: 'regular' },
+                { calendarId: 'sp1', kind: 'special' },
+            ]),
+        );
+        await byDate('past');
+        expect(operationService.findOneWithTrips).toHaveBeenCalledWith(
+            expect.objectContaining({
+                operationId: 'op63',
+                date: '2026-11-16',
+            }),
+        );
+        expect(store.specialCalendarIds()).toEqual(['sp1']);
+    });
+
+    it('ダイヤの形: date を渡さず、臨時のダイヤの id は空', async () => {
+        await lastValueFrom(
+            service.fetch({
+                operationNumber: '63',
+                date: null,
+                calendarId: 'c2',
+                viewKind: 'calendar',
+            }),
+        );
+        const args = operationService.findOneWithTrips.mock
+            .calls[0][0] as Record<string, unknown>;
+        expect(args).not.toHaveProperty('date');
+        expect(store.specialCalendarIds()).toEqual([]);
+    });
+
     it('今日で目撃が無ければ time-cross-section の編成番号を inferredFormationNumber に入れる', async () => {
         await byDate('today');
         expect(

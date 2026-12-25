@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -15,7 +16,6 @@ import { Router } from '@angular/router';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { UserState } from 'src/app/global-states/user.state';
-import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
@@ -35,6 +35,7 @@ import {
 import { AdminSpecialTimetableService } from './services/admin-special-timetable.service';
 import { AdminSpecialTimetableStore } from './stores/admin-special-timetable.store';
 import { adminErrorMessage } from '../utils/admin-error-message.util';
+import { formatSlashDate } from '../utils/format-date-key.util';
 
 const DIALOG_CONFIG: MatDialogConfig = {
     width: '720px',
@@ -56,6 +57,7 @@ const escapeHtml = (text: string): string =>
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatButtonModule,
+        MatDividerModule,
         MatIconModule,
         MatMenuModule,
         MatProgressBarModule,
@@ -75,7 +77,6 @@ export class AdminSpecialTimetableComponent {
     protected readonly specials = this.#store.specials;
     protected readonly loaded = this.#store.loaded;
     protected readonly loadError = this.#store.loadError;
-    protected readonly tripDirection = ETripDirection;
     protected readonly isLoading = this.#store.isLoading;
     protected readonly saving = this.#store.saving;
 
@@ -101,6 +102,19 @@ export class AdminSpecialTimetableComponent {
         );
     }
 
+    /** 運用の持ち方の札の色。クラスは全文を書く（Tailwind が拾えるように） */
+    protected modeClass(special: SpecialCalendarDetailsDto): string {
+        switch (special.operationMode) {
+            case 'append':
+                return 'tw-border-blue-700 tw-text-blue-700';
+            case 'replace':
+                return 'tw-border-orange-800 tw-text-orange-800';
+            default:
+                return 'tw-border-muted tw-text-muted';
+        }
+    }
+
+    /** メニューの「運用を割り当てる・置き換える列車」のまとまりに項目があるか */
     protected parentNames(special: SpecialCalendarDetailsDto): string {
         const parents = this.#store.parents();
         return special.parentCalendarIds
@@ -114,67 +128,27 @@ export class AdminSpecialTimetableComponent {
     }
 
     /** 「運用を割り当てる」の行き先。親が複数ならそれぞれに 1 項目 */
-    protected assignTargets(
-        special: SpecialCalendarDetailsDto,
-    ): { calendarId: string; label: string }[] {
-        const parents = this.#store.parents();
-        const multiple = special.parentCalendarIds.length > 1;
-        return special.parentCalendarIds.map((calendarId) => {
-            const name =
-                parents.find((p) => p.calendarId === calendarId)
-                    ?.calendarName ?? '';
-            return {
-                calendarId,
-                label:
-                    multiple && name !== ''
-                        ? `運用を割り当てる（${name}）`
-                        : '運用を割り当てる',
-            };
-        });
-    }
-
-    protected addTrip(
-        special: SpecialCalendarDetailsDto,
-        tripDirection: ETripDirection,
-    ): void {
+    protected openTrips(special: SpecialCalendarDetailsDto): void {
         notifyNavigationFailure(
             this.#router.navigate([
-                '/admin/timetable',
-                'add',
-                {
-                    calendar_id: special.calendarId,
-                    trip_direction: tripDirection,
-                },
+                '/admin/trips',
+                { calendar_id: special.calendarId },
             ]),
             this.#notification,
         );
     }
 
-    protected assignOperations(
-        special: SpecialCalendarDetailsDto,
-        parentCalendarId: string,
-    ): void {
-        notifyNavigationFailure(
-            this.#router.navigate([
-                'timetable',
-                'all-line',
-                {
-                    calendar_id: parentCalendarId,
-                    trip_direction: 0,
-                    operation_calendar_id: special.calendarId,
-                },
-            ]),
-            this.#notification,
-        );
-    }
-
+    /** 運転日の範囲。「2026/4/18〜5/2」。同じ年なら終わりの年を省く */
     protected dateRange(special: SpecialCalendarDetailsDto): string {
         const dates = special.operatingDates;
         if (dates.length === 0) return '';
         const sorted = [...dates].sort();
-        return sorted.length === 1
-            ? sorted[0]
-            : `${sorted[0]}〜${sorted[sorted.length - 1]}`;
+        const first = sorted[0];
+        const last = sorted[sorted.length - 1];
+        if (first === last) return formatSlashDate(first);
+        return first.slice(0, 4) === last.slice(0, 4)
+            ? `${formatSlashDate(first)}〜${formatSlashDate(last).slice(5)}`
+            : `${formatSlashDate(first)}〜${formatSlashDate(last)}`;
     }
 
     #open<C, D>(component: new (...args: never[]) => C, data: D): void {

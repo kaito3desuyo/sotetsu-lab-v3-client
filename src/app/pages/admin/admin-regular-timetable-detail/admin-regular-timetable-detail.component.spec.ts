@@ -123,6 +123,14 @@ describe('AdminRegularTimetableDetailComponent', () => {
         row(ID_OLD, 'weekday', '2026-03-14', '2027-03-12'),
     ];
 
+    it('「このダイヤの列車」が管理の列車のページへ、このダイヤを指定して移る', async () => {
+        const el = await setup(ID_NEW, ROWS);
+        expect(el.querySelector('[data-testid="trips-link"]')).toHaveAttribute(
+            'href',
+            `/admin/trips;calendar_id=${ID_NEW}`,
+        );
+    });
+
     it('見出しに改正の日とダイヤの名前を出す', async () => {
         const el = await setup(ID_NEW, ROWS);
         expect(el.querySelector('h2')).toHaveTextContent(
@@ -131,6 +139,47 @@ describe('AdminRegularTimetableDetailComponent', () => {
         expect(
             el.querySelectorAll('[data-testid="operation-cell"]').length,
         ).toBe(2);
+    });
+
+    it('運用を群ごとに区切り、群の見出しに名前と本数を出す', async () => {
+        const el = await setup(ID_NEW, ROWS, ['12', '11', '02K', '01K', '100']);
+        const headings = Array.from(
+            el.querySelectorAll('[data-testid="operation-group-heading"]'),
+        );
+        expect(
+            headings.map(
+                (h) =>
+                    h
+                        .querySelector('[data-testid="operation-group-name"]')
+                        ?.textContent?.trim() +
+                    '/' +
+                    h
+                        .querySelector('[data-testid="operation-group-count"]')
+                        ?.textContent?.trim(),
+            ),
+        ).toEqual(['1群/2', 'K群（目黒線）/2', '休/1']);
+        // 群の中は運用番号の順
+        const groups = Array.from(
+            el.querySelectorAll('[data-testid="operation-group"]'),
+        );
+        expect(
+            groups.map((g) =>
+                Array.from(
+                    g.querySelectorAll('[data-testid="operation-cell"]'),
+                ).map((c) => c.textContent?.trim()),
+            ),
+        ).toEqual([['11', '12'], ['01K', '02K'], ['休']]);
+    });
+
+    it('運用番号を app-operation-number-tag で出す', async () => {
+        const el = await setup(ID_NEW, ROWS);
+        const cells = el.querySelectorAll('[data-testid="operation-cell"]');
+        expect(cells.length).toBe(2);
+        cells.forEach((cell) =>
+            expect(
+                cell.querySelector('app-operation-number-tag'),
+            ).not.toBeNull(),
+        );
     });
 
     it('前のダイヤとの違いを出し、違いが無ければ「違いはありません」', async () => {
@@ -268,9 +317,11 @@ describe('AdminRegularTimetableDetailComponent', () => {
             expect(confirmService.open.mock.calls[0][0].data.html).toContain(
                 '選択した 2 件の運用を削除します。',
             );
-            expect(calendarService.putOperations).toHaveBeenCalledWith(ID_NEW, [
-                '02K',
-            ]);
+            expect(calendarService.putOperations).toHaveBeenCalledWith(
+                ID_NEW,
+                ['02K'],
+                expect.any(Array),
+            );
             expect(notification.open).toHaveBeenCalledWith(
                 '運用を 2 件削除しました',
                 'OK',
@@ -319,10 +370,73 @@ describe('AdminRegularTimetableDetailComponent', () => {
             expect(
                 operationService.findManyByCalendarIdFresh,
             ).toHaveBeenCalledWith(ID_NEW);
-            expect(calendarService.putOperations).toHaveBeenCalledWith(ID_NEW, [
-                '02K',
-                '92K',
-            ]);
+            expect(calendarService.putOperations).toHaveBeenCalledWith(
+                ID_NEW,
+                ['02K', '92K'],
+                ['01K', '02K', '91K', '92K'],
+            );
+        });
+
+        it('削除が 409 なら 1 回だけ読み直し、読み直した一覧から選んだ分を除いて送り直す', async () => {
+            const el = await setup(ID_NEW, ROWS, ['01K', '02K', '91K']);
+            calendarService.putOperations
+                .mockReturnValueOnce(
+                    throwError(
+                        () =>
+                            new HttpErrorResponse({
+                                status: 409,
+                                error: {
+                                    message: '変えられています',
+                                    statusCode: 409,
+                                },
+                            }),
+                    ),
+                )
+                .mockReturnValueOnce(of(undefined));
+            operationService.findManyByCalendarIdFresh
+                .mockReturnValueOnce(of(ops(ID_NEW, ['01K', '02K', '91K'])))
+                .mockReturnValueOnce(
+                    of(ops(ID_NEW, ['01K', '02K', '91K', '93K'])),
+                );
+            check(el, 0);
+            await flush();
+            clickTestId(el, 'operations-remove');
+            await flush();
+            expect(calendarService.putOperations).toHaveBeenCalledTimes(2);
+            expect(calendarService.putOperations).toHaveBeenLastCalledWith(
+                ID_NEW,
+                ['02K', '91K', '93K'],
+                ['01K', '02K', '91K', '93K'],
+            );
+            expect(notification.open).toHaveBeenCalledWith(
+                '運用を 1 件削除しました',
+                'OK',
+            );
+        });
+
+        it('削除の 409 が続けば送り直しは 1 回までで、API の文を通知する', async () => {
+            const el = await setup(ID_NEW, ROWS);
+            calendarService.putOperations.mockReturnValue(
+                throwError(
+                    () =>
+                        new HttpErrorResponse({
+                            status: 409,
+                            error: {
+                                message: '変えられています',
+                                statusCode: 409,
+                            },
+                        }),
+                ),
+            );
+            check(el, 0);
+            await flush();
+            clickTestId(el, 'operations-remove');
+            await flush();
+            expect(calendarService.putOperations).toHaveBeenCalledTimes(2);
+            expect(notification.open).toHaveBeenCalledWith(
+                '変えられています',
+                'OK',
+            );
         });
 
         it('削除の前の読み直しに失敗したら PUT せず、失敗を通知する', async () => {

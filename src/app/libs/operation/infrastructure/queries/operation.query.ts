@@ -1,9 +1,15 @@
-import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import {
+    HttpClient,
+    HttpContext,
+    HttpErrorResponse,
+    HttpParams,
+    HttpResponse,
+} from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isUndefined, omitBy } from 'es-toolkit';
-import { Observable, of } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, of, throwError } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { QueryCache } from 'src/app/core/query-cache/query-cache';
 import { requireBody } from 'src/app/core/utils/require-body';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
@@ -12,7 +18,7 @@ import { toFieldsParams } from 'src/app/core/utils/to-fields-params';
 import { TripOperationListWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-operation-list-details.dto';
 import { environment } from 'src/environments/environment';
 import {
-    operationTableFields,
+    OPERATION_TABLE_FIELDS,
     OPERATION_TABLE_INCLUDE,
 } from '../../usecase/operation-trips-fields';
 import { OperationCurrentPositionDto } from '../../usecase/dtos/operation-current-position.dto';
@@ -25,6 +31,24 @@ import { OperationCurrentPositionDtoBuilder } from '../builders/operation-curren
 import { OperationCurrentPositionModel } from '../models/operation-current-position.model';
 import { OperationTripsModel } from '../models/operation-trips.model';
 import { OperationModel } from '../models/operation.model';
+
+/**
+ * api が date 付きの取得で、運用のダイヤがその日に走らないときに返す 422 の reason。
+ * reason を返さない古い api（v4.22.1 まで）のために message でも見分ける
+ */
+const OPERATION_NOT_ON_DATE_REASON = 'operation_not_on_date';
+const OPERATION_NOT_ON_DATE_MESSAGE = '運用がその日の運用ではありません';
+
+const isOperationNotOnDate = (body: unknown): boolean => {
+    const { reason, message } = (body ?? {}) as {
+        reason?: unknown;
+        message?: unknown;
+    };
+    return (
+        reason === OPERATION_NOT_ON_DATE_REASON ||
+        message === OPERATION_NOT_ON_DATE_MESSAGE
+    );
+};
 
 /** 列車情報が書かれたら捨てる取得（時刻表系。cache: 'reload' の対象） */
 const TIMETABLE_METHODS = [
@@ -278,9 +302,7 @@ export class OperationQuery {
                                 fromObject: {
                                     ...asSpecialParams(asSpecial),
                                     include: OPERATION_TABLE_INCLUDE,
-                                    ...toFieldsParams(
-                                        operationTableFields(asSpecial),
-                                    ),
+                                    ...toFieldsParams(OPERATION_TABLE_FIELDS),
                                 },
                             }),
                             observe: 'response',
@@ -308,27 +330,58 @@ export class OperationQuery {
             );
     }
 
-    /** api は無い ID に 404 でなく 200 と空の本文を返すので、そのときは null */
-    findOneWithTrips(params: {
-        operationId: string;
-        asSpecial?: string;
-        forceReload?: boolean;
-    }): Observable<OperationTripsDto | null> {
-        const { operationId, asSpecial, forceReload } = params;
+    /**
+     * api は無い ID に 404 でなく 200 と空の本文を返すので、そのときは null。
+     * date を付けたとき、運用のダイヤがその日に走らないと api は 422（reason が operation_not_on_date）を返す。
+     * それだけを「その日の列車が無い」として null にする
+     * （date の形の誤りや asSpecial との併用などほかの 422 や、date の無い取得の失敗はエラーのまま）
+     */
+    findOneWithTrips(
+        params: {
+            operationId: string;
+            forceReload?: boolean;
+        } & (
+            | { asSpecial?: string; date?: never }
+            | { date?: string; asSpecial?: never }
+        ),
+    ): Observable<OperationTripsDto | null> {
+        const { operationId, asSpecial, date, forceReload } = params;
 
         return this.#cache
             .get({
                 name: 'findOneWithTrips',
-                params: omitBy({ operationId, asSpecial }, isUndefined),
+                params: omitBy({ operationId, asSpecial, date }, isUndefined),
                 fetch: () =>
-                    this.#http.get<OperationTripsModel>(
-                        `${this.#v3ApiUrl}/${operationId}/trips`,
-                        {
-                            params: asSpecialParams(asSpecial),
-                            observe: 'response',
-                            cache: this.#invalidator.requestCache('timetable'),
-                        },
-                    ),
+                    this.#http
+                        .get<OperationTripsModel>(
+                            `${this.#v3ApiUrl}/${operationId}/trips`,
+                            {
+                                params: {
+                                    ...asSpecialParams(asSpecial),
+                                    ...(date === undefined ? {} : { date }),
+                                },
+                                observe: 'response',
+                                cache: this.#invalidator.requestCache(
+                                    'timetable',
+                                ),
+                            },
+                        )
+                        .pipe(
+                            catchError((error: unknown) =>
+                                date !== undefined &&
+                                error instanceof HttpErrorResponse &&
+                                error.status === 422 &&
+                                isOperationNotOnDate(error.error)
+                                    ? of(
+                                          new HttpResponse<OperationTripsModel>(
+                                              {
+                                                  body: null,
+                                              },
+                                          ),
+                                      )
+                                    : throwError(() => error),
+                            ),
+                        ),
                 forceReload,
             })
             .pipe(
@@ -356,14 +409,22 @@ export class OperationQuery {
         calendarId: string;
         stationId: string;
         afterSeconds: number;
+        /** 臨時ダイヤ S の日として探す。無ければ定期の日の候補だけ */
+        asSpecial?: string;
         forceReload?: boolean;
     }): Observable<NextSegmentCandidateDto[]> {
-        const { calendarId, stationId, afterSeconds, forceReload } = params;
+        const { calendarId, stationId, afterSeconds, asSpecial, forceReload } =
+            params;
 
         return this.#cache
             .get({
                 name: 'findManyNextSegmentCandidates',
-                params: { calendarId, stationId, afterSeconds },
+                params: {
+                    calendarId,
+                    stationId,
+                    afterSeconds,
+                    ...asSpecialParams(asSpecial),
+                },
                 fetch: () =>
                     this.#http.get<NextSegmentCandidateDto[]>(
                         `${this.#v3ApiUrl}/next-operation-candidates`,
@@ -372,6 +433,7 @@ export class OperationQuery {
                                 calendarId,
                                 stationId,
                                 afterSeconds: String(afterSeconds),
+                                ...asSpecialParams(asSpecial),
                             },
                             observe: 'response',
                             cache: this.#invalidator.requestCache('timetable'),
