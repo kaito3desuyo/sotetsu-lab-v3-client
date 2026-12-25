@@ -142,20 +142,16 @@
                                     </button>
                                     <mat-divider></mat-divider>
                                 }
-                                @if (isManager()) {
-                                    <button
-                                        mat-menu-item
-                                        type="button"
-                                        data-testid="special-replaced"
-                                        (click)="openReplacedTrips(special)"
-                                    >
-                                        <mat-icon>swap_horiz</mat-icon>
-                                        <span>置き換える列車</span>
-                                    </button>
-                                }
-                                @if (isManager()) {
-                                    <mat-divider></mat-divider>
-                                }
+                                <button
+                                    mat-menu-item
+                                    type="button"
+                                    data-testid="special-replaced"
+                                    (click)="openReplacedTrips(special)"
+                                >
+                                    <mat-icon>swap_horiz</mat-icon>
+                                    <span>置き換える列車</span>
+                                </button>
+                                <mat-divider></mat-divider>
                                 <button
                                     mat-menu-item
                                     type="button"
