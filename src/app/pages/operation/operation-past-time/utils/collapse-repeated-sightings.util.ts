@@ -1,8 +1,8 @@
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 
 const isCopy = (s: OperationSightingDetailsDto) => !!s.sightedAsOperation;
-const isInvalidated = (s: OperationSightingDetailsDto) =>
-    s.invalidation !== null && s.invalidation !== undefined;
+// invalidation は null・undefined なら無効化していない（テンプレートも `!!sighting.invalidation` でそろえている）
+const isInvalidated = (s: OperationSightingDetailsDto) => !!s.invalidation;
 
 /**
  * 1 マスの中で、続けて同じ運用番号の写しを目撃とまとめる（目撃どうしはまとめない）。途中入出庫で区切った区間の写しが
