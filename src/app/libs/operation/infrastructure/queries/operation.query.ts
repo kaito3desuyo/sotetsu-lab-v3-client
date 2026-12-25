@@ -33,6 +33,9 @@ import { OperationTripsModel } from '../models/operation-trips.model';
 import { OperationModel } from '../models/operation.model';
 
 /** 列車情報が書かれたら捨てる取得（時刻表系。cache: 'reload' の対象） */
+/** api が date 付きの取得で、運用のダイヤがその日に走らないときに返す 422 の message */
+const OPERATION_NOT_ON_DATE_MESSAGE = '運用がその日の運用ではありません';
+
 const TIMETABLE_METHODS = [
     'findManyByCalendarId',
     'findManyActive',
@@ -314,8 +317,9 @@ export class OperationQuery {
 
     /**
      * api は無い ID に 404 でなく 200 と空の本文を返すので、そのときは null。
-     * date を付けたとき、運用のダイヤがその日に走らないと api は 422 を返す。それも「その日の列車が無い」として null
-     * （asSpecial との併用などほかの 422 や、date の無い取得の失敗はエラーのまま）
+     * date を付けたとき、運用のダイヤがその日に走らないと api は 422（message が「運用がその日の運用ではありません」）を返す。
+     * それだけを「その日の列車が無い」として null にする
+     * （date の形の誤りや asSpecial との併用などほかの 422 や、date の無い取得の失敗はエラーのまま）
      */
     findOneWithTrips(
         params: {
@@ -351,7 +355,9 @@ export class OperationQuery {
                             catchError((error: unknown) =>
                                 date !== undefined &&
                                 error instanceof HttpErrorResponse &&
-                                error.status === 422
+                                error.status === 422 &&
+                                (error.error as { message?: unknown } | null)
+                                    ?.message === OPERATION_NOT_ON_DATE_MESSAGE
                                     ? of(
                                           new HttpResponse<OperationTripsModel>(
                                               {
