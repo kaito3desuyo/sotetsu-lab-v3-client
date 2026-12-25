@@ -31,7 +31,7 @@ import {
                 [disabled]="!ready()"
                 [attr.aria-pressed]="isFavorite()"
                 [attr.aria-label]="
-                    isFavorite() ? 'お気に入りから外す' : 'お気に入りに入れる'
+                    isFavorite() ? 'お気に入りから削除' : 'お気に入りに追加'
                 "
                 (click)="toggle()"
             >
@@ -64,7 +64,7 @@ export class FavoriteToggleComponent {
         const result = this.#favorites.toggle({ kind: this.kind(), number });
         if (result === 'full') {
             this.#notification.open(
-                `お気に入りは ${MAX_FAVORITES} 件までです`,
+                `お気に入りに追加できるのは ${MAX_FAVORITES} 件までです`,
                 'OK',
             );
         }

@@ -6,6 +6,7 @@ import { of, switchMap, throwError, timer } from 'rxjs';
 import { OfflineSnapshots } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
+import { FavoritesState } from 'src/app/global-states/favorites.state';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { DashboardComponent } from './dashboard.component';
 import { DashboardService } from './services/dashboard.service';
@@ -50,6 +51,7 @@ describe('DashboardComponent', () => {
                         fetchTodaysSightings: () => of(undefined),
                         fetchLatestSightingPositions: () => of(undefined),
                         fetchTripClasses: () => of(undefined),
+                        fetchFavorites: () => of(undefined),
                     },
                 },
             ],
@@ -127,6 +129,7 @@ describe('DashboardComponent', () => {
 describe('DashboardComponent をサーバーで描くとき', () => {
     it('中身を取らない（枠だけ描く）', async () => {
         const fetchTodaysCalendar = jest.fn(() => of(undefined));
+        const fetchFavorites = jest.fn(() => of(undefined));
         await TestBed.configureTestingModule({
             imports: [DashboardComponent],
             providers: [
@@ -141,6 +144,7 @@ describe('DashboardComponent をサーバーで描くとき', () => {
                         fetchTodaysSightings: () => of(undefined),
                         fetchLatestSightingPositions: () => of(undefined),
                         fetchTripClasses: () => of(undefined),
+                        fetchFavorites,
                     },
                 },
             ],
@@ -150,9 +154,10 @@ describe('DashboardComponent をサーバーで描くとき', () => {
             })
             .compileComponents();
 
-        TestBed.createComponent(DashboardComponent);
+        TestBed.createComponent(DashboardComponent).detectChanges();
 
         expect(fetchTodaysCalendar).not.toHaveBeenCalled();
+        expect(fetchFavorites).not.toHaveBeenCalled();
     });
 
     it('サーバーの HTML をブラウザで引き継がない（ngSkipHydration）', async () => {
@@ -214,6 +219,7 @@ describe('DashboardComponent の圏外の保存', () => {
             fetchTodaysDayName: ok(),
             fetchTodaysSightings: ok(),
             fetchTripClasses: ok(),
+            fetchFavorites: ok(),
             fetchRunningTripCount: ok(),
             fetchLatestSightingPositions: ok(),
         };
@@ -415,5 +421,82 @@ describe('DashboardComponent の圏外の保存', () => {
         await expect(component.fetchData()).rejects.toThrow('offline');
 
         expect(store.isLoading()).toBe(false);
+    });
+});
+
+describe('DashboardComponent（お気に入り）', () => {
+    it('保存を読み込んだら、お気に入りの今日の割り当てを取り、入れ外しのたびに取り直す', async () => {
+        const fetchFavorites = jest.fn(() => of(undefined));
+        const ok = () => of(undefined);
+        await TestBed.configureTestingModule({
+            imports: [DashboardComponent],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: DeviceStorage,
+                    useValue: {
+                        getItem: (key: string) =>
+                            Promise.resolve(
+                                key === 'FavoritesState'
+                                    ? {
+                                          items: [
+                                              {
+                                                  kind: 'formation',
+                                                  number: '10707',
+                                              },
+                                          ],
+                                      }
+                                    : null,
+                            ),
+                        setItem: () => Promise.resolve(),
+                        removeItem: () => Promise.resolve(),
+                    },
+                },
+                {
+                    provide: OfflineSnapshots,
+                    useValue: {
+                        save: () => Promise.resolve(),
+                        restore: () => Promise.resolve(null),
+                    },
+                },
+                { provide: NotificationService, useValue: { open: () => {} } },
+                {
+                    provide: DashboardService,
+                    useValue: {
+                        fetchTodaysCalendar: ok,
+                        fetchTodaysDayName: ok,
+                        fetchRunningTripCount: ok,
+                        fetchTodaysSightings: ok,
+                        fetchLatestSightingPositions: ok,
+                        fetchTripClasses: ok,
+                        fetchFavorites,
+                    },
+                },
+            ],
+        })
+            .overrideComponent(DashboardComponent, {
+                set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
+            })
+            .compileComponents();
+
+        const fixture = TestBed.createComponent(DashboardComponent);
+        fixture.detectChanges();
+        expect(fetchFavorites).not.toHaveBeenCalled();
+
+        await new Promise((r) => setTimeout(r, 0));
+        fixture.detectChanges();
+        expect(fetchFavorites).toHaveBeenLastCalledWith([
+            { kind: 'formation', number: '10707' },
+        ]);
+
+        TestBed.inject(FavoritesState).toggle({
+            kind: 'operation',
+            number: '16K',
+        });
+        fixture.detectChanges();
+        expect(fetchFavorites).toHaveBeenLastCalledWith([
+            { kind: 'formation', number: '10707' },
+            { kind: 'operation', number: '16K' },
+        ]);
     });
 });

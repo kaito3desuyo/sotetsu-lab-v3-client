@@ -44,7 +44,7 @@ describe('FavoriteToggleComponent', () => {
 
     it('押すと入り、もう一度押すと外れる', () => {
         expect(button()?.getAttribute('aria-pressed')).toBe('false');
-        expect(button()?.getAttribute('aria-label')).toBe('お気に入りに入れる');
+        expect(button()?.getAttribute('aria-label')).toBe('お気に入りに追加');
         expect(button()?.textContent).toContain('star_border');
 
         button()?.click();
@@ -52,7 +52,7 @@ describe('FavoriteToggleComponent', () => {
 
         expect(state.has('formation', '10707')).toBe(true);
         expect(button()?.getAttribute('aria-pressed')).toBe('true');
-        expect(button()?.getAttribute('aria-label')).toBe('お気に入りから外す');
+        expect(button()?.getAttribute('aria-label')).toBe('お気に入りから削除');
         expect(button()?.textContent?.trim()).toBe('star');
 
         button()?.click();
@@ -69,7 +69,7 @@ describe('FavoriteToggleComponent', () => {
 
         expect(state.has('formation', '10707')).toBe(false);
         expect(open).toHaveBeenCalledWith(
-            `お気に入りは ${MAX_FAVORITES} 件までです`,
+            `お気に入りに追加できるのは ${MAX_FAVORITES} 件までです`,
             'OK',
         );
     });

@@ -123,6 +123,6 @@ describe('TimetableOperationHeaderComponent', () => {
         const star = (fixture.nativeElement as HTMLElement).querySelector(
             'app-favorite-toggle button',
         );
-        expect(star).toHaveAttribute('aria-label', 'お気に入りに入れる');
+        expect(star).toHaveAttribute('aria-label', 'お気に入りに追加');
     });
 });

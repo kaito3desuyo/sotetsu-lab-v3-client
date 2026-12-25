@@ -2,14 +2,19 @@ import { isPlatformServer } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
+    effect,
     inject,
     PLATFORM_ID,
+    untracked,
 } from '@angular/core';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { lastValueFrom } from 'rxjs';
+import { lastValueFrom, Subscription } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { FavoritesState } from 'src/app/global-states/favorites.state';
 import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
+import { DashboardFavoritesComponent } from './components/dashboard-favorites/dashboard-favorites.component';
 import { DashboardCollapsibleCardsComponent } from './components/dashboard-collapsible-cards/dashboard-collapsible-cards.component';
 import { DashboardLatestSightingsComponent } from './components/dashboard-latest-sightings/dashboard-latest-sightings.component';
 import { DashboardQuickTilesComponent } from './components/dashboard-quick-tiles/dashboard-quick-tiles.component';
@@ -28,6 +33,7 @@ import { DashboardStore } from './stores/dashboard.store';
     imports: [
         MatProgressBarModule,
         AdPlaceholderComponent,
+        DashboardFavoritesComponent,
         DashboardStatusCardComponent,
         DashboardQuickTilesComponent,
         DashboardLatestSightingsComponent,
@@ -39,6 +45,7 @@ export class DashboardComponent {
     readonly #dashboardService = inject(DashboardService);
     readonly #store = inject(DashboardStore);
     readonly #notification = inject(NotificationService);
+    readonly #favorites = inject(FavoritesState);
 
     protected readonly adSlots = AD_SLOTS;
 
@@ -48,6 +55,27 @@ export class DashboardComponent {
         // 枠だけのページ。中身は刻々と変わるのでサーバーでは取らない（spec 4 章）
         if (isPlatformServer(inject(PLATFORM_ID))) return;
         this.fetchData();
+        this.#watchFavorites();
+    }
+
+    /**
+     * お気に入りの今日の割り当ては、保存を読み込んでから、入れ外しのたびに取り直す。
+     * fetchData と圏外用の保存には混ぜない（端末ごとの中身で、失敗してもほかのカードに響かせない）
+     */
+    #watchFavorites(): void {
+        let subscription: Subscription | undefined;
+        inject(DestroyRef).onDestroy(() => subscription?.unsubscribe());
+        effect(() => {
+            if (!this.#favorites.settingsReady()) return;
+            const items = this.#favorites.items();
+            untracked(() => {
+                // 前の取得が遅れて届いても、新しいお気に入りの行を上書きしない
+                subscription?.unsubscribe();
+                subscription = this.#dashboardService
+                    .fetchFavorites(items)
+                    .subscribe();
+            });
+        });
     }
 
     async fetchData(): Promise<void> {
