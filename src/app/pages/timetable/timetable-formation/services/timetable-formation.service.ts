@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
@@ -82,9 +83,10 @@ export class TimetableFormationService {
         };
 
         return forkJoin({
-            calendar: this.#calendarService
-                .findOneBySpecificDate({ date, forceReload })
-                .pipe(catchError(() => fail(null))),
+            // その日に有効なダイヤの組。ダイヤの名前とリンク先は定期の先頭のまま
+            active: this.#calendarService
+                .findManyActive({ date, forceReload })
+                .pipe(catchError(() => fail<ActiveCalendarDto[]>([]))),
             formations: this.#formationService
                 .findManyBySpecificDate({ date, forceReload })
                 .pipe(catchError(() => fail([]))),
@@ -120,13 +122,21 @@ export class TimetableFormationService {
         }).pipe(
             switchMap((r) => {
                 if (!latest()) return of(undefined);
+                const calendar =
+                    r.active.find((c) => c.kind === 'regular') ?? null;
+                const calendarIds = r.active.map((c) => c.calendarId);
                 const formation = selectFormationOnDate(
                     r.formations,
                     formationNumber,
                     date,
                 );
                 this.#store.setLoadError(failed);
-                this.#store.setCalendar(r.calendar ?? null);
+                this.#store.setCalendar(calendar);
+                this.#store.setSpecialCalendarIds(
+                    r.active
+                        .filter((c) => c.kind === 'special')
+                        .map((c) => c.calendarId),
+                );
                 this.#store.setFormation(formation);
                 this.#store.setFormationNumbers(r.formations);
                 this.#store.setSightings(r.sightings);
@@ -134,7 +144,7 @@ export class TimetableFormationService {
                 this.#store.setTomorrowOperationNumber(
                     r.tomorrow.operationNumber,
                 );
-                if (!formation || !r.calendar) {
+                if (!formation || !calendar) {
                     this.#store.setLoaded(true);
                     return of(undefined);
                 }
@@ -160,14 +170,11 @@ export class TimetableFormationService {
                 return forkJoin({
                     first: first$,
                     times: this.#fetchTimesByTripId(
-                        r.calendar.calendarId,
+                        calendarIds,
                         forceReload,
                     ).pipe(catchError(() => fail(new Map()))),
                     links: this.#operationService
-                        .findManyItineraryLinks({
-                            calendarId: r.calendar.calendarId,
-                            forceReload,
-                        })
+                        .findManyItineraryLinks({ date, forceReload })
                         .pipe(catchError(() => fail([]))),
                 }).pipe(
                     switchMap(({ first, links, times }) => {
@@ -226,7 +233,6 @@ export class TimetableFormationService {
         }
         const seq = this.#store.currentFetchSeq();
         const latest = (): boolean => this.#store.isLatestFetch(seq);
-        const calendarId = this.#store.calendar()?.calendarId;
 
         return forkJoin({
             sightings: this.#operationSightingService.findManyBySpecificPeriod({
@@ -236,11 +242,15 @@ export class TimetableFormationService {
                 forceReload: true,
             }),
             // 時刻はダイヤの書き換えでしか変わらないので、fetchDay で取ったキャッシュを使う
-            times: calendarId
-                ? this.#fetchTimesByTripId(calendarId, undefined).pipe(
-                      catchError(() => of(new Map<string, TimeDetailsDto[]>())),
-                  )
-                : of(new Map<string, TimeDetailsDto[]>()),
+            times: this.#calendarService.findManyActive({ date }).pipe(
+                switchMap((active) =>
+                    this.#fetchTimesByTripId(
+                        active.map((c) => c.calendarId),
+                        undefined,
+                    ),
+                ),
+                catchError(() => of(new Map<string, TimeDetailsDto[]>())),
+            ),
         }).pipe(
             switchMap(({ sightings, times }) => {
                 if (!latest()) return of(undefined);
@@ -282,32 +292,30 @@ export class TimetableFormationService {
             );
     }
 
-    /** その日のダイヤの全列車の時刻を、列車 id ごとに stopSequence 順で */
+    /** その日のダイヤの組の全列車の時刻を、列車 id ごとに stopSequence 順で */
     #fetchTimesByTripId(
-        calendarId: string,
+        calendarIds: string[],
         forceReload: boolean | undefined,
     ): Observable<Map<string, TimeDetailsDto[]>> {
         return this.#tripBlockService
-            .findManyByCalendarId({
-                calendarId,
+            .findManyByCalendarIds({
+                calendarIds,
                 fields: TRIP_BLOCK_TIMELINE_FIELDS,
                 forceReload,
             })
             .pipe(
-                map((byDirection) => {
+                map((blocks) => {
                     const result = new Map<string, TimeDetailsDto[]>();
-                    for (const blocks of Object.values(byDirection)) {
-                        for (const block of blocks) {
-                            for (const trip of block.trips ?? []) {
-                                result.set(
-                                    trip.tripId,
-                                    [...(trip.times ?? [])].sort(
-                                        (a, b) =>
-                                            (a.stopSequence ?? 0) -
-                                            (b.stopSequence ?? 0),
-                                    ),
-                                );
-                            }
+                    for (const block of blocks) {
+                        for (const trip of block.trips ?? []) {
+                            result.set(
+                                trip.tripId,
+                                [...(trip.times ?? [])].sort(
+                                    (a, b) =>
+                                        (a.stopSequence ?? 0) -
+                                        (b.stopSequence ?? 0),
+                                ),
+                            );
                         }
                     }
                     return result;
@@ -377,7 +385,12 @@ export class TimetableFormationService {
         return forkJoin(
             ids.map((operationId) =>
                 this.#operationService
-                    .findOneWithTrips({ operationId, forceReload })
+                    // その日の臨時の決まりで列車を選ばせる（臨時の日の列車が定期と重ならない）
+                    .findOneWithTrips({
+                        operationId,
+                        date: input.baseDate,
+                        forceReload,
+                    })
                     .pipe(
                         map((dto) => ({ operationId, dto })),
                         catchError(() => {

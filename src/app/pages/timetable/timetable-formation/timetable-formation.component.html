@@ -14,7 +14,7 @@
     class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
 >
     <app-control-band
-        [summary]="bandSummary()"
+        [summaryParts]="bandSummary()"
         [filterActive]="showDay() && selectedStationId() !== null"
         [clearable]="true"
         (clear)="onStationChange(null)"
@@ -38,6 +38,10 @@
             (shift)="onShift($event)"
         ></app-timetable-formation-controls>
     </app-control-band>
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.timetableFormation"
+    ></app-ad-placeholder>
 
     @if (notFound()) {
         <app-not-found-content></app-not-found-content>
@@ -62,6 +66,7 @@
                 [tomorrowOperationId]="tomorrowOperationId()"
                 [operationIdByNumber]="operationIdByNumber()"
                 [dateKind]="dateKind()"
+                [specialCalendarIds]="specialCalendarIds()"
             ></app-timetable-formation-header>
         }
 
@@ -112,6 +117,7 @@
                     [states]="progress().states"
                     [stationNames]="stationNames()"
                     [calendarId]="calendarId()"
+                    [specialCalendarIds]="specialCalendarIds()"
                     [operationIdByNumber]="operationIdByNumber()"
                     [date]="date()"
                     (postRequested)="onPostRequested($event)"

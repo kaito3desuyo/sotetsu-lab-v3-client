@@ -1,5 +1,6 @@
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { isTransferOf } from './merge-same-direction-continuations.util';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import {
     resolveArrival,
@@ -46,7 +47,7 @@ type ChainInfo = {
  * （種別変更・列番変更で継走する列車の連なり。chainHeadOf/chainTailOf で表す）」を
  * 始発時刻順に並べ、隣り合う 2 つのつながりが同じ駅で折り返す関係になっているものを探す。
  *
- * - 運用は `trip.tripOperationLists?.[0]?.operationId`（つながりの先頭列車のものを代表とする）。
+ * - 運用は `pickTripOperationList(trip, allowedOperationIds)` の operationId（つながりの先頭列車のものを代表とする）。
  * - 運用が無い列車・時刻の無い列車（つながりの先頭・末尾のどちらか）は対象外。
  * - つながりの中（種別変更そのもの）は折り返しではない（chainHeadOf/chainTailOf で
  *   同じつながりの列車は 1 つの単位としてまとめられているため、自然に除外される）。
@@ -67,6 +68,8 @@ export function findTurnbacks(params: {
     axisStationIds: ReadonlySet<string>;
     /** 運番変更（決まり 2）の端を、入出庫と同じく折り返しにしないために使う。 */
     itineraryLinks?: readonly OperationItineraryLinkDto[];
+    /** 見ているダイヤの運用の id。列車の運用の行をこの中から選ぶ。 */
+    allowedOperationIds?: ReadonlySet<string>;
 }): Turnback[] {
     const { trips, chainHeadOf, chainTailOf, axisStationIds } = params;
     const links = params.itineraryLinks ?? [];
@@ -97,7 +100,10 @@ export function findTurnbacks(params: {
             continue;
         }
 
-        const operationId = headTrip.tripOperationLists?.[0]?.operationId;
+        const operationId = pickTripOperationList(
+            headTrip,
+            params.allowedOperationIds,
+        )?.operationId;
         if (!operationId) {
             continue;
         }
@@ -125,10 +131,15 @@ export function findTurnbacks(params: {
             lastArrivalMs: lastArrival.getTime(),
             headDepotOut:
                 headTrip.depotOut === true ||
-                isTransferOf('out', headTrip, links),
+                isTransferOf(
+                    'out',
+                    headTrip,
+                    links,
+                    params.allowedOperationIds,
+                ),
             tailDepotIn:
                 tailTrip.depotIn === true ||
-                isTransferOf('in', tailTrip, links),
+                isTransferOf('in', tailTrip, links, params.allowedOperationIds),
             tailDirection: tailTrip.tripDirection,
             headDirection: headTrip.tripDirection,
         });

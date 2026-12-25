@@ -20,6 +20,8 @@ export const OPERATION_TABLE_FIELDS: Readonly<
         'tripClassId',
         'depotIn',
         'depotOut',
+        // 列車番号から編集を開く URL（calendar_id）と、臨時列車の ◆ に使う
+        'calendarId',
     ],
     time: ['stationId', 'arrivalTime', 'departureTime'],
 };

@@ -14,9 +14,24 @@ export class OperationService {
 
     findManyByCalendarId(params: {
         calendarId: string | undefined;
+        asSpecial?: string;
         forceReload?: boolean;
     }): Observable<OperationDetailsDto[]> {
         return this.#operationQuery.findManyByCalendarId(params);
+    }
+
+    /** そのダイヤの運用（キャッシュなし）。書き込みの前に今の一覧を読むのに使う */
+    findManyByCalendarIdFresh(
+        calendarId: string,
+    ): Observable<OperationDetailsDto[]> {
+        return this.#operationQuery.findManyByCalendarIdFresh(calendarId);
+    }
+
+    findManyActive(params: {
+        date: string;
+        forceReload?: boolean;
+    }): Observable<OperationDetailsDto[]> {
+        return this.#operationQuery.findManyActive(params);
     }
 
     findManyBySpecificPeriod(params: {
@@ -44,16 +59,23 @@ export class OperationService {
 
     findManyWithTrips(params: {
         calendarId: string;
+        asSpecial?: string;
         forceReload?: boolean;
         context?: HttpContext;
     }): Observable<OperationTripsDto[]> {
         return this.#operationQuery.findManyWithTrips(params);
     }
 
-    findOneWithTrips(params: {
-        operationId: string;
-        forceReload?: boolean;
-    }): Observable<OperationTripsDto | null> {
+    findOneWithTrips(
+        params: {
+            operationId: string;
+            forceReload?: boolean;
+        } & (
+            | { asSpecial?: string; date?: never }
+            /** その日の臨時の決まりで列車を選ばせる（'YYYY-MM-DD'・運行日） */
+            | { date?: string; asSpecial?: never }
+        ),
+    ): Observable<OperationTripsDto | null> {
         return this.#operationQuery.findOneWithTrips(params);
     }
 
@@ -61,15 +83,19 @@ export class OperationService {
         calendarId: string;
         stationId: string;
         afterSeconds: number;
+        asSpecial?: string;
         forceReload?: boolean;
     }): Observable<NextSegmentCandidateDto[]> {
         return this.#operationQuery.findManyNextSegmentCandidates(params);
     }
 
-    findManyItineraryLinks(params: {
-        calendarId: string;
-        forceReload?: boolean;
-    }): Observable<OperationItineraryLinkDto[]> {
+    findManyItineraryLinks(
+        params: (
+            { calendarId: string; asSpecial?: string } | { date: string }
+        ) & {
+            forceReload?: boolean;
+        },
+    ): Observable<OperationItineraryLinkDto[]> {
         return this.#operationQuery.findManyItineraryLinks(params);
     }
 }

@@ -6,7 +6,7 @@ import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.s
 import { SUPPORT_URL } from 'src/app/core/support/support-link';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
-import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { of } from 'rxjs';
 
@@ -99,39 +99,114 @@ describe('SidenavComponent', () => {
         expect(link?.textContent).toContain('運用の記録');
     });
 
-    describe('投稿管理のリンク', () => {
-        function linkTexts(): string {
-            fixture.detectChanges();
-            return (fixture.nativeElement as HTMLElement).textContent ?? '';
-        }
-
-        function setRole(role: string | null): void {
+    describe('管理のリンク', () => {
+        function render(role: string | null): HTMLElement {
             patchState(unprotected(TestBed.inject(UserState)), {
                 userId: role ? 'u1' : null,
                 role,
             });
+            fixture.detectChanges();
+            return fixture.nativeElement as HTMLElement;
         }
 
-        it('ゲストには出さない', () => {
-            setRole(null);
-            expect(linkTexts()).not.toContain('投稿管理');
-        });
-
-        it('reporter・viewer には出さない', () => {
-            setRole('reporter');
-            expect(linkTexts()).not.toContain('投稿管理');
-            setRole('viewer');
-            expect(linkTexts()).not.toContain('投稿管理');
-        });
-
-        it.each(['editor', 'manager'])('%s には出す', (role) => {
-            setRole(role);
-            expect(linkTexts()).toContain('投稿管理');
-            expect(
-                (fixture.nativeElement as HTMLElement).querySelector(
-                    'a[href="/moderation"]',
+        /** 「管理」の見出しより後ろにある、管理の行（見出し「このサイトについて」の前まで） */
+        function adminRows(element: HTMLElement): [string, string][] {
+            const links = Array.from(
+                element.querySelectorAll<HTMLAnchorElement>(
+                    'a[href^="/admin"]',
                 ),
-            ).not.toBeNull();
+            );
+            return links.map((a) => [
+                a.textContent?.trim() ?? '',
+                a.getAttribute('href') ?? '',
+            ]);
+        }
+
+        function headings(element: HTMLElement): (string | undefined)[] {
+            return Array.from(element.querySelectorAll('h2'), (h) =>
+                h.textContent?.trim(),
+            );
+        }
+
+        it.each([null, 'reporter', 'viewer'])(
+            '%s には「管理」の見出しも行も出さない',
+            (role) => {
+                const element = render(role);
+                expect(headings(element)).not.toContain('管理');
+                expect(adminRows(element)).toEqual([]);
+            },
+        );
+
+        it('editor には「管理」の下に投稿管理・列車・定期ダイヤ・臨時ダイヤの 4 行を出す', () => {
+            const element = render('editor');
+            expect(headings(element)).toContain('管理');
+            expect(adminRows(element)).toEqual([
+                ['投稿管理', '/admin/moderation'],
+                ['列車', '/admin/trips'],
+                ['定期ダイヤ', '/admin/regular-timetable'],
+                ['臨時ダイヤ', '/admin/special-timetable'],
+            ]);
+            expect(element).not.toHaveTextContent('列車の追加');
+        });
+
+        it.each([
+            '/admin/trips',
+            '/admin/trips;calendar_id=c1;trip_direction=0',
+            '/admin/timetable/add;calendar_id=c1;trip_direction=0',
+            '/admin/timetable/copy;calendar_id=c1;trip_block_id=b1',
+            '/admin/timetable/update;calendar_id=c1;trip_block_id=b1',
+        ])('%s を開くと「列車」が現在地（is-active）になる', async (url) => {
+            const element = render('editor');
+            await TestBed.inject(Router).navigateByUrl(url);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const link = element.querySelector('a[href="/admin/trips"]');
+            expect(link).toHaveClass('is-active');
+            expect(
+                element.querySelector('a[href="/admin/moderation"]'),
+            ).not.toHaveClass('is-active');
+        });
+
+        it('/admin/special-timetable では「列車」を現在地にしない', async () => {
+            const element = render('editor');
+            await TestBed.inject(Router).navigateByUrl(
+                '/admin/special-timetable',
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(
+                element.querySelector('a[href="/admin/trips"]'),
+            ).not.toHaveClass('is-active');
+        });
+
+        it('manager には定期ダイヤ・祝日・改造の記録を足した 6 行をこの順に出す', () => {
+            const element = render('manager');
+            expect(adminRows(element)).toEqual([
+                ['投稿管理', '/admin/moderation'],
+                ['列車', '/admin/trips'],
+                ['定期ダイヤ', '/admin/regular-timetable'],
+                ['臨時ダイヤ', '/admin/special-timetable'],
+                ['祝日', '/admin/holidays'],
+                ['改造の記録', '/admin/formation-modifications'],
+            ]);
+        });
+
+        it('/admin/regular-timetable/<id> でも「定期ダイヤ」を現在地にする', async () => {
+            const element = render('editor');
+            await TestBed.inject(Router).navigateByUrl(
+                '/admin/regular-timetable/c1',
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(
+                element.querySelector('a[href="/admin/regular-timetable"]'),
+            ).toHaveClass('is-active');
         });
     });
 
@@ -211,10 +286,12 @@ describe('SidenavComponent', () => {
         });
 
         it('ダイヤがあるときは運用表・全線時刻表の href に calendar_id を出す', () => {
-            TestBed.inject(CalendarService).findOneBySpecificDate = jest
+            TestBed.inject(CalendarService).findManyActive = jest
                 .fn()
                 .mockReturnValue(
-                    of({ calendarId: CALENDAR_ID } as CalendarDetailsDto),
+                    of([
+                        { calendarId: CALENDAR_ID, kind: 'regular' },
+                    ] as ActiveCalendarDto[]),
                 );
             TestBed.inject(TodaysCalendarListState).fetch().subscribe();
             const all = hrefs();

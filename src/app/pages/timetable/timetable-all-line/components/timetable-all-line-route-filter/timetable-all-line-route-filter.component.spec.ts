@@ -53,7 +53,7 @@ describe('TimetableAllLineRouteFilterComponent', () => {
         const band = fixture.debugElement.query(
             By.directive(ControlBandComponent),
         ).componentInstance as ControlBandComponent;
-        expect(band.summary()).toBe('路線：本線');
+        expect(band.summaryParts()).toEqual([{ text: '路線：本線' }]);
         expect(band.filterActive()).toBe(true);
         expect(band.clearable()).toBe(false);
     });
@@ -90,7 +90,7 @@ describe('TimetableAllLineRouteFilterComponent の読み込み中', () => {
         expect(el.querySelectorAll('app-control-band').length).toBe(1);
         expect(el.querySelector('app-skeleton-chips')).not.toBeNull();
         expect(el.querySelector('app-filter-chips')).toBeNull();
-        expect(fixture.componentInstance.bandSummaryOrEmpty()).toBe('');
+        expect(fixture.componentInstance.bandSummaryOrEmpty()).toEqual([]);
     });
 
     it('取り終えたら骨組みを本物のチップに替える（帯は作り直さない）', () => {
@@ -147,19 +147,19 @@ describe('TimetableAllLineRouteFilterComponent の読み込み中', () => {
         TestBed.inject(TimetableAllLineStore).setCalendarId('cal-1');
         TestBed.inject(TimetableAllLineStore).setHasFetchedTripBlocks(false);
         fixture = TestBed.createComponent(TimetableAllLineRouteFilterComponent);
-        fixture.componentRef.setInput(
-            'summaryLead',
-            '2026/3/14改正 平日ダイヤ 下り',
-        );
+        const lead = [
+            { text: '2026/3/14改正 平日ダイヤ', short: '3/14改正 平日' },
+            { text: '下り' },
+        ];
+        fixture.componentRef.setInput('summaryLead', lead);
         fixture.detectChanges();
-        expect(fixture.componentInstance.bandSummaryOrEmpty()).toBe(
-            '2026/3/14改正 平日ダイヤ 下り',
-        );
+        expect(fixture.componentInstance.bandSummaryOrEmpty()).toEqual(lead);
 
         TestBed.inject(TimetableAllLineStore).setHasFetchedTripBlocks(true);
         fixture.detectChanges();
-        expect(fixture.componentInstance.bandSummaryOrEmpty()).toBe(
-            '2026/3/14改正 平日ダイヤ 下り 全路線',
-        );
+        expect(fixture.componentInstance.bandSummaryOrEmpty()).toEqual([
+            ...lead,
+            { text: '全路線' },
+        ]);
     });
 });

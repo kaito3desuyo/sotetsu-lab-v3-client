@@ -1,12 +1,15 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { RouteService } from 'src/app/libs/route/usecase/route.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
 import { TRIP_BLOCK_TIMELINE_FIELDS } from 'src/app/libs/trip-block/usecase/trip-block-fields';
+import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TrainLocationStore } from '../stores/train-location.store';
 import { attachTripClasses } from 'src/app/shared/attach-trip-classes.util';
@@ -20,6 +23,14 @@ export class TrainLocationService {
     readonly #calendarService = inject(CalendarService);
     readonly #operationSightingService = inject(OperationSightingService);
     readonly #operationService = inject(OperationService);
+    readonly #todaysCalendarListState = inject(TodaysCalendarListState);
+
+    /** 現在時刻モードは有効なダイヤの組、時刻指定モードは calendar_id が無ければ取るものが無い */
+    #hasNothingToFetch(): boolean {
+        return this.#store.mode() === 'now'
+            ? this.#todaysCalendarListState.activeCalendarIds().length === 0
+            : !this.#store.calendarId();
+    }
 
     fetchTripClasses(): Observable<void> {
         return this.#tripClassService.findMany({}).pipe(
@@ -56,25 +67,38 @@ export class TrainLocationService {
      */
     fetchTripBlocks(): Observable<void> {
         const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
+        const calendarIds = isNow
+            ? this.#todaysCalendarListState.activeCalendarIds()
+            : [];
 
-        if (!calendarId) {
+        if (this.#hasNothingToFetch()) {
             this.#store.setTripBlocksByDirection({});
             return of(undefined);
         }
 
-        return this.#tripBlockService
-            .findManyByCalendarId({
-                calendarId,
-                fields: TRIP_BLOCK_TIMELINE_FIELDS,
-            })
-            .pipe(
-                tap((data) => {
-                    this.#store.setTripBlocksByDirection(
-                        attachTripClasses(data, this.#store.tripClasses()),
-                    );
-                }),
-                map(() => undefined),
-            );
+        // 現在時刻モードはその日に有効なダイヤの組、時刻指定モードは URL の calendar_id で取る
+        const tripBlocks$: Observable<Record<number, TripBlockDetailsDto[]>> =
+            isNow
+                ? this.#tripBlockService
+                      .findManyByCalendarIds({
+                          calendarIds,
+                          fields: TRIP_BLOCK_TIMELINE_FIELDS,
+                      })
+                      .pipe(map((blocks) => ({ 0: blocks })))
+                : this.#tripBlockService.findManyByCalendarId({
+                      calendarId: calendarId as string,
+                      fields: TRIP_BLOCK_TIMELINE_FIELDS,
+                  });
+
+        return tripBlocks$.pipe(
+            tap((data) => {
+                this.#store.setTripBlocksByDirection(
+                    attachTripClasses(data, this.#store.tripClasses()),
+                );
+            }),
+            map(() => undefined),
+        );
     }
 
     /**
@@ -84,14 +108,19 @@ export class TrainLocationService {
      */
     fetchItineraryLinks(): Observable<{ failed: boolean }> {
         const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
 
-        if (!calendarId) {
+        if (this.#hasNothingToFetch()) {
             this.#store.setItineraryLinks([]);
             return of({ failed: false });
         }
 
         return this.#operationService
-            .findManyItineraryLinks({ calendarId })
+            .findManyItineraryLinks(
+                isNow
+                    ? { date: railwayDateKey() }
+                    : { calendarId: calendarId as string },
+            )
             .pipe(
                 tap((links) => {
                     this.#store.setItineraryLinks(links);
@@ -102,6 +131,42 @@ export class TrainLocationService {
                     return of({ failed: true });
                 }),
             );
+    }
+
+    /**
+     * 列車の運用の行を選ぶ範囲（見ているダイヤの運用の id）を取る。
+     * 現在時刻モードはその日に有効な運用、時刻指定モードは URL のダイヤの運用。
+     * 取れなくても空として扱い（先頭の行を使う）、ページは止めない。
+     */
+    fetchOperationIds(): Observable<void> {
+        const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
+
+        if (this.#hasNothingToFetch()) {
+            this.#store.setOperationIds([]);
+            return of(undefined);
+        }
+
+        return (
+            isNow
+                ? this.#operationService.findManyActive({
+                      date: railwayDateKey(),
+                  })
+                : this.#operationService.findManyByCalendarId({
+                      calendarId: calendarId as string,
+                  })
+        ).pipe(
+            tap((operations) => {
+                this.#store.setOperationIds(
+                    operations.map((o) => o.operationId),
+                );
+            }),
+            map(() => undefined),
+            catchError(() => {
+                this.#store.setOperationIds([]);
+                return of(undefined);
+            }),
+        );
     }
 
     /** 選択路線の駅軸（stationSequence 昇順）を取得する。 */

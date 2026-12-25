@@ -11,7 +11,7 @@ export const DEFAULT_DESCRIPTION =
     '相模鉄道こと相鉄線に関する情報を提供する、相鉄ファンサイトです。運用目撃情報・運用表・時刻表等を公開しています。';
 
 /** SNS のプレビューに出すサイト共通の 1 枚（spec 5.1。ページごとの画像は作らない） */
-const OG_IMAGE_PATH = '/assets/icons/android-chrome-512x512.png';
+const OG_IMAGE_PATH = '/assets/icons/maskable-icon-512x512.png';
 
 /**
  * ページの題名・説明・OGP を入れる係（spec 5.1）。サーバーで描いた HTML に入り、検索と SNS のプレビューに使われる。

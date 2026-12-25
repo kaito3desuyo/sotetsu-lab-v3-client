@@ -14,7 +14,7 @@
         </div>
     }
 
-    <app-control-band [flush]="true" [summary]="bandSummary()">
+    <app-control-band [flush]="true" [summaryParts]="bandSummary()">
         <app-train-location-controller
             [calendarId]="calendarId()"
             [selectedRouteId]="selectedRouteId()"
@@ -47,6 +47,10 @@
                 aria-label="読み込み中"
                 data-testid="train-location-skeleton"
             >
+                <!-- スマホの広告枠の高さ（本物に替わるときに中身が下がらないように） -->
+                <app-skeleton-bar
+                    class="tw-h-[102px] tw-w-full !tw-rounded-card lg:tw-hidden"
+                ></app-skeleton-bar>
                 <app-skeleton-bar
                     class="tw-h-[45px] tw-w-full !tw-rounded-card lg:tw-col-start-2 lg:tw-row-start-1"
                 ></app-skeleton-bar>
@@ -72,20 +76,31 @@
             </div>
         } @else {
             <div
-                class="tw-grid tw-grid-cols-1 tw-gap-3 lg:tw-grid-cols-[40rem_minmax(0,1fr)] lg:tw-items-start"
+                class="tw-grid tw-grid-cols-1 tw-gap-3 lg:tw-grid-cols-[40rem_minmax(0,1fr)] lg:tw-grid-rows-[auto_1fr] lg:tw-items-start"
             >
-                <app-train-location-station-panel
-                    class="lg:tw-sticky lg:tw-top-0 lg:tw-col-start-2 lg:tw-row-start-1"
-                    [stationId]="selectedStationId()"
-                    [stationName]="selectedStationName()"
-                    [interchangeRoutes]="selectedStationInterchangeRoutes()"
-                    [arrivals]="arrivals()"
-                    [canPost]="isTodaySelected()"
-                    [operationLinkAt]="operationLinkAt()"
-                ></app-train-location-station-panel>
+                <!-- 広告枠。スマホでは駅のパネルの上。PC では右の列のパネルの下に置き、貼り付けない -->
+                <app-ad-placeholder
+                    class="tw-block tw-w-full lg:tw-col-start-2 lg:tw-row-start-2"
+                    [adSlot]="adSlots.trainLocation"
+                    [refreshOnNavigation]="false"
+                    size="tall"
+                ></app-ad-placeholder>
+                <!-- 駅のパネルだけが PC で貼り付く。z-20 は広告（z-10）より上に重ねるため -->
+                <div
+                    class="lg:tw-sticky lg:tw-top-0 lg:tw-z-20 lg:tw-col-start-2 lg:tw-row-start-1"
+                >
+                    <app-train-location-station-panel
+                        [stationId]="selectedStationId()"
+                        [stationName]="selectedStationName()"
+                        [interchangeRoutes]="selectedStationInterchangeRoutes()"
+                        [arrivals]="arrivals()"
+                        [canPost]="isTodaySelected()"
+                        [operationLinkAt]="operationLinkAt()"
+                    ></app-train-location-station-panel>
+                </div>
 
                 <div
-                    class="tw-rounded-card tw-bg-white lg:tw-col-start-1 lg:tw-row-start-1"
+                    class="tw-rounded-card tw-bg-white lg:tw-col-start-1 lg:tw-row-span-2 lg:tw-row-start-1"
                 >
                     @if (hasNoTrainsInService()) {
                         <app-empty-state

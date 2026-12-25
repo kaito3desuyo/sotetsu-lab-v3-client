@@ -55,6 +55,8 @@ import {
 import { formatFormationBandSummary } from './utils/formation-band-summary.util';
 import { computeProgress } from './utils/formation-progress.util';
 import { filterByStation } from './utils/formation-station-filter.util';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const dateKey = (date: Date): string => format(date, 'yyyy-MM-dd');
@@ -74,6 +76,7 @@ function shiftDate(date: string, days: number): string | null {
     templateUrl: './timetable-formation.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatProgressBarModule,
         ControlBandComponent,
         EmptyStateComponent,
@@ -85,6 +88,7 @@ function shiftDate(date: string, days: number): string | null {
     ],
 })
 export class TimetableFormationComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
@@ -121,6 +125,10 @@ export class TimetableFormationComponent {
     protected readonly selectedStationId = this.#store.selectedStationId;
     protected readonly calendarId = computed(
         () => this.#store.calendar()?.calendarId,
+    );
+    /** その日の臨時のダイヤの id（列車の ◆ の判定に使う） */
+    protected readonly specialCalendarIds = computed(
+        () => new Set(this.#store.specialCalendarIds()),
     );
 
     /** ストアの中身が、いま URL で見ている編成・日のものか（前の訪問の残りを出さない） */

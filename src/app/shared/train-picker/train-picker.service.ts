@@ -13,8 +13,8 @@ export class TrainPickerService {
     readonly #store = inject(TrainPickerStore);
     readonly #tripBlockService = inject(TripBlockService);
     readonly #tripClassService = inject(TripClassService);
-    readonly #todaysCalendarId = inject(TodaysCalendarListState)
-        .todaysCalendarId;
+    readonly #activeCalendarIds = inject(TodaysCalendarListState)
+        .activeCalendarIds;
 
     /**
      * 今日のダイヤの上り・下りを取り、種別をつけて 1 本の配列にしてストアへ入れる。
@@ -22,21 +22,24 @@ export class TrainPickerService {
      */
     fetchTripBlocks(): Observable<void> {
         this.#store.setFetchFailed(false);
-        const calendarId = this.#todaysCalendarId();
-        if (!calendarId) {
+        const calendarIds = this.#activeCalendarIds();
+        if (calendarIds.length === 0) {
             this.#store.setFetchFailed(true);
             return of(undefined);
         }
 
         return forkJoin({
             tripClasses: this.#tripClassService.findMany({}),
-            byDirection: this.#tripBlockService.findManyByCalendarId({
-                calendarId,
+            tripBlocks: this.#tripBlockService.findManyByCalendarIds({
+                calendarIds,
                 fields: TRIP_BLOCK_TIMELINE_FIELDS,
             }),
         }).pipe(
-            tap(({ tripClasses, byDirection }) => {
-                const attached = attachTripClasses(byDirection, tripClasses);
+            tap(({ tripClasses, tripBlocks }) => {
+                const attached = attachTripClasses(
+                    { 0: tripBlocks },
+                    tripClasses,
+                );
                 this.#store.setTripBlocks(Object.values(attached).flat());
             }),
             map(() => undefined),

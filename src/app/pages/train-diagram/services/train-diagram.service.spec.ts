@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { setRouteStations } from 'src/app/global-states/testing/set-route-stations';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -10,6 +10,7 @@ import { ServiceService } from 'src/app/libs/service/usecase/service.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
 import { TRIP_BLOCK_TIMELINE_FIELDS } from 'src/app/libs/trip-block/usecase/trip-block-fields';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
+import { SsrResponse } from 'src/app/core/ssr/ssr-response';
 import { stationToY } from 'src/app/shared/diagram-scale';
 import { TrainDiagramStore } from '../stores/train-diagram.store';
 import { TrainDiagramService } from './train-diagram.service';
@@ -42,9 +43,17 @@ describe('Service: TrainDiagram', () => {
     let service: TrainDiagramService;
     let store: InstanceType<typeof TrainDiagramStore>;
     let serviceServiceMock: { findOneWithStations: jest.Mock };
-    let tripBlockServiceMock: { findManyByCalendarId: jest.Mock };
-    let calendarServiceMock: { findOne: jest.Mock };
-    let operationServiceMock: { findManyItineraryLinks: jest.Mock };
+    let tripBlockServiceMock: {
+        findManyByCalendarId: jest.Mock;
+        findManyByCalendarIds: jest.Mock;
+    };
+    let calendarServiceMock: { findOne: jest.Mock; findManyActive: jest.Mock };
+    let addCacheTags: jest.Mock;
+    let operationServiceMock: {
+        findManyItineraryLinks: jest.Mock;
+        findManyByCalendarId: jest.Mock;
+        findManyActive: jest.Mock;
+    };
 
     beforeEach(() => {
         serviceServiceMock = {
@@ -61,11 +70,18 @@ describe('Service: TrainDiagram', () => {
             findManyByCalendarId: jest
                 .fn()
                 .mockReturnValue(of({ 0: [representativeTrip], 1: [] })),
+            findManyByCalendarIds: jest.fn().mockReturnValue(of([])),
         };
 
-        calendarServiceMock = { findOne: jest.fn() };
+        calendarServiceMock = {
+            findOne: jest.fn(),
+            findManyActive: jest.fn(),
+        };
+        addCacheTags = jest.fn();
         operationServiceMock = {
             findManyItineraryLinks: jest.fn().mockReturnValue(of([])),
+            findManyByCalendarId: jest.fn().mockReturnValue(of([])),
+            findManyActive: jest.fn().mockReturnValue(of([])),
         };
 
         TestBed.configureTestingModule({
@@ -83,6 +99,7 @@ describe('Service: TrainDiagram', () => {
                     useValue: { findMany: () => of([]) },
                 },
                 { provide: TripBlockService, useValue: tripBlockServiceMock },
+                { provide: SsrResponse, useValue: { addCacheTags } },
                 {
                     provide: OperationSightingService,
                     useValue: {
@@ -164,6 +181,253 @@ describe('Service: TrainDiagram', () => {
             ).toBe('快速');
             done();
         });
+    });
+
+    describe('日付モード', () => {
+        const regular = { calendarId: 'CAL-R', kind: 'regular' };
+        const special = { calendarId: 'cal-s', kind: 'special' };
+
+        beforeEach(() => {
+            store.setCalendarId(null);
+            store.setDate('2027-03-19');
+            calendarServiceMock.findManyActive.mockReturnValue(
+                of([regular, special]),
+            );
+        });
+
+        it('fetchCalendar: ダイヤを探さず、あるとする', async () => {
+            expect(await firstValueFrom(service.fetchCalendar())).toBe(true);
+            expect(calendarServiceMock.findOne).not.toHaveBeenCalled();
+        });
+
+        it('fetchTripBlocks: その日に有効なダイヤ全部の列車を、calendarId つきの項目で取る', async () => {
+            await firstValueFrom(service.fetchTripBlocks());
+
+            expect(calendarServiceMock.findManyActive).toHaveBeenCalledWith({
+                date: '2027-03-19',
+            });
+            expect(
+                tripBlockServiceMock.findManyByCalendarIds,
+            ).toHaveBeenCalledWith({
+                calendarIds: ['CAL-R', 'cal-s'],
+                fields: {
+                    ...TRIP_BLOCK_TIMELINE_FIELDS,
+                    trip: [...TRIP_BLOCK_TIMELINE_FIELDS['trip'], 'calendarId'],
+                },
+            });
+            expect(
+                tripBlockServiceMock.findManyByCalendarId,
+            ).not.toHaveBeenCalled();
+            expect(store.activeCalendars()).toEqual([regular, special]);
+        });
+
+        it('fetchTripBlocks: 取った運行ブロックを tripDirection ごとに分け、種別を補う', async () => {
+            store.setTripClasses([
+                { tripClassId: 'tc-1', tripClassName: '快速' } as any,
+            ]);
+            tripBlockServiceMock.findManyByCalendarIds.mockReturnValue(
+                of([
+                    {
+                        tripBlockId: 'b0',
+                        trips: [
+                            {
+                                tripId: 't0',
+                                tripDirection: 0,
+                                tripClassId: 'tc-1',
+                            },
+                        ],
+                    },
+                    {
+                        tripBlockId: 'b1',
+                        trips: [{ tripId: 't1', tripDirection: 1 }],
+                    },
+                ]),
+            );
+
+            await firstValueFrom(service.fetchTripBlocks());
+
+            const byDirection = store.tripBlocksByDirection();
+            expect(byDirection[0].map((b) => b.tripBlockId)).toEqual(['b0']);
+            expect(byDirection[1].map((b) => b.tripBlockId)).toEqual(['b1']);
+            expect(byDirection[0][0].trips?.[0].tripClass?.tripClassName).toBe(
+                '快速',
+            );
+        });
+
+        it('fetchTripBlocks: CDN のタグは、その日に有効なダイヤ全部の calendar:<id>', async () => {
+            await firstValueFrom(service.fetchTripBlocks());
+
+            expect(addCacheTags).toHaveBeenCalledWith([
+                'calendar:cal-r',
+                'calendar:cal-s',
+            ]);
+        });
+
+        it('fetchTripBlocks: その日に有効なダイヤが無ければ、空の図にする', async () => {
+            calendarServiceMock.findManyActive.mockReturnValue(of([]));
+
+            await firstValueFrom(service.fetchTripBlocks());
+
+            expect(
+                tripBlockServiceMock.findManyByCalendarIds,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({ calendarIds: [] }),
+            );
+            expect(Object.values(store.tripBlocksByDirection()).flat()).toEqual(
+                [],
+            );
+        });
+
+        it('日付を素早く変えて古い応答が最後に届いても、新しい図を上書きしない', async () => {
+            const oldActive$ = new Subject<any[]>();
+            const newActive$ = new Subject<any[]>();
+            calendarServiceMock.findManyActive
+                .mockReturnValueOnce(oldActive$)
+                .mockReturnValueOnce(newActive$);
+            tripBlockServiceMock.findManyByCalendarIds.mockImplementation(
+                ({ calendarIds }: { calendarIds: string[] }) =>
+                    of([
+                        {
+                            tripBlockId: `b-${calendarIds[0]}`,
+                            trips: [{ tripId: 't', tripDirection: 0 }],
+                        },
+                    ]),
+            );
+
+            store.setDate('2027-03-19');
+            const oldFetch = firstValueFrom(
+                service.fetchTripBlocks(store.nextFetchSeq()),
+            );
+            store.setDate('2027-03-20');
+            const newFetch = firstValueFrom(
+                service.fetchTripBlocks(store.nextFetchSeq()),
+            );
+
+            newActive$.next([{ calendarId: 'NEW', kind: 'regular' }]);
+            await newFetch;
+            oldActive$.next([{ calendarId: 'OLD', kind: 'special' }]);
+            await oldFetch;
+
+            expect(store.activeCalendars().map((c) => c.calendarId)).toEqual([
+                'NEW',
+            ]);
+            expect(store.tripBlocksByDirection()[0][0].tripBlockId).toBe(
+                'b-NEW',
+            );
+            expect(addCacheTags).toHaveBeenCalledTimes(1);
+            expect(addCacheTags).toHaveBeenCalledWith(['calendar:new']);
+        });
+
+        it('ダイヤの一覧だけ届いて列車がまだのときは、ダイヤもストアに書かない', async () => {
+            const blocks$ = new Subject<any[]>();
+            tripBlockServiceMock.findManyByCalendarIds.mockReturnValue(blocks$);
+            const pending = firstValueFrom(
+                service.fetchTripBlocks(store.nextFetchSeq()),
+            );
+
+            expect(store.activeCalendars()).toEqual([]);
+            blocks$.next([]);
+            await pending;
+            expect(store.activeCalendars().length).toBe(2);
+        });
+
+        it('fetchOperationIds: その日に有効な運用の id をストアへ入れる', async () => {
+            operationServiceMock.findManyActive.mockReturnValue(
+                of([{ operationId: 'op-1' }, { operationId: 'op-copy' }]),
+            );
+
+            await firstValueFrom(service.fetchOperationIds());
+
+            expect(operationServiceMock.findManyActive).toHaveBeenCalledWith({
+                date: '2027-03-19',
+            });
+            expect(store.operationIds()).toEqual(['op-1', 'op-copy']);
+        });
+
+        it('fetchOperationIds: 取れなくても空として扱い、投げない', async () => {
+            operationServiceMock.findManyActive.mockReturnValue(
+                throwError(() => new Error('500')),
+            );
+
+            await firstValueFrom(service.fetchOperationIds());
+
+            expect(store.operationIds()).toEqual([]);
+        });
+
+        it('古い日の運用・つながりの応答は、新しい日の分を上書きしない', async () => {
+            const oldOps$ = new Subject<any[]>();
+            const newOps$ = new Subject<any[]>();
+            const oldLinks$ = new Subject<any[]>();
+            const newLinks$ = new Subject<any[]>();
+            operationServiceMock.findManyActive
+                .mockReturnValueOnce(oldOps$)
+                .mockReturnValueOnce(newOps$);
+            operationServiceMock.findManyItineraryLinks
+                .mockReturnValueOnce(oldLinks$)
+                .mockReturnValueOnce(newLinks$);
+
+            store.setDate('2027-03-19');
+            const oldSeq = store.nextFetchSeq();
+            const oldOps = firstValueFrom(service.fetchOperationIds(oldSeq));
+            const oldLinks = firstValueFrom(
+                service.fetchItineraryLinks(oldSeq),
+            );
+            store.setDate('2027-03-20');
+            const newSeq = store.nextFetchSeq();
+            const newOps = firstValueFrom(service.fetchOperationIds(newSeq));
+            const newLinks = firstValueFrom(
+                service.fetchItineraryLinks(newSeq),
+            );
+
+            newOps$.next([{ operationId: 'new-op' }]);
+            newLinks$.next([{ tag: 'new' }]);
+            await newOps;
+            await newLinks;
+            oldOps$.next([{ operationId: 'old-op' }]);
+            oldLinks$.next([{ tag: 'old' }]);
+            await oldOps;
+            await oldLinks;
+
+            expect(store.operationIds()).toEqual(['new-op']);
+            expect(store.itineraryLinks()).toEqual([{ tag: 'new' }]);
+        });
+
+        it('fetchItineraryLinks: 日付で取る', async () => {
+            await firstValueFrom(service.fetchItineraryLinks());
+
+            expect(
+                operationServiceMock.findManyItineraryLinks,
+            ).toHaveBeenCalledWith({ date: '2027-03-19' });
+        });
+    });
+
+    it('ダイヤで開くときの運用の範囲は、そのダイヤの運用', async () => {
+        store.setCalendarId('cal-1');
+        operationServiceMock.findManyByCalendarId.mockReturnValue(
+            of([{ operationId: 'op-1' }]),
+        );
+
+        await firstValueFrom(service.fetchOperationIds());
+
+        expect(operationServiceMock.findManyByCalendarId).toHaveBeenCalledWith({
+            calendarId: 'cal-1',
+        });
+        expect(store.operationIds()).toEqual(['op-1']);
+    });
+
+    it('ダイヤで開くときは、今までどおり calendarId で取り、タグはサービスでは付けない', async () => {
+        store.setCalendarId('cal-1');
+
+        await firstValueFrom(service.fetchTripBlocks());
+        await firstValueFrom(service.fetchItineraryLinks());
+
+        expect(
+            tripBlockServiceMock.findManyByCalendarIds,
+        ).not.toHaveBeenCalled();
+        expect(
+            operationServiceMock.findManyItineraryLinks,
+        ).toHaveBeenCalledWith({ calendarId: 'cal-1' });
+        expect(addCacheTags).not.toHaveBeenCalled();
     });
 
     it('fetchNetworkStations: serviceId で網羅駅を取得してストアへ設定する', (done) => {

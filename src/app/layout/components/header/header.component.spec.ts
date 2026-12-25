@@ -91,7 +91,7 @@ describe('HeaderComponent', () => {
 
     it('投稿者ページでは help_open に投稿者の id を送らない', () => {
         jest.spyOn(router, 'url', 'get').mockReturnValue(
-            '/moderation/users/abc-123',
+            '/admin/moderation/users/abc-123',
         );
         fixture.detectChanges();
 
@@ -102,7 +102,7 @@ describe('HeaderComponent', () => {
         ).click();
 
         expect(sendEvent).toHaveBeenCalledWith('help_open', {
-            page: '/moderation/users/:userId',
+            page: '/admin/moderation/users/:userId',
         });
     });
 

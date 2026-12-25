@@ -19,7 +19,7 @@
          （ユーザー指示 2026-08-22）。そのため header 行は無くなっている。
          操作部はページ上端の全幅の白帯に載せる（列車ダイヤグラムと同じ・2026-10-05） -->
     <app-control-band
-        [summary]="bandSummary()"
+        [summaryParts]="bandSummary()"
         [filterActive]="filterActive()"
         [clearable]="true"
         (clear)="onClearFilter()"
@@ -36,6 +36,13 @@
     <app-operation-real-time-legend
         class="tw-sticky tw-top-[calc(48px_+_var(--control-band-offset,0px))] tw-z-30 -tw-mx-4 -tw-mt-4 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-bg-white tw-px-4 tw-py-2 md:tw-top-[calc(64px_+_var(--control-band-offset,0px))] md:-tw-mx-6 md:tw-px-6 lg:-tw-mx-8 lg:tw-px-8 xl:-tw-mx-16 xl:tw-px-16"
     ></app-operation-real-time-legend>
+
+    <!-- 広告枠。凡例のすぐ下。一覧は自動で取り直されるので、遷移のたびの再取得はしない -->
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.realTime"
+        [refreshOnNavigation]="false"
+    ></app-ad-placeholder>
 
     <!-- 一部の取得に失敗したときの知らせ。凡例の下・薄い橙の帯（ユーザー判断 2026-11-16・docs/design.md「一部取れなかったとき」） -->
     @if (partialFailure()) {

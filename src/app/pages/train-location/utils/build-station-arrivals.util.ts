@@ -10,6 +10,7 @@ import {
     resolveArrival,
     resolveDeparture,
 } from 'src/app/shared/train-position.util';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { baseTripClassName } from 'src/app/shared/trip-class-base-name.util';
 import { TrainLocationCard } from '../interfaces/train-location-card.interface';
 import {
@@ -31,6 +32,8 @@ export interface BuildStationArrivalsInput {
     /** stationId → その駅を含む路線名（図の外を走る列車の「いま ○○線内」に使う） */
     routeNamesByStationId: ReadonlyMap<string, readonly string[]>;
     limit: number;
+    /** そのページが読む運用の id。列車の運用の行をこの中から選ぶ */
+    allowedOperationIds?: ReadonlySet<string>;
 }
 
 function hasTime(time: TimeDetailsDto): boolean {
@@ -197,6 +200,10 @@ function buildArrival(
     }
 
     const card = input.cardsById.get(trip.tripId);
+    const operationList = pickTripOperationList(
+        trip,
+        input.allowedOperationIds,
+    );
     return {
         tripId: trip.tripId,
         direction:
@@ -247,10 +254,8 @@ function buildArrival(
                 ? (input.stationNameById.get(lastStop.stationId) ?? '')
                 : ''),
         operationNumber:
-            card?.operationNumber ??
-            trip.tripOperationLists?.[0]?.operation?.operationNumber,
-        operationId:
-            card?.operationId ?? trip.tripOperationLists?.[0]?.operationId,
+            card?.operationNumber ?? operationList?.operation?.operationNumber,
+        operationId: card?.operationId ?? operationList?.operationId,
         formationNumber: card?.formationNumber,
         formationAgencyName: card?.formationAgencyName,
         whereText: isStopped

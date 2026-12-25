@@ -1,0 +1,164 @@
+@if (isLoading() || saving()) {
+    <div
+        class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
+    >
+        <mat-progress-bar
+            aria-label="読み込み中"
+            color="accent"
+            mode="indeterminate"
+        ></mat-progress-bar>
+    </div>
+}
+
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    @if (loadError() && !loaded()) {
+        <app-empty-state
+            icon="error_outline"
+            headingLevel="h2"
+            message="データの取得に失敗しました"
+            actionLabel="再読み込み"
+            (actionClick)="reload()"
+        ></app-empty-state>
+    } @else if (loaded()) {
+        <section
+            class="tw-flex tw-flex-col tw-gap-4 tw-rounded-card tw-bg-white tw-p-4"
+            data-testid="holiday-card"
+        >
+            <div class="tw-flex tw-flex-row tw-items-center tw-gap-1">
+                <button
+                    mat-icon-button
+                    type="button"
+                    aria-label="前の年"
+                    data-testid="holiday-year-prev"
+                    [disabled]="isLoading()"
+                    (click)="moveYear(-1)"
+                >
+                    <mat-icon>chevron_left</mat-icon>
+                </button>
+                <span
+                    class="tw-text-base tw-font-bold"
+                    data-testid="holiday-year"
+                    >{{ year() }} 年</span
+                >
+                <button
+                    mat-icon-button
+                    type="button"
+                    aria-label="次の年"
+                    data-testid="holiday-year-next"
+                    [disabled]="isLoading()"
+                    (click)="moveYear(1)"
+                >
+                    <mat-icon>chevron_right</mat-icon>
+                </button>
+                <span class="tw-flex-1"></span>
+                <button
+                    mat-flat-button
+                    class="app-button app-button-primary"
+                    type="button"
+                    data-testid="holiday-add"
+                    [disabled]="saving()"
+                    (click)="openAdd()"
+                >
+                    祝日を追加
+                </button>
+            </div>
+
+            @if (holidays().length === 0) {
+                <p
+                    class="tw-m-0 tw-text-sm tw-text-muted"
+                    data-testid="holiday-empty"
+                >
+                    この年の祝日はありません
+                </p>
+            } @else {
+                <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0">
+                    @for (holiday of holidays(); track holiday.date) {
+                        @let d = splitDate(holiday.date);
+                        <li
+                            class="tw-box-border tw-flex tw-min-h-14 tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-1"
+                            data-testid="holiday-row"
+                        >
+                            <div
+                                class="tw-grid tw-min-w-0 tw-flex-1 tw-grid-cols-[3rem_1.25rem_1fr] tw-items-center tw-gap-x-2 tw-gap-y-1"
+                            >
+                                <span
+                                    class="tw-text-right tw-text-base tw-tabular-nums"
+                                    data-testid="holiday-date"
+                                    >{{ d.monthDay }}</span
+                                >
+                                <span
+                                    class="tw-text-center tw-text-sm"
+                                    [class]="weekdayClass(d.dayOfWeek)"
+                                    data-testid="holiday-weekday"
+                                    >{{ d.weekday
+                                    }}<span class="tw-sr-only">曜</span></span
+                                >
+                                <span
+                                    class="tw-min-w-0 tw-text-base"
+                                    data-testid="holiday-name"
+                                    >{{ holiday.memo }}</span
+                                >
+                                <div
+                                    class="tw-col-start-3 tw-flex tw-flex-col tw-gap-1 empty:tw-hidden"
+                                >
+                                    @if (
+                                        statusMessage(holiday.status);
+                                        as message
+                                    ) {
+                                        <span
+                                            class="tw-flex tw-flex-row tw-items-center tw-gap-1 tw-text-sm tw-text-muted"
+                                            data-testid="holiday-warning"
+                                        >
+                                            <mat-icon class="tw-text-red-700"
+                                                >warning</mat-icon
+                                            >
+                                            {{ message }}
+                                        </span>
+                                    }
+                                    @if (holiday.status === 'type-mismatch') {
+                                        <span
+                                            class="tw-text-sm tw-text-muted"
+                                            data-testid="holiday-mismatch-guide"
+                                        >
+                                            この日を削除してから、追加し直してください
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+                            <button
+                                mat-icon-button
+                                type="button"
+                                aria-label="この日の操作"
+                                data-testid="holiday-menu"
+                                [matMenuTriggerFor]="menu"
+                                [disabled]="saving()"
+                            >
+                                <mat-icon>more_vert</mat-icon>
+                            </button>
+                            <mat-menu #menu="matMenu">
+                                <button
+                                    mat-menu-item
+                                    type="button"
+                                    (click)="remove(holiday)"
+                                >
+                                    削除
+                                </button>
+                                @if (canAlign(holiday)) {
+                                    <button
+                                        mat-menu-item
+                                        type="button"
+                                        (click)="align(holiday)"
+                                    >
+                                        そろえる
+                                    </button>
+                                }
+                            </mat-menu>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</main>

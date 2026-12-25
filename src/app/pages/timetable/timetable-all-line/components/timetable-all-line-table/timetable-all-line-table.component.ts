@@ -25,6 +25,14 @@ import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
+import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
+import { SpecialTripMark } from 'src/app/shared/special-trip-note/special-trip-note.util';
+import {
+    CalendarOperationScope,
+    operationNumberOfList,
+    operationLinkCalendarId,
+    pickCalendarModeOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 import { TripClassShortNamePipe } from 'src/app/core/pipes/trip-class-short-name.pipe';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { ETimetableAllLineStationViewMode } from '../../enums/timetable-all-line.enum';
@@ -50,6 +58,7 @@ import { TripEndpoints } from '../../utils/trip-endpoints.util';
         MatIconModule,
         EmptyStateComponent,
         OperationNumberTagComponent,
+        SpecialTripMarkComponent,
         TimetableAllLineGetStationNumberingPipe,
         TimetableAllLineGetTimePipe,
         TripClassShortNamePipe,
@@ -80,6 +89,19 @@ export class TimetableAllLineTableComponent {
         new Map(),
     );
 
+    /** 列車ごとの 印（臨時の列車の ◆ と、臨時の日に運休する列車の ◇）。キーは列車の id */
+    readonly specialMarks = input<ReadonlyMap<string, SpecialTripMark>>(
+        new Map(),
+    );
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。無いときは先頭の行 */
+    readonly operationScope = input<CalendarOperationScope | null>(null);
+
+    /** 運転日の行の ◆・◇ の枠が押された */
+    readonly specialMarkSelect = output<{
+        tripId: string;
+        tripNumber: string;
+        mark: SpecialTripMark;
+    }>();
     readonly page = output<PageEvent>();
     readonly clickEditButton = output<TripWithTimesDto>();
     readonly clickCopyButton = output<TripWithTimesDto>();
@@ -122,6 +144,25 @@ export class TimetableAllLineTableComponent {
                 : this.tripDirectionEnum.INBOUND;
         return `${this.tripDirectionLabel.get(opposite)}時刻表を表示する`;
     });
+
+    /** 列車の運用番号。列車のダイヤに合う運用の行から引く。引けなければ undefined */
+    protected operationNumberOf(trip: TripWithTimesDto): string | undefined {
+        return operationNumberOfList(
+            pickCalendarModeOperationList(trip, this.operationScope()),
+            this.operationScope(),
+        );
+    }
+
+    /** 運用番号のリンクが指すダイヤ（臨時の列車はその臨時） */
+    protected operationLinkCalendarIdOf(
+        trip: TripWithTimesDto,
+    ): string | undefined {
+        return operationLinkCalendarId(
+            trip,
+            this.operationScope(),
+            this.calendar()?.calendarId,
+        );
+    }
 
     constructor() {
         afterRenderEffect(() => {

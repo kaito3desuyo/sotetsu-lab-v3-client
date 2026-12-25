@@ -5,7 +5,7 @@
 >
     <app-calendar-band
         class="tw-shrink-0"
-        [calendar]="calendar()"
+        [calendar]="bandCalendar()"
         [suffix]="operation().operationNumber + '運'"
     ></app-calendar-band>
     <!-- 図はカードの幅いっぱいに広げる。駅が多く列間隔が下限を割るときだけ横にはみ出すので、
@@ -175,6 +175,20 @@
                     [attr.rx]="CHIP_RADIUS"
                     [attr.fill]="row.chipFill"
                 ></rect>
+                <!-- 臨時ダイヤの列車の ◆（種別チップの左隣）。色は時刻表の ◆ と同じ accent-deep（画像にも出すので実色） -->
+                @if (specialTripOperationListIds().has(row.tripOperationListId)) {
+                    <text
+                        data-special-mark
+                        role="img"
+                        aria-label="臨時の列車"
+                        text-anchor="end"
+                        dominant-baseline="central"
+                        [attr.x]="row.chipX - 2"
+                        [attr.y]="row.labelY + offset - SPECIAL_MARK_DY"
+                        [attr.font-size]="TIME_FONT_SIZE"
+                        [attr.fill]="SPECIAL_MARK_COLOR"
+                    >◆</text>
+                }
                 <text
                     dominant-baseline="central"
                     [attr.x]="row.chipTextX"

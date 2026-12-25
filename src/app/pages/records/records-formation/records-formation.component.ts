@@ -1,3 +1,4 @@
+import { ControlBandSummaryPart } from 'src/app/shared/control-band/control-band-summary.util';
 import { isPlatformServer } from '@angular/common';
 import {
     ChangeDetectionStrategy,
@@ -204,11 +205,11 @@ export class RecordsFormationComponent {
         return 'content';
     });
 
-    protected readonly bandSummary = computed(() => {
+    protected readonly bandSummary = computed((): ControlBandSummaryPart[] => {
         const number = this.formationNumber();
-        if (!number) return '編成番号を入力してください';
+        if (!number) return [{ text: '編成番号を入力してください' }];
         const [year, month] = this.month().split('-');
-        return `${number} ${year}年${Number(month)}月`;
+        return [{ text: number }, { text: `${year}年${Number(month)}月` }];
     });
 
     constructor() {

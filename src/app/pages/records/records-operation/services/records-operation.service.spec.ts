@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
+import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -13,21 +14,26 @@ function setup() {
     };
     const operationApi = {
         findManyByCalendarId: jest.fn(),
+        findManyActive: jest.fn(),
         findOneWithTrips: jest.fn(),
     };
     const calendarDateApi = { findMany: jest.fn() };
+    const calendarApi = { findManyActive: jest.fn() };
+    calendarApi.findManyActive.mockReturnValue(of([]));
     TestBed.configureTestingModule({
         providers: [
             RecordsOperationService,
             { provide: OperationSightingService, useValue: sightingApi },
             { provide: OperationService, useValue: operationApi },
             { provide: CalendarDateService, useValue: calendarDateApi },
+            { provide: CalendarService, useValue: calendarApi },
         ],
     });
     return {
         sightingApi,
         operationApi,
         calendarDateApi,
+        calendarApi,
         store: TestBed.inject(RecordsOperationStore),
         service: TestBed.inject(RecordsOperationService),
     };
@@ -250,5 +256,58 @@ describe('RecordsOperationService', () => {
         operationApi.findOneWithTrips.mockReturnValue(of(null));
         service.fetchTrips('op-70').subscribe();
         expect(store.tripsErrorOperations()).toEqual(['op-70']);
+    });
+
+    it('臨時がありうる日の運用を日付で取り、持っている日は取り直さない。失敗は日付に残す', async () => {
+        const { operationApi, store, service } = setup();
+        operationApi.findManyActive
+            .mockReturnValueOnce(of([{ operationId: 'o1' }]))
+            .mockReturnValueOnce(throwError(() => new Error('x')));
+        const run = (date: string) =>
+            new Promise<void>((resolve) =>
+                service
+                    .fetchSpecialOperations(date)
+                    .subscribe({ complete: resolve }),
+            );
+        await run('2026-12-12');
+        await run('2026-12-12');
+        await run('2026-12-13');
+        expect(operationApi.findManyActive).toHaveBeenCalledTimes(2);
+        expect(operationApi.findManyActive).toHaveBeenCalledWith({
+            date: '2026-12-12',
+        });
+        expect(store.specialOperationsByDate()).toEqual({
+            '2026-12-12': [{ operationId: 'o1' }],
+        });
+        expect(store.specialErrorDates()).toEqual(['2026-12-13']);
+    });
+
+    it('臨時の日の運用に、その日の有効なダイヤを calendarId で結ぶ（組に無ければ結ばない）', async () => {
+        const { operationApi, calendarApi, store, service } = setup();
+        operationApi.findManyActive.mockReturnValue(
+            of([
+                { operationId: 'o1', calendarId: 'c-x' },
+                { operationId: 'o2', calendarId: 'c-none' },
+            ]),
+        );
+        calendarApi.findManyActive.mockReturnValue(
+            of([{ calendarId: 'c-x', calendarName: '花博臨' }]),
+        );
+        await new Promise<void>((resolve) =>
+            service
+                .fetchSpecialOperations('2026-12-12')
+                .subscribe({ complete: resolve }),
+        );
+        expect(calendarApi.findManyActive).toHaveBeenCalledWith({
+            date: '2026-12-12',
+        });
+        expect(store.specialOperationsByDate()['2026-12-12']).toEqual([
+            {
+                operationId: 'o1',
+                calendarId: 'c-x',
+                calendar: { calendarId: 'c-x', calendarName: '花博臨' },
+            },
+            { operationId: 'o2', calendarId: 'c-none' },
+        ]);
     });
 });

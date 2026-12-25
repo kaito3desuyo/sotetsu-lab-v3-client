@@ -205,6 +205,7 @@ export function ensureTurnbackClearance(params: {
             tripNumber: line.tripNumber,
             tripClassColor: line.tripClassColor,
             isDeadhead: line.isDeadhead,
+            isSpecial: line.isSpecial,
             segments: line.segments.map((segment) => segment.map(remapPoint)),
             throughLabels: line.throughLabels.map((label) => {
                 const nextLabel: AllKeys<TripDiagramThroughLabel> = {

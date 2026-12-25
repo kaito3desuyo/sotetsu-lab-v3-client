@@ -12,3 +12,10 @@
         transparent 10px
     );
 }
+
+// 広告が届いたら無地にする。縁は太さを残して透明にする（線を消すと中身が 1px ずれる）。
+// tw-border-transparent は、この Tailwind に無い
+.ad-placeholder-filled {
+    border-style: solid;
+    border-color: transparent;
+}

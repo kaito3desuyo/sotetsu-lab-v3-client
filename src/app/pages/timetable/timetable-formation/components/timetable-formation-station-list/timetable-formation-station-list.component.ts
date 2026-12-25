@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { pageTripEdit } from 'src/app/shared/trip-edit/page-trip-edit';
 import { TripOperationListDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-operation-list-details.dto';
 import { tripDirectionLabel } from 'src/app/libs/trip/usecase/constants/trip.constant';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
@@ -19,6 +20,7 @@ import { FormationDateKind } from '../../stores/timetable-formation.store';
     host: { class: 'tw-block' },
 })
 export class TimetableFormationStationListComponent {
+    protected readonly pageTripEdit = pageTripEdit;
     readonly summary = input<FormationStationSummary | null>(null);
     readonly stationName = input('');
     readonly stationNames = input<Record<string, string>>({});

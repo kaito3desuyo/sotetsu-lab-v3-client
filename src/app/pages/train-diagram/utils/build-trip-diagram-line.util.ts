@@ -55,6 +55,8 @@ export type TripDiagramLine = {
     tripClassColor: string;
     /** 回送（tripClass 未設定）は破線で表現する（既存慣行踏襲） */
     isDeadhead: boolean;
+    /** 臨時ダイヤの列車（日付モードで破線 2 2 に描く）。そうでなければ undefined */
+    isSpecial?: boolean;
     /**
      * ポリライン用の点列群。列車が実際に経由しない軸区間（分岐路線を跨ぐ箇所）では
      * 線を分断するため、1 trip でも複数 segment になり得る。

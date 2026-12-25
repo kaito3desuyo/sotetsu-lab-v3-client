@@ -165,9 +165,10 @@ describe('TrainDiagramControllerComponent', () => {
 
     // 上り/下りの切り替えは app-segment-toggle（docs/design.md 操作カード）
     it('方向の切り替えは共通の app-segment-toggle で、上り・下り・両方の順', () => {
-        const toggle = fixture.nativeElement.querySelector(
+        // 先頭は「ダイヤ／日付」の切り替え。方向はその次
+        const toggle = fixture.nativeElement.querySelectorAll(
             'app-segment-toggle',
-        ) as HTMLElement;
+        )[1] as HTMLElement;
         expect(toggle).not.toBeNull();
         expect(
             Array.from(toggle.querySelectorAll('mat-button-toggle')).map((t) =>
@@ -180,12 +181,102 @@ describe('TrainDiagramControllerComponent', () => {
         const spy = jest.spyOn(component.directionFilterChange, 'emit');
         // 上り・下り・両方の順で並ぶ最初のトグル（上り）を押す
         const upToggle: HTMLElement = fixture.nativeElement.querySelectorAll(
-            'app-segment-toggle mat-button-toggle',
+            'app-segment-toggle:nth-of-type(2) mat-button-toggle',
         )[0];
         upToggle
             .querySelector('button')
             ?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
         expect(spy).toHaveBeenCalledWith('up');
+    });
+
+    describe('ダイヤ／日付の切り替え', () => {
+        const toggleButtons = (): HTMLElement[] =>
+            Array.from(
+                fixture.nativeElement
+                    .querySelectorAll('app-segment-toggle')[0]
+                    .querySelectorAll('mat-button-toggle button'),
+            );
+
+        it('先頭に「ダイヤ」「日付」の順で並ぶ', () => {
+            const labels = Array.from(
+                fixture.nativeElement
+                    .querySelectorAll('app-segment-toggle')[0]
+                    .querySelectorAll('mat-button-toggle'),
+            ).map((t) => (t as HTMLElement).textContent?.trim());
+
+            expect(labels).toEqual(['ダイヤ', '日付']);
+        });
+
+        it('ダイヤで開いているときはダイヤの選択を出し、日付の入力は出さない', () => {
+            fixture.componentRef.setInput('calendarId', 'calendar-1');
+            fixture.detectChanges();
+
+            expect(component.mode()).toBe('calendar');
+            expect(
+                fixture.nativeElement.querySelector('mat-select'),
+            ).not.toBeNull();
+            expect(
+                fixture.nativeElement.querySelector('[data-today-button]'),
+            ).toBeNull();
+        });
+
+        it('日付モードでは日付の入力と「今日」を出し、ダイヤの選択は出さない', () => {
+            fixture.componentRef.setInput('date', '2027-03-19');
+            fixture.detectChanges();
+
+            expect(component.mode()).toBe('date');
+            expect(
+                fixture.nativeElement.querySelector('input[matinput]'),
+            ).not.toBeNull();
+            expect(
+                fixture.nativeElement.querySelector('[data-today-button]'),
+            ).not.toBeNull();
+            expect(
+                fixture.nativeElement.querySelector('mat-label'),
+            ).toHaveTextContent('日付');
+        });
+
+        it('「日付」を押すと modeChange(date) を emit する', () => {
+            fixture.componentRef.setInput('calendarId', 'calendar-1');
+            fixture.detectChanges();
+            const spy = jest.spyOn(component.modeChange, 'emit');
+
+            toggleButtons()[1].dispatchEvent(new MouseEvent('click'));
+
+            expect(spy).toHaveBeenCalledWith('date');
+        });
+
+        it('「ダイヤ」を押すと modeChange(calendar) を emit する', () => {
+            fixture.componentRef.setInput('date', '2027-03-19');
+            fixture.detectChanges();
+            const spy = jest.spyOn(component.modeChange, 'emit');
+
+            toggleButtons()[0].dispatchEvent(new MouseEvent('click'));
+
+            expect(spy).toHaveBeenCalledWith('calendar');
+        });
+
+        it('「今日」を押すと todayClick を emit する', () => {
+            fixture.componentRef.setInput('date', '2027-03-19');
+            fixture.detectChanges();
+            const spy = jest.spyOn(component.todayClick, 'emit');
+
+            (
+                fixture.nativeElement.querySelector(
+                    '[data-today-button]',
+                ) as HTMLElement
+            ).click();
+
+            expect(spy).toHaveBeenCalled();
+        });
+
+        it('onDateInput: 選んだ日を yyyy-MM-dd で emit する', () => {
+            const spy = jest.spyOn(component.dateChange, 'emit');
+
+            component.onDateInput({ value: new Date(2027, 2, 19) } as never);
+
+            expect(spy).toHaveBeenCalledWith('2027-03-19');
+        });
     });
 });

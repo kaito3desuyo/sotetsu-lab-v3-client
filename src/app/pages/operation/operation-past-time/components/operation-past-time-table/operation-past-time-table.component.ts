@@ -23,6 +23,7 @@ import { OperationSightingRestorationDialogService } from 'src/app/shared/operat
 import { OperationPastTimeService } from '../../services/operation-past-time.service';
 import { OperationPastTimeStore } from '../../stores/operation-past-time.store';
 import { matchesAgencyFilter } from '../../utils/operation-past-time-filter.util';
+import { collapseRepeatedSightings } from '../../utils/collapse-repeated-sightings.util';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
@@ -70,6 +71,27 @@ export class OperationPastTimeTableComponent {
     readonly selectedAgencyIds = this.#store.selectedAgencyIds;
     // state の operationSightings（取得した一覧）ではなく、編成と運行日で分けた派生を読む
     readonly operationSightings = this.#store.operationSightingsGroupedByDate;
+    /** 表のマスに出す目撃。続けて同じ運用の写しは 1 件にまとめる */
+    readonly cellSightings = computed(() => {
+        const numbers = new Map(
+            this.operations().map((o) => [o.operationId, o.operationNumber]),
+        );
+        const numberOf = (s: OperationSightingDetailsDto) =>
+            numbers.get(s.operationId) ?? s.operationId;
+        return Object.fromEntries(
+            Object.entries(this.operationSightings()).map(
+                ([formationId, byDate]) => [
+                    formationId,
+                    Object.fromEntries(
+                        Object.entries(byDate).map(([date, sightings]) => [
+                            date,
+                            collapseRepeatedSightings(sightings, numberOf),
+                        ]),
+                    ),
+                ],
+            ),
+        );
+    });
     readonly hasFetchedPastTime = this.#store.hasFetchedPastTime;
     /** 骨組みの行の数（画面 1 枚分を埋める数。あふれた分は箱が隠す） */
     readonly skeletonRows = Array.from({ length: 24 }, (_, i) => i);
@@ -161,7 +183,10 @@ export class OperationPastTimeTableComponent {
             .subscribe({
                 next: ({ userId }) => {
                     if (userId) {
-                        this.#router.navigate(['/moderation/users', userId]);
+                        this.#router.navigate([
+                            '/admin/moderation/users',
+                            userId,
+                        ]);
                     } else {
                         this.#notificationService.open(
                             'ゲストの投稿です',

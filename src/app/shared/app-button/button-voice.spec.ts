@@ -39,7 +39,6 @@ describe('ボタンの見た目（docs/design.md CTA voice）', () => {
         'pages/login/login.component.html',
         'pages/register/register.component.html',
         'shared/operation-post-card/operation-post-form.component.html',
-        'shared/timetable-post-card/timetable-post-card.component.html',
     ])('%s の主ボタンは主ボタンの class で、紺塗り・影付きにしない', (file) => {
         const source = readFileSync(join(APP_DIR, file), 'utf8');
 

@@ -59,7 +59,10 @@ export function deriveGroupName(
     if (!operationNumber) return null;
     if (operationNumber === RETIRED_OPERATION_NUMBER) return RETIRED_GROUP_NAME;
 
-    const matched = operationNumber.match(/^(\d)\d*([A-Za-z]*)$/);
+    // 後ろに続く記号（「(変)」など）は読まない
+    const matched = operationNumber.match(
+        /^(\d)\d*([A-Za-z]*)(?:[^0-9A-Za-z].*)?$/s,
+    );
     if (!matched) return null;
 
     const [, leadingDigit, rawSymbol] = matched;

@@ -22,6 +22,10 @@ type StoreProps = {
     operationNumber: string | null;
     /** ダイヤの id ごとの運用の一覧。取れたダイヤだけ入る */
     operationsByCalendar: Record<string, OperationDetailsDto[]>;
+    /** 臨時がありうる日（'YYYY-MM-DD'）ごとの、その日の運用。取れた日だけ入る */
+    specialOperationsByDate: Record<string, OperationDetailsDto[]>;
+    /** その日の運用が取れなかった日 */
+    specialErrorDates: string[];
     /** 運用の一覧が取れなかったダイヤの id。読み方は、データがあればそれを出す（error より優先）。forceReload の取り直しが失敗すると古いデータと error が両方残る */
     operationsErrorCalendars: string[];
     /** operationNumber・month の月の目撃（api が運用番号で絞ったもの） */
@@ -54,6 +58,8 @@ const initialState: StoreProps = {
     operationNumber: null,
     operationsByCalendar: {},
     operationsErrorCalendars: [],
+    specialOperationsByDate: {},
+    specialErrorDates: [],
     sightings: [],
     sightingsFor: null,
     loaded: false,
@@ -112,6 +118,27 @@ export const RecordsOperationStore = signalStore(
                     operationsErrorCalendars: s.operationsErrorCalendars.filter(
                         (id) => id !== calendarId,
                     ),
+                }));
+            },
+            setSpecialOperations(
+                date: string,
+                operations: OperationDetailsDto[],
+            ): void {
+                patchState(store, (s) => ({
+                    specialOperationsByDate: {
+                        ...s.specialOperationsByDate,
+                        [date]: operations,
+                    },
+                    specialErrorDates: s.specialErrorDates.filter(
+                        (d) => d !== date,
+                    ),
+                }));
+            },
+            setSpecialError(date: string): void {
+                patchState(store, (s) => ({
+                    specialErrorDates: s.specialErrorDates.includes(date)
+                        ? s.specialErrorDates
+                        : [...s.specialErrorDates, date],
                 }));
             },
             setOperationsError(calendarId: string): void {

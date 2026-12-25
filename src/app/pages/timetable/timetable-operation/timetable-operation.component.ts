@@ -20,12 +20,16 @@ import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { readSocketSignal } from 'src/app/core/services/socket-signal';
 import { SocketService } from 'src/app/core/services/socket.service';
-import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
+import {
+    formatCalendarSummaryLabel,
+    formatCalendarSummaryPart,
+} from 'src/app/core/utils/format-calendar-summary-label.util';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
+import { joinSummaryParts } from 'src/app/shared/control-band/control-band-summary.util';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-found-content.component';
@@ -44,6 +48,8 @@ import {
     TimetableOperationStore,
 } from './stores/timetable-operation.store';
 import { computeOperationProgress } from './utils/operation-progress.util';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -63,6 +69,7 @@ function shiftDate(date: string, days: number): string | null {
     templateUrl: './timetable-operation.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatProgressBarModule,
         ControlBandComponent,
         EmptyStateComponent,
@@ -73,6 +80,7 @@ function shiftDate(date: string, days: number): string | null {
     ],
 })
 export class TimetableOperationComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
@@ -105,6 +113,10 @@ export class TimetableOperationComponent {
     protected readonly isLoading = this.#store.isLoading;
     protected readonly calendarId = computed(
         () => this.#store.calendar()?.calendarId,
+    );
+    /** その日の臨時のダイヤの id（列車の ◆ の判定に使う） */
+    protected readonly specialCalendarIds = computed(
+        () => new Set(this.#store.specialCalendarIds()),
     );
 
     /**
@@ -206,9 +218,16 @@ export class TimetableOperationComponent {
         const date = this.date();
         if (date) {
             const [, m, d] = date.split('-').map(Number);
-            return `${head} ${m}/${d}${this.viewKind() === 'today' ? '（今日）' : ''}`;
+            return joinSummaryParts([
+                head,
+                `${m}/${d}${this.viewKind() === 'today' ? '（今日）' : ''}`,
+            ]);
         }
-        return `${head} ${this.calendarLabel()}`.trim();
+        const calendar = this.#store.calendar();
+        return joinSummaryParts([
+            head,
+            calendar ? formatCalendarSummaryPart(calendar) : null,
+        ]);
     });
 
     protected readonly view = computed(() => {

@@ -38,6 +38,7 @@ describe('TrainDiagramComponent 図の組み立ての照合', () => {
                         fetchTripClasses: () => of(undefined),
                         fetchTripBlocks: () => of(undefined),
                         fetchItineraryLinks: () => of(undefined),
+                        fetchOperationIds: () => of(undefined),
                         fetchCalendar: () => of(true),
                         fetchNetworkStations: () => of(undefined),
                         fetchOperationSightingTimeCrossSection: () =>

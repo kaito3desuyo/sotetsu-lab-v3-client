@@ -1,3 +1,4 @@
+import { ControlBandSummaryPart } from 'src/app/shared/control-band/control-band-summary.util';
 import { getDaysInMonth } from 'date-fns';
 import { toRailwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
@@ -7,6 +8,7 @@ import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operati
 import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation-trips.dto';
 import { OperationRouteRow } from '../components/records-operation-route/records-operation-route.component';
 import { OperationSummaryEntry } from '../components/records-operation-summary/records-operation-summary.component';
+import { collapseRepeated } from '../../shared/collapse-repeated.util';
 import { formatCalendarLabel } from './operation-calendar.util';
 
 type OperationsByCalendar = Readonly<
@@ -16,10 +18,12 @@ type OperationsByCalendar = Readonly<
 /**
  * 要約の今日の欄。編成は、引き継ぎ（sightedAsOperation あり）なら推定した編成（「?」）、
  * 無ければ最新の目撃の編成。最新の目撃の鉄道日が今日でなければ編成は null。
+ * 引き継ぎでも、今日の目撃を暦と同じくまとめた最後が同じ編成の目撃なら「?」を付けない。
  */
 export function buildTodayEntry(
     summary: OperationSightingTimeCrossSectionDto | null,
     today: string,
+    todaySightings: readonly OperationSightingDetailsDto[] = [],
 ): OperationSummaryEntry {
     const latest = summary?.latestSighting;
     const isToday = !!latest && toRailwayDateKey(latest.sightingTime) === today;
@@ -29,14 +33,33 @@ export function buildTodayEntry(
         : ((inferred
               ? summary?.expectedSighting?.formation?.formationNumber
               : latest.formation?.formationNumber) ?? null);
+    const lastOfDay = collapseByFormation(todaySightings).at(-1);
+    const sightedToday =
+        !!lastOfDay &&
+        !lastOfDay.inferred &&
+        lastOfDay.formationNumber === formationNumber;
     return {
         formationNumber,
-        inferred: formationNumber !== null && inferred,
+        inferred: formationNumber !== null && inferred && !sightedToday,
         date: today,
     };
 }
 
-/** 月の目撃の、最後の日の最後の目撃。無ければ null */
+/** その日の目撃を、暦のマスと同じく続けて同じ編成ごとにまとめる */
+function collapseByFormation(
+    sightings: readonly OperationSightingDetailsDto[],
+) {
+    return collapseRepeated(
+        sightings.map((s) => ({
+            id: s.operationSightingId,
+            formationNumber: s.formation?.formationNumber ?? null,
+            inferred: !!s.sightedAsOperation,
+        })),
+        (entry) => entry.formationNumber,
+    );
+}
+
+/** 月の目撃の、最後の日の最後の目撃（暦のマスと同じくまとめたもの）。無ければ null */
 export function buildLastEntry(
     sightingsByDate: Readonly<Record<string, OperationSightingDetailsDto[]>>,
 ): OperationSummaryEntry | null {
@@ -45,10 +68,10 @@ export function buildLastEntry(
         .sort()
         .at(-1);
     if (!date) return null;
-    const sighting = sightingsByDate[date].at(-1)!;
+    const last = collapseByFormation(sightingsByDate[date]).at(-1)!;
     return {
-        formationNumber: sighting.formation?.formationNumber ?? null,
-        inferred: !!sighting.sightedAsOperation,
+        formationNumber: last.formationNumber,
+        inferred: last.inferred,
         date,
     };
 }
@@ -221,7 +244,11 @@ export function buildSummaryEntries(state: {
     if (state.todayHasNumber) {
         return {
             todayEntry: state.summarySettled
-                ? buildTodayEntry(state.summary, state.today)
+                ? buildTodayEntry(
+                      state.summary,
+                      state.today,
+                      state.sightingsByDate[state.today] ?? [],
+                  )
                 : null,
             lastEntry: null,
         };
@@ -232,12 +259,15 @@ export function buildSummaryEntries(state: {
     };
 }
 
-/** 操作帯の要約。「70運 2026年12月」 */
+/** 操作帯の要約。「70運」「2026年12月」 */
 export function buildBandSummary(
     operationNumber: string | null,
     month: string,
-): string {
-    if (!operationNumber) return '運用番号を選んでください';
+): ControlBandSummaryPart[] {
+    if (!operationNumber) return [{ text: '運用番号を選んでください' }];
     const [year, monthNumber] = month.split('-');
-    return `${operationNumber}運 ${year}年${Number(monthNumber)}月`;
+    return [
+        { text: `${operationNumber}運` },
+        { text: `${year}年${Number(monthNumber)}月` },
+    ];
 }

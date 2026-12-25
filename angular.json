@@ -23,6 +23,8 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/favicon.ico",
+              "src/favicon.svg",
+              "src/apple-touch-icon.png",
               "src/assets",
               {
                 "glob": "material-icons-latin-400-normal.woff*",

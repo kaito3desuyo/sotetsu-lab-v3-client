@@ -222,7 +222,7 @@ describe('RecordsFormationInfoComponent', () => {
             fixture.detectChanges();
             expect(fixture.nativeElement.querySelector(LINK)).toHaveAttribute(
                 'href',
-                '/records/formation/edit;formation_number=10701',
+                '/admin/formation-modifications;formation_number=10701',
             );
         });
 
@@ -233,7 +233,7 @@ describe('RecordsFormationInfoComponent', () => {
             fixture.detectChanges();
             expect(fixture.nativeElement.querySelector(LINK)).toHaveAttribute(
                 'href',
-                '/records/formation/edit;formation_number=10701',
+                '/admin/formation-modifications;formation_number=10701',
             );
         });
 
@@ -247,7 +247,7 @@ describe('RecordsFormationInfoComponent', () => {
             expect(a).toHaveTextContent(/改造の記録を編集/);
             expect(a).toHaveAttribute(
                 'href',
-                '/records/formation/edit;formation_number=10701;formation_id=f-1',
+                '/admin/formation-modifications;formation_number=10701;formation_id=f-1',
             );
         });
 

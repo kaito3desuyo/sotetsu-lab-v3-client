@@ -34,7 +34,7 @@ import {
     FilterChipOption,
     FilterChipValue,
 } from 'src/app/shared/filter-chips/filter-chip-option.type';
-import { sortByThroughServiceAgency } from 'src/app/shared/agencies-in-through-service-order.util';
+import { buildRouteChipOptions } from 'src/app/shared/route-chip-options.util';
 import { ownAgencyRouteIds } from 'src/app/shared/own-agency-route-ids.util';
 import { hasVisibleStop, tripEndpoints } from '../utils/trip-endpoints.util';
 import { traversedRouteIds } from '../utils/traversed-route-ids.util';
@@ -180,44 +180,13 @@ function extractRoutes(
     return [...seen.values()];
 }
 
-/**
- * 路線チップの選択肢。会社ごとにまとめ（`group` = 会社名）、会社は会社チップと同じ
- * 「相鉄と直通を始めた順」、会社の中の路線はハンバーガーメニューの駅名選択と同じ系統順
- * （RouteStationListState の整列順）にする（ユーザー指示 2026-09-24。列車位置情報・
- * 列車ダイヤグラムも同じ）。並び順に無い路線は、駅の並び順のまま後ろに付ける。
- */
+/** 路線チップの選択肢（並びは buildRouteChipOptions。列車の入力の操作帯と共通） */
 function extractRouteOptions(
     stations: StationDetailsDto[],
     agencies: AgencyDetailsDto[],
     routeOrder: string[],
 ): FilterChipOption[] {
-    const agencyNames = new Map(
-        agencies.map((agency) => [agency.agencyId, agency.agencyName]),
-    );
-    const rank = (routeId: string): number => {
-        const index = routeOrder.indexOf(routeId);
-        return index < 0 ? Infinity : index;
-    };
-    const routesInOrder = extractRoutes(stations)
-        .map((route, index) => ({ route, index }))
-        .sort(
-            (a, b) =>
-                rank(a.route.routeId) - rank(b.route.routeId) ||
-                a.index - b.index,
-        )
-        .map(({ route }) => route);
-    // 会社のまとまりは会社チップと同じ「相鉄と直通を始めた順」（会社の中は系統順のまま）
-    return sortByThroughServiceAgency(
-        routesInOrder,
-        (route) => route.agencyId,
-        agencies,
-    ).map((route) => ({
-        value: route.routeId,
-        label: route.routeName,
-        group: route.agencyId
-            ? (agencyNames.get(route.agencyId) ?? undefined)
-            : undefined,
-    }));
+    return buildRouteChipOptions(extractRoutes(stations), agencies, routeOrder);
 }
 
 export const TimetableAllLineStore = signalStore(

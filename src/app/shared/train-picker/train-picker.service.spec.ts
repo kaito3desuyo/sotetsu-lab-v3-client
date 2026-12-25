@@ -10,13 +10,13 @@ import { TrainPickerService } from './train-picker.service';
 import { TrainPickerStore } from './train-picker.store';
 
 describe('TrainPickerService', () => {
-    let findManyByCalendarId: jest.Mock;
+    let findManyByCalendarIds: jest.Mock;
     let service: TrainPickerService;
     let store: InstanceType<typeof TrainPickerStore>;
 
-    const setup = (calendarId: string | undefined) => {
-        findManyByCalendarId = jest.fn(() =>
-            of({ 0: [{ trips: [] }], 1: [{ trips: [] }] }),
+    const setup = (calendarIds: string[]) => {
+        findManyByCalendarIds = jest.fn(() =>
+            of([{ trips: [] }, { trips: [] }]),
         );
         TestBed.configureTestingModule({
             providers: [
@@ -31,11 +31,11 @@ describe('TrainPickerService', () => {
                 },
                 {
                     provide: TodaysCalendarListState,
-                    useValue: { todaysCalendarId: signal(calendarId) },
+                    useValue: { activeCalendarIds: signal(calendarIds) },
                 },
                 {
                     provide: TripBlockService,
-                    useValue: { findManyByCalendarId },
+                    useValue: { findManyByCalendarIds },
                 },
                 {
                     provide: TripClassService,
@@ -47,25 +47,25 @@ describe('TrainPickerService', () => {
         store = TestBed.inject(TrainPickerStore);
     };
 
-    it('今日のダイヤの ID と時刻表用の項目で取り、上り下りを 1 本にしてストアへ入れる', () => {
-        setup('cal-1');
+    it('今日有効なダイヤの組と時刻表用の項目で取り、上り下りを 1 本にしてストアへ入れる', () => {
+        setup(['cal-1', 'sp-1']);
 
         service.fetchTripBlocks().subscribe();
 
-        expect(findManyByCalendarId).toHaveBeenCalledWith({
-            calendarId: 'cal-1',
+        expect(findManyByCalendarIds).toHaveBeenCalledWith({
+            calendarIds: ['cal-1', 'sp-1'],
             fields: TRIP_BLOCK_TIMELINE_FIELDS,
         });
         expect(store.tripBlocks()).toHaveLength(2);
         expect(store.fetchFailed()).toBe(false);
     });
 
-    it('今日のダイヤが無ければ取らずに fetchFailed を立てる', () => {
-        setup(undefined);
+    it('有効なダイヤの組が空なら取らずに fetchFailed を立てる', () => {
+        setup([]);
 
         service.fetchTripBlocks().subscribe();
 
-        expect(findManyByCalendarId).not.toHaveBeenCalled();
+        expect(findManyByCalendarIds).not.toHaveBeenCalled();
         expect(store.fetchFailed()).toBe(true);
     });
 });

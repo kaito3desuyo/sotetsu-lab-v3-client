@@ -17,8 +17,9 @@ export function helpHeading(pageTitle: string): string {
 
 const TIMETABLE_EDIT: PageHelp = {
     lines: [
-        '列車の種別・列車番号・各駅の時刻・運用番号を入力して保存するページです。',
-        '追加・編集・コピーで同じ入力欄を使います。コピーは似た列車を元に新しい列車を作るときに使います。',
+        '列車の種別・列車番号・各駅の時刻・運用番号を入力して保存するページです。追加・編集・コピーで同じ入力欄を使います。',
+        '上部の帯で、ダイヤと上り・下りを指定します。コピーでは、列車を追加する先のダイヤを選べます。向きはコピー元の列車で決まります。編集では、ダイヤと向きは変更できません。',
+        '入力の途中でダイヤや向きを切り替えると、確認が表示されます。帯では路線による絞り込みもできます。',
         '保存できるのは、編集の権限を持つ利用者のみです。',
     ],
 };
@@ -28,6 +29,15 @@ const MODERATION_USER: PageHelp = {
         '1 人の投稿者の投稿をまとめて見るページです。投稿の管理を行う権限を持つ利用者のみが開けます。',
         'その投稿者の目撃が新しい順に並びます。選択した目撃をまとめて無効にできます。',
         'manager 権限を持つ利用者は、この画面から投稿者を BAN できます。BAN された利用者は投稿できなくなります。',
+    ],
+};
+
+const REGULAR_TIMETABLE_DETAIL: PageHelp = {
+    lines: [
+        '1 つの定期ダイヤに登録された運用番号を、一覧にしたページです。',
+        '「運用を追加」では、運用番号を改行・空白・カンマ・読点で区切って貼り付けると、まとめて追加できます。既にある番号は追加されません。',
+        '運用にチェックを付けて「選択した運用を削除」を選択すると、まとめて削除できます。列車または目撃が残っている運用は削除できません。',
+        '上部の「前のダイヤとの違い」で、前の改正から追加された運用と削除された運用を確認できます。',
     ],
 };
 
@@ -69,9 +79,9 @@ export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
             '「?」付きの編成番号は、目撃情報に基づかない推定です。運用の途中で編成が差し替えられた場合は、その箇所に「… に差し替え」の行を表示します。',
         ],
     },
-    '/timetable/add': TIMETABLE_EDIT,
-    '/timetable/update': TIMETABLE_EDIT,
-    '/timetable/copy': TIMETABLE_EDIT,
+    '/admin/timetable/add': TIMETABLE_EDIT,
+    '/admin/timetable/update': TIMETABLE_EDIT,
+    '/admin/timetable/copy': TIMETABLE_EDIT,
     '/train-diagram': {
         lines: [
             '横が時刻、縦が駅の図で、1 本の線が 1 本の列車です。',
@@ -106,6 +116,7 @@ export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
             'ダイヤごとに、すべての運用の 1 日の受け持ちを並べた表です。',
             '行が 1 つの運用で、○が出庫（車庫を出る）、△が入庫（車庫に入る）です。',
             '「行路図を見る ›」を選択すると、その運用の行路図へ移動します。',
+            'ダイヤの欄では、定期ダイヤのすぐ下に臨時ダイヤが並びます。臨時ダイヤを選択すると、その運転日の運用と列車を表示し、臨時列車に ◆ を付けます。',
         ],
     },
     '/operation/route-diagram': {
@@ -113,6 +124,7 @@ export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
             '1 つの運用が 1 日にどの列車を受け持つかを、順に図にしたページです。',
             '上で運用番号を指定します。直通先の駅も表示されます。',
             '出庫○から入庫△まで、どの駅で折り返すかが分かります。',
+            'ダイヤの欄で臨時ダイヤを選択すると、その運転日の行路図を表示し、臨時列車に ◆ を付けます。',
         ],
     },
     '/records/formation': {
@@ -143,11 +155,48 @@ export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
             '上のまとめで、投稿の件数と裏付けありの件数が分かります。2026/10/24 以降のログイン中の投稿が対象です。',
         ],
     },
-    '/moderation': {
+    '/admin/trips': {
+        lines: [
+            '列車を探して、編集・コピー・グループの変更・削除をするページです。編集の権限を持つ利用者が開けます。',
+            'ダイヤと方向を選択すると、そのダイヤの列車が始発の時刻順に並びます。方向は「両方」「上り」「下り」から選択できます。「両方」では上りと下りが混ざって並び、各行に方向を表示します。上の帯を開くと、列車番号・運用番号・種別・始発駅・終着駅・停車駅・時間帯・グループの本数で、その場で絞り込めます。',
+            '行を選択すると、編集の画面へ移動します。各行の「⋮」から、編集・コピー・グループ・削除を選択できます。グループの画面には、始発駅に 15 分以内に着く列車と、終着駅を 15 分以内に出る列車を、グループに追加する候補として表示します。「列車を追加」は、選択中のダイヤと方向で追加の画面へ移動します。方向が「両方」のときは、上りか下りを選択します。',
+            '表示するのは、選択したダイヤの列車のみです。臨時ダイヤの列車は、全線時刻表のように定期ダイヤの列車へは混ざりません。臨時ダイヤを選択して確認します。',
+        ],
+    },
+    '/admin/regular-timetable': {
+        lines: [
+            '定期ダイヤを、改正ごとに並べたページです。平日ダイヤと土休日ダイヤの組が、始まりの日の新しい順に表示されます。',
+            '行を選択すると、そのダイヤの運用を管理するページへ移動します。',
+            '「改正を作る」と各改正の「⋮」（日の変更・取り消し）は、manager 権限を持つ利用者のみに表示されます。',
+            '改正を作るときは、運用番号と祝日を前のダイヤから写せます。',
+        ],
+    },
+    '/admin/holidays': {
+        lines: [
+            '祝日を、年ごとに確認・追加・削除するページです。manager 権限を持つ利用者のみが開けます。',
+            '祝日は、平日ダイヤと土休日ダイヤの両方に登録されます。「祝日を追加」では、内閣府の CSV にある「2027/11/23,勤労感謝の日」の形式の行を、そのまま貼り付けられます。',
+            '片方のダイヤにだけ登録された日は「⋮」の「そろえる」で両方に登録できます。登録が逆の日は、削除してから追加し直します。',
+        ],
+    },
+    '/admin/special-timetable': {
+        lines: [
+            '臨時列車や、特定の日のみ変更される運用を入力する臨時ダイヤのページです。編集の権限を持つ利用者が開けます。',
+            '臨時ダイヤの作成・編集・削除と、置き換える列車の指定は、manager 権限を持つ利用者のみが行えます。列車の追加と運用の追加は、編集の権限を持つ利用者も利用できます。列車は「列車」のページから追加します。',
+            '詳細な手順は、使い方の「臨時ダイヤを入力する」に記載しています。',
+        ],
+    },
+    '/admin/moderation': {
         lines: [
             '投稿を管理するページです。投稿の管理を行う権限を持つ利用者のみが開けます。',
             '投稿が新しい順に並びます。',
             '投稿者の名前を選択すると、その投稿者の投稿をまとめて確認できます。無効にする操作は、そのページで行います。',
+        ],
+    },
+    '/admin/formation-modifications': {
+        lines: [
+            '1 つの編成の改造の記録を、追加・修正・削除するページです。manager 権限を持つ利用者のみが開けます。',
+            '上の「期間」で編集する期間を指定し、「記録を追加」から日付・種類・対象の車両を入力します。各行の「編集」「削除」で、記録の修正と削除ができます。',
+            '追加・修正・削除は「保存」を選択するまで反映されません。',
         ],
     },
     '/register': {
@@ -186,8 +235,11 @@ export function findPageHelp(path: string): PageHelp | null {
     if (found) {
         return found;
     }
-    if (path.startsWith('/moderation/users/')) {
+    if (path.startsWith('/admin/moderation/users/')) {
         return MODERATION_USER;
+    }
+    if (path.startsWith('/admin/regular-timetable/')) {
+        return REGULAR_TIMETABLE_DETAIL;
     }
     return null;
 }
@@ -207,8 +259,11 @@ export function toHelpPage(path: string): string {
     if (path in PAGE_HELP_TABLE || KNOWN_PAGES_WITHOUT_HELP.has(path)) {
         return path;
     }
-    if (path.startsWith('/moderation/users/')) {
-        return '/moderation/users/:userId';
+    if (path.startsWith('/admin/moderation/users/')) {
+        return '/admin/moderation/users/:userId';
+    }
+    if (path.startsWith('/admin/regular-timetable/')) {
+        return '/admin/regular-timetable/:calendarId';
     }
     return '(not-found)';
 }

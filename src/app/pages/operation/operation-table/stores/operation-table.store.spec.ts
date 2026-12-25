@@ -116,6 +116,21 @@ describe('OperationTableStore', () => {
         ).toEqual(['21', '11', '31']);
     });
 
+    it('sortedOperationTrips は後ろに記号の付いた運用番号も同じ頭のすぐ後ろに並べる', () => {
+        const store = TestBed.inject(OperationTableStore);
+        store.setOperationTrips(
+            ['16K(変)', '12K(変)', '26K', '04K(変)', '16K', '04K'].map(
+                operationTrip,
+            ),
+        );
+
+        expect(
+            store
+                .sortedOperationTrips()
+                .map(({ operation }) => operation.operationNumber),
+        ).toEqual(['04K', '04K(変)', '12K(変)', '16K', '16K(変)', '26K']);
+    });
+
     it('isPartial: 削った配列を入れると true、全量を入れる・保存から戻すと false', () => {
         const store = TestBed.inject(OperationTableStore);
         expect(store.isPartial()).toBe(false);
@@ -187,6 +202,7 @@ describe('OperationTableStore', () => {
         expect(Object.keys(snapshot).sort()).toEqual(
             [
                 'calendar',
+                'special',
                 'operationTrips',
                 'itineraryLinks',
                 'tripClasses',
@@ -206,5 +222,47 @@ describe('OperationTableStore', () => {
         } as never);
 
         expect(store.itineraryLinks()).toEqual([]);
+    });
+
+    it('special の無い古い保存を戻しても落ちず、special は null になる', () => {
+        const store = TestBed.inject(OperationTableStore);
+
+        store.restoreSnapshot({
+            calendar: null,
+            operationTrips: [],
+            itineraryLinks: [],
+            tripClasses: [],
+        } as never);
+
+        expect(store.special()).toBeNull();
+    });
+
+    it('setCalendarSelection は calendarId と specialId を入れ、setCalendarId は specialId を null にする', () => {
+        const store = TestBed.inject(OperationTableStore);
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        expect(store.calendarId()).toBe('cal-1');
+        expect(store.specialId()).toBe('sp-1');
+
+        store.setCalendarId('cal-2');
+        expect(store.specialId()).toBeNull();
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        store.setCalendarSelection(null);
+        expect(store.calendarId()).toBeNull();
+        expect(store.specialId()).toBeNull();
+    });
+
+    it('setCalendarSelection は組が替わったら special を null にし、同じ組なら残す', () => {
+        const store = TestBed.inject(OperationTableStore);
+        const special = { calendarId: 'sp-1' } as never;
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        store.setSpecial(special);
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        expect(store.special()).toBe(special);
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-2' });
+        expect(store.special()).toBeNull();
     });
 });

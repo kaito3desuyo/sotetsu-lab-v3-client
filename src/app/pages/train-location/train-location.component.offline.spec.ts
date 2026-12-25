@@ -68,6 +68,7 @@ describe('TrainLocationComponent の圏外の保存', () => {
                         fetchTripClasses: () => of(undefined),
                         fetchTripBlocks: () => tripBlocks$,
                         fetchItineraryLinks: () => itineraryLinks$,
+                        fetchOperationIds: () => of(undefined),
                         fetchStationAxis: () => stationAxis$,
                         fetchMissingOperationSightingTimeCrossSections: () =>
                             sightings$,

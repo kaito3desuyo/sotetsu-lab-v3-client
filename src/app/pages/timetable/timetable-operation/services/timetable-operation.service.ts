@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { jstMidnightOf } from 'src/app/core/utils/railway-day';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
@@ -11,6 +12,7 @@ import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TRIP_BLOCK_TIMELINE_FIELDS } from 'src/app/libs/trip-block/usecase/trip-block-fields';
+import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import {
     OperationViewKind,
@@ -68,16 +70,20 @@ export class TimetableOperationService {
         };
         const byDate = viewKind !== 'calendar' && !!date;
 
+        // 日付で開いたら、その日に有効なダイヤの組を読む。ダイヤの名前とリンク先は定期の先頭のまま
+        const active$: Observable<ActiveCalendarDto[]> = byDate
+            ? this.#calendarService
+                  .findManyActive({ date: date!, forceReload })
+                  .pipe(catchError(() => fail<ActiveCalendarDto[]>([])))
+            : of<ActiveCalendarDto[]>([]);
         const calendar$: Observable<CalendarDetailsDto | null> = byDate
-            ? this.#calendarService.findOneBySpecificDate({
-                  date: date!,
-                  forceReload,
-              })
+            ? of(null)
             : calendarId
               ? this.#calendarService.findOne({ calendarId, forceReload })
               : of(null);
 
         return forkJoin({
+            active: active$,
             calendar: calendar$.pipe(catchError(() => fail(null))),
             sightings: byDate
                 ? this.#operationSightingService
@@ -101,76 +107,95 @@ export class TimetableOperationService {
         }).pipe(
             switchMap((r) => {
                 if (!latest()) return of(undefined);
-                this.#store.setCalendar(r.calendar);
+                const calendar = byDate
+                    ? (r.active.find((c) => c.kind === 'regular') ?? null)
+                    : r.calendar;
+                const calendarIds = byDate
+                    ? r.active.map((c) => c.calendarId)
+                    : [];
+                this.#store.setCalendar(calendar);
+                this.#store.setSpecialCalendarIds(
+                    byDate
+                        ? r.active
+                              .filter((c) => c.kind === 'special')
+                              .map((c) => c.calendarId)
+                        : [],
+                );
                 this.#store.setSightings(r.sightings);
                 this.#store.setFormationNumbers(r.formations);
-                if (!r.calendar) return of(undefined);
-                const cid = r.calendar.calendarId;
-                return this.#operationService
-                    .findManyByCalendarId({ calendarId: cid, forceReload })
-                    .pipe(
-                        catchError(() => fail([])),
-                        switchMap((operations) => {
-                            if (!latest()) return of(undefined);
-                            this.#store.setOperations(operations);
-                            const op = this.#store.operation();
-                            if (!op) return of(undefined);
-                            const needsInference =
-                                viewKind === 'today' &&
-                                !hasOwnSighting(r.sightings, op.operationId);
-                            return forkJoin({
-                                trips: this.#operationService
-                                    .findOneWithTrips({
-                                        operationId: op.operationId,
-                                        forceReload,
-                                    })
-                                    .pipe(catchError(() => fail(null))),
-                                links: this.#operationService
-                                    .findManyItineraryLinks({
-                                        calendarId: cid,
-                                        forceReload,
-                                    })
-                                    .pipe(catchError(() => fail([]))),
-                                times: this.#fetchTimesByTripId(
-                                    cid,
+                if (!calendar) return of(undefined);
+                const cid = calendar.calendarId;
+                return (
+                    byDate
+                        ? this.#operationService.findManyActive({
+                              date: date!,
+                              forceReload,
+                          })
+                        : this.#operationService.findManyByCalendarId({
+                              calendarId: cid,
+                              forceReload,
+                          })
+                ).pipe(
+                    catchError(() => fail([])),
+                    switchMap((operations) => {
+                        if (!latest()) return of(undefined);
+                        this.#store.setOperations(operations);
+                        const op = this.#store.operation();
+                        if (!op) return of(undefined);
+                        const needsInference =
+                            viewKind === 'today' &&
+                            !hasOwnSighting(r.sightings, op.operationId);
+                        return forkJoin({
+                            trips: this.#operationService
+                                // 日付の形は、その日の臨時の決まりで列車を選ばせる（臨時の日の列車が定期と重ならない）
+                                .findOneWithTrips({
+                                    operationId: op.operationId,
+                                    ...(byDate ? { date: date! } : {}),
                                     forceReload,
-                                ).pipe(
-                                    catchError(() =>
-                                        fail(
-                                            new Map<string, TimeDetailsDto[]>(),
-                                        ),
-                                    ),
+                                })
+                                .pipe(catchError(() => fail(null))),
+                            links: this.#operationService
+                                .findManyItineraryLinks(
+                                    byDate
+                                        ? { date: date!, forceReload }
+                                        : { calendarId: cid, forceReload },
+                                )
+                                .pipe(catchError(() => fail([]))),
+                            times: this.#fetchTimesByTripId(
+                                byDate ? calendarIds : [cid],
+                                byDate,
+                                forceReload,
+                            ).pipe(
+                                catchError(() =>
+                                    fail(new Map<string, TimeDetailsDto[]>()),
                                 ),
-                                inferred: needsInference
-                                    ? this.#inferFormationNumber(
-                                          operationNumber,
-                                          forceReload,
-                                      )
-                                    : of(null),
-                            }).pipe(
-                                tap(({ trips, links, times, inferred }) => {
-                                    if (!latest()) return;
-                                    this.#store.setTrips(
-                                        trips
-                                            ? attachTimes(trips, times)
-                                            : null,
-                                    );
-                                    this.#store.setLinks(links);
-                                    // 取った時刻（鉄道日の 0 時からの秒）も渡す。途中入出庫のどの区切りに当てるかに使う
-                                    this.#store.setInferredFormationNumber(
-                                        inferred,
-                                        inferred !== null && date
-                                            ? (Date.now() -
-                                                  jstMidnightOf(
-                                                      date,
-                                                  ).getTime()) /
-                                                  1000
-                                            : null,
-                                    );
-                                }),
-                            );
-                        }),
-                    );
+                            ),
+                            inferred: needsInference
+                                ? this.#inferFormationNumber(
+                                      operationNumber,
+                                      forceReload,
+                                  )
+                                : of(null),
+                        }).pipe(
+                            tap(({ trips, links, times, inferred }) => {
+                                if (!latest()) return;
+                                this.#store.setTrips(
+                                    trips ? attachTimes(trips, times) : null,
+                                );
+                                this.#store.setLinks(links);
+                                // 取った時刻（鉄道日の 0 時からの秒）も渡す。途中入出庫のどの区切りに当てるかに使う
+                                this.#store.setInferredFormationNumber(
+                                    inferred,
+                                    inferred !== null && date
+                                        ? (Date.now() -
+                                              jstMidnightOf(date).getTime()) /
+                                              1000
+                                        : null,
+                                );
+                            }),
+                        );
+                    }),
+                );
             }),
             tap(() => {
                 if (!latest()) return;
@@ -250,36 +275,49 @@ export class TimetableOperationService {
             );
     }
 
-    /** そのダイヤの全列車の時刻を、列車 id ごとに stopSequence 順で（編成別時刻表と同じ取り方） */
+    /**
+     * そのダイヤ（日付で開いたときはその日の組）の全列車の時刻を、列車 id ごとに stopSequence 順で。
+     * ダイヤで開いたときは今までどおり calendarId で取る
+     */
     #fetchTimesByTripId(
-        calendarId: string,
+        calendarIds: string[],
+        byDate: boolean,
         forceReload: boolean | undefined,
     ): Observable<Map<string, TimeDetailsDto[]>> {
+        const toMap = (
+            blocks: TripBlockDetailsDto[],
+        ): Map<string, TimeDetailsDto[]> => {
+            const result = new Map<string, TimeDetailsDto[]>();
+            for (const block of blocks) {
+                for (const trip of block.trips ?? []) {
+                    result.set(
+                        trip.tripId,
+                        [...(trip.times ?? [])].sort(
+                            (a, b) =>
+                                (a.stopSequence ?? 0) - (b.stopSequence ?? 0),
+                        ),
+                    );
+                }
+            }
+            return result;
+        };
+        if (byDate) {
+            return this.#tripBlockService
+                .findManyByCalendarIds({
+                    calendarIds,
+                    fields: TRIP_BLOCK_TIMELINE_FIELDS,
+                    forceReload,
+                })
+                .pipe(map(toMap));
+        }
         return this.#tripBlockService
             .findManyByCalendarId({
-                calendarId,
+                calendarId: calendarIds[0],
                 fields: TRIP_BLOCK_TIMELINE_FIELDS,
                 forceReload,
             })
             .pipe(
-                map((byDirection) => {
-                    const result = new Map<string, TimeDetailsDto[]>();
-                    for (const blocks of Object.values(byDirection)) {
-                        for (const block of blocks) {
-                            for (const trip of block.trips ?? []) {
-                                result.set(
-                                    trip.tripId,
-                                    [...(trip.times ?? [])].sort(
-                                        (a, b) =>
-                                            (a.stopSequence ?? 0) -
-                                            (b.stopSequence ?? 0),
-                                    ),
-                                );
-                            }
-                        }
-                    }
-                    return result;
-                }),
+                map((byDirection) => toMap(Object.values(byDirection).flat())),
             );
     }
 }

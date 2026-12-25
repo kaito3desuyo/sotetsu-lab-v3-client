@@ -1,5 +1,5 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import { Provider } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     ActivatedRoute,
@@ -78,6 +78,8 @@ describe('TimetableStationComponent の充当編成の圏外の保存', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: () => of(undefined),
                         fetchTrips: () => of(undefined),
                         usedTransferredTrips: () => false,

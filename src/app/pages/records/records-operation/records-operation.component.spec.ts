@@ -15,6 +15,7 @@ import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -147,6 +148,12 @@ function setup(options: {
     calendarDates$?: Observable<unknown[]>;
     calendarDatesFn?: () => Observable<unknown[]>;
     calendarDates?: unknown[];
+    /** findManyActive の返す運用（日付ごと） */
+    active?: Record<string, unknown[]>;
+    /** findManyActive が失敗する日 */
+    activeFailDates?: string[];
+    /** CalendarService.findManyActive の返すダイヤ（日付ごと） */
+    activeCalendars?: Record<string, unknown[]>;
 }) {
     jest.useFakeTimers({
         now: options.now ?? at(12, 8),
@@ -176,6 +183,11 @@ function setup(options: {
                 options.operations$?.(p.calendarId) ??
                 of(operations[p.calendarId] ?? []),
         ),
+        findManyActive: jest.fn((p: { date: string }) =>
+            options.activeFailDates?.includes(p.date)
+                ? throwError(() => new Error('fail'))
+                : of(options.active?.[p.date] ?? []),
+        ),
         findOneWithTrips: jest.fn(
             (p: { operationId: string }) =>
                 options.trips$ ?? of(tripsOf(p.operationId)),
@@ -199,6 +211,15 @@ function setup(options: {
             { provide: OperationSightingService, useValue: sightingApi },
             { provide: OperationService, useValue: operationApi },
             { provide: CalendarDateService, useValue: calendarApi },
+            {
+                provide: CalendarService,
+                useValue: {
+                    findMany: jest.fn(() => of([])),
+                    findManyActive: jest.fn((p: { date: string }) =>
+                        of(options.activeCalendars?.[p.date] ?? []),
+                    ),
+                },
+            },
             { provide: NotificationService, useValue: { open: jest.fn() } },
             ...(options.server
                 ? [{ provide: PLATFORM_ID, useValue: 'server' }]
@@ -607,6 +628,98 @@ describe('RecordsOperationComponent', () => {
                 e.textContent?.trim(),
             ),
         ).toContain('臨時ダイヤ');
+    });
+
+    it('定期のカレンダーだけの月は、その日の運用を取りにいかない', () => {
+        const { operationApi } = setup({
+            params: PARAMS,
+            calendarDates: [
+                { calendarId: 'c2', date: '2026-12-23', exceptionType: 1 },
+                { calendarId: 'c-sp', date: '2026-12-10', exceptionType: 1 },
+                { calendarId: 'c1', date: '2026-12-29', exceptionType: 2 },
+            ],
+        });
+        expect(operationApi.findManyActive).not.toHaveBeenCalled();
+    });
+
+    it('定期の一覧に無いカレンダーの type 1 の日だけ、その日の運用を取り、そのマスに出す', () => {
+        const { fixture, operationApi } = setup({
+            params: { ...PARAMS, operation_number: '91K' },
+            calendarDates: [
+                { calendarId: 'c-x', date: '2026-12-12', exceptionType: 1 },
+                { calendarId: 'c-x', date: '2026-12-12', exceptionType: 1 },
+                { calendarId: 'c2', date: '2026-12-13', exceptionType: 1 },
+            ],
+            active: {
+                '2026-12-12': [op('c-x', '91K')],
+            },
+            activeCalendars: {
+                '2026-12-12': [
+                    {
+                        ...SPECIAL,
+                        calendarId: 'c-x',
+                        calendarName: '花博臨ダイヤ',
+                        startDate: '2026-12-12',
+                        endDate: '2026-12-12',
+                        kind: 'special',
+                    },
+                ],
+            },
+            sightings: [sighting('a', '2026-12-12T01:00:00Z', '12101')],
+        });
+        expect(operationApi.findManyActive.mock.calls).toEqual([
+            [{ date: '2026-12-12' }],
+        ]);
+        expect(cell(fixture, '2026-12-12')).toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(
+            qa(fixture, '[data-testid="route-calendar"]').map((e) =>
+                e.textContent?.trim(),
+            ),
+        ).toContain('花博臨ダイヤ');
+        expect(el(fixture)).not.toHaveTextContent('運はありません');
+    });
+
+    it('臨時の日の取得が失敗しても、月の残りは出し、その日は定期のダイヤに戻る', () => {
+        const error = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        const { fixture } = setup({
+            params: { ...PARAMS, operation_number: '91K' },
+            calendarDates: [
+                { calendarId: 'c-x', date: '2026-12-12', exceptionType: 1 },
+                { calendarId: 'c-y', date: '2026-12-13', exceptionType: 1 },
+            ],
+            active: { '2026-12-12': [op('c-x', '91K')] },
+            activeFailDates: ['2026-12-13'],
+            sightings: [
+                sighting('a', '2026-12-12T01:00:00Z', '12101'),
+                sighting('b', '2026-12-13T01:00:00Z', '12102'),
+            ],
+            activeCalendars: {
+                '2026-12-12': [
+                    {
+                        ...SPECIAL,
+                        calendarId: 'c-x',
+                        calendarName: '花博臨ダイヤ',
+                        startDate: '2026-12-12',
+                        endDate: '2026-12-12',
+                    },
+                ],
+            },
+        });
+        expect(q(fixture, '[data-testid="records-calendar"]')).not.toBeNull();
+        expect(cell(fixture, '2026-12-12')).toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(cell(fixture, '2026-12-13')).not.toHaveAttribute(
+            'data-testid',
+            'day-link',
+        );
+        expect(error).toHaveBeenCalled();
     });
 
     it('URL の番号が候補に無くても、セレクトに出す', async () => {

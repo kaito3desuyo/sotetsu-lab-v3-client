@@ -24,7 +24,7 @@ import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-l
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
-import { buildHolidayNames } from '../shared/holiday-names.util';
+import { buildHolidayNames } from 'src/app/core/utils/holiday-names.util';
 import { shiftMonth } from '../shared/records-month.util';
 import { RecordsOperationCalendarComponent } from './components/records-operation-calendar/records-operation-calendar.component';
 import { RecordsOperationControlsComponent } from './components/records-operation-controls/records-operation-controls.component';
@@ -37,9 +37,13 @@ import {
     buildNumberChoices,
     buildNumberDays,
     buildRouteRows,
+    buildSpecialNumberDays,
+    buildSpecialRouteRows,
     currentRevisionCalendars,
+    findSpecialCandidateDates,
     numberMonthBounds,
     resolveDayCalendars,
+    sortRouteRows,
 } from './utils/number-calendar.util';
 import { parseOperationMonth } from './utils/operation-calendar.util';
 import {
@@ -89,6 +93,7 @@ export class RecordsOperationComponent {
     /** 運用の一覧・行路・要約を取りにいった印。失敗しても同じものを取り続けない（再読み込みで空にする） */
     readonly #requestedLists = new Set<string>();
     readonly #requestedTrips = new Set<string>();
+    readonly #requestedSpecial = new Set<string>();
     #summaryRequestedFor: string | null = null;
 
     protected readonly stations = inject(RouteStationListState).stations;
@@ -137,6 +142,22 @@ export class RecordsOperationComponent {
     readonly #datesLoaded = computed(
         () => this.#store.calendarDatesMonth() === this.month(),
     );
+    /** 臨時がありうる日（月のダイヤの日が取れた月だけ） */
+    readonly #specialDates = computed(() =>
+        this.#datesLoaded()
+            ? findSpecialCandidateDates(
+                  this.#calendarList.calendars(),
+                  this.#store.calendarDates(),
+              )
+            : [],
+    );
+    readonly #specialSettled = computed(() =>
+        areAllSettled(
+            this.#specialDates(),
+            this.#store.specialOperationsByDate(),
+            this.#store.specialErrorDates(),
+        ),
+    );
     readonly #dayCalendars = linkedSignal<
         Record<string, string> | null,
         Record<string, string>
@@ -168,14 +189,29 @@ export class RecordsOperationComponent {
     });
     readonly #routeRows = computed(() => {
         const operationNumber = this.operationNumber();
-        return operationNumber
-            ? buildRouteRows({
-                  dayCalendars: this.#dayCalendars(),
-                  calendars: this.#calendarList.calendars(),
-                  operationsByCalendar: this.#store.operationsByCalendar(),
-                  operationNumber,
-              })
-            : [];
+        if (!operationNumber) return [];
+        const rows = buildRouteRows({
+            dayCalendars: this.#dayCalendars(),
+            calendars: this.#calendarList.calendars(),
+            operationsByCalendar: this.#store.operationsByCalendar(),
+            operationNumber,
+        });
+        const calendars = this.#calendarList.calendars();
+        return sortRouteRows(
+            [
+                ...rows,
+                ...buildSpecialRouteRows({
+                    specialOperationsByDate:
+                        this.#store.specialOperationsByDate(),
+                    dates: this.#specialDates(),
+                    operationNumber,
+                    existingOperationIds: rows.map(
+                        (r) => r.operation.operationId,
+                    ),
+                }),
+            ],
+            calendars,
+        );
     });
     protected readonly routeRows = computed(() =>
         buildRouteCardRows(this.#routeRows(), this.#store.tripsByOperation()),
@@ -184,17 +220,28 @@ export class RecordsOperationComponent {
     protected readonly serviceDays = computed(() => {
         const operationNumber = this.operationNumber();
         const resolved = this.#resolvedDayCalendars();
-        return operationNumber && resolved && this.#datesLoaded()
-            ? buildMonthNumberDays(
-                  this.month(),
-                  resolved,
-                  buildNumberDays({
-                      dayCalendars: resolved,
-                      operationsByCalendar: this.#store.operationsByCalendar(),
-                      operationNumber,
-                  }),
-              )
-            : {};
+        if (!operationNumber || !resolved || !this.#datesLoaded()) return {};
+        // 臨時がありうる日は、その日の運用で引く
+        const special = buildSpecialNumberDays(
+            this.#store.specialOperationsByDate(),
+            this.#specialDates(),
+            operationNumber,
+        );
+        const specialCalendars = Object.fromEntries(
+            Object.keys(special).map((date) => [date, 'special']),
+        );
+        return buildMonthNumberDays(
+            this.month(),
+            { ...resolved, ...specialCalendars },
+            {
+                ...buildNumberDays({
+                    dayCalendars: resolved,
+                    operationsByCalendar: this.#store.operationsByCalendar(),
+                    operationNumber,
+                }),
+                ...special,
+            },
+        );
     });
     protected readonly holidays = computed(() =>
         this.#store.calendarDatesMonth() === this.month()
@@ -284,6 +331,7 @@ export class RecordsOperationComponent {
         () =>
             this.#datesSettled() &&
             this.#datesLoaded() &&
+            this.#specialSettled() &&
             areAllSettled(
                 this.#monthCalendarIds(),
                 this.#store.operationsByCalendar(),
@@ -305,7 +353,7 @@ export class RecordsOperationComponent {
     });
     readonly #allSettled = computed(() =>
         isFirstMonthSettled({
-            datesSettled: this.#datesSettled(),
+            datesSettled: this.#datesSettled() && this.#specialSettled(),
             monthCalendarIds: this.#monthCalendarIds(),
             operationsByCalendar: this.#store.operationsByCalendar(),
             operationsErrorCalendars: this.#store.operationsErrorCalendars(),
@@ -374,6 +422,13 @@ export class RecordsOperationComponent {
             untracked(() => this.#fetchLists([...ids], false));
         });
 
+        // 臨時がありうる日の運用を、その日に有効なダイヤの組で取る
+        effect(() => {
+            if (this.#isServer) return;
+            const dates = this.#specialDates();
+            untracked(() => this.#fetchSpecial(dates, false));
+        });
+
         // 行路は、行路のカードの各行の運用の分を取る
         effect(() => {
             if (this.#isServer) return;
@@ -405,6 +460,14 @@ export class RecordsOperationComponent {
             if (!forceReload && this.#requestedLists.has(id)) continue;
             this.#requestedLists.add(id);
             this.#service.fetchOperations(id, forceReload).subscribe();
+        }
+    }
+
+    #fetchSpecial(dates: readonly string[], forceReload: boolean): void {
+        for (const date of dates) {
+            if (!forceReload && this.#requestedSpecial.has(date)) continue;
+            this.#requestedSpecial.add(date);
+            this.#service.fetchSpecialOperations(date, forceReload).subscribe();
         }
     }
 
@@ -444,6 +507,7 @@ export class RecordsOperationComponent {
                 ],
                 true,
             );
+            this.#fetchSpecial(this.#specialDates(), true);
             this.#fetchTrips(
                 this.#routeRows().map((r) => r.operation.operationId),
                 true,

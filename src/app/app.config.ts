@@ -28,7 +28,6 @@ import {
     withRouterConfig,
 } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
-import { AdsenseModule } from 'ng2-adsense';
 import { LoggerModule, NgxLoggerLevel } from 'ngx-logger';
 import { environment } from 'src/environments/environment';
 import { APP_ROUTES } from './app.route';
@@ -70,10 +69,6 @@ export const appConfig: ApplicationConfig = {
             enabled: environment.production,
         }),
         importProvidersFrom(
-            AdsenseModule.forRoot({
-                adClient: 'ca-pub-8923857677281403',
-                fullWidthResponsive: false,
-            }),
             LoggerModule.forRoot({
                 level: environment.production
                     ? NgxLoggerLevel.OFF
