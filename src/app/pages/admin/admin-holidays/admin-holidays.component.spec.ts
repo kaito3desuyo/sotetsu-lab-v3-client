@@ -273,9 +273,11 @@ describe('AdminHolidaysComponent', () => {
             )[1] as HTMLElement
         ).click();
 
-        expect(calendarService.putDates).toHaveBeenCalledWith('H', [
-            { date: '2027-01-12', memo: '成人の日' },
-        ]);
+        expect(calendarService.putDates).toHaveBeenCalledWith(
+            'H',
+            [{ date: '2027-01-12', memo: '成人の日' }],
+            expect.any(Array),
+        );
         expect(calendarService.findHolidays).toHaveBeenCalledTimes(1);
         expect(notification.open).toHaveBeenCalledWith(
             '祝日をそろえました',

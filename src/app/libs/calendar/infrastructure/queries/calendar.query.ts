@@ -388,9 +388,11 @@ export class CalendarQuery {
     putDates(
         calendarId: string,
         dates: PutCalendarDateDto[],
+        expectedDates?: PutCalendarDateDto[],
     ): Observable<void> {
         return this.#http.put<void>(`${this.#v3ApiUrl}/${calendarId}/dates`, {
             dates,
+            ...(expectedDates ? { expectedDates } : {}),
         });
     }
 

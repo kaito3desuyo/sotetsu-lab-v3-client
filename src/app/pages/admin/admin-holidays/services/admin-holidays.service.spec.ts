@@ -90,13 +90,21 @@ describe('AdminHolidaysService', () => {
             'H2',
             'W2',
         ]);
-        expect(calendarService.putDates).toHaveBeenNthCalledWith(1, 'H1', [
-            { date: '2026-12-31', memo: '大晦日' },
-            { date: '2027-01-01', memo: '元日' },
-        ]);
-        expect(calendarService.putDates).toHaveBeenNthCalledWith(4, 'W2', [
-            { date: '2027-03-22', memo: '春分の日' },
-        ]);
+        expect(calendarService.putDates).toHaveBeenNthCalledWith(
+            1,
+            'H1',
+            [
+                { date: '2026-12-31', memo: '大晦日' },
+                { date: '2027-01-01', memo: '元日' },
+            ],
+            expect.any(Array),
+        );
+        expect(calendarService.putDates).toHaveBeenNthCalledWith(
+            4,
+            'W2',
+            [{ date: '2027-03-22', memo: '春分の日' }],
+            expect.any(Array),
+        );
     });
 
     it('書く直前にそのダイヤの日付を読む', async () => {
@@ -124,6 +132,64 @@ describe('AdminHolidaysService', () => {
             'get W2',
             'put W2',
         ]);
+    });
+
+    it('読んだときの日付（memo も）を expectedDates として送る', async () => {
+        await lastValueFrom(service.addHolidays(twoBatchPlan()));
+
+        expect(calendarService.putDates).toHaveBeenNthCalledWith(
+            1,
+            'H1',
+            expect.any(Array),
+            [{ date: '2026-12-31', memo: '大晦日' }],
+        );
+        expect(calendarService.putDates).toHaveBeenNthCalledWith(
+            3,
+            'H2',
+            expect.any(Array),
+            [{ date: '2027-12-31', memo: '大晦日' }],
+        );
+    });
+
+    it('409（読んだあとに変えられた）なら、読み直して 1 回だけ送り直す', async () => {
+        let h1Puts = 0;
+        calendarService.putDates.mockImplementation((id: string) => {
+            if (id === 'H1' && h1Puts++ === 0) {
+                existingRows['H1'] = [
+                    row('2026-12-31', '大晦日'),
+                    row('2027-01-02', '別の人が足した'),
+                ];
+                return throwError(() => new HttpErrorResponse({ status: 409 }));
+            }
+            return of(undefined);
+        });
+
+        const result = await lastValueFrom(service.addHolidays(twoBatchPlan()));
+
+        const h1 = calendarService.putDates.mock.calls.filter(
+            (c) => c[0] === 'H1',
+        );
+        expect(h1).toHaveLength(2);
+        expect(h1[1][1]).toContainEqual({
+            date: '2027-01-02',
+            memo: '別の人が足した',
+        });
+        expect(h1[1][2]).toContainEqual({
+            date: '2027-01-02',
+            memo: '別の人が足した',
+        });
+        expect(result.ok).toBe(true);
+    });
+
+    it('409 が続けば、送り直しは 1 回でやめて失敗で返す', async () => {
+        calendarService.putDates.mockReturnValue(
+            throwError(() => new HttpErrorResponse({ status: 409 })),
+        );
+
+        const result = await lastValueFrom(service.addHolidays(twoBatchPlan()));
+
+        expect(calendarService.putDates).toHaveBeenCalledTimes(2);
+        expect(result.ok).toBe(false);
     });
 
     it('途中で失敗したら止め、partial で返し、一覧を読み直す', async () => {
@@ -174,10 +240,18 @@ describe('AdminHolidaysService', () => {
             'W1',
             'H1',
         ]);
-        expect(calendarService.putDates).toHaveBeenNthCalledWith(1, 'W1', [
-            { date: '2026-05-03', memo: 'x' },
-        ]);
-        expect(calendarService.putDates).toHaveBeenNthCalledWith(2, 'H1', []);
+        expect(calendarService.putDates).toHaveBeenNthCalledWith(
+            1,
+            'W1',
+            [{ date: '2026-05-03', memo: 'x' }],
+            expect.any(Array),
+        );
+        expect(calendarService.putDates).toHaveBeenNthCalledWith(
+            2,
+            'H1',
+            [],
+            expect.any(Array),
+        );
     });
 
     it('そろえるは欠けている側のダイヤに足す', async () => {
@@ -194,10 +268,14 @@ describe('AdminHolidaysService', () => {
         const result = await lastValueFrom(service.alignHoliday(holiday));
 
         expect(result).toEqual({ ok: true, count: 1 });
-        expect(calendarService.putDates).toHaveBeenCalledWith('H1', [
-            { date: '2026-12-31', memo: '大晦日' },
-            { date: '2027-01-01', memo: '元日' },
-        ]);
+        expect(calendarService.putDates).toHaveBeenCalledWith(
+            'H1',
+            [
+                { date: '2026-12-31', memo: '大晦日' },
+                { date: '2027-01-01', memo: '元日' },
+            ],
+            expect.any(Array),
+        );
     });
 
     it('相手のダイヤが無ければ、そろえるは何も書かずに失敗で返す', async () => {

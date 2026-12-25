@@ -342,6 +342,26 @@ describe('OperationQuery', () => {
         controller.verify();
     });
 
+    it('運用の行路: 422 の reason が operation_not_on_date なら、文言が変わっても null にする', () => {
+        const { query, controller } = setup();
+        let result: unknown = 'unset';
+
+        query
+            .findOneWithTrips({ operationId: 'op-x', date: '2026-04-04' })
+            .subscribe({ next: (value) => (result = value) });
+        controller.expectOne(`${url}/op-x/trips?date=2026-04-04`).flush(
+            {
+                message: '別の言い方',
+                statusCode: 422,
+                reason: 'operation_not_on_date',
+            },
+            { status: 422, statusText: 'Unprocessable' },
+        );
+
+        expect(result).toBeNull();
+        controller.verify();
+    });
+
     it('運用の行路: date を付けた 422 でも、理由が「その日の運用ではない」以外ならエラーにする', () => {
         const { query, controller } = setup();
         let failed = false;
