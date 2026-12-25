@@ -79,7 +79,14 @@ export function buildTripFormGroup({
             tripBlockId: [trip.tripBlockId],
             depotIn: [trip.depotIn],
             depotOut: [trip.depotOut],
-            calendarId: [calendarId, [Validators.required]],
+            // 更新のときは列車がもともと持つダイヤを残す。開いたダイヤで送ると、運休日つきへ
+            // 移した（置き換えた）列車が親の定期に戻っていた（api も 422 で断る）
+            calendarId: [
+                mode === EAdminTimetableEditFormMode.UPDATE && trip.calendarId
+                    ? trip.calendarId
+                    : calendarId,
+                [Validators.required],
+            ],
             times: fb.array(
                 stations.map((station) =>
                     buildTripTimeFormGroup({

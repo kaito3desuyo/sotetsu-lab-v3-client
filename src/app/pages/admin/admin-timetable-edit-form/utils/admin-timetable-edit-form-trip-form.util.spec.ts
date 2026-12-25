@@ -119,6 +119,42 @@ describe('buildTripFormGroup', () => {
         expect(form.getRawValue().operationIds).toEqual([]);
     });
 
+    describe('列車のダイヤ', () => {
+        const onCancellable = {
+            ...trip,
+            calendarId: 'cancellable',
+        } as TripDetailsDto;
+
+        it('更新のときは、列車がもともと持つダイヤを残す（置き換えた列車を親の定期に戻さない）', () => {
+            const form = buildTripFormGroup({
+                ...base,
+                mode: EAdminTimetableEditFormMode.UPDATE,
+                trip: onCancellable,
+            });
+
+            expect(form.getRawValue().calendarId).toBe('cancellable');
+        });
+
+        it('コピーのときは、開いたダイヤに入れる', () => {
+            const form = buildTripFormGroup({
+                ...base,
+                mode: EAdminTimetableEditFormMode.COPY,
+                trip: onCancellable,
+            });
+
+            expect(form.getRawValue().calendarId).toBe('calendar');
+        });
+
+        it('新しく足す列車は、開いたダイヤに入れる', () => {
+            const form = buildTripFormGroup({
+                ...base,
+                mode: EAdminTimetableEditFormMode.UPDATE,
+            });
+
+            expect(form.getRawValue().calendarId).toBe('calendar');
+        });
+    });
+
     describe('ほかのダイヤの運用の割り当てを持つ列車', () => {
         const mixed = {
             ...trip,
