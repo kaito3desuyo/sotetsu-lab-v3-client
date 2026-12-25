@@ -1,23 +1,41 @@
 import { AgencyDetailsDto } from 'src/app/libs/agency/usecase/dtos/agency-details.dto';
 
+export interface VehicleModificationDto {
+    modifiedOn: string | null;
+    kind: string;
+    value: string | null;
+    description: string | null;
+}
+
+export interface VehicleFormationDto {
+    carNumber: number;
+    vehicleId: string;
+    vehicle?: {
+        vehicleNumber: string;
+        modifications?: VehicleModificationDto[];
+    };
+}
+
 export interface FormationDetailsDto {
     formationId: string;
 
-    agencyId?: string;
+    agencyId: string;
 
-    vehicleType?: string;
+    vehicleType: string;
 
-    formationNumber?: string;
+    formationNumber: string;
 
-    formationDescription?: string;
+    formationDescription: string | null;
 
-    startDate?: string;
+    startDate: string | null;
 
-    endDate?: string;
+    endDate: string | null;
 
-    createdAt?: string;
+    createdAt: string;
 
-    updatedAt?: string;
+    updatedAt: string;
 
     agency?: AgencyDetailsDto;
+
+    vehicleFormations?: VehicleFormationDto[];
 }

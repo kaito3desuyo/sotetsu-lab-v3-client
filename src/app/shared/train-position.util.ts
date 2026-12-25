@@ -1,10 +1,14 @@
-import { getRailwayDate, toAbsoluteTime } from 'src/app/core/utils/railway-day';
+import {
+    railwayDayStart,
+    toAbsoluteTime,
+} from 'src/app/core/utils/railway-day';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { isTransferEnd } from 'src/app/libs/operation/usecase/transfer-marker.util';
 import { RouteStationDto } from 'src/app/libs/route/usecase/dtos/route-stations.dto';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import { pickTripOperationList } from './pick-trip-operation-list.util';
 
 /**
  * 列車位置算出（N2 列車位置情報ページ）の純関数群。
@@ -49,7 +53,7 @@ export type TrainPosition =
 /**
  * trip times の days は **1-based**（day 1 = 運行の営業日当日、day 2 = 24 時超えの翌日分）で
  * 実データが格納されている。toAbsoluteTime は 0 始まりの日オフセットを取るため、-1 して渡す
- * （営業日 = getRailwayDate(at) の 0 時基準に一致させる）。欠落時は day 1（オフセット 0）とみなす。
+ * （営業日 = railwayDayStart(at) の 0 時基準に一致させる）。欠落時は day 1（オフセット 0）とみなす。
  */
 function dayOffset(days: number | null | undefined): number {
     return (days ?? 1) - 1;
@@ -150,10 +154,12 @@ function isTransferEndOf(
     trip: TripDetailsDto,
     side: 'in' | 'out',
     links: readonly OperationItineraryLinkDto[],
+    allowedOperationIds?: ReadonlySet<string>,
 ): boolean {
     return isTransferEnd({
         side,
-        tripOperationListId: trip.tripOperationLists?.[0]?.tripOperationListId,
+        tripOperationListId: pickTripOperationList(trip, allowedOperationIds)
+            ?.tripOperationListId,
         tripId: trip.tripId,
         links: links as OperationItineraryLinkDto[],
     });
@@ -163,11 +169,13 @@ function isTransferEndOf(
  * 折り返し: 同じ運用の列車が終点に着き、別の trip block（逆向き）で同じ駅を発つとき、
  * 発つ列車の tripId → 着く列車 を返す。折り返しは block に含まれないので運用でつなぐ。
  * 入庫する列車・出庫する列車は車両基地を挟むので含めない。
- * 別の運用へ移る端・別の運用から来る端（乗り移り・決まり 2）も、入出庫の値に頼らず links で見分けて含めない。
+ * 別の運用へ移る端・別の運用から来る端（運番変更・決まり 2）も、入出庫の値に頼らず links で見分けて含めない。
+ * 列車の運用の行は allowedOperationIds（その日の運用の id）に入るものを選ぶ（pickTripOperationList）。
  */
 export function findTurnarounds(
     tripBlocks: readonly TripBlockDetailsDto[],
     links: readonly OperationItineraryLinkDto[] = [],
+    allowedOperationIds?: ReadonlySet<string>,
 ): ReadonlyMap<string, TripDetailsDto> {
     const entriesByOperationId = new Map<
         string,
@@ -179,7 +187,10 @@ export function findTurnarounds(
     >();
     for (const block of tripBlocks) {
         for (const trip of block.trips ?? []) {
-            const operationId = trip.tripOperationLists?.[0]?.operationId;
+            const operationId = pickTripOperationList(
+                trip,
+                allowedOperationIds,
+            )?.operationId;
             const stops = timedStops(trip.times);
             if (!operationId || stops.length === 0) {
                 continue;
@@ -204,8 +215,18 @@ export function findTurnarounds(
                 previous.block !== next.block &&
                 !previous.trip.depotIn &&
                 !next.trip.depotOut &&
-                !isTransferEndOf(previous.trip, 'in', links) &&
-                !isTransferEndOf(next.trip, 'out', links) &&
+                !isTransferEndOf(
+                    previous.trip,
+                    'in',
+                    links,
+                    allowedOperationIds,
+                ) &&
+                !isTransferEndOf(
+                    next.trip,
+                    'out',
+                    links,
+                    allowedOperationIds,
+                ) &&
                 last.stationId != null &&
                 last.stationId === next.stops[0].stationId
             ) {
@@ -332,22 +353,24 @@ function estimateTripPosition(
  * @param tripBlocks 対象ダイヤの全 tripBlock（tripDirection 上下分含めて呼び出し側で束ねたもの）
  * @param stationAxis 対象路線の駅リスト（route-stations 由来。順序は問わない）
  * @param at 位置算出の基準時刻
- * @param links 運用の乗り移りを見分けるつながり（省略すると乗り移りは見分けない）
+ * @param links 運番変更を見分けるつながり（省略すると運番変更は見分けない）
+ * @param allowedOperationIds その日の運用の id。列車の運用の行をこの中から選ぶ
  */
 export function estimatePositions(
     tripBlocks: TripBlockDetailsDto[],
     stationAxis: RouteStationDto[],
     at: Date,
     links: readonly OperationItineraryLinkDto[] = [],
+    allowedOperationIds?: ReadonlySet<string>,
 ): TrainPosition[] {
     const axisStationIds = new Set(
         stationAxis
             .map((s) => s.stationId)
             .filter((id): id is string => id !== undefined),
     );
-    const base = getRailwayDate(at);
+    const base = railwayDayStart(at);
     const continuations = findContinuations(tripBlocks);
-    const turnarounds = findTurnarounds(tripBlocks, links);
+    const turnarounds = findTurnarounds(tripBlocks, links, allowedOperationIds);
 
     const positions: TrainPosition[] = [];
     for (const block of tripBlocks) {

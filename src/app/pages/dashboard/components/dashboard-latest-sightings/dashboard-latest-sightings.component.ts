@@ -1,21 +1,22 @@
+import { operationTimetableLink } from 'src/app/core/utils/operation-timetable-link';
+import { toRailwayDateKey } from 'src/app/core/utils/railway-day';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
     inject,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { AgencyListStateQuery } from 'src/app/global-states/agency-list.state';
-import { RouteStationListStateQuery } from 'src/app/global-states/route-station-list.state';
-import { TodaysFormationListStateQuery } from 'src/app/global-states/todays-formation-list.state';
-import { TodaysOperationListStateQuery } from 'src/app/global-states/todays-operation-list.state';
-import { OperationNumberColorPipe } from 'src/app/core/pipes/operation-number-color.pipe';
+import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { TodaysFormationListState } from 'src/app/global-states/todays-formation-list.state';
+import { TodaysOperationListState } from 'src/app/global-states/todays-operation-list.state';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { formatFormationAnnotation } from 'src/app/shared/formation-annotation.util';
-import { OperationNumberLinkComponent } from 'src/app/shared/operation-number-link/operation-number-link.component';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { TripPositionComponent } from 'src/app/shared/trip-position/trip-position.component';
 import { DashboardStore } from '../../stores/dashboard.store';
+import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
 /**
  * 「最新の目撃情報」直近 3 件（N3）。
@@ -34,58 +35,36 @@ import { DashboardStore } from '../../stores/dashboard.store';
     templateUrl: './dashboard-latest-sightings.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        FormationNumberLinkComponent,
         DateFnsPipe,
-        OperationNumberColorPipe,
-        OperationNumberLinkComponent,
+        OperationNumberTagComponent,
         SkeletonBarComponent,
         TripPositionComponent,
     ],
 })
 export class DashboardLatestSightingsComponent {
-    readonly #routeStationListStateQuery = inject(RouteStationListStateQuery);
-    readonly #agencyListStateQuery = inject(AgencyListStateQuery);
-    readonly #todaysOperationListStateQuery = inject(
-        TodaysOperationListStateQuery,
-    );
-    readonly #todaysFormationListStateQuery = inject(
-        TodaysFormationListStateQuery,
-    );
+    /** 運用番号のチップから、目撃した日（4 時区切り）の運用別時刻表へ */
+    protected readonly operationTimetableLink = operationTimetableLink;
+    protected readonly railwayDateOf = toRailwayDateKey;
+    readonly #routeStationListState = inject(RouteStationListState);
+    readonly #agencyListState = inject(AgencyListState);
+    readonly #todaysOperationListState = inject(TodaysOperationListState);
+    readonly #todaysFormationListState = inject(TodaysFormationListState);
+    readonly #store = inject(DashboardStore);
 
     readonly skeletonRows = [0, 1, 2];
 
-    readonly isLoading = toSignal(DashboardStore.isLoading$, {
-        initialValue: true,
-    });
-    readonly #sightings = toSignal(DashboardStore.latestSightings$, {
-        initialValue: [],
-    });
-    readonly #positions = toSignal(DashboardStore.latestSightingPositions$, {
-        initialValue: {},
-    });
-    readonly stations = toSignal(this.#routeStationListStateQuery.stations$, {
-        initialValue: [],
-    });
-    readonly itineraryLinks = toSignal(DashboardStore.itineraryLinks$, {
-        initialValue: [],
-    });
-    readonly tripClasses = toSignal(DashboardStore.tripClasses$, {
-        initialValue: [],
-    });
-    readonly #todaysCalendar = toSignal(DashboardStore.todaysCalendar$, {
-        initialValue: null,
-    });
+    readonly isLoading = this.#store.isLoading;
+    readonly #sightings = this.#store.latestSightings;
+    readonly #positions = this.#store.latestSightingPositions;
+    readonly stations = this.#routeStationListState.stations;
+    readonly itineraryLinks = this.#store.itineraryLinks;
+    readonly tripClasses = this.#store.tripClasses;
+    readonly #todaysCalendar = this.#store.todaysCalendar;
     readonly calendarId = computed(() => this.#todaysCalendar()?.calendarId);
-    readonly #operations = toSignal(
-        this.#todaysOperationListStateQuery.todaysOperations$,
-        { initialValue: [] },
-    );
-    readonly #formations = toSignal(
-        this.#todaysFormationListStateQuery.todaysFormations$,
-        { initialValue: [] },
-    );
-    readonly #agencies = toSignal(this.#agencyListStateQuery.agencies$, {
-        initialValue: [],
-    });
+    readonly #operations = this.#todaysOperationListState.todaysOperations;
+    readonly #formations = this.#todaysFormationListState.todaysFormations;
+    readonly #agencies = this.#agencyListState.agencies;
 
     readonly #operationNumberById = computed(
         () =>

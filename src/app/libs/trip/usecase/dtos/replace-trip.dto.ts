@@ -12,7 +12,6 @@ export interface ReplaceTripDto {
     depotIn: boolean;
     depotOut: boolean;
     calendarId: string | null;
-    extraCalendarId: string | null;
     times: ReplaceTimeDto[];
     tripOperationLists: ReplaceTripOperationListDto[];
 }

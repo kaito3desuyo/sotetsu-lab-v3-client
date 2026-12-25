@@ -1,8 +1,18 @@
-import { createStore, select, setProp, withProps } from '@ngneat/elf';
+import { computed, inject } from '@angular/core';
+import {
+    patchState,
+    signalStore,
+    withComputed,
+    withFeature,
+    withHooks,
+    withMethods,
+    withState,
+} from '@ngrx/signals';
 import { format, parse } from 'date-fns';
 import { minBy } from 'es-toolkit/compat';
-import { combineLatest } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
+import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
 import { toServiceSeconds } from 'src/app/core/utils/railway-day';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
@@ -10,19 +20,24 @@ import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operati
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
-import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
-import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
+import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import {
+    CalendarOperationScope,
+    pickCalendarModeOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 
 type StoreProps = {
     calendarId: CalendarDetailsDto['calendarId'] | null;
     stationId: StationDetailsDto['stationId'] | null;
     tripDirection: ETripDirection | null;
     calendar: CalendarDetailsDto | null;
-    trips: TripDetailsDto[];
-    tripBlocks: TripBlockDetailsDto[];
+    trips: TripWithTimesDto[];
+    tripBlocks: TripBlockWithTripsDto[];
     tripClasses: TripClassDetailsDto[];
-    stations: StationDetailsDto[];
     operations: OperationDetailsDto[];
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと、結んだ臨時ダイヤの運用）。取れていないときは null。保存には入れない */
+    operationScope: CalendarOperationScope | null;
     /**
      * G1（充当編成「不明」バグ修正）: operation-real-time と同じキー付け方に統一する。
      * 配列で保持し expectedSighting.operation.operationNumber に一致するものを
@@ -36,32 +51,45 @@ type StoreProps = {
         OperationSightingTimeCrossSectionDto
     >;
     hasFetchedTimetable: boolean;
+    /** 画面は出せたが、一部の取得（目撃の時刻断面）に失敗したか。知らせの帯を出す。保存には入れない */
+    partialFailure: boolean;
     loadingQueue: boolean[];
 };
 
-const store = createStore(
-    { name: 'TimetableStationStore' },
-    withProps<StoreProps>({
-        calendarId: null,
-        stationId: null,
-        tripDirection: null,
-        calendar: null,
-        trips: [],
-        tripBlocks: [],
-        tripClasses: [],
-        stations: [],
-        operations: [],
-        operationSightingTimeCrossSections: {},
-        hasFetchedTimetable: false,
-        loadingQueue: [],
-    }),
-);
+/**
+ * 圏外のために端末に保存する中身。充当編成（operationSightingTimeCrossSections）は
+ * 「今日」で変わるので入れない。
+ */
+export type TimetableStationSnapshot = Pick<
+    StoreProps,
+    'calendar' | 'trips' | 'tripBlocks' | 'tripClasses' | 'operations'
+>;
+
+/** 圏外のために端末に保存する充当編成（時刻表とは別に、日付つきで保存する） */
+export type TimetableStationSightingsSnapshot =
+    StoreProps['operationSightingTimeCrossSections'];
+
+const initialState: StoreProps = {
+    calendarId: null,
+    stationId: null,
+    tripDirection: null,
+    calendar: null,
+    trips: [],
+    tripBlocks: [],
+    tripClasses: [],
+    operations: [],
+    operationScope: null,
+    operationSightingTimeCrossSections: {},
+    hasFetchedTimetable: false,
+    partialFailure: false,
+    loadingQueue: [],
+};
 
 function sortTrips(
-    trips: TripDetailsDto[],
-    tripBlocks: TripBlockDetailsDto[],
-    stationId: StationDetailsDto['stationId'],
-): TripDetailsDto[] {
+    trips: TripWithTimesDto[],
+    tripBlocks: TripBlockWithTripsDto[],
+    stationId: StationDetailsDto['stationId'] | null,
+): TripWithTimesDto[] {
     return trips
         .map((o) => ({
             ...o,
@@ -72,7 +100,7 @@ function sortTrips(
         .map((o) => ({
             ...o,
             tripBlock: {
-                ...o.tripBlock,
+                ...(o.tripBlock ?? { tripBlockId: o.tripBlockId }),
                 trips: (o.tripBlock?.trips ?? []).sort((a, b) => {
                     const aTime = minBy(a.times, (o2) => o2.stopSequence);
                     const bTime = minBy(b.times, (o2) => o2.stopSequence);
@@ -94,13 +122,21 @@ function sortTrips(
             const aStationTime = a.times.find((t) => t.stationId === stationId);
             const bStationTime = b.times.find((t) => t.stationId === stationId);
             const aDay =
-                aStationTime?.departureDays ?? aStationTime?.arrivalDays ?? null;
+                aStationTime?.departureDays ??
+                aStationTime?.arrivalDays ??
+                null;
             const aTime =
-                aStationTime?.departureTime ?? aStationTime?.arrivalTime ?? null;
+                aStationTime?.departureTime ??
+                aStationTime?.arrivalTime ??
+                null;
             const bDay =
-                bStationTime?.departureDays ?? bStationTime?.arrivalDays ?? null;
+                bStationTime?.departureDays ??
+                bStationTime?.arrivalDays ??
+                null;
             const bTime =
-                bStationTime?.departureTime ?? bStationTime?.arrivalTime ?? null;
+                bStationTime?.departureTime ??
+                bStationTime?.arrivalTime ??
+                null;
 
             return (
                 toServiceSeconds(aDay, aTime) - toServiceSeconds(bDay, bTime)
@@ -108,28 +144,37 @@ function sortTrips(
         });
 }
 
-function extractOperationIds(trips: TripDetailsDto[]): string[] {
+function extractOperationIds(
+    trips: TripWithTimesDto[],
+    scope: CalendarOperationScope | null,
+): string[] {
     return Array.from(
         new Set(
             trips
                 .filter((trip) => trip.tripOperationLists?.length)
-                .map((trip) => trip.tripOperationLists?.[0]?.operationId),
+                .flatMap((trip) => {
+                    const operationId = pickCalendarModeOperationList(
+                        trip,
+                        scope,
+                    )?.operationId;
+                    return operationId === undefined ? [] : [operationId];
+                }),
         ),
     );
 }
 
 function generateTableData(
-    trips: TripDetailsDto[],
-    stationId: StationDetailsDto['stationId'],
+    trips: TripWithTimesDto[],
+    stationId: StationDetailsDto['stationId'] | null,
 ): {
-    day: number;
-    hour: string;
-    trips: TripDetailsDto[];
+    day: number | null;
+    hour: string | null;
+    trips: TripWithTimesDto[];
 }[] {
     const data: {
-        day: number;
-        hour: string;
-        trips: TripDetailsDto[];
+        day: number | null;
+        hour: string | null;
+        trips: TripWithTimesDto[];
     }[] = [];
 
     for (const trip of trips) {
@@ -164,117 +209,164 @@ function generateTableData(
     return data;
 }
 
-export const TimetableStationStore = {
-    setCalendarId(calendarId: CalendarDetailsDto['calendarId']): void {
-        store.update(setProp('calendarId', () => calendarId));
-    },
-    setStationId(stationId: StationDetailsDto['stationId']): void {
-        store.update(setProp('stationId', () => stationId));
-    },
-    setTripDirection(tripDirection: ETripDirection): void {
-        store.update(setProp('tripDirection', () => tripDirection));
-    },
-    setCalendar(calendar: CalendarDetailsDto): void {
-        store.update(setProp('calendar', () => calendar));
-    },
-    setTrips(trips: TripDetailsDto[]): void {
-        store.update(setProp('trips', () => trips));
-    },
-    setTripBlocks(tripBlocks: TripBlockDetailsDto[]): void {
-        store.update(setProp('tripBlocks', () => tripBlocks));
-    },
-    setTripClasses(tripClasses: TripClassDetailsDto[]): void {
-        store.update(setProp('tripClasses', () => tripClasses));
-    },
-    setStations(stations: StationDetailsDto[]): void {
-        store.update(setProp('stations', () => stations));
-    },
-    setOperations(operations: OperationDetailsDto[]): void {
-        store.update(setProp('operations', () => operations));
-    },
-    setOperationSightingTimeCrossSection(
-        operationNumber: string,
-        timeCrossSection: OperationSightingTimeCrossSectionDto,
-    ): void {
-        store.update(
-            setProp('operationSightingTimeCrossSections', (state) => ({
-                ...state,
-                [operationNumber]: timeCrossSection,
-            })),
-        );
-    },
-    resetOperationSightingTimeCrossSections(): void {
-        store.update(
-            setProp('operationSightingTimeCrossSections', () => ({})),
-        );
-    },
-    /** いまの駅・ダイヤ・方向の取得が終わったか（失敗しても true）。取る前は時刻表の代わりに骨組みを出す */
-    setHasFetchedTimetable(value: boolean): void {
-        store.update(setProp('hasFetchedTimetable', () => value));
-    },
-    enableLoading(): void {
-        store.update(setProp('loadingQueue', (state) => state.concat(true)));
-    },
-    disableLoading(): void {
-        store.update(setProp('loadingQueue', (state) => state.slice(1)));
-    },
-    resetLoading(): void {
-        store.update(setProp('loadingQueue', () => []));
-    },
-
-    calendarId$: store.pipe(select((state) => state.calendarId)),
-    stationId$: store.pipe(select((state) => state.stationId)),
-    tripDirection$: store.pipe(select((state) => state.tripDirection)),
-    calendar$: store.pipe(select((state) => state.calendar)),
-    trips$: store.pipe(select((state) => state.trips)),
-    tripClasses$: store.pipe(select((state) => state.tripClasses)),
-    stations$: store.pipe(select((state) => state.stations)),
-    operations$: store.pipe(select((state) => state.operations)),
-    operationSightingTimeCrossSections$: store.pipe(
-        select((state) => state.operationSightingTimeCrossSections),
+export const TimetableStationStore = signalStore(
+    { providedIn: 'root' },
+    withState<StoreProps>(initialState),
+    withComputed(
+        ({ trips, tripBlocks, stationId, loadingQueue, operationScope }) => ({
+            /** 全駅（マスターデータ。RouteStationListState から読む） */
+            stations: inject(RouteStationListState).stations,
+            isLoading: computed(() => loadingQueue().length > 0),
+            operationIds: computed(() =>
+                extractOperationIds(trips(), operationScope()),
+            ),
+            timetableData: computed(() =>
+                generateTableData(
+                    sortTrips(trips(), tripBlocks(), stationId()),
+                    stationId(),
+                ),
+            ),
+        }),
     ),
-    hasFetchedTimetable$: store.pipe(
-        select((state) => state.hasFetchedTimetable),
-    ),
-    isLoading$: store.pipe(select((state) => state.loadingQueue.length > 0)),
+    withMethods((store) => {
+        // 取得の世代番号。ページを離れてすぐ戻ったとき、前のインスタンスの取得が
+        // 後から終わって新しい骨組みを消さないよう、コンポーネントでなくストアで数える
+        let fetchSeq = 0;
 
-    timetableData$: combineLatest([
-        store.pipe(select((state) => state.trips)),
-        store.pipe(select((state) => state.tripBlocks)),
-        store.pipe(select((state) => state.stationId)),
-    ]).pipe(
-        map(([trips, tripBlocks, stationId]) => ({
-            trips: sortTrips(trips, tripBlocks, stationId),
-            stationId,
-        })),
-        map(({ trips, stationId }) => generateTableData(trips, stationId)),
-    ),
+        return {
+            nextFetchSeq(): number {
+                return ++fetchSeq;
+            },
+            /** 世代を進めずに、いまの番号を返す（取り直しの途中で新しい取得が始まったかを見るため） */
+            currentFetchSeq(): number {
+                return fetchSeq;
+            },
+            isLatestFetch(seq: number): boolean {
+                return seq === fetchSeq;
+            },
+            setCalendarId(
+                calendarId: CalendarDetailsDto['calendarId'] | null,
+            ): void {
+                patchState(store, { calendarId });
+            },
+            setStationId(
+                stationId: StationDetailsDto['stationId'] | null,
+            ): void {
+                patchState(store, { stationId });
+            },
+            setTripDirection(tripDirection: ETripDirection | null): void {
+                patchState(store, { tripDirection });
+            },
+            setCalendar(calendar: CalendarDetailsDto | null): void {
+                patchState(store, { calendar });
+            },
+            setTrips(trips: TripWithTimesDto[]): void {
+                patchState(store, { trips });
+            },
+            setTripBlocks(tripBlocks: TripBlockWithTripsDto[]): void {
+                patchState(store, { tripBlocks });
+            },
+            setTripClasses(tripClasses: TripClassDetailsDto[]): void {
+                patchState(store, { tripClasses });
+            },
+            setOperationScope(
+                operationScope: CalendarOperationScope | null,
+            ): void {
+                patchState(store, { operationScope });
+            },
+            setOperations(operations: OperationDetailsDto[]): void {
+                patchState(store, { operations });
+            },
+            setOperationSightingTimeCrossSection(
+                operationNumber: string,
+                timeCrossSection: OperationSightingTimeCrossSectionDto,
+            ): void {
+                patchState(store, (state) => ({
+                    operationSightingTimeCrossSections: {
+                        ...state.operationSightingTimeCrossSections,
+                        [operationNumber]: timeCrossSection,
+                    },
+                }));
+            },
+            resetOperationSightingTimeCrossSections(): void {
+                patchState(store, { operationSightingTimeCrossSections: {} });
+            },
+            /** 一部の取得に失敗したか。取れたら false に戻す */
+            setPartialFailure(partialFailure: boolean): void {
+                patchState(store, { partialFailure });
+            },
+            /** いまの駅・ダイヤ・方向の取得が終わったか（失敗しても true）。取る前は時刻表の代わりに骨組みを出す */
+            setHasFetchedTimetable(value: boolean): void {
+                patchState(store, { hasFetchedTimetable: value });
+            },
+            enableLoading(): void {
+                patchState(store, (state) => ({
+                    loadingQueue: state.loadingQueue.concat(true),
+                }));
+            },
+            disableLoading(): void {
+                patchState(store, (state) => ({
+                    loadingQueue: state.loadingQueue.slice(1),
+                }));
+            },
+            resetLoading(): void {
+                patchState(store, { loadingQueue: [] });
+            },
+            /** 圏外のために保存する中身を取り出す */
+            snapshot(): TimetableStationSnapshot {
+                return {
+                    calendar: store.calendar(),
+                    trips: store.trips(),
+                    tripBlocks: store.tripBlocks(),
+                    tripClasses: store.tripClasses(),
+                    operations: store.operations(),
+                };
+            },
+            /** 保存した中身を戻す（条件の calendarId・stationId・tripDirection は今のまま） */
+            restoreSnapshot(data: TimetableStationSnapshot): void {
+                patchState(store, {
+                    calendar: data.calendar,
+                    trips: data.trips,
+                    tripBlocks: data.tripBlocks,
+                    tripClasses: data.tripClasses,
+                    operations: data.operations,
+                });
+            },
 
-    get calendarId(): CalendarDetailsDto['calendarId'] | null {
-        return store.getValue().calendarId;
-    },
-    get stationId(): StationDetailsDto['stationId'] | null {
-        return store.getValue().stationId;
-    },
-    get tripDirection(): ETripDirection | null {
-        return store.getValue().tripDirection;
-    },
-    get trips(): TripDetailsDto[] {
-        return store.getValue().trips;
-    },
-    get tripBlocks(): TripBlockDetailsDto[] {
-        return store.getValue().tripBlocks;
-    },
-    get operationIds(): string[] {
-        return extractOperationIds(store.getValue().trips);
-    },
-    get operations(): OperationDetailsDto[] {
-        return store.getValue().operations;
-    },
-    get operationSightingTimeCrossSections(): Record<
-        string,
-        OperationSightingTimeCrossSectionDto
-    > {
-        return store.getValue().operationSightingTimeCrossSections;
-    },
-} as const;
+            /** 圏外のために保存する充当編成を取り出す */
+            snapshotOperationSightingTimeCrossSections(): TimetableStationSightingsSnapshot {
+                return store.operationSightingTimeCrossSections();
+            },
+            /** 保存した充当編成を戻す */
+            restoreOperationSightingTimeCrossSections(
+                data: TimetableStationSightingsSnapshot,
+            ): void {
+                patchState(store, { operationSightingTimeCrossSections: data });
+            },
+        };
+    }),
+    withFeature((store) =>
+        withOfflineSnapshots({
+            main: {
+                key: 'TimetableStation',
+                select: () => store.snapshot(),
+                apply: (data: TimetableStationSnapshot) =>
+                    store.restoreSnapshot(data),
+            },
+            sightings: {
+                key: 'TimetableStationSightings',
+                select: () =>
+                    store.snapshotOperationSightingTimeCrossSections(),
+                apply: (data: TimetableStationSightingsSnapshot) =>
+                    store.restoreOperationSightingTimeCrossSections(data),
+            },
+        }),
+    ),
+    withAppDevtools('TimetableStationStore'),
+    withHooks({
+        onInit(store) {
+            // 旧版のファイル先頭の resetLoading() を引き継いだもの。fields 以外は戻さないので、今は空の loadingQueue を空にするだけ
+            store.resetLoading();
+        },
+    }),
+);

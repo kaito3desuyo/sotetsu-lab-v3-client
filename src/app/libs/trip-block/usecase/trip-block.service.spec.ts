@@ -58,3 +58,39 @@ describe('TripBlockService の書き込み', () => {
         expect(invalidator.invalidate).not.toHaveBeenCalled();
     });
 });
+
+describe('TripBlockService の要約の取得', () => {
+    it('query へそのまま渡す', () => {
+        const query = {
+            findTripSummaries: jest.fn(() => of([])),
+            findTripSummariesByTripBlockId: jest.fn(() => of([])),
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TripBlockCommand, useValue: {} },
+                { provide: TripBlockQuery, useValue: query },
+                { provide: QueryInvalidator, useValue: {} },
+            ],
+        });
+        const service = TestBed.inject(TripBlockService);
+        const params = {
+            calendarId: 'c1',
+            tripDirection: 0,
+            forceReload: true,
+        };
+
+        service.findTripSummaries(params).subscribe();
+        service
+            .findTripSummariesByTripBlockId('b1', { forceReload: true })
+            .subscribe();
+
+        expect(query.findTripSummaries).toHaveBeenCalledWith(params);
+        expect(query.findTripSummariesByTripBlockId).toHaveBeenCalledWith(
+            'b1',
+            {
+                forceReload: true,
+            },
+        );
+        TestBed.resetTestingModule();
+    });
+});

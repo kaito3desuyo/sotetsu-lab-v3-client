@@ -13,11 +13,12 @@
          以前は trip-blocks（数 MB）を取り終えるまで絞り込みと表を出さず、約 2 秒検索カードだけが見えて
          いて、届くと絞り込みと表がその上に入り検索カードを押し出していた（CLS 0.46・2026-10-22）。
          偽の「件数 0 / 0」を出さないのは前と同じ -->
-    @if (isLoading()) {
+    @if (isLoading() && !notFound()) {
         <div
             class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
         >
             <mat-progress-bar
+                aria-label="読み込み中"
                 color="accent"
                 mode="indeterminate"
             ></mat-progress-bar>
@@ -28,8 +29,6 @@
     <app-timetable-all-line-route-filter
         [alwaysVisible]="true"
         [summaryLead]="summaryLead()"
-        [collapsed]="controlCollapsed()"
-        (collapsedChange)="onControlCollapsedChange($event)"
     >
         <div
             bandLead
@@ -44,21 +43,37 @@
                     <mat-select
                         [value]="calendarId()"
                         (valueChange)="onCalendarChange($event)"
+                        appLazyOptions
+                        #lazyCalendar="appLazyOptions"
                     >
-                        @for (
-                            calendar of calendars();
-                            track calendar.calendarId
-                        ) {
-                            <mat-option [value]="calendar.calendarId">
+                        @if (lazyCalendar.ready()) {
+                            @for (
+                                calendar of calendars();
+                                track calendar.calendarId
+                            ) {
+                                <mat-option [value]="calendar.calendarId">
+                                    {{
+                                        calendar.startDate
+                                            | dateFns
+                                                : {
+                                                      format: 'yyyy/M/d改正',
+                                                      parseFormat: 'yyyy-MM-dd',
+                                                  }
+                                    }}
+                                    {{ calendar.calendarName }}
+                                </mat-option>
+                            }
+                        } @else if (calendar(); as selected) {
+                            <mat-option [value]="selected.calendarId">
                                 {{
-                                    calendar.startDate
+                                    selected.startDate
                                         | dateFns
                                             : {
                                                   format: 'yyyy/M/d改正',
                                                   parseFormat: 'yyyy-MM-dd',
                                               }
                                 }}
-                                {{ calendar.calendarName }}
+                                {{ selected.calendarName }}
                             </mat-option>
                         }
                     </mat-select>
@@ -69,29 +84,37 @@
                 ></app-today-calendar-button>
             </div>
             <mat-form-field class="tw-w-full" subscriptSizing="dynamic">
-                <mat-label>駅別時刻表へ移る</mat-label>
+                <mat-label>駅別時刻表へ移動する</mat-label>
                 <!-- ダイヤが無い間は選べない（calendar_id=null の URL に移らない） -->
                 <mat-select
-                    placeholder="駅を選ぶ"
+                    placeholder="駅を選択する"
                     [disabled]="!calendarId()"
                     (valueChange)="onStationSelect($event)"
+                    appLazyOptions
+                    #lazyStation="appLazyOptions"
                 >
-                    @for (group of stationGroups(); track group.routeId) {
-                        <mat-optgroup [label]="group.label">
-                            @for (
-                                station of group.stations;
-                                track station.stationId
-                            ) {
-                                <mat-option [value]="station.stationId">
-                                    {{ station.stationName }}
-                                </mat-option>
-                            }
-                        </mat-optgroup>
+                    @if (lazyStation.ready()) {
+                        @for (group of stationGroups(); track group.routeId) {
+                            <mat-optgroup [label]="group.label">
+                                @for (
+                                    station of group.stations;
+                                    track station.stationId
+                                ) {
+                                    <mat-option [value]="station.stationId">
+                                        {{ station.stationName }}
+                                    </mat-option>
+                                }
+                            </mat-optgroup>
+                        }
                     }
                 </mat-select>
             </mat-form-field>
         </div>
     </app-timetable-all-line-route-filter>
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.timetableAllLine"
+    ></app-ad-placeholder>
 
     <!-- ページはスクロールしないので貼り付きは要らない -->
     <div class="tw-shrink-0">
@@ -103,7 +126,9 @@
 
     <!-- 表のカード: 高さは画面の残り。縦横スクロールはカードの中の表の箱 -->
     <div class="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">
-        @if (isAwaitingTripBlocks()) {
+        @if (notFound()) {
+            <app-not-found-content></app-not-found-content>
+        } @else if (isAwaitingTripBlocks()) {
             <!-- 本物の表と同じ並び: ページ送り 48px・スクロールの箱（残りの高さ全部）。ダイヤの帯は 2026-10-22 に外した -->
             <article
                 class="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-overflow-clip tw-rounded-card tw-bg-white"
@@ -149,6 +174,9 @@
                 [bordersAfter]="bordersAfter()"
                 [endpoints]="endpoints()"
                 [previousTrips]="previousTrips()"
+                [specialMarks]="specialMarks()"
+                [operationScope]="operationScope()"
+                (specialMarkSelect)="onSpecialMarkSelected($event)"
                 (page)="onPaged($event)"
                 (clickEditButton)="onClickedEditButton($event)"
                 (clickCopyButton)="onClickedCopyButton($event)"

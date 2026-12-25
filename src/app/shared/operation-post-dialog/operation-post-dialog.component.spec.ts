@@ -1,3 +1,4 @@
+import { DeviceStorage } from 'src/app/core/storage/device-storage';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
@@ -6,7 +7,6 @@ import { of, Subject } from 'rxjs';
 import { ErrorHandlerService } from 'src/app/core/services/error-handler.service';
 import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.service';
 import { SocketService } from 'src/app/core/services/socket.service';
-import { TodaysFormationListStateQuery } from 'src/app/global-states/todays-formation-list.state';
 import { LoadingService } from '../loading/loading.service';
 import { OperationPostCardService } from '../operation-post-card/operation-post-card.service';
 import { OperationPostFormComponent } from '../operation-post-card/operation-post-form.component';
@@ -28,6 +28,13 @@ describe('OperationPostDialogComponent', () => {
         await TestBed.configureTestingModule({
             imports: [OperationPostDialogComponent],
             providers: [
+                {
+                    provide: DeviceStorage,
+                    useValue: {
+                        getItem: jest.fn().mockResolvedValue(null),
+                        setItem: jest.fn().mockResolvedValue(undefined),
+                    },
+                },
                 { provide: MatDialogRef, useValue: dialogRef },
                 {
                     provide: Router,
@@ -35,7 +42,10 @@ describe('OperationPostDialogComponent', () => {
                 },
                 {
                     provide: MAT_DIALOG_DATA,
-                    useValue: { operationNumber: '11' },
+                    useValue: {
+                        source: 'realtime_operation_card',
+                        initialValue: { operationNumber: '11' },
+                    },
                 },
                 {
                     provide: OperationPostCardService,
@@ -44,10 +54,6 @@ describe('OperationPostDialogComponent', () => {
                         postOperationSighting: jest.fn(() => of(undefined)),
                         emitSubmitEvent: jest.fn(),
                     },
-                },
-                {
-                    provide: TodaysFormationListStateQuery,
-                    useValue: { todaysFormations$: of([]) },
                 },
                 {
                     provide: LoadingService,
@@ -77,6 +83,13 @@ describe('OperationPostDialogComponent', () => {
             By.directive(OperationPostFormComponent),
         ).componentInstance as OperationPostFormComponent;
         expect(form.initialValue()).toEqual({ operationNumber: '11' });
+    });
+
+    it('開いた場所をフォームに渡す', () => {
+        const form = fixture.debugElement.query(
+            By.directive(OperationPostFormComponent),
+        ).componentInstance as OperationPostFormComponent;
+        expect(form.source()).toBe('realtime_operation_card');
     });
 
     it('投稿に成功したら閉じる', () => {
@@ -115,5 +128,37 @@ describe('OperationPostDialogComponent', () => {
     it('画面遷移が始まったら閉じる（ゲストが「ログイン」を押したとき）', () => {
         routerEvents.next(new NavigationStart(1, '/login'));
         expect(close).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('OperationPostDialogComponent（MAT_DIALOG_DATA が null）', () => {
+    it('右下の投稿ボタン（realtime_fab）・初期値なしで開く', async () => {
+        await TestBed.configureTestingModule({
+            imports: [OperationPostDialogComponent],
+            providers: [
+                { provide: MatDialogRef, useValue: { close: jest.fn() } },
+                {
+                    provide: Router,
+                    useValue: { events: new Subject(), url: '/' },
+                },
+                { provide: MAT_DIALOG_DATA, useValue: null },
+            ],
+        })
+            .overrideComponent(OperationPostFormComponent, {
+                set: { template: '', imports: [], providers: [] },
+            })
+            .overrideComponent(OperationPostDialogComponent, {
+                set: { template: '' },
+            })
+            .compileComponents();
+
+        const dialog = TestBed.createComponent(
+            OperationPostDialogComponent,
+        ).componentInstance;
+
+        expect(dialog.data).toEqual({
+            source: 'realtime_fab',
+            initialValue: {},
+        });
     });
 });

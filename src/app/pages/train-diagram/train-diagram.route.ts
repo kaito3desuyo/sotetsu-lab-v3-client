@@ -1,7 +1,7 @@
 import { Route } from '@angular/router';
+import { todaysCalendarOnServerResolver } from 'src/app/core/resolvers/todays-calendar-on-server.resolver';
 import { pageResolver } from 'src/app/core/resolvers/page.resolver';
 import { TrainDiagramService } from './services/train-diagram.service';
-import { TrainDiagramStore } from './stores/train-diagram.store';
 
 export const TRAIN_DIAGRAM_ROUTES: Route[] = [
     {
@@ -12,10 +12,13 @@ export const TRAIN_DIAGRAM_ROUTES: Route[] = [
             ),
         providers: [TrainDiagramService],
         resolve: {
-            from: pageResolver(TrainDiagramStore.persistInitialized$),
+            from: pageResolver(),
+            todaysCalendar: todaysCalendarOnServerResolver,
         },
         data: {
             title: 'ダイヤグラム',
+            description:
+                '相鉄線と直通先の列車ダイヤグラム。ダイヤごとに全列車の走りを線で描きます。',
         },
         runGuardsAndResolvers: 'always',
     },

@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     inject,
     input,
     linkedSignal,
@@ -16,14 +17,15 @@ import { catchError, map, switchMap } from 'rxjs/operators';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
-import { CalendarListStateQuery } from 'src/app/global-states/calendar-list.state';
-import { TodaysCalendarListStateQuery } from 'src/app/global-states/todays-calendar-list.state';
+import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { AppButtonComponent } from '../app-button/app-button.component';
 import { PanelCardComponent } from '../panel-card/panel-card.component';
 import { toOperationSelectOptions } from '../operation-select-options.util';
+import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
 
 @Component({
     selector: 'app-operation-search-card',
@@ -40,6 +42,7 @@ import { toOperationSelectOptions } from '../operation-select-options.util';
         AppButtonComponent,
         PanelCardComponent,
         DateFnsPipe,
+        LazyOptionsDirective,
     ],
 })
 export class OperationSearchCardComponent {
@@ -54,17 +57,21 @@ export class OperationSearchCardComponent {
         null,
     );
 
-    readonly calendars = toSignal(inject(CalendarListStateQuery).calendars$, {
-        initialValue: [],
-    });
-    readonly #todaysCalendarId = toSignal(
-        inject(TodaysCalendarListStateQuery).todaysCalendarId$,
-    );
+    readonly calendars = inject(CalendarListState).calendars;
+    readonly #todaysCalendarId = inject(TodaysCalendarListState)
+        .todaysCalendarId;
 
     readonly selectedCalendarId = linkedSignal(
         () => this.calendarId() || (this.#todaysCalendarId() ?? null),
     );
     readonly selectedOperationId = linkedSignal(() => this.operationId());
+
+    /** 選んでいるダイヤ。選択肢を作る前（lazy-options）の select の表示に使う。 */
+    readonly selectedCalendar = computed(() =>
+        this.calendars().find(
+            (calendar) => calendar.calendarId === this.selectedCalendarId(),
+        ),
+    );
 
     /** 選んだダイヤの運用（休車の 100 を除き、番号順）。 */
     readonly operations = toSignal(

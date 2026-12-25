@@ -3,6 +3,7 @@
         class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
     >
         <mat-progress-bar
+            aria-label="読み込み中"
             color="accent"
             mode="indeterminate"
         ></mat-progress-bar>
@@ -18,7 +19,7 @@
          （ユーザー指示 2026-08-22）。そのため header 行は無くなっている。
          操作部はページ上端の全幅の白帯に載せる（列車ダイヤグラムと同じ・2026-10-05） -->
     <app-control-band
-        [summary]="bandSummary()"
+        [summaryParts]="bandSummary()"
         [filterActive]="filterActive()"
         [clearable]="true"
         (clear)="onClearFilter()"
@@ -30,11 +31,23 @@
     </app-control-band>
 
     <!-- 凡例は列車ダイヤグラムと同じく操作帯のすぐ下の白い全幅の帯（ユーザー判断 2026-10-06）。
-         操作帯の要約の行（40px＋罫線 1px）の下に貼り付く。main の gap 16px と横 gutter は
+         操作帯の要約の行（罫線込みで 40px）のすぐ下に貼り付く。main の gap 16px と横 gutter は
          負のマージンで打ち消し、中身で同じ gutter を戻す。ページの中の貼り付く物なので z-30（重なりの順） -->
     <app-operation-real-time-legend
-        class="tw-sticky tw-top-[calc(49px_+_var(--control-band-offset,0px))] tw-z-30 -tw-mx-4 -tw-mt-4 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-bg-white tw-px-4 tw-py-2 md:tw-top-[calc(65px_+_var(--control-band-offset,0px))] md:-tw-mx-6 md:tw-px-6 lg:-tw-mx-8 lg:tw-px-8 xl:-tw-mx-16 xl:tw-px-16"
+        class="tw-sticky tw-top-[calc(48px_+_var(--control-band-offset,0px))] tw-z-30 -tw-mx-4 -tw-mt-4 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-bg-white tw-px-4 tw-py-2 md:tw-top-[calc(64px_+_var(--control-band-offset,0px))] md:-tw-mx-6 md:tw-px-6 lg:-tw-mx-8 lg:tw-px-8 xl:-tw-mx-16 xl:tw-px-16"
     ></app-operation-real-time-legend>
+
+    <!-- 広告枠。凡例のすぐ下。一覧は自動で取り直されるので、遷移のたびの再取得はしない -->
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.realTime"
+        [refreshOnNavigation]="false"
+    ></app-ad-placeholder>
+
+    <!-- 一部の取得に失敗したときの知らせ。凡例の下・薄い橙の帯（ユーザー判断 2026-11-16・docs/design.md「一部取れなかったとき」） -->
+    @if (partialFailure()) {
+        <app-partial-failure-notice></app-partial-failure-notice>
+    }
 
     <!-- デスクトップ: 運用順・編成順テーブルを横並び表示。
          横並びでもどちらの列が何順なのかを示す見出し行を置く
@@ -56,8 +69,20 @@
                     >
                         運用順
                     </h2>
+                    <!-- 目撃募集の札（2026-11 B3）。押すと運用順を募集中だけに絞る。保存しない。
+                         見出しの行の右端に置き、行は足さない。0 件・viewer では描かない -->
+                    @if (showCallChip()) {
+                        <app-operation-real-time-sighting-call
+                            class="tw-ml-auto tw-self-center"
+                            [count]="callOperations().length"
+                            [active]="callFilterActive()"
+                            (toggled)="onToggleCallFilter()"
+                        ></app-operation-real-time-sighting-call>
+                    }
                 </div>
-                <app-operation-real-time-operation-table></app-operation-real-time-operation-table>
+                <app-operation-real-time-operation-table
+                    [limitToOperationNumbers]="callOperationNumbers()"
+                ></app-operation-real-time-operation-table>
             </div>
 
             <div class="tw-flex-1 tw-self-start">
@@ -80,10 +105,15 @@
              「帯は全幅・カードは余白あり」を両立させる。この要素は md 未満でしか
              作らないので、打ち消す値は tw-p-4 の 16px 固定でよい。 -->
         <div class="tw-mx-[-16px]">
-            <mat-tab-group>
+            <mat-tab-group
+                [aria-label]="'並び順'"
+                (selectedIndexChange)="onMobileTabChange($event)"
+            >
                 <mat-tab label="運用順">
                     <div class="tw-px-4 tw-pt-3">
-                        <app-operation-real-time-operation-table></app-operation-real-time-operation-table>
+                        <app-operation-real-time-operation-table
+                            [limitToOperationNumbers]="callOperationNumbers()"
+                        ></app-operation-real-time-operation-table>
                     </div>
                 </mat-tab>
                 <mat-tab label="編成順">
@@ -93,6 +123,18 @@
                 </mat-tab>
             </mat-tab-group>
         </div>
+        <!-- 目撃募集の札（2026-11 B3）。押すと運用順を募集中だけに絞る。保存しない。
+             左下に浮かせ、縦の中心を右下の投稿ボタン（下から 16px・高さ 48px）にそろえる。
+             以前はタブの下に白い帯を足していて、目撃が届いてから帯が入るぶん一覧が下がっていた（2026-11-13）。
+             0 件・viewer・編成順のタブでは描かない -->
+        @if (showCallChip() && mobileTabIndex() === 0) {
+            <app-operation-real-time-sighting-call
+                class="!tw-fixed tw-bottom-6 tw-left-4 tw-z-40 tw-rounded-full tw-shadow-md"
+                [count]="callOperations().length"
+                [active]="callFilterActive()"
+                (toggled)="onToggleCallFilter()"
+            ></app-operation-real-time-sighting-call>
+        }
     }
     <!-- 投稿は右下の固定ボタンからダイアログで（ユーザー指示 2026-10-22「投稿までの手数を少なくしたい」）。
          ボタンの分の余白は main の下の padding で取る（空の div は main > :empty の規則で消える） -->

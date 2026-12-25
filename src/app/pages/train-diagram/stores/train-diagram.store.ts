@@ -1,9 +1,18 @@
-import { createStore, select, setProp, withProps } from '@ngneat/elf';
-import { persistState } from '@ngneat/elf-persist-state';
-import localForage from 'localforage';
-import { combineLatest } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { computed, inject } from '@angular/core';
+import {
+    patchState,
+    signalStore,
+    withComputed,
+    withFeature,
+    withHooks,
+    withMethods,
+    withState,
+} from '@ngrx/signals';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
+import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { RouteDetailsDto } from 'src/app/libs/route/usecase/dtos/route-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
@@ -30,7 +39,12 @@ import {
 export type DiagramDirectionFilter = 'up' | 'down' | 'both';
 
 type StoreProps = {
+    /** ダイヤで開いたときのダイヤ。日付モードでは null */
     calendarId: string | null;
+    /** 日付モードで開いた日（yyyy-MM-dd）。ダイヤで開いたときは null */
+    date: string | null;
+    /** 日付モードのその日に有効な全ダイヤ（定期・運休日つき・臨時）。臨時の線を破線にするために使う。ダイヤで開いたときは空 */
+    activeCalendars: ActiveCalendarDto[];
     /** 選択中の路線 ID 集合（複数選択）。空 = 全路線扱い（網羅駅軸をそのまま表示。絞り込みは全ページで「空＝全部」）。 */
     selectedRouteIds: string[];
     /** 横（時間軸）の縮尺（px/分）。chart 本体の縮尺の一次情報。 */
@@ -45,11 +59,6 @@ type StoreProps = {
     directionFilter: DiagramDirectionFilter;
     /** ServiceService.findOneWithStations 由来の網羅駅（全線時刻表と同一の並び順）。 */
     networkStations: StationDetailsDto[];
-    /**
-     * 全路線（RouteStationListStateQuery.routeStations$ 由来）。駅軸上で隣接しない
-     * 接続駅（分岐駅）を複製挿入する判定（buildStationAxis の routesOrderedStationIds）に使う。
-     */
-    routeStations: RouteDetailsDto[];
     tripClasses: TripClassDetailsDto[];
     tripBlocksByDirection: Record<number, TripBlockDetailsDto[]>;
     selectedTripId: string | null;
@@ -60,44 +69,52 @@ type StoreProps = {
     loadingQueue: boolean[];
     /** いまのダイヤの列車を取り終えたか（失敗しても true）。取る前は図の代わりに骨組みを出す。保存しない */
     hasFetchedTrainDiagram: boolean;
-    /** 車両の前後の運用（運番が変わるつながり）。入出庫の端が乗り移りなら □ で描く。取れなければ空 */
+    /** 画面は出せたが、一部の取得（運用のつながり）に失敗したか。知らせの帯を出す。保存には入れない */
+    partialFailure: boolean;
+    /** 車両の前後の運用（運番が変わるつながり）。入出庫の端が運番変更なら □ で描く。取れなければ空 */
     itineraryLinks: OperationItineraryLinkDto[];
-    /** 操作帯を畳んでいるか。これだけを persistState で保存する（docs/design.md 列車ダイヤグラム）。 */
-    controlCollapsed: boolean;
+    /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行を選ぶ範囲。取れなければ空。保存しない */
+    operationIds: string[];
 };
 
-const store = createStore(
-    { name: 'TrainDiagramStore' },
-    withProps<StoreProps>({
-        calendarId: null,
-        selectedRouteIds: [],
-        pxPerMinute: DEFAULT_PX_PER_MINUTE,
-        axisPxPerMinute: null,
-        directionFilter: 'both',
-        networkStations: [],
-        routeStations: [],
-        tripClasses: [],
-        tripBlocksByDirection: {},
-        selectedTripId: null,
-        operationSightingTimeCrossSections: {},
-        itineraryLinks: [],
-        loadingQueue: [],
-        hasFetchedTrainDiagram: false,
-        controlCollapsed: false,
-    }),
-);
+/**
+ * 圏外のために端末に保存する中身。条件（calendarId・selectedRouteIds）と画面の設定
+ * （縮尺・方向・選択中の列車・操作帯の畳み状態）は入れない。
+ */
+export type TrainDiagramSnapshot = Pick<
+    StoreProps,
+    | 'networkStations'
+    | 'tripClasses'
+    | 'tripBlocksByDirection'
+    | 'itineraryLinks'
+> & {
+    /** 日付モードのその日のダイヤ。ダイヤで開いたときは入れない */
+    activeCalendars?: ActiveCalendarDto[];
+};
 
-// 保存するのは操作帯の開閉だけ。全部保存すると列車データ（数 MB）まで書き、
-// 開いたときに前のダイヤ・路線へ戻ってしまう
-const persist = persistState(store, {
-    key: 'TrainDiagramStore',
-    storage: localForage,
-    source: (s) =>
-        s.pipe(
-            select((state) => state.controlCollapsed),
-            map((controlCollapsed) => ({ controlCollapsed })),
-        ),
-});
+/** 圏外のために端末に保存する目撃（運用番号ごと。列車の保存とは別に、日付つきで保存する） */
+export type TrainDiagramSightingsSnapshot =
+    StoreProps['operationSightingTimeCrossSections'];
+
+const initialState: StoreProps = {
+    calendarId: null,
+    date: null,
+    activeCalendars: [],
+    selectedRouteIds: [],
+    pxPerMinute: DEFAULT_PX_PER_MINUTE,
+    axisPxPerMinute: null,
+    directionFilter: 'both',
+    networkStations: [],
+    tripClasses: [],
+    tripBlocksByDirection: {},
+    selectedTripId: null,
+    operationSightingTimeCrossSections: {},
+    itineraryLinks: [],
+    operationIds: [],
+    loadingQueue: [],
+    hasFetchedTrainDiagram: false,
+    partialFailure: false,
+};
 
 /**
  * networkStations（ServiceService.findOneWithStations 由来 = operating_systems
@@ -133,16 +150,6 @@ function toStationAxisStations(
     );
 }
 
-const stationAxisStations$ = combineLatest([
-    store.pipe(select((state) => state.networkStations)),
-    store.pipe(select((state) => state.routeStations)),
-    store.pipe(select((state) => state.selectedRouteIds)),
-]).pipe(
-    map(([networkStations, routeStations, selectedRouteIds]) =>
-        toStationAxisStations(networkStations, routeStations, selectedRouteIds),
-    ),
-);
-
 /**
  * 選択路線（未選択=全路線）ごとの順序付き stationId 列。
  * buildStationAxis が「路線内で連続するが軸上で隣接しない接続駅（分岐駅）」を
@@ -172,176 +179,242 @@ function toRoutesOrderedStationIds(
  * 本線のみ等、単一路線の列車が分岐区間（他路線専用駅）を跨ぐ場合は、接続駅（分岐駅）を
  * 接続先の直前にも複製挿入し、経由区間の情報欠落を防ぐ（routesOrderedStationIds）。
  */
-const stationAxis$ = combineLatest([
-    stationAxisStations$,
-    store.pipe(select((state) => state.tripBlocksByDirection)),
-    store.pipe(select((state) => state.routeStations)),
-    store.pipe(select((state) => state.selectedRouteIds)),
-]).pipe(
-    map(
-        ([
-            stations,
-            tripBlocksByDirection,
+function toStationAxis(
+    stations: StationDetailsDto[],
+    tripBlocksByDirection: Record<number, TripBlockDetailsDto[]>,
+    routeStations: RouteDetailsDto[],
+    selectedRouteIds: string[],
+): StationAxis | null {
+    if (stations.length === 0) {
+        return null;
+    }
+    const tripsTimes = Object.values(tripBlocksByDirection)
+        .flat()
+        .flatMap((block) => block.trips ?? [])
+        .map((trip) => trip.times ?? []);
+    const segmentMinutes = buildSegmentMinutesMap(tripsTimes);
+    const routesOrderedStationIds = toRoutesOrderedStationIds(
+        routeStations,
+        selectedRouteIds,
+    );
+    return buildStationAxis(stations, segmentMinutes, routesOrderedStationIds);
+}
+
+export const TrainDiagramStore = signalStore(
+    { providedIn: 'root' },
+    withState<StoreProps>(initialState),
+    withComputed(() => ({
+        /**
+         * 全路線（RouteStationListState から読む）。駅軸上で隣接しない
+         * 接続駅（分岐駅）を複製挿入する判定（buildStationAxis の routesOrderedStationIds）に使う。
+         */
+        routeStations: inject(RouteStationListState).routeStations,
+    })),
+    withComputed(
+        ({
+            networkStations,
             routeStations,
             selectedRouteIds,
-        ]): StationAxis | null => {
-            if (stations.length === 0) {
-                return null;
-            }
-            const tripsTimes = Object.values(tripBlocksByDirection)
-                .flat()
-                .flatMap((block) => block.trips ?? [])
-                .map((trip) => trip.times ?? []);
-            const segmentMinutes = buildSegmentMinutesMap(tripsTimes);
-            const routesOrderedStationIds = toRoutesOrderedStationIds(
-                routeStations,
-                selectedRouteIds,
+            tripBlocksByDirection,
+            loadingQueue,
+        }) => {
+            /**
+             * 表示駅軸（駅リスト）。networkStations（全線時刻表順）の順序をそのまま維持し、
+             * 選択路線がある場合のみ該当駅にフィルタする（toStationAxisStations 参照）。
+             */
+            const stationAxisStations = computed(() =>
+                toStationAxisStations(
+                    networkStations(),
+                    routeStations(),
+                    selectedRouteIds(),
+                ),
             );
-            return buildStationAxis(
-                stations,
-                segmentMinutes,
-                routesOrderedStationIds,
-            );
+
+            return {
+                isLoading: computed(() => loadingQueue().length > 0),
+                stationAxisStations,
+                /** 表示駅軸の stationId → y 座標マップ。 */
+                stationAxis: computed(() =>
+                    toStationAxis(
+                        stationAxisStations(),
+                        tripBlocksByDirection(),
+                        routeStations(),
+                        selectedRouteIds(),
+                    ),
+                ),
+            };
         },
     ),
+    withMethods((store) => {
+        // 列車を取り直す取得の世代番号。ページを離れてすぐ戻ったとき、前のインスタンスの取得が
+        // 後から終わって新しい骨組みを消さないよう、インスタンスでなくストアで数える
+        let fetchSeq = 0;
+
+        return {
+            /** 列車を取り直す取得を始めるときに世代を進めて、その番号を返す */
+            nextFetchSeq(): number {
+                return ++fetchSeq;
+            },
+            /** 世代を進めずに、いまの番号を返す（路線・方向だけの取得が使う） */
+            currentFetchSeq(): number {
+                return fetchSeq;
+            },
+            isLatestFetch(seq: number): boolean {
+                return seq === fetchSeq;
+            },
+            setCalendarId(calendarId: string | null): void {
+                patchState(store, { calendarId });
+            },
+            setDate(date: string | null): void {
+                patchState(store, { date });
+            },
+            setActiveCalendars(activeCalendars: ActiveCalendarDto[]): void {
+                patchState(store, { activeCalendars });
+            },
+            setSelectedRouteIds(routeIds: string[]): void {
+                patchState(store, { selectedRouteIds: routeIds });
+            },
+            setPxPerMinute(value: number): void {
+                patchState(store, {
+                    pxPerMinute: clamp(
+                        value,
+                        PX_PER_MINUTE_MIN,
+                        PX_PER_MINUTE_MAX,
+                    ),
+                });
+            },
+            /** null を渡すと自動（観測のある駅間の最小所要分から root 側で決める）に戻す。 */
+            setAxisPxPerMinute(value: number | null): void {
+                patchState(store, {
+                    axisPxPerMinute:
+                        value === null
+                            ? null
+                            : clamp(
+                                  value,
+                                  AXIS_PX_PER_MINUTE_MIN,
+                                  AXIS_PX_PER_MINUTE_MAX,
+                              ),
+                });
+            },
+            setDirectionFilter(directionFilter: DiagramDirectionFilter): void {
+                patchState(store, { directionFilter });
+            },
+            setNetworkStations(stations: StationDetailsDto[]): void {
+                patchState(store, { networkStations: stations });
+            },
+            setTripClasses(tripClasses: TripClassDetailsDto[]): void {
+                patchState(store, { tripClasses });
+            },
+            setTripBlocksByDirection(
+                tripBlocksByDirection: Record<number, TripBlockDetailsDto[]>,
+            ): void {
+                patchState(store, { tripBlocksByDirection });
+            },
+            setItineraryLinks(
+                itineraryLinks: OperationItineraryLinkDto[],
+            ): void {
+                patchState(store, { itineraryLinks });
+            },
+            setOperationIds(operationIds: string[]): void {
+                patchState(store, { operationIds });
+            },
+            setSelectedTripId(tripId: string | null): void {
+                patchState(store, { selectedTripId: tripId });
+            },
+            setOperationSightingTimeCrossSection(
+                operationNumber: string,
+                dto: OperationSightingTimeCrossSectionDto,
+            ): void {
+                patchState(store, (state) => ({
+                    operationSightingTimeCrossSections: {
+                        ...state.operationSightingTimeCrossSections,
+                        [operationNumber]: dto,
+                    },
+                }));
+            },
+            enableLoading(): void {
+                patchState(store, (state) => ({
+                    loadingQueue: state.loadingQueue.concat(true),
+                }));
+            },
+            disableLoading(): void {
+                patchState(store, (state) => ({
+                    loadingQueue: state.loadingQueue.slice(1),
+                }));
+            },
+            resetLoading(): void {
+                patchState(store, { loadingQueue: [] });
+            },
+            /** 一部の取得に失敗したか。取れたら false に戻す */
+            setPartialFailure(partialFailure: boolean): void {
+                patchState(store, { partialFailure });
+            },
+            /** いまのダイヤの列車を取り終えたか（失敗しても true）。取る前は図の代わりに骨組みを出す */
+            setHasFetchedTrainDiagram(value: boolean): void {
+                patchState(store, { hasFetchedTrainDiagram: value });
+            },
+            /** 圏外のために保存する中身を取り出す */
+            snapshot(): TrainDiagramSnapshot {
+                return {
+                    networkStations: store.networkStations(),
+                    tripClasses: store.tripClasses(),
+                    tripBlocksByDirection: store.tripBlocksByDirection(),
+                    itineraryLinks: store.itineraryLinks(),
+                    ...(store.activeCalendars().length > 0
+                        ? { activeCalendars: store.activeCalendars() }
+                        : {}),
+                };
+            },
+            /** 保存した中身を戻す（条件の calendarId・selectedRouteIds と画面の設定は今のまま） */
+            restoreSnapshot(data: TrainDiagramSnapshot): void {
+                patchState(store, {
+                    networkStations: data.networkStations,
+                    tripClasses: data.tripClasses,
+                    tripBlocksByDirection: data.tripBlocksByDirection,
+                    itineraryLinks: data.itineraryLinks,
+                    // 古い保存には無い
+                    activeCalendars: data.activeCalendars ?? [],
+                });
+            },
+            /** 圏外のために保存する目撃を取り出す */
+            snapshotOperationSightingTimeCrossSections(): TrainDiagramSightingsSnapshot {
+                return store.operationSightingTimeCrossSections();
+            },
+            /** 保存した目撃に置き換える */
+            restoreOperationSightingTimeCrossSections(
+                data: TrainDiagramSightingsSnapshot,
+            ): void {
+                patchState(store, { operationSightingTimeCrossSections: data });
+            },
+        };
+    }),
+    withFeature((store) =>
+        withOfflineSnapshots({
+            main: {
+                key: 'TrainDiagram',
+                select: () => store.snapshot(),
+                apply: (data: TrainDiagramSnapshot) =>
+                    store.restoreSnapshot(data),
+            },
+            // 目撃は Service Worker に残らないので、列車の保存とは別に日付つきで保存する。
+            // 戻した目撃は、すでに取れている目撃を上書きしない
+            sightings: {
+                key: 'TrainDiagramSightings',
+                select: () =>
+                    store.snapshotOperationSightingTimeCrossSections(),
+                apply: (data: TrainDiagramSightingsSnapshot) =>
+                    store.restoreOperationSightingTimeCrossSections({
+                        ...data,
+                        ...store.operationSightingTimeCrossSections(),
+                    }),
+            },
+        }),
+    ),
+    withAppDevtools('TrainDiagramStore'),
+    withHooks({
+        onInit(store) {
+            // 旧版のファイル先頭の resetLoading() を引き継いだもの。fields 以外は戻さないので、今は空の loadingQueue を空にするだけ
+            store.resetLoading();
+        },
+    }),
 );
-
-export const TrainDiagramStore = {
-    setCalendarId(calendarId: string | null): void {
-        store.update(setProp('calendarId', () => calendarId));
-    },
-    setSelectedRouteIds(routeIds: string[]): void {
-        store.update(setProp('selectedRouteIds', () => routeIds));
-    },
-    setPxPerMinute(value: number): void {
-        store.update(
-            setProp('pxPerMinute', () =>
-                clamp(value, PX_PER_MINUTE_MIN, PX_PER_MINUTE_MAX),
-            ),
-        );
-    },
-    /** null を渡すと自動（観測のある駅間の最小所要分から root 側で決める）に戻す。 */
-    setAxisPxPerMinute(value: number | null): void {
-        store.update(
-            setProp('axisPxPerMinute', () =>
-                value === null
-                    ? null
-                    : clamp(
-                          value,
-                          AXIS_PX_PER_MINUTE_MIN,
-                          AXIS_PX_PER_MINUTE_MAX,
-                      ),
-            ),
-        );
-    },
-    setDirectionFilter(directionFilter: DiagramDirectionFilter): void {
-        store.update(setProp('directionFilter', () => directionFilter));
-    },
-    setNetworkStations(stations: StationDetailsDto[]): void {
-        store.update(setProp('networkStations', () => stations));
-    },
-    setRouteStations(routeStations: RouteDetailsDto[]): void {
-        store.update(setProp('routeStations', () => routeStations));
-    },
-    setTripClasses(tripClasses: TripClassDetailsDto[]): void {
-        store.update(setProp('tripClasses', () => tripClasses));
-    },
-    setTripBlocksByDirection(
-        tripBlocksByDirection: Record<number, TripBlockDetailsDto[]>,
-    ): void {
-        store.update(
-            setProp('tripBlocksByDirection', () => tripBlocksByDirection),
-        );
-    },
-    setItineraryLinks(itineraryLinks: OperationItineraryLinkDto[]): void {
-        store.update(setProp('itineraryLinks', () => itineraryLinks));
-    },
-    setSelectedTripId(tripId: string | null): void {
-        store.update(setProp('selectedTripId', () => tripId));
-    },
-    setOperationSightingTimeCrossSection(
-        operationNumber: string,
-        dto: OperationSightingTimeCrossSectionDto,
-    ): void {
-        store.update(
-            setProp('operationSightingTimeCrossSections', (state) => ({
-                ...state,
-                [operationNumber]: dto,
-            })),
-        );
-    },
-    enableLoading(): void {
-        store.update(setProp('loadingQueue', (state) => state.concat(true)));
-    },
-    disableLoading(): void {
-        store.update(setProp('loadingQueue', (state) => state.slice(1)));
-    },
-    resetLoading(): void {
-        store.update(setProp('loadingQueue', () => []));
-    },
-    /** いまのダイヤの列車を取り終えたか（失敗しても true）。取る前は図の代わりに骨組みを出す */
-    setHasFetchedTrainDiagram(value: boolean): void {
-        store.update(setProp('hasFetchedTrainDiagram', () => value));
-    },
-    setControlCollapsed(collapsed: boolean): void {
-        store.update(setProp('controlCollapsed', () => collapsed));
-    },
-
-    persistInitialized$: persist.initialized$,
-    calendarId$: store.pipe(select((state) => state.calendarId)),
-    selectedRouteIds$: store.pipe(select((state) => state.selectedRouteIds)),
-    pxPerMinute$: store.pipe(select((state) => state.pxPerMinute)),
-    axisPxPerMinute$: store.pipe(select((state) => state.axisPxPerMinute)),
-    directionFilter$: store.pipe(select((state) => state.directionFilter)),
-    networkStations$: store.pipe(select((state) => state.networkStations)),
-    tripClasses$: store.pipe(select((state) => state.tripClasses)),
-    tripBlocksByDirection$: store.pipe(
-        select((state) => state.tripBlocksByDirection),
-    ),
-    itineraryLinks$: store.pipe(select((state) => state.itineraryLinks)),
-    selectedTripId$: store.pipe(select((state) => state.selectedTripId)),
-    operationSightingTimeCrossSections$: store.pipe(
-        select((state) => state.operationSightingTimeCrossSections),
-    ),
-    isLoading$: store.pipe(select((state) => state.loadingQueue.length > 0)),
-    hasFetchedTrainDiagram$: store.pipe(
-        select((state) => state.hasFetchedTrainDiagram),
-    ),
-    controlCollapsed$: store.pipe(select((state) => state.controlCollapsed)),
-
-    /**
-     * 表示駅軸（駅リスト）。networkStations（全線時刻表順）の順序をそのまま維持し、
-     * 選択路線がある場合のみ該当駅にフィルタする（toStationAxisStations 参照）。
-     */
-    stationAxisStations$,
-    /** 表示駅軸の stationId → y 座標マップ。 */
-    stationAxis$,
-
-    get calendarId(): string | null {
-        return store.getValue().calendarId;
-    },
-    get selectedRouteIds(): string[] {
-        return store.getValue().selectedRouteIds;
-    },
-    get pxPerMinute(): number {
-        return store.getValue().pxPerMinute;
-    },
-    get axisPxPerMinute(): number | null {
-        return store.getValue().axisPxPerMinute;
-    },
-    get directionFilter(): DiagramDirectionFilter {
-        return store.getValue().directionFilter;
-    },
-    get tripBlocksByDirection(): Record<number, TripBlockDetailsDto[]> {
-        return store.getValue().tripBlocksByDirection;
-    },
-    get selectedTripId(): string | null {
-        return store.getValue().selectedTripId;
-    },
-    get networkStations(): StationDetailsDto[] {
-        return store.getValue().networkStations;
-    },
-    get tripClasses(): TripClassDetailsDto[] {
-        return store.getValue().tripClasses;
-    },
-} as const;

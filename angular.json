@@ -19,11 +19,12 @@
           "options": {
             "outputPath": "dist/sotetsu-lab-v3-client",
             "index": "src/index.html",
-            "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/favicon.ico",
+              "src/favicon.svg",
+              "src/apple-touch-icon.png",
               "src/assets",
               {
                 "glob": "material-icons-latin-400-normal.woff*",
@@ -63,7 +64,17 @@
                 }
               ],
               "outputHashing": "all",
-              "serviceWorker": "ngsw-config.json"
+              "serviceWorker": "ngsw-config.json",
+              "outputMode": "server",
+              "ssr": {
+                "entry": "server.ts"
+              },
+              "security": {
+                "allowedHosts": [
+                  "*.lambda-url.ap-northeast-1.on.aws",
+                  "localhost"
+                ]
+              }
             },
             "development": {
               "optimization": false,
@@ -154,32 +165,6 @@
               "devServerTarget": "sotetsu-lab-v3-client:serve:development"
             }
           }
-        },
-        "server": {
-          "builder": "@angular-devkit/build-angular:server",
-          "options": {
-            "outputPath": "dist/sotetsu-lab-v3-client/server",
-            "main": "src/main.server.ts",
-            "tsConfig": "tsconfig.server.json",
-            "inlineStyleLanguage": "scss"
-          },
-          "configurations": {
-            "production": {
-              "outputHashing": "media",
-              "fileReplacements": [
-                {
-                  "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.prod.ts"
-                }
-              ]
-            },
-            "development": {
-              "optimization": false,
-              "sourceMap": true,
-              "extractLicenses": false
-            }
-          },
-          "defaultConfiguration": "production"
         }
       }
     }

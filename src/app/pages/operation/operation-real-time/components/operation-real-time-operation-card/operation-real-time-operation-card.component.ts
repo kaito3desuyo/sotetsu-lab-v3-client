@@ -1,3 +1,5 @@
+import { operationTimetableLink } from 'src/app/core/utils/operation-timetable-link';
+import { RouterLink } from '@angular/router';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import {
     ChangeDetectionStrategy,
@@ -11,7 +13,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { FindByIdPipe } from 'src/app/core/pipes/find-by-id.pipe';
-import { OperationNumberColorPipe } from 'src/app/core/pipes/operation-number-color.pipe';
 import { AgencyDetailsDto } from 'src/app/libs/agency/usecase/dtos/agency-details.dto';
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
@@ -21,7 +22,8 @@ import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operati
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
 import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
-import { OperationNumberLinkComponent } from 'src/app/shared/operation-number-link/operation-number-link.component';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
+import { toAccessibleNumber } from 'src/app/shared/accessible-number.util';
 import { formatFormationAnnotation } from 'src/app/shared/formation-annotation.util';
 import { TripPositionComponent } from 'src/app/shared/trip-position/trip-position.component';
 import { OperationRealTimeDayCountPipe } from '../../pipes/operation-real-time-day-count.pipe';
@@ -40,15 +42,17 @@ import { OperationRealTimeDayCountPipe } from '../../pipes/operation-real-time-d
         MatButtonModule,
         MatIconModule,
         MatTooltipModule,
-        OperationNumberLinkComponent,
+        OperationNumberTagComponent,
+        RouterLink,
         DateFnsPipe,
         FindByIdPipe,
-        OperationNumberColorPipe,
         OperationRealTimeDayCountPipe,
         TripPositionComponent,
     ],
 })
 export class OperationRealTimeOperationCardComponent {
+    /** 運用番号のチップから今日の運用別時刻表へ */
+    protected readonly operationTimetableLink = operationTimetableLink;
     readonly #postDialog = inject(OperationPostDialogService);
 
     readonly operation = input.required<OperationDetailsDto>();
@@ -64,8 +68,10 @@ export class OperationRealTimeOperationCardComponent {
     readonly stations = input<StationDetailsDto[]>([]);
     readonly tripClasses = input<TripClassDetailsDto[]>([]);
     readonly calendarId = input<string | undefined>(undefined);
-    /** 運用のつながり。位置表示で乗り移りの端を見分ける */
+    /** 運用のつながり。位置表示で運番変更の端を見分ける */
     readonly links = input<OperationItineraryLinkDto[]>([]);
+    /** 今日の臨時のダイヤの id。現在位置の列車が臨時なら種別の左隣に ◆ を出す */
+    readonly specialCalendarIds = input<ReadonlySet<string>>(new Set());
     readonly isVisibleSightingHistories = input<boolean>(false);
     readonly isVisibleCurrentPosition = input<boolean>(false);
     /**
@@ -109,6 +115,11 @@ export class OperationRealTimeOperationCardComponent {
         () => !!this.timeCrossSection()?.sightedAsOperation,
     );
 
+    /** 編成番号のリンクの読み上げ名。推測は「?」でなく「（推測）」にする */
+    formationName(formationNumber: string, inferred: boolean): string | null {
+        return toAccessibleNumber('編成', formationNumber, inferred);
+    }
+
     /** 編成の「形式・所属会社」付記（例: 10000・相鉄）。 */
     readonly formationAnnotation = computed(() => {
         const formationId = this.expectedSightingFormation()?.formationId;
@@ -122,7 +133,7 @@ export class OperationRealTimeOperationCardComponent {
     });
 
     openPost(): void {
-        this.#postDialog.open({
+        this.#postDialog.open('realtime_operation_card', {
             operationNumber: this.operation().operationNumber,
         });
     }

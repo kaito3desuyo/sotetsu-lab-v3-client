@@ -7,7 +7,7 @@ import {
 import { baseTripClassName } from '../trip-class-base-name.util';
 
 const BASE_CLASS =
-    'trip-class-chip-label tw-inline-block tw-shrink-0 tw-rounded tw-font-bold tw-leading-tight tw-text-white';
+    'trip-class-chip-label tw-inline-block tw-shrink-0 tw-rounded tw-font-bold tw-text-white';
 
 /**
  * 種別の共通表現（ユーザー指示 2026-08-22）。
@@ -22,7 +22,7 @@ const BASE_CLASS =
  *
  * **セレクトボックスの選択肢はチップにしない**（ユーザー指示 2026-08-22）。
  * 選択肢は系統付きの正式名（例: 特急（SO→TY））が必要で、チップ化すると窮屈になる。
- * 該当箇所は timetable-edit-form-trips の mat-option / mat-select-trigger。
+ * 該当箇所は admin-timetable-edit-form-trips の mat-option / mat-select-trigger。
  */
 @Component({
     selector: 'app-trip-class-chip',
@@ -48,9 +48,9 @@ export class TripClassChipComponent {
     readonly chipClass = computed(() => {
         const size =
             this.size() === 'sm'
-                ? 'tw-px-1 tw-py-px tw-text-[10px]'
-                : 'tw-px-1.5 tw-py-0.5 tw-text-xs';
-        const fallback = this.color() ? '' : ' tw-bg-grey-500';
+                ? 'tw-px-1 tw-py-px tw-text-[10px] tw-leading-tight'
+                : 'tw-h-5 tw-px-1.5 tw-text-xs tw-leading-5';
+        const fallback = this.color() ? '' : ' tw-bg-[#8a8a8a]';
         return `${BASE_CLASS} ${size}${fallback}`;
     });
 }

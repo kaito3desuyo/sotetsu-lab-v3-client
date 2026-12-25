@@ -1,5 +1,4 @@
-import { format } from 'date-fns';
-import { getRailwayDate } from 'src/app/core/utils/railway-day';
+import { formatJst, railwayDayStart } from 'src/app/core/utils/railway-day';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
@@ -11,6 +10,7 @@ import {
     resolveArrival,
     resolveDeparture,
 } from 'src/app/shared/train-position.util';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { baseTripClassName } from 'src/app/shared/trip-class-base-name.util';
 import { TrainLocationCard } from '../interfaces/train-location-card.interface';
 import {
@@ -32,6 +32,8 @@ export interface BuildStationArrivalsInput {
     /** stationId → その駅を含む路線名（図の外を走る列車の「いま ○○線内」に使う） */
     routeNamesByStationId: ReadonlyMap<string, readonly string[]>;
     limit: number;
+    /** そのページが読む運用の id。列車の運用の行をこの中から選ぶ */
+    allowedOperationIds?: ReadonlySet<string>;
 }
 
 function hasTime(time: TimeDetailsDto): boolean {
@@ -105,7 +107,7 @@ function buildOffAxisWhereText(
         const originName = origin.stationId
             ? (input.stationNameById.get(origin.stationId) ?? '')
             : '';
-        return `${originName} ${format(originDeparture, 'HH:mm')} 発`;
+        return `${originName} ${formatJst(originDeparture, 'HH:mm')} 発`;
     }
 
     let current = 0;
@@ -131,7 +133,7 @@ function buildOffAxisWhereText(
     const routeName = first.find((name) =>
         rest.every((names) => names.includes(name)),
     );
-    return routeName ? `いま ${routeName}内` : 'いま 他線内';
+    return routeName ? `現在 ${routeName}内` : '現在 他線内';
 }
 
 function buildWhereText(
@@ -145,11 +147,11 @@ function buildWhereText(
         id ? (input.stationNameById.get(id) ?? '') : '';
     if (position?.type === 'stopped') {
         return position.stoppedReason
-            ? `いま ${name(position.stationId)}で${STOPPED_REASON_LABEL[position.stoppedReason]}`
-            : `いま ${name(position.stationId)}に停車中`;
+            ? `現在 ${name(position.stationId)}で${STOPPED_REASON_LABEL[position.stoppedReason]}`
+            : `現在 ${name(position.stationId)}に停車中`;
     }
     if (position?.type === 'between') {
-        return `いま ${name(position.fromStationId)}→${name(position.toStationId)}`;
+        return `現在 ${name(position.fromStationId)}→${name(position.toStationId)}`;
     }
     return buildOffAxisWhereText(times, base, at, input);
 }
@@ -198,6 +200,10 @@ function buildArrival(
     }
 
     const card = input.cardsById.get(trip.tripId);
+    const operationList = pickTripOperationList(
+        trip,
+        input.allowedOperationIds,
+    );
     return {
         tripId: trip.tripId,
         direction:
@@ -248,14 +254,12 @@ function buildArrival(
                 ? (input.stationNameById.get(lastStop.stationId) ?? '')
                 : ''),
         operationNumber:
-            card?.operationNumber ??
-            trip.tripOperationLists?.[0]?.operation?.operationNumber,
-        operationId:
-            card?.operationId ?? trip.tripOperationLists?.[0]?.operationId,
+            card?.operationNumber ?? operationList?.operation?.operationNumber,
+        operationId: card?.operationId ?? operationList?.operationId,
         formationNumber: card?.formationNumber,
         formationAgencyName: card?.formationAgencyName,
         whereText: isStopped
-            ? `いま ${input.stationNameById.get(input.stationId) ?? ''}に停車中`
+            ? `現在 ${input.stationNameById.get(input.stationId) ?? ''}に停車中`
             : buildWhereText(
                   positionByTripId.get(trip.tripId),
                   times,
@@ -275,7 +279,7 @@ function buildArrival(
 export function buildStationArrivals(
     input: BuildStationArrivalsInput,
 ): StationArrivals {
-    const base = getRailwayDate(input.at);
+    const base = railwayDayStart(input.at);
     const positionByTripId = new Map(input.positions.map((p) => [p.tripId, p]));
     const continuations = findContinuations(input.tripBlocks);
     const continuedTripIds = new Set(

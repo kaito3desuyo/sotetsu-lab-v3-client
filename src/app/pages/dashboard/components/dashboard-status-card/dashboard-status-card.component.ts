@@ -1,16 +1,14 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     computed,
     inject,
     signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { format, parseISO } from 'date-fns';
 import { ja } from 'date-fns/locale';
-import { interval } from 'rxjs';
-import { getRailwayDate } from 'src/app/core/utils/railway-day';
+import { formatJst, railwayDateKey } from 'src/app/core/utils/railway-day';
+import { runIntervalInBrowser } from 'src/app/core/utils/run-interval-in-browser';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { DashboardStore } from '../../stores/dashboard.store';
 
@@ -27,48 +25,35 @@ import { DashboardStore } from '../../stores/dashboard.store';
     imports: [SkeletonBarComponent],
 })
 export class DashboardStatusCardComponent {
-    readonly #destroyRef = inject(DestroyRef);
+    readonly #store = inject(DashboardStore);
 
-    readonly isLoading = toSignal(DashboardStore.isLoading$, {
-        initialValue: false,
-    });
-    readonly todaysCalendar = toSignal(DashboardStore.todaysCalendar$, {
-        initialValue: null,
-    });
-    readonly todaysDayName = toSignal(DashboardStore.todaysDayName$, {
-        initialValue: null,
-    });
-    readonly runningTripCount = toSignal(DashboardStore.runningTripCount$, {
-        initialValue: 0,
-    });
-    readonly sightingCountToday = toSignal(
-        DashboardStore.sightingCountToday$,
-        { initialValue: 0 },
-    );
+    readonly isLoading = this.#store.isLoading;
+    readonly todaysCalendar = this.#store.todaysCalendar;
+    readonly todaysDayName = this.#store.todaysDayName;
+    readonly runningTripCount = this.#store.runningTripCount;
+    readonly sightingCountToday = this.#store.sightingCountToday;
 
     readonly #now = signal(new Date());
 
     readonly businessDateLabel = computed(() =>
-        format(getRailwayDate(this.#now()), 'yyyy年M月d日（E）', {
+        format(parseISO(railwayDateKey(this.#now())), 'yyyy年M月d日（E）', {
             locale: ja,
         }),
     );
-    readonly clockLabel = computed(() => format(this.#now(), 'HH:mm'));
+    readonly clockLabel = computed(() => formatJst(this.#now(), 'HH:mm'));
 
-    /** 適用ダイヤの改正日（例: 2026.3.14改正）。mockup-11 でダイヤ名の隣に小さく表示。 */
+    /** 適用ダイヤの改正日（例: 2026/3/14改正。docs/design.md 時刻と日付の書き方）。mockup-11 でダイヤ名の隣に小さく表示。 */
     readonly revisionLabel = computed(() => {
         const startDate = this.todaysCalendar()?.startDate;
         if (!startDate) {
             return '';
         }
-        return format(parseISO(startDate), 'yyyy.M.d改正');
+        return format(parseISO(startDate), 'yyyy/M/d改正');
     });
 
     constructor() {
-        interval(1000)
-            .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe(() => {
-                this.#now.set(new Date());
-            });
+        runIntervalInBrowser(1000, () => {
+            this.#now.set(new Date());
+        });
     }
 }

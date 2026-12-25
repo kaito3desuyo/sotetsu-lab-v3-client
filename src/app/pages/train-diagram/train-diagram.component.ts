@@ -5,39 +5,49 @@ import {
     computed,
     effect,
     inject,
+    makeStateKey,
+    PLATFORM_ID,
     signal,
+    TransferState,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Location } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { isPlatformServer, Location } from '@angular/common';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
-import { interval, lastValueFrom } from 'rxjs';
-import { map } from 'rxjs/operators';
-import { getRailwayDate } from 'src/app/core/utils/railway-day';
-import { AgencyListStateQuery } from 'src/app/global-states/agency-list.state';
-import { CalendarListStateQuery } from 'src/app/global-states/calendar-list.state';
-import { RouteStationListStateQuery } from 'src/app/global-states/route-station-list.state';
-import { TodaysCalendarListStateQuery } from 'src/app/global-states/todays-calendar-list.state';
-import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
-import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
-import { formatRouteFilterSummary } from 'src/app/shared/control-band/control-band-summary.util';
-import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
+import { lastValueFrom } from 'rxjs';
+import { NotificationService } from 'src/app/core/services/notification.service';
+import { calendarCacheTag } from 'src/app/core/ssr/cache-control';
+import { afterFirstRender } from 'src/app/core/ssr/first-render';
+import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
+import { PageMeta } from 'src/app/core/ssr/page-meta';
 import {
-    enforceMinimumRowGap,
-    StationAxis,
-    StationAxisEntry,
-} from 'src/app/shared/diagram-scale';
+    formatCalendarSummaryLabel,
+    formatCalendarSummaryPart,
+} from 'src/app/core/utils/format-calendar-summary-label.util';
+import { formatPageTitle } from 'src/app/core/utils/format-page-title.util';
+import { SsrResponse } from 'src/app/core/ssr/ssr-response';
+import { transferredToday } from 'src/app/core/ssr/transferred-today';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { runIntervalInBrowser } from 'src/app/core/utils/run-interval-in-browser';
+import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
+import { formatRouteFilterPart } from 'src/app/shared/control-band/control-band-summary.util';
+import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
+import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
+import { PartialFailureNoticeComponent } from 'src/app/shared/partial-failure-notice/partial-failure-notice.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { FilterChipOption } from 'src/app/shared/filter-chips/filter-chip-option.type';
+import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-found-content.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { buildStationNameById } from 'src/app/shared/station-name-by-id.util';
-import { findContinuations } from 'src/app/shared/train-position.util';
 import { TrainDiagramControllerComponent } from './components/train-diagram-controller/train-diagram-controller.component';
 import { TrainDiagramInfoPanelComponent } from './components/train-diagram-info-panel/train-diagram-info-panel.component';
 import { TrainDiagramLegendComponent } from './components/train-diagram-legend/train-diagram-legend.component';
 import {
     DiagramJumpRequest,
-    DiagramStationRow,
     TrainDiagramChartComponent,
 } from './components/train-diagram-chart/train-diagram-chart.component';
 import { TrainDiagramSelectedTripInfo } from './interfaces/train-diagram-selected-trip-info.interface';
@@ -47,69 +57,36 @@ import {
     TrainDiagramStore,
 } from './stores/train-diagram.store';
 import {
-    buildChainDiagramLines,
-    buildChainStopIndexObservations,
-} from './utils/build-chain-diagram-lines.util';
-import { buildStandardRunMinutes } from './utils/estimate-passing-times.util';
-import { TripDiagramLine } from './utils/build-trip-diagram-line.util';
+    buildDiagramBase,
+    buildDiagramLayout,
+    buildDiagramPrelude,
+    buildSelectedTripInfo,
+} from './utils/build-diagram-model.util';
 import { filterTripBlocksByDirection } from './utils/filter-trip-blocks-by-direction.util';
+import { StationAxisObservation } from './utils/fit-station-axis.util';
 import {
-    fitStationAxisToTrips,
-    hasObservationByGap,
-    StationAxisObservation,
-} from './utils/fit-station-axis.util';
-import {
-    AXIS_PX_PER_MINUTE_MAX,
-    AXIS_PX_PER_MINUTE_MIN,
-    DEFAULT_AXIS_PX_PER_MINUTE,
-    DEFAULT_PX_PER_MINUTE,
     DIAGRAM_START_HOUR,
-    defaultStartMinute,
     formatTimeParam,
     nextZoomStep,
-    parseLegacyWindowParam,
-    parseTimeParam,
     railwayMinuteOfDay,
-    resolveAxisPxPerMinute,
 } from './utils/diagram-timeline.util';
-import { findTurnbacks, Turnback } from './utils/find-turnbacks.util';
 import {
-    ensureTurnbackClearance,
-    TurnbackClearanceResult,
-} from './utils/ensure-turnback-clearance.util';
-import { TurnbackLink } from './utils/layout-turnback-links.util';
-import { mergeSameDirectionContinuations } from './utils/merge-same-direction-continuations.util';
-import { formatTrainDiagramSummary } from './utils/train-diagram-summary.util';
+    formatTrainDiagramParams,
+    parseTrainDiagramParams,
+} from './utils/train-diagram-url.util';
+import {
+    formatDiagramDateLabel,
+    formatTrainDiagramSummary,
+} from './utils/train-diagram-summary.util';
 import { buildRouteOptions } from './utils/build-route-options.util';
-
-// チャンク再入時に前回のフェッチ失敗で loadingQueue が残留するのを防ぐ（operation-real-time と同一パターン）
-TrainDiagramStore.resetLoading();
-
-// 列車を取り直す取得の世代番号。ページを離れてすぐ戻ったとき、前のインスタンスの取得が
-// 後から終わって新しい骨組みを消さないよう、インスタンスでなくファイル単位で数える
-let fetchSeq = 0;
-
-const BODY_TOP_PADDING = 12;
-const BODY_BOTTOM_PADDING = 24;
-/**
- * 駅ラベル行の最小ピクセル高さ（G7: 駅軸ラベルの重なり解消）。
- * 12px の tw-text-xs ラベルが重ならない最小値（Task 13 フィックス: 22→16。
- * ラベルは [style.top.px]="row.y - 6" で行の中心に来るため、16px 間隔でも
- * ラベル同士の間に 4px 残り重ならない）。所要時間比は維持しつつ、
- * 高速通過区間で駅間隔が潰れる場合のみこの値まで底上げする（enforceMinimumRowGap）。
- * また、縦の縮尺が自動（axisPxPerMinute が null）のときは、この値ぴったりに
- * 観測のある駅間の最小所要分を合わせる基準にもなる（#effectiveAxisPxPerMinute）。
- */
-const MIN_ROW_HEIGHT_PX = 16;
-
-/** Task 14: 折り返しの⊐字リンクの段の深さの刻み幅（px）。段 k（0始まり）の深さ=(k+1)×この値。 */
-const TURNBACK_LANE_STEP_PX = 4;
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 /**
- * task-17（ユーザー指示: 「折り返し線がある行はある程度高さを確保しておいたほうがいい」）:
- * ⊐字リンクの張り出しの深さに対して、隣の行との隙間に確保する最小の余白（px）。
+ * サーバーが「今日」（引数なしで開いたときの日付モードの日）に使った営業日。
+ * ブラウザの最初の描画で同じ日を使い、年や日の境目で HTML とずれないようにする
  */
-const TURNBACK_MIN_CLEARANCE_PX = 8;
+const TODAY_KEY = makeStateKey<string>('train-diagram-today');
 
 /** highlightedTripIds の既定値（何も選んでいないとき）。参照を使い回して余計な再計算を避ける。 */
 const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
@@ -120,9 +97,12 @@ const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
     styleUrl: './train-diagram.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatProgressBarModule,
         ControlBandComponent,
         EmptyStateComponent,
+        NotFoundContentComponent,
+        PartialFailureNoticeComponent,
         SkeletonBarComponent,
         TrainDiagramControllerComponent,
         TrainDiagramLegendComponent,
@@ -131,42 +111,49 @@ const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
     ],
 })
 export class TrainDiagramComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
     readonly #location = inject(Location);
-    readonly #timetableDiagramService = inject(TrainDiagramService);
-    readonly #todaysCalendarListStateQuery = inject(
-        TodaysCalendarListStateQuery,
-    );
-    readonly #routeStationListStateQuery = inject(RouteStationListStateQuery);
-    readonly #agencyListStateQuery = inject(AgencyListStateQuery);
-    readonly #calendarListStateQuery = inject(CalendarListStateQuery);
+    readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
+    readonly #transferState = inject(TransferState);
+    readonly #ssrResponse = inject(SsrResponse);
+    readonly #pageMeta = inject(PageMeta);
+    readonly #pageNotFound = inject(PageNotFound);
 
-    readonly isLoading = toSignal(TrainDiagramStore.isLoading$);
-    readonly hasFetchedTrainDiagram = toSignal(
-        TrainDiagramStore.hasFetchedTrainDiagram$,
-        { initialValue: false },
-    );
+    /** URL に値があるのに不正、または存在しないダイヤのとき true（本体の代わりに見つからない表示を出す） */
+    readonly notFound = signal(false);
+    readonly #store = inject(TrainDiagramStore);
+    readonly #operationPostCardService = inject(OperationPostCardService);
+    readonly #notificationService = inject(NotificationService);
+    readonly #timetableDiagramService = inject(TrainDiagramService);
+    readonly #todaysCalendarListState = inject(TodaysCalendarListState);
+    readonly #routeStationListState = inject(RouteStationListState);
+    readonly #agencyListState = inject(AgencyListState);
+    readonly #calendarListState = inject(CalendarListState);
+
+    readonly isLoading = this.#store.isLoading;
+    readonly hasFetchedTrainDiagram = this.#store.hasFetchedTrainDiagram;
+    readonly partialFailure = this.#store.partialFailure;
     /** 骨組みの駅の行の数（画面 1 枚分を埋める数。あふれた分はカードが隠す） */
     readonly skeletonStationRows = Array.from({ length: 16 }, (_, i) => i);
-    readonly calendarId = toSignal(TrainDiagramStore.calendarId$, {
-        initialValue: null,
+    readonly calendarId = this.#store.calendarId;
+    /** 日付モードで開いた日（yyyy-MM-dd）。ダイヤで開いたときは null */
+    readonly date = this.#store.date;
+    /** 日付モードの要約・題名に出す日付（例「2027/3/19（金）」）。ダイヤで開いたときは null */
+    readonly dateLabel = computed(() => {
+        const date = this.date();
+        return !this.calendarId() && date ? formatDiagramDateLabel(date) : null;
     });
-    readonly selectedRouteIds = toSignal(TrainDiagramStore.selectedRouteIds$, {
-        initialValue: [],
-    });
-    readonly pxPerMinute = toSignal(TrainDiagramStore.pxPerMinute$, {
-        initialValue: DEFAULT_PX_PER_MINUTE,
-    });
+    readonly selectedRouteIds = this.#store.selectedRouteIds;
+    readonly pxPerMinute = this.#store.pxPerMinute;
     /**
      * Task 13 フィックス: 縦の縮尺の手動値（Ctrl+ホイール・ピンチで明示的に入れた値）。
      * null = 自動。実際に使う縮尺は #effectiveAxisPxPerMinute（自動時は観測のある
      * 駅間の最小所要分から決める）。
      */
-    readonly axisPxPerMinute = toSignal(TrainDiagramStore.axisPxPerMinute$, {
-        initialValue: null,
-    });
+    readonly axisPxPerMinute = this.#store.axisPxPerMinute;
     readonly jumpRequest = signal<DiagramJumpRequest | null>(null);
     #jumpSeq = 0;
 
@@ -181,20 +168,14 @@ export class TrainDiagramComponent {
     );
 
     /** 1 秒ごとの時計（今日のダイヤのときの現在時刻の線と「今」ボタン用） */
-    readonly #now = toSignal(interval(1000).pipe(map(() => new Date())), {
-        initialValue: new Date(),
-    });
+    readonly #now = signal(new Date());
+    /** 最初の描画の間だけ持つ、サーバーが決めた今日（最初の 1 秒の更新で手放す） */
+    readonly #hydratedToday = signal<string | null>(null);
+    #hydratedTodayCaptured = false;
 
-    readonly directionFilter = toSignal(TrainDiagramStore.directionFilter$, {
-        initialValue: 'both' as DiagramDirectionFilter,
-    });
-    readonly stationAxis = toSignal(TrainDiagramStore.stationAxis$, {
-        initialValue: null,
-    });
-    readonly tripBlocksByDirection = toSignal(
-        TrainDiagramStore.tripBlocksByDirection$,
-        { initialValue: {} },
-    );
+    readonly directionFilter = this.#store.directionFilter;
+    readonly stationAxis = this.#store.stationAxis;
+    readonly tripBlocksByDirection = this.#store.tripBlocksByDirection;
     /**
      * 方向フィルタ（上り/下り/両方）で絞り込んだ tripBlocksByDirection。chart には
      * この絞り込み済み Record を渡すことで chart 側を変更せずに描画列車を絞る。
@@ -205,9 +186,7 @@ export class TrainDiagramComponent {
             this.directionFilter(),
         ),
     );
-    readonly selectedTripId = toSignal(TrainDiagramStore.selectedTripId$, {
-        initialValue: null,
-    });
+    readonly selectedTripId = this.#store.selectedTripId;
     /**
      * 選んだ列車が属するつながり（種別変更・列番変更で継走する列車）の全 tripId。
      * chart はこの集合の線をまとめて強調する。情報カードは selectedTripId（押した列車）のまま。
@@ -229,87 +208,92 @@ export class TrainDiagramComponent {
             .flat()
             .some((block) => (block.trips?.length ?? 0) > 0);
     });
-    readonly operationSightingTimeCrossSections = toSignal(
-        TrainDiagramStore.operationSightingTimeCrossSections$,
-        { initialValue: {} },
-    );
+    readonly operationSightingTimeCrossSections =
+        this.#store.operationSightingTimeCrossSections;
 
-    readonly todaysCalendarIds = toSignal(
-        this.#todaysCalendarListStateQuery.todaysCalendarIds$,
-        { initialValue: [] },
-    );
-    readonly #routeStations = toSignal(
-        this.#routeStationListStateQuery.routeStations$,
-        { initialValue: [] },
-    );
-    readonly #agencies = toSignal(this.#agencyListStateQuery.agencies$, {
-        initialValue: [],
+    readonly todaysCalendarIds =
+        this.#todaysCalendarListState.todaysCalendarIds;
+    readonly #routeStations = this.#routeStationListState.routeStations;
+    readonly #agencies = this.#agencyListState.agencies;
+    readonly #calendars = this.#calendarListState.calendars;
+    /** 題名。ダイヤは取ったデータから作る */
+    readonly pageTitle = computed(() => {
+        const calendar = this.#calendars().find(
+            (c) => c.calendarId === this.calendarId(),
+        );
+        return formatPageTitle('ダイヤグラム', [
+            this.dateLabel() ??
+                (calendar ? formatCalendarSummaryLabel(calendar) : null),
+        ]);
     });
-    readonly #calendars = toSignal(this.#calendarListStateQuery.calendars$, {
-        initialValue: [],
+    /** 今日を見ているか。ダイヤで開いたときは今日のダイヤか、日付モードでは今日の日付か */
+    readonly isTodaySelected = computed(() => {
+        const date = this.date();
+        if (!this.calendarId() && date) {
+            // 最初の描画は、サーバーが決めた今日と比べる（日の境目でハイドレーションがずれないように）
+            return (
+                date === (this.#hydratedToday() ?? railwayDateKey(this.#now()))
+            );
+        }
+        return this.todaysCalendarIds().includes(this.calendarId() ?? '');
     });
-    readonly isTodaySelected = computed(() =>
-        this.todaysCalendarIds().includes(this.calendarId() ?? ''),
+    /** 情報カードの運用表リンクに使うダイヤ。日付モードは選んだ列車のダイヤ */
+    readonly infoCalendarId = computed(
+        () =>
+            this.calendarId() ??
+            this.#linkCalendarIdOf(
+                this.#allTrips().find(
+                    (t) => t.tripId === this.selectedTripId(),
+                ),
+            ) ??
+            null,
     );
-
-    /** 操作帯（manual）の畳み状態。開閉は TrainDiagramStore に保存して覚える。 */
-    readonly controlCollapsed = toSignal(TrainDiagramStore.controlCollapsed$, {
-        initialValue: false,
-    });
+    /** 日付モードのその日の臨時ダイヤ。この calendarId の列車を破線で描く */
+    readonly #specialCalendarIds = computed<ReadonlySet<string>>(
+        () =>
+            new Set(
+                this.#store
+                    .activeCalendars()
+                    .filter((calendar) => calendar.kind === 'special')
+                    .map((calendar) => calendar.calendarId),
+            ),
+    );
+    /**
+     * 「今」の表示（今へボタン・現在時刻の線と凡例）を出すか。@if で要素が増える表示だけがこれを使う。
+     * サーバーは今日のダイヤを取らず false で描くので、ブラウザも最初の描画までは false にそろえる（spec 5.3）
+     */
+    readonly showTodayParts = afterFirstRender(this.isTodaySelected, false);
 
     /** 細帯の要約に出す路線チップの選択肢（チップと同じ組み立て。ずれると要約の「○○の N 路線」がチップと合わない） */
     readonly #routeOptions = computed<FilterChipOption[]>(() =>
         buildRouteOptions(this.#routeStations(), this.#agencies()),
     );
 
-    /** 畳んだ 1 行の要約。例「本線 平日 下り」。 */
+    /** 畳んだ 1 行の要約。例「平日」「下り」「路線：本線」。 */
     readonly bandSummary = computed(() =>
         formatTrainDiagramSummary({
-            routes: formatRouteFilterSummary(
+            routes: formatRouteFilterPart(
                 this.#routeOptions(),
                 this.selectedRouteIds(),
             ),
-            calendarName: this.#calendars().find(
-                (c) => c.calendarId === this.calendarId(),
-            )?.calendarName,
+            calendar:
+                this.dateLabel() ??
+                formatCalendarSummaryPart({
+                    calendarName: this.#calendars().find(
+                        (c) => c.calendarId === this.calendarId(),
+                    )?.calendarName,
+                }),
             direction: this.directionFilter(),
         }),
     );
 
     readonly nowMinute = computed(() =>
-        this.isTodaySelected() ? railwayMinuteOfDay(this.#now()) : null,
+        this.showTodayParts() ? railwayMinuteOfDay(this.#now()) : null,
     );
 
     readonly #stationNameById = computed(() =>
         buildStationNameById(this.#routeStations()),
     );
-
-    /**
-     * Task 13: 表示中の列車（#chains。方向フィルタ後）の走行区間から観測を作る
-     * （分断されていない隣り合う2停車ごとに1件。同じ駅の2行間の跳びは含まない）。
-     * データ・路線・方向が変わったときだけ作り直す。
-     */
-    readonly #chainObservations = computed<StationAxisObservation[]>(() => {
-        const axis = this.stationAxis();
-        if (!axis) return [];
-        const axisStationOrder = axis.map((entry) => entry.stationId);
-        const byChain = this.#observationCacheFor(
-            this.tripBlocksByDirection(),
-            axisStationOrder.join(','),
-        );
-        return this.#chains().flatMap((chain) => {
-            const key = chain.map((trip) => trip.tripId).join('>');
-            let observations = byChain.get(key);
-            if (observations === undefined) {
-                observations = buildChainStopIndexObservations(
-                    chain,
-                    axisStationOrder,
-                );
-                byChain.set(key, observations);
-            }
-            return observations;
-        });
-    });
 
     /**
      * つながりごとの観測の覚え書き。観測は列車の times と駅の並びだけで決まり、方向フィルタに
@@ -335,510 +319,100 @@ export class TrainDiagramComponent {
         return byChain;
     }
 
-    /**
-     * Task 13: 表示中の列車の走行区間から、
-     * 「列車ごとに速さが一定なら線はまっすぐ」という条件に最もよく合う駅間へ
-     * stationAxis（各停基準の初期値）を最小二乗で合わせ直した軸。
-     * データ・路線・方向が変わったとき（stationAxis・#chains の依存）だけ計算し直す
-     * （横の縮尺・スクロール・選択では計算し直さない）。
-     */
-    readonly #fittedStationAxis = computed<StationAxis | null>(() => {
-        const axis = this.stationAxis();
-        if (!axis) return null;
-        return fitStationAxisToTrips({
-            axis,
-            observations: this.#chainObservations(),
-        });
-    });
-
-    /**
-     * Task 13 フィックス: 駅間（index j→j+1）ごとに、直接それを覆う観測が
-     * 1件でもあるか。観測の無い駅間（接続駅の継ぎ目など）を最小行高まで
-     * 圧縮する判断（#pixelAxis）と、縦の縮尺の自動決定（#effectiveAxisPxPerMinute）
-     * の両方で使う。
-     */
-    readonly #gapHasObservation = computed<boolean[]>(() => {
-        const axis = this.stationAxis();
-        if (!axis) return [];
-        return hasObservationByGap(this.#chainObservations(), axis.length);
-    });
-
-    /**
-     * Task 13 フィックス: 縦の縮尺（px/分）。手動値（axisPxPerMinute が非 null）が
-     * あればそれを使い、無ければ「合わせた駅間のうち観測のある駅間の中で最小の
-     * 所要分」が最小行高（MIN_ROW_HEIGHT_PX）ちょうどになるよう自動で決める。
-     * これにより、最小二乗で合わせた駅間の差が enforceMinimumRowGap で一律に
-     * 底上げされて見えなくなる（=斜め線がまっすぐにならない）問題を防ぐ。
-     */
-    readonly effectiveAxisPxPerMinute = computed<number>(() => {
-        const axis = this.#fittedStationAxis();
-        const gapHasObservation = this.#gapHasObservation();
-        let smallest: number | undefined;
-        if (axis) {
-            for (let j = 0; j < gapHasObservation.length; j++) {
-                if (!gapHasObservation[j]) {
-                    continue;
-                }
-                const gap = axis[j + 1].y - axis[j].y;
-                if (smallest === undefined || gap < smallest) {
-                    smallest = gap;
-                }
-            }
-        }
-        return resolveAxisPxPerMinute({
-            manual: this.axisPxPerMinute(),
-            smallestObservedGapMinutes: smallest,
-            targetPx: MIN_ROW_HEIGHT_PX,
-            defaultValue: DEFAULT_AXIS_PX_PER_MINUTE,
-            min: AXIS_PX_PER_MINUTE_MIN,
-            max: AXIS_PX_PER_MINUTE_MAX,
-        });
-    });
-
-    /**
-     * 縦の縮尺・最小行高・上の余白を適用した駅軸（y はそのまま SVG の y）。
-     * Task 13 フィックス: 観測の無い駅間（#gapHasObservation が false）は、
-     * λ の正則化で初期値へ引き寄せられた（駅ごとの継ぎ目等で不自然に大きくなりうる）
-     * 分の値をそのまま使わず、最小行高ぴったりに圧縮する。
-     * Task 14 フィックス（コントローラ判断）: 圧縮の対象は「観測ゼロ **かつ**
-     * その駅間の片方の端が複製した駅の行（軸に 2 回以上出る stationId）」だけにする。
-     * 複製の前後でない観測ゼロの駅間（例: 単に列車が疎な区間）は、最小二乗の結果
-     * （λ の正則化で初期値に寄った値）をそのまま使う。
-     */
-    readonly #pixelAxis = computed<StationAxis | null>(() => {
-        const axis = this.#fittedStationAxis();
-        if (!axis) return null;
-        const px = this.effectiveAxisPxPerMinute();
-        const gapHasObservation = this.#gapHasObservation();
-        const occurrenceCountByStationId = new Map<string, number>();
-        for (const entry of axis) {
-            occurrenceCountByStationId.set(
-                entry.stationId,
-                (occurrenceCountByStationId.get(entry.stationId) ?? 0) + 1,
-            );
-        }
-        const isDuplicatedRow = (index: number): boolean =>
-            (occurrenceCountByStationId.get(axis[index].stationId) ?? 0) > 1;
-        const entries: StationAxisEntry[] = [];
-        let y = 0;
-        axis.forEach((entry, index) => {
-            if (index > 0) {
-                const hasObservation = gapHasObservation[index - 1] ?? false;
-                const gapMinutes = axis[index].y - axis[index - 1].y;
-                const isSeamGap =
-                    !hasObservation &&
-                    (isDuplicatedRow(index - 1) || isDuplicatedRow(index));
-                y += isSeamGap ? MIN_ROW_HEIGHT_PX : gapMinutes * px;
-            }
-            entries.push({
-                stationId: entry.stationId,
-                y,
-                isDuplicate: entry.isDuplicate,
-            });
-        });
-        return enforceMinimumRowGap(entries, MIN_ROW_HEIGHT_PX).map(
-            (entry) => ({ ...entry, y: entry.y + BODY_TOP_PADDING }),
-        );
-    });
-
-    readonly stationRows = computed<DiagramStationRow[]>(() => {
-        const names = this.#stationNameById();
-        return this.#turnbackClearance().axis.map((entry) => ({
-            stationId: entry.stationId,
-            stationName: names.get(entry.stationId) ?? '',
-            y: entry.y,
-        }));
-    });
-
-    readonly bodyHeight = computed(() => {
-        const clearance = this.#turnbackClearance();
-        const axis = clearance.axis;
-        const maxY = axis.length ? Math.max(...axis.map((e) => e.y)) : 0;
-        return maxY + BODY_BOTTOM_PADDING + clearance.extraBottomPx;
-    });
-
-    readonly #allTrips = computed<TripDetailsDto[]>(() =>
-        Object.values(this.tripBlocksByDirection())
-            .flat()
-            .flatMap((block) => block.trips ?? []),
+    readonly #itineraryLinks = this.#store.itineraryLinks;
+    /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行はこの中から選ぶ */
+    readonly #allowedOperationIds = computed<ReadonlySet<string>>(
+        () => new Set(this.#store.operationIds()),
     );
 
-    /**
-     * 方向フィルタ後の trip block を、findContinuations（種別変更・列番変更で同じ編成が
-     * 続けて発つ関係）で「つながり」ごとにまとめた列車の並び（続きの順）。続きの無い列車は
-     * 1 本だけのつながりになる。方向フィルタ後の block が変わるたびに 1 回だけ計算し直す
-     * （横の縮尺・スクロールでは計算し直さない diagramLines と同じ方針）。
-     */
-    readonly #chains = computed<TripDetailsDto[][]>(() => {
-        const blocks = Object.values(
-            this.filteredTripBlocksByDirection(),
-        ).flat();
-        return this.#buildChains(blocks);
-    });
-
-    /**
-     * Task 14: 方向フィルタ**前**の全 trip block から作った「つながり」。
-     * findTurnbacks は上り・下り両方の列車が要る（折り返しは通常その2つの間で起きるため）
-     * ため、方向フィルタ後の #chains とは別に持つ。
-     */
-    readonly #allChains = computed<TripDetailsDto[][]>(() => {
-        const blocks = Object.values(this.tripBlocksByDirection()).flat();
-        return this.#buildChains(blocks);
-    });
-
-    /**
-     * trip block の配列から、findContinuations（種別変更・列番変更で同じ編成が
-     * 続けて発つ関係。同じ trip block の中だけを見る）で「つながり」ごとにまとめた
-     * 列車の並び（続きの順）を作る。続きの無い列車は 1 本だけのつながりになる。
-     * #chains・#allChains の共通処理。
-     *
-     * fix round 1（コントローラ判断）: findContinuations は trip block をまたがない。
-     * 実データでは、同じ運用・同じ方向の列車が別の trip block に分かれて記録されている
-     * ことがあり、そのままだと図の線が途中で切れ、findTurnbacks がその継ぎ目を
-     * 折り返しと誤検出する（実測: 西谷の複製行をまたぐ・大和で幅 0〜20px の偽の折り返し）。
-     * `mergeSameDirectionContinuations` で、同じ運用・同じ方向・駅と時刻が続く
-     * （かつ曖昧でない）chain 同士を trip block をまたいで 1 本へつなぎ直す。
-     */
-    #buildChains(blocks: readonly TripBlockDetailsDto[]): TripDetailsDto[][] {
-        const nextByTripId = findContinuations(blocks);
-        const prevTripIdByTripId = new Map<string, string>();
-        for (const [currentTripId, nextTrip] of nextByTripId) {
-            if (nextTrip.tripId !== undefined) {
-                prevTripIdByTripId.set(nextTrip.tripId, currentTripId);
-            }
-        }
-
-        const visited = new Set<string>();
-        const chains: TripDetailsDto[][] = [];
-        for (const block of blocks) {
-            for (const trip of block.trips ?? []) {
-                if (
-                    trip.tripId === undefined ||
-                    visited.has(trip.tripId) ||
-                    prevTripIdByTripId.has(trip.tripId)
-                ) {
-                    continue;
-                }
-                const chain: TripDetailsDto[] = [];
-                let current: TripDetailsDto | undefined = trip;
-                while (
-                    current &&
-                    current.tripId !== undefined &&
-                    !visited.has(current.tripId)
-                ) {
-                    visited.add(current.tripId);
-                    chain.push(current);
-                    current = nextByTripId.get(current.tripId);
-                }
-                chains.push(chain);
-            }
-        }
-        // 循環等で上のループに乗らなかった trip（理論上起きないが、型安全のためのフォールバック）
-        for (const block of blocks) {
-            for (const trip of block.trips ?? []) {
-                if (trip.tripId !== undefined && !visited.has(trip.tripId)) {
-                    visited.add(trip.tripId);
-                    chains.push([trip]);
-                }
-            }
-        }
-        return mergeSameDirectionContinuations(chains, this.#itineraryLinks());
-    }
-
-    /** Task 14: tripId → そのつながり（方向フィルタ前）の先頭 tripId。findTurnbacks 用。 */
-    readonly #chainHeadOf = computed<ReadonlyMap<string, string>>(() => {
-        const map = new Map<string, string>();
-        for (const chain of this.#allChains()) {
-            const headTripId = chain[0]?.tripId;
-            if (headTripId === undefined) {
-                continue;
-            }
-            for (const trip of chain) {
-                if (trip.tripId !== undefined) {
-                    map.set(trip.tripId, headTripId);
-                }
-            }
-        }
-        return map;
-    });
-
-    /** Task 14: tripId → そのつながり（方向フィルタ前）の末尾 tripId。findTurnbacks 用。 */
-    readonly #chainTailOf = computed<ReadonlyMap<string, string>>(() => {
-        const map = new Map<string, string>();
-        for (const chain of this.#allChains()) {
-            const tailTripId = chain[chain.length - 1]?.tripId;
-            if (tailTripId === undefined) {
-                continue;
-            }
-            for (const trip of chain) {
-                if (trip.tripId !== undefined) {
-                    map.set(trip.tripId, tailTripId);
-                }
-            }
-        }
-        return map;
-    });
-
-    /**
-     * 今表示している駅軸の stationId 集合。diagramLines（線の分岐・分断判定）と
-     * #turnbacks（折り返しの駅が軸の外なら作らない）の両方で使う。
-     */
-    readonly #axisStationIds = computed<ReadonlySet<string>>(() => {
-        const axis = this.#pixelAxis();
-        return axis ? new Set(axis.map((e) => e.stationId)) : new Set();
-    });
-
-    /**
-     * Task 14: 折り返し（種別変更・列番変更のつながりをまたいで、同じ編成が
-     * 同じ駅で向きを変えて発つ関係）。方向フィルタ前の全列車から求める（上り・下り
-     * 両方が要るため）。実際に描くかどうかは #turnbackLinks（両端の線の有無）で決まる。
-     * 追加指示: 折り返す駅が今の軸の外（他社線内）なら、その駅では線が描かれない
-     * （または軸の切れ目の別の駅で線が終わる）ため、findTurnbacks 側で除外する
-     * （axisStationIds）。
-     */
-    readonly #turnbacks = computed<Turnback[]>(() =>
-        findTurnbacks({
-            trips: this.#allTrips(),
-            chainHeadOf: this.#chainHeadOf(),
-            chainTailOf: this.#chainTailOf(),
-            axisStationIds: this.#axisStationIds(),
+    /** 土台（全列車・方向前のつながりの端・標準の運転時間）。列車データと運用のつながりだけで決まる。 */
+    readonly #diagramBase = computed(() =>
+        buildDiagramBase({
+            tripBlocksByDirection: this.tripBlocksByDirection(),
             itineraryLinks: this.#itineraryLinks(),
+            allowedOperationIds: this.#allowedOperationIds(),
         }),
     );
 
     /**
-     * Task 14: tripId → そのつながり（種別変更・列番変更）の**最後の列車**の
-     * 最後の停車駅の stationId。情報カードの行先（selectedTripInfo.destinationName）を
-     * 種別変更・列番変更を跨いだ最終の行先にするために使う。#chains は続きの無い列車も
-     * 1 本だけの chain として持つため、このマップは表示中の全 tripId をカバーする。
+     * 縦の縮尺に依らない前段（つながり・観測・最小二乗で合わせた軸）。
+     * 本体は utils/build-diagram-model.util.ts の純関数。縦の縮尺・横の縮尺・選択では作り直さない。
      */
-    readonly #finalDestinationStationIdByTripId = computed<
-        ReadonlyMap<string, string>
-    >(() => {
-        const map = new Map<string, string>();
-        for (const chain of this.#chains()) {
-            const lastTrip = chain[chain.length - 1];
-            const times = [...(lastTrip.times ?? [])].sort(
-                (a, b) => (a.stopSequence ?? 0) - (b.stopSequence ?? 0),
-            );
-            const lastStationId = times[times.length - 1]?.stationId;
-            if (!lastStationId) {
-                continue;
-            }
-            for (const trip of chain) {
-                if (trip.tripId !== undefined) {
-                    map.set(trip.tripId, lastStationId);
-                }
-            }
-        }
-        return map;
-    });
-
-    /** tripId → そのつながりの全 tripId の集合。同じ chain 内の列車をまとめて強調するために使う。 */
-    readonly tripIdsByChainOf = computed<
-        ReadonlyMap<string, ReadonlySet<string>>
-    >(() => {
-        const map = new Map<string, ReadonlySet<string>>();
-        for (const chain of this.#chains()) {
-            const ids = new Set(
-                chain
-                    .map((trip) => trip.tripId)
-                    .filter((id): id is string => id !== undefined),
-            );
-            for (const id of ids) {
-                map.set(id, ids);
-            }
-        }
-        return map;
-    });
-
-    /**
-     * 隣り合う 2 駅の標準の運転時間（方向フィルタ前の全列車の実時刻の中央値）。
-     * 線が切れる区間の途中にある時刻の空の通過駅を推測で埋める比率に使う。
-     */
-    readonly #standardRunMinutes = computed(() =>
-        buildStandardRunMinutes(
-            Object.values(this.tripBlocksByDirection())
-                .flat()
-                .flatMap((block) => block.trips ?? []),
-        ),
-    );
-
-    /**
-     * 列車の線（DP で組み立てた元の座標。#pixelAxis 基準）。横の縮尺・スクロールでは
-     * 計算し直さない。task-17: 折り返しの⊐字リンクの衝突回避で行間を広げた後は、
-     * この線の y を新しい行の y へ移し替えるだけで DP は再計算しない
-     * （#turnbackClearance 参照）。外部へは公開せず、必ず #turnbackClearance 経由で使う。
-     */
-    readonly #itineraryLinks = toSignal(TrainDiagramStore.itineraryLinks$, {
-        initialValue: [],
-    });
-
-    readonly #rawDiagramLines = computed<TripDiagramLine[]>(() => {
-        const axis = this.#pixelAxis();
-        if (!axis) return [];
-        const axisStationIds = this.#axisStationIds();
-        const stationNameById = this.#stationNameById();
-        const standardRunMinutes = this.#standardRunMinutes();
-        const base = getRailwayDate(new Date());
-        return this.#chains().flatMap((chain) =>
-            buildChainDiagramLines({
-                trips: chain,
-                axis,
-                axisStationIds,
-                base,
-                stationNameById,
-                standardRunMinutes,
-                itineraryLinks: this.#itineraryLinks(),
-            }),
-        );
-    });
-
-    /**
-     * task-17（ユーザー指示: 「折り返し線がある行はある程度高さを確保しておいたほうがいい」）:
-     * 折り返しの⊐字リンクが隣の行・その行の線と衝突しないよう、必要な行だけ隙間を広げる
-     * （縮めない）。張り出しの深さは時間区間の重なりと側だけで決まり y には依存しないため、
-     * まず #pixelAxis（時間から求めた元の軸）で線・リンクを作ってから必要な広げ幅を求め、
-     * DP はやり直さず y だけ新しい行へ移し替える（ensure-turnback-clearance.util.ts）。
-     * 先頭行の上張り出し・末尾行の下張り出しは隣の行が無いため、本体の上下余白
-     * （BODY_TOP_PADDING・BODY_BOTTOM_PADDING）側で不足分を確保する
-     * （stationRows・bodyHeight は必ずこの調整後の軸を使う）。
-     */
-    readonly #turnbackClearance = computed<TurnbackClearanceResult>(() => {
-        const axis = this.#pixelAxis();
-        if (!axis) {
-            return {
-                axis: [],
-                lines: [],
-                links: [],
-                widenedGaps: [],
-                extraTopPx: 0,
-                extraBottomPx: 0,
-            };
-        }
-        return ensureTurnbackClearance({
-            axis,
-            lines: this.#rawDiagramLines(),
-            turnbacks: this.#turnbacks(),
-            laneStepPx: TURNBACK_LANE_STEP_PX,
-            minClearancePx: TURNBACK_MIN_CLEARANCE_PX,
-            topPaddingPx: BODY_TOP_PADDING,
-            bottomPaddingPx: BODY_BOTTOM_PADDING,
+    readonly #diagramPrelude = computed(() => {
+        const tripBlocksByDirection = this.tripBlocksByDirection();
+        return buildDiagramPrelude({
+            tripBlocksByDirection,
+            stationAxis: this.stationAxis(),
+            directionFilter: this.directionFilter(),
+            itineraryLinks: this.#itineraryLinks(),
+            allowedOperationIds: this.#allowedOperationIds(),
+            observationCacheFor: (axisKey) =>
+                this.#observationCacheFor(tripBlocksByDirection, axisKey),
         });
     });
 
+    /** 縦の縮尺を受けて座標（駅の行・線・折り返し）を出す後段。横の縮尺・スクロール・選択では作り直さない。 */
+    readonly #layout = computed(() =>
+        buildDiagramLayout({
+            base: this.#diagramBase(),
+            prelude: this.#diagramPrelude(),
+            axisPxPerMinute: this.axisPxPerMinute(),
+            stationNameById: this.#stationNameById(),
+            itineraryLinks: this.#itineraryLinks(),
+            specialCalendarIds: this.#specialCalendarIds(),
+            allowedOperationIds: this.#allowedOperationIds(),
+            now: new Date(),
+        }),
+    );
+
+    /**
+     * 縦の縮尺（px/分）。手動値（axisPxPerMinute が非 null）があればそれを使い、無ければ
+     * 観測のある駅間の最小所要分が最小行高ちょうどになるよう自動で決める（Task 13 フィックス）。
+     */
+    readonly effectiveAxisPxPerMinute = computed(
+        () => this.#layout().effectiveAxisPxPerMinute,
+    );
+    readonly stationRows = computed(() => this.#layout().stationRows);
+    readonly bodyHeight = computed(() => this.#layout().bodyHeight);
     /** 列車の線（隣の行・折り返しリンクとの衝突を避けるため y を移し替え済み）。 */
-    readonly diagramLines = computed<TripDiagramLine[]>(
-        () => this.#turnbackClearance().lines,
+    readonly diagramLines = computed(() => this.#layout().diagramLines);
+    /** 折り返しの⊐字リンク（重ならないよう段組み・隙間確保済み）。chart が線より前に描く。 */
+    readonly turnbackLinks = computed(() => this.#layout().turnbackLinks);
+    /** 凡例の回送見本の表示条件。 */
+    readonly hasDeadhead = computed(() => this.#layout().hasDeadhead);
+    /** 描いている線に臨時ダイヤの列車が 1 本でもあるか。凡例の「臨時」の表示条件。 */
+    readonly hasSpecial = computed(() => this.#layout().hasSpecial);
+    /** 描いている線に出庫（◯）の印を持つものが 1 本でもあるか。凡例の見本の表示条件。 */
+    readonly hasDepotOut = computed(() => this.#layout().hasDepotOut);
+    /** 描いている線に入庫（△）の印を持つものが 1 本でもあるか。凡例の見本の表示条件。 */
+    readonly hasDepotIn = computed(() => this.#layout().hasDepotIn);
+    /** 描いている線に運番変更（□）の印を持つものが 1 本でもあるか。凡例の見本の表示条件。 */
+    readonly hasTransfer = computed(() => this.#layout().hasTransfer);
+    /** tripId → そのつながりの全 tripId の集合。同じ chain 内の列車をまとめて強調するために使う。 */
+    readonly tripIdsByChainOf = computed(
+        () => this.#diagramPrelude().tripIdsByChainOf,
     );
-
-    /**
-     * Task 14 / task-17: 折り返しの⊐字リンク（重ならないよう段組み・隙間確保済み）。
-     * chart が線より前に描く。
-     */
-    readonly turnbackLinks = computed<TurnbackLink[]>(
-        () => this.#turnbackClearance().links,
-    );
-
-    /**
-     * 凡例の回送見本の表示条件。種別ごとの色分けの凡例は出さない
-     * （クリックすれば出るため。task-15）。
-     */
-    readonly hasDeadhead = computed(() => {
-        const drawn = new Set(this.diagramLines().map((l) => l.tripId));
-        return this.#allTrips().some(
-            (t) =>
-                t.tripId !== undefined &&
-                drawn.has(t.tripId) &&
-                t.tripClassId === undefined,
-        );
-    });
-
-    /** Task 14: 描いている線に出庫（◯）の印を持つものが1本でもあるか。凡例の見本の表示条件。 */
-    readonly hasDepotOut = computed(() =>
-        this.diagramLines().some((line) =>
-            line.depotMarks.some(
-                (mark) => mark.kind === 'out' && !mark.transfer,
-            ),
-        ),
-    );
-
-    /** Task 14: 描いている線に入庫（△）の印を持つものが1本でもあるか。凡例の見本の表示条件。 */
-    readonly hasDepotIn = computed(() =>
-        this.diagramLines().some((line) =>
-            line.depotMarks.some(
-                (mark) => mark.kind === 'in' && !mark.transfer,
-            ),
-        ),
-    );
-
-    /** 描いている線に乗り移り（□）の印を持つものが1本でもあるか。凡例の見本の表示条件。 */
-    readonly hasTransfer = computed(() =>
-        this.diagramLines().some((line) =>
-            line.depotMarks.some((mark) => mark.transfer),
-        ),
-    );
+    readonly #allTrips = computed(() => this.#diagramBase().allTrips);
 
     readonly selectedTripInfo = computed<TrainDiagramSelectedTripInfo | null>(
-        () => {
-            const tripId = this.selectedTripId();
-            if (!tripId) {
-                return null;
-            }
-            const trip = this.#allTrips().find((t) => t.tripId === tripId);
-            if (!trip) {
-                return null;
-            }
-
-            const times = [...(trip.times ?? [])].sort(
-                (a, b) => (a.stopSequence ?? 0) - (b.stopSequence ?? 0),
-            );
-            const lastStationId = times[times.length - 1]?.stationId;
-            // Task 14: 種別変更・列番変更で続く列車があれば、その最後の列車の最後の
-            // 停車駅を行先にする（無ければ今どおりこの列車自身の終着）。
-            const destinationStationId =
-                this.#finalDestinationStationIdByTripId().get(tripId) ??
-                lastStationId;
-            const destinationName = destinationStationId
-                ? (this.#stationNameById().get(destinationStationId) ?? '')
-                : '';
-
-            const tripOperationList = trip.tripOperationLists?.[0];
-            const operationId = tripOperationList?.operationId;
-            const operationNumber =
-                tripOperationList?.operation?.operationNumber;
-            const expectedSighting = operationNumber
-                ? this.operationSightingTimeCrossSections()[operationNumber]
-                      ?.expectedSighting
-                : undefined;
-            const formationNumber =
-                expectedSighting?.formation?.formationNumber;
-
-            return {
-                tripId,
-                tripNumber: trip.tripNumber ?? '',
-                tripClassName: trip.tripClass?.tripClassName ?? '',
-                tripClassColor: trip.tripClass?.tripClassColor ?? '#8a8a8a',
-                destinationName,
-                operationId,
-                operationNumber,
-                formationNumber: this.isTodaySelected()
-                    ? formationNumber
-                    : undefined,
-                sightingTime: this.isTodaySelected()
-                    ? expectedSighting?.sightingTime
-                    : undefined,
-                detailLink: [
-                    '/timetable',
-                    'all-line',
-                    {
-                        calendar_id: this.calendarId() ?? '',
-                        trip_direction: String(trip.tripDirection ?? ''),
-                        trip_block_id: trip.tripBlockId ?? '',
-                    },
-                ],
-            };
-        },
+        () =>
+            buildSelectedTripInfo(
+                {
+                    allTrips: this.#allTrips(),
+                    finalDestinationStationIdByTripId:
+                        this.#diagramPrelude()
+                            .finalDestinationStationIdByTripId,
+                },
+                {
+                    selectedTripId: this.selectedTripId(),
+                    stationNameById: this.#stationNameById(),
+                    operationSightingTimeCrossSections:
+                        this.operationSightingTimeCrossSections(),
+                    isTodaySelected: this.isTodaySelected(),
+                    calendarId: this.calendarId(),
+                    allowedOperationIds: this.#allowedOperationIds(),
+                },
+            ),
     );
 
     readonly #firstLoadDone = signal(false);
@@ -862,14 +436,25 @@ export class TrainDiagramComponent {
     #wasChartHidden = false;
 
     constructor() {
-        // ストアは訪問をまたいで残る。前の訪問の「取り終えた」で前の図が一瞬出ないようにする
-        TrainDiagramStore.setHasFetchedTrainDiagram(false);
+        // 取ったデータで題名を詳しくする（spec 5.1。題名のためだけに API を叩かない）
+        // 見つからない間は動かさない（PageNotFound.mark() の題名を上書きしない）
+        effect(() => {
+            if (this.notFound()) return;
+            this.#pageMeta.setTitle(this.pageTitle());
+        });
 
-        this.#routeStationListStateQuery.routeStations$
+        runIntervalInBrowser(1000, () => {
+            this.#now.set(new Date());
+            this.#hydratedToday.set(null);
+        });
+
+        // 自分が運用目撃情報を投稿したとき、この画面に出ている充当編成を取り直す
+        this.#operationPostCardService.submitEvent$
             .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe((routeStations) => {
-                TrainDiagramStore.setRouteStations(routeStations);
-            });
+            .subscribe(() => void this.#refetchSightingsAfterPost());
+
+        // ストアは訪問をまたいで残る。前の訪問の「取り終えた」で前の図が一瞬出ないようにする
+        this.#store.setHasFetchedTrainDiagram(false);
 
         // I3: chart が隠れていた（列車を取る前の骨組み、または表示条件に合う列車が
         // 無い isEmpty）状態から見える状態に戻ったら、chart は再生成されて jumpRequest を
@@ -877,7 +462,9 @@ export class TrainDiagramComponent {
         // 跳び直して表示位置の喪失を防ぐ。ダイヤを替える取得も骨組みを経由する。
         effect(() => {
             const chartHidden =
-                !this.hasFetchedTrainDiagram() || this.isEmpty();
+                this.notFound() ||
+                !this.hasFetchedTrainDiagram() ||
+                this.isEmpty();
             const wasChartHidden = this.#wasChartHidden;
             this.#wasChartHidden = chartHidden;
             if (wasChartHidden && !chartHidden) {
@@ -890,90 +477,151 @@ export class TrainDiagramComponent {
             .subscribe((paramMap) => {
                 // Router を通った遷移では URL が正。書き換え分（#replaceViewParams）は捨てる。
                 this.#viewParamOverrides = {};
-                const calendarId =
-                    paramMap.get('calendar_id') ??
-                    this.#todaysCalendarListStateQuery.todaysCalendarId;
-
-                const routeIdsParam = paramMap.get('route_ids');
-                const resolvedRouteIds = routeIdsParam
-                    ? routeIdsParam.split(',').filter(Boolean)
-                    : this.#defaultRouteIds();
-                const directionFilter = this.#parseDirectionFilter(
-                    paramMap.get('direction'),
+                const { params, needsReplace } = parseTrainDiagramParams(
+                    paramMap,
+                    {
+                        today: this.#today(),
+                        routeIds: this.#defaultRouteIds(),
+                        knownRouteIds: new Set(
+                            this.#routeStations().map((route) => route.routeId),
+                        ),
+                        now: new Date(),
+                    },
                 );
 
-                const timeParam = paramMap.get('time');
-                const windowParam = paramMap.get('window');
-                // M2: parseTimeParam が undefined を返す不正な time（例: `time=9999`）も
-                // 正規化の対象に含める（`!timeParam` だけでは truthy な不正値をすり抜ける）。
-                const missingParams =
-                    !paramMap.get('calendar_id') ||
-                    !routeIdsParam ||
-                    parseTimeParam(timeParam) === undefined ||
-                    !!windowParam;
+                // 値があるのに不正、または路線の一覧に無い路線なら、見つからない表示にして取得しない
+                if (params.notFound) {
+                    this.#markNotFound();
+                    return;
+                }
+                if (this.notFound()) {
+                    this.notFound.set(false);
+                    this.#pageNotFound.clear();
+                }
 
-                if (missingParams && calendarId && resolvedRouteIds.length) {
-                    const minute =
-                        parseTimeParam(timeParam) ??
-                        parseLegacyWindowParam(windowParam) ??
-                        defaultStartMinute(new Date());
-                    // I2: window= の古いリンクを time= へ正規化する際、direction 等
-                    // 既存の他パラメータを落とさない（window だけを time に差し替える）。
-                    // snapshot.params ではなく今まさに来た paramMap から作る
-                    // （snapshot の更新タイミングをテスト等の Router モックに依存させない）。
-                    const restParams: Record<string, string> = {};
-                    for (const key of paramMap.keys) {
-                        if (key === 'window') {
-                            continue;
-                        }
-                        restParams[key] = paramMap.get(key) ?? '';
-                    }
+                const {
+                    calendarId,
+                    date,
+                    routeIds: resolvedRouteIds,
+                    direction: directionFilter,
+                    startMinute,
+                } = params;
+
+                // 引数なし（今日の日付モード）は、補う値が決まっていて取得を進める
+                const needsFill = params.hasMissing && !params.implicitToday;
+                if (needsFill) {
+                    // 取得を始めない遷移でも世代を進め、前の URL の遅れた取得の結果を捨てる
+                    this.#store.nextFetchSeq();
+                    this.#lastParamsKey = null;
+                }
+
+                // サーバーでは今日のダイヤ・今の時刻で補わない。骨組みのまま返し、ブラウザで補う（spec 13.2）。
+                // ただし引数なし（今日の日付モード）は、サーバーも今日の日付で描く
+                if (this.#isServer && needsFill) return;
+
+                if (needsReplace) {
+                    // window= の古いリンクを time= へ正規化する際、direction 等の他パラメータを落とさない
                     this.#router.navigate(
-                        [
-                            '/train-diagram',
-                            {
-                                ...restParams,
-                                calendar_id: calendarId,
-                                route_ids: resolvedRouteIds.join(','),
-                                time: formatTimeParam(minute),
-                            },
-                        ],
+                        ['/train-diagram', formatTrainDiagramParams(params)],
                         { replaceUrl: true },
                     );
                     return;
                 }
 
-                const paramsKey = `${calendarId}|${resolvedRouteIds.join(',')}|${directionFilter}`;
+                const paramsKey = this.#paramsKey(
+                    calendarId,
+                    date,
+                    resolvedRouteIds,
+                    directionFilter,
+                );
                 if (this.#lastParamsKey === paramsKey) {
                     return;
                 }
                 this.#lastParamsKey = paramsKey;
 
                 const calendarChanged =
-                    TrainDiagramStore.calendarId !== calendarId;
+                    this.#store.calendarId() !== calendarId ||
+                    this.#store.date() !== date;
 
-                TrainDiagramStore.setCalendarId(calendarId ?? null);
-                TrainDiagramStore.setSelectedRouteIds(resolvedRouteIds);
-                TrainDiagramStore.setDirectionFilter(directionFilter);
-                TrainDiagramStore.setSelectedTripId(null);
+                if (calendarId) {
+                    this.#ssrResponse.addCacheTags([
+                        calendarCacheTag(calendarId),
+                    ]);
+                }
+                this.#store.setCalendarId(calendarId ?? null);
+                this.#store.setDate(date);
+                if (calendarId && this.#store.activeCalendars().length > 0) {
+                    // 日付モードで取ったダイヤの組を、ダイヤで開いたときに残さない
+                    this.#store.setActiveCalendars([]);
+                }
+                this.#store.setSelectedRouteIds(resolvedRouteIds);
+                this.#store.setDirectionFilter(directionFilter);
+                this.#store.setSelectedTripId(null);
 
                 if (!this.#firstLoadDone()) {
                     // M2: 正規化を素通りした（=parseTimeParam が有効値を返す）はずの経路だが、
                     // 上の window 正規化と同じ優先順位（time → legacy window → 既定）で
                     // フォールバックし、`?? 0`（4:00 固定）による意図しないジャンプを防ぐ。
-                    const minute =
-                        parseTimeParam(timeParam) ??
-                        parseLegacyWindowParam(windowParam) ??
-                        defaultStartMinute(new Date());
-                    this.#leftMinute = minute;
-                    this.#requestJump(minute, 'start');
+                    this.#leftMinute = startMinute;
+                    this.#requestJump(startMinute, 'start');
                 }
 
-                this.fetchData({
-                    refetchTripBlocks:
-                        calendarChanged || !this.#firstLoadDone(),
-                });
+                const refetchTripBlocks =
+                    calendarChanged ||
+                    !this.#firstLoadDone() ||
+                    !this.#store.hasFetchedTrainDiagram();
+                this.fetchData({ refetchTripBlocks });
             });
+    }
+
+    /**
+     * 日付モードで列車から運用表・全線時刻表を開くダイヤ。運休日つきの列車は運用を持たず、
+     * 全線時刻表にも数本しか出ないので、結んだ定期ダイヤを指す
+     */
+    #linkCalendarIdOf(
+        trip: { calendarId?: string | null } | undefined,
+    ): string | undefined {
+        const calendarId = trip?.calendarId ?? undefined;
+        const calendar = this.#store
+            .activeCalendars()
+            .find((c) => c.calendarId === calendarId);
+        return calendar?.kind === 'cancellable'
+            ? (calendar.parentCalendarIds[0] ?? calendarId)
+            : calendarId;
+    }
+
+    /** 引数なしで開いたときの「今日」。サーバーで決めた日をブラウザの最初の 1 回が使う（core/ssr/transferred-today.ts） */
+    #today(): string {
+        const today = transferredToday(
+            this.#transferState,
+            this.#isServer,
+            TODAY_KEY,
+        );
+        if (!this.#hydratedTodayCaptured) {
+            this.#hydratedTodayCaptured = true;
+            this.#hydratedToday.set(today);
+        }
+        return today;
+    }
+
+    /** 表示に効く値の鍵。ダイヤで開いたときは今までどおり calendar_id から始める */
+    #paramsKey(
+        calendarId: string | null,
+        date: string | null,
+        routeIds: readonly string[],
+        directionFilter: DiagramDirectionFilter,
+    ): string {
+        const head = calendarId ? calendarId : `date:${date}`;
+        return `${head}|${routeIds.join(',')}|${directionFilter}`;
+    }
+
+    #markNotFound(): void {
+        // 取得を始めない遷移でも世代を進め、前の URL の遅れた取得の結果を捨てる
+        this.#store.nextFetchSeq();
+        // 同じ条件の URL へ戻ったとき、取り直す
+        this.#lastParamsKey = null;
+        this.notFound.set(true);
+        this.#pageNotFound.mark();
     }
 
     /**
@@ -1001,57 +649,46 @@ export class TrainDiagramComponent {
         this.jumpRequest.set({ minute, align, seq: ++this.#jumpSeq });
     }
 
-    async fetchData(flags: { refetchTripBlocks: boolean }): Promise<void> {
-        // 路線・方向だけの取得は世代を進めず、骨組みにも触らない（図を出したまま）
-        const seq = flags.refetchTripBlocks ? ++fetchSeq : fetchSeq;
-        TrainDiagramStore.enableLoading();
-        if (flags.refetchTripBlocks) {
-            TrainDiagramStore.setHasFetchedTrainDiagram(false);
-        }
-
-        // フェッチ失敗（reject）時にも loadingQueue を必ず戻す
-        // （finally が無いと isLoading が true のまま回復不能になる）
-        try {
-            // 運行は種別を貼り付けるので種別の後。路線網の駅はどちらにも依存しないので並行に取る
-            const firstLoad = !this.#firstLoadDone();
-            const fetchTripBlocks = async (): Promise<void> => {
-                if (firstLoad) {
-                    await lastValueFrom(
-                        this.#timetableDiagramService.fetchTripClasses(),
-                    );
-                }
-                if (flags.refetchTripBlocks) {
-                    await Promise.all([
-                        lastValueFrom(
-                            this.#timetableDiagramService.fetchTripBlocks(),
-                        ),
-                        // □ の判定用。取れなくても空として扱うので図は止めない
-                        lastValueFrom(
-                            this.#timetableDiagramService.fetchItineraryLinks(),
-                        ),
-                    ]);
-                }
-            };
-            await Promise.all([
-                fetchTripBlocks(),
-                firstLoad
-                    ? lastValueFrom(
-                          this.#timetableDiagramService.fetchNetworkStations(),
-                      )
-                    : undefined,
-            ]);
-            this.#firstLoadDone.set(true);
-        } finally {
-            TrainDiagramStore.disableLoading();
-            // 列車を取り直した取得のうち、いちばん新しいものだけが骨組みを消す
-            if (flags.refetchTripBlocks && seq === fetchSeq) {
-                TrainDiagramStore.setHasFetchedTrainDiagram(true);
-            }
-        }
+    fetchData(flags: { refetchTripBlocks: boolean }): Promise<void> {
+        return this.#timetableDiagramService.fetchData({
+            ...flags,
+            firstLoad: !this.#firstLoadDone(),
+            onLoaded: () => this.#firstLoadDone.set(true),
+            onCalendarMissing: () => this.#markNotFound(),
+        });
     }
 
     onCalendarIdChange(calendarId: string): void {
-        this.#navigate({ calendar_id: calendarId });
+        this.#navigate({ calendar_id: calendarId }, ['date']);
+    }
+
+    /**
+     * 「ダイヤ」「日付」の切り替え。日付へは今日の日付モード（引数なしと同じ）、ダイヤへはその日の定期ダイヤ
+     * （無ければ今日のダイヤ）で開く
+     */
+    onModeChange(mode: 'calendar' | 'date'): void {
+        if (mode === 'date') {
+            this.onTodayClick();
+            return;
+        }
+        const calendarId =
+            this.#store
+                .activeCalendars()
+                .find((calendar) => calendar.kind === 'regular')?.calendarId ??
+            this.#todaysCalendarListState.todaysCalendarId() ??
+            this.#calendars()[0]?.calendarId;
+        if (calendarId) {
+            this.#navigate({ calendar_id: calendarId }, ['date']);
+        }
+    }
+
+    onDateChange(date: string): void {
+        this.#navigate({ date }, ['calendar_id']);
+    }
+
+    /** 今日の日付モードで開く（calendar_id も date も付けない。日がまたがると次の日になる） */
+    onTodayClick(): void {
+        this.#navigate({}, ['calendar_id', 'date']);
     }
 
     onRouteIdsChange(routeIds: string[]): void {
@@ -1060,10 +697,6 @@ export class TrainDiagramComponent {
 
     onDirectionFilterChange(directionFilter: DiagramDirectionFilter): void {
         this.#replaceViewParams({ direction: directionFilter });
-    }
-
-    onControlCollapsedChange(collapsed: boolean): void {
-        TrainDiagramStore.setControlCollapsed(collapsed);
     }
 
     /**
@@ -1078,11 +711,11 @@ export class TrainDiagramComponent {
     }
 
     onPxPerMinuteChange(value: number): void {
-        TrainDiagramStore.setPxPerMinute(value);
+        this.#store.setPxPerMinute(value);
     }
 
     onAxisPxPerMinuteChange(value: number): void {
-        TrainDiagramStore.setAxisPxPerMinute(value);
+        this.#store.setAxisPxPerMinute(value);
     }
 
     onJumpToHour(hour: number): void {
@@ -1094,9 +727,7 @@ export class TrainDiagramComponent {
     }
 
     onZoomStep(direction: 1 | -1): void {
-        TrainDiagramStore.setPxPerMinute(
-            nextZoomStep(this.pxPerMinute(), direction),
-        );
+        this.#store.setPxPerMinute(nextZoomStep(this.pxPerMinute(), direction));
     }
 
     /** G12: 空状態の次アクション。方向フィルタ「両方」+ 既定路線に戻して再表示する。 */
@@ -1108,7 +739,7 @@ export class TrainDiagramComponent {
     }
 
     async onTripSelected(tripId: string | null): Promise<void> {
-        TrainDiagramStore.setSelectedTripId(tripId);
+        this.#store.setSelectedTripId(tripId);
 
         if (!tripId) {
             // 背景クリック等でカードが閉じるときも高さを 0 に戻す（onInfoPanelClosed と同様）。
@@ -1120,18 +751,88 @@ export class TrainDiagramComponent {
         }
 
         const trip = this.#allTrips().find((t) => t.tripId === tripId);
-        const operationNumber =
-            trip?.tripOperationLists?.[0]?.operation?.operationNumber;
+        const operationNumber = pickTripOperationList(
+            trip,
+            this.#allowedOperationIds(),
+        )?.operation?.operationNumber;
 
         if (
             operationNumber &&
             !this.operationSightingTimeCrossSections()[operationNumber]
         ) {
-            await lastValueFrom(
-                this.#timetableDiagramService.fetchOperationSightingTimeCrossSection(
-                    operationNumber,
+            // 目撃は Service Worker に残らないので、列車の保存とは別に、日付つきで保存する
+            const conditions = {
+                calendarId: this.#store.calendarId(),
+                routeIds: [...this.#store.selectedRouteIds()].sort().join(','),
+                date: railwayDateKey(),
+            };
+            try {
+                await lastValueFrom(
+                    this.#timetableDiagramService.fetchOperationSightingTimeCrossSection(
+                        operationNumber,
+                    ),
+                );
+            } catch (error) {
+                // 通信できないときは、同じ日に保存した目撃を出す（すでに取れている目撃は残す）。
+                // 戻す処理が壊れていても、取得の失敗をそのまま投げる
+                try {
+                    await this.#store.restoreOfflineSnapshot(
+                        'sightings',
+                        conditions,
+                    );
+                } catch {
+                    // 保存した中身が壊れていても、取得の失敗を優先する
+                }
+                throw error;
+            }
+            void this.#store.saveOfflineSnapshot('sightings', conditions);
+        }
+    }
+
+    /**
+     * 投稿のあと、この画面がすでに取っている充当編成（運用ごとの目撃の断面）だけを取り直す。
+     * 列車・ダイヤは取り直さない。今日のダイヤを出していないときは何もしない。
+     * 投稿は 'sighting' のキャッシュを捨てるので、ここで最新が取れる。
+     */
+    async #refetchSightingsAfterPost(): Promise<void> {
+        if (!this.showTodayParts()) return;
+        const operationNumbers = Object.keys(
+            this.operationSightingTimeCrossSections(),
+        );
+        if (!operationNumbers.length) return;
+
+        const seq = this.#store.currentFetchSeq();
+        const conditions = {
+            calendarId: this.#store.calendarId(),
+            routeIds: [...this.#store.selectedRouteIds()].sort().join(','),
+            date: railwayDateKey(),
+        };
+        this.#store.enableLoading();
+        try {
+            const results = await Promise.allSettled(
+                operationNumbers.map((operationNumber) =>
+                    lastValueFrom(
+                        this.#timetableDiagramService.fetchOperationSightingTimeCrossSection(
+                            operationNumber,
+                        ),
+                    ),
                 ),
             );
+            const failure = results.find(
+                (result): result is PromiseRejectedResult =>
+                    result.status === 'rejected',
+            );
+            if (failure) {
+                console.error(failure.reason);
+                this.#notificationService.open(
+                    'データの取得に失敗しました',
+                    'OK',
+                );
+            } else if (this.#store.isLatestFetch(seq)) {
+                void this.#store.saveOfflineSnapshot('sightings', conditions);
+            }
+        } finally {
+            this.#store.disableLoading();
         }
     }
 
@@ -1144,7 +845,8 @@ export class TrainDiagramComponent {
             '/timetable',
             'all-line',
             {
-                calendar_id: this.calendarId() ?? '',
+                calendar_id:
+                    this.calendarId() ?? this.#linkCalendarIdOf(trip) ?? '',
                 trip_direction: String(trip.tripDirection ?? ''),
                 trip_block_id: trip.tripBlockId ?? '',
             },
@@ -1152,7 +854,7 @@ export class TrainDiagramComponent {
     }
 
     onInfoPanelClosed(): void {
-        TrainDiagramStore.setSelectedTripId(null);
+        this.#store.setSelectedTripId(null);
         this.infoPanelHeight.set(0);
     }
 
@@ -1166,8 +868,16 @@ export class TrainDiagramComponent {
      * （カレンダーの変更）では #leftMinute があればそれで time を上書きし、最新の
      * スクロール位置を保つ。Router を通さず書き換えた路線・方向も載せる。
      */
-    #navigate(overrides: Record<string, string>): void {
+    #navigate(
+        overrides: Record<string, string>,
+        removedKeys: readonly string[] = [],
+    ): void {
         const params = { ...this.#currentParams(), ...overrides };
+        for (const key of removedKeys) {
+            if (!(key in overrides)) {
+                delete params[key];
+            }
+        }
         this.#viewParamOverrides = {};
         this.#router.navigate(['/train-diagram', params]);
     }
@@ -1202,6 +912,11 @@ export class TrainDiagramComponent {
         route_ids?: string;
         direction?: DiagramDirectionFilter;
     }): void {
+        // 見つからない表示のときは Router を通し、URL の値を確かめ直す（replaceState では paramMap が動かない）
+        if (this.notFound()) {
+            this.#navigate(overrides);
+            return;
+        }
         this.#viewParamOverrides = {
             ...this.#viewParamOverrides,
             ...overrides,
@@ -1212,14 +927,17 @@ export class TrainDiagramComponent {
             params['direction'] ?? null,
         );
         // 同じ路線でも新しい配列を入れると駅軸から下を全部作り直すため、変わったときだけ入れる。
-        if (
-            TrainDiagramStore.selectedRouteIds.join(',') !== routeIds.join(',')
-        ) {
-            TrainDiagramStore.setSelectedRouteIds(routeIds);
+        if (this.#store.selectedRouteIds().join(',') !== routeIds.join(',')) {
+            this.#store.setSelectedRouteIds(routeIds);
         }
-        TrainDiagramStore.setDirectionFilter(directionFilter);
-        TrainDiagramStore.setSelectedTripId(null);
-        this.#lastParamsKey = `${TrainDiagramStore.calendarId}|${routeIds.join(',')}|${directionFilter}`;
+        this.#store.setDirectionFilter(directionFilter);
+        this.#store.setSelectedTripId(null);
+        this.#lastParamsKey = this.#paramsKey(
+            this.#store.calendarId(),
+            this.#store.date(),
+            routeIds,
+            directionFilter,
+        );
         this.#replaceUrl(params);
     }
 }

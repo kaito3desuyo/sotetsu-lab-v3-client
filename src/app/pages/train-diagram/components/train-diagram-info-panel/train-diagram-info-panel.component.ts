@@ -1,3 +1,4 @@
+import { operationTimetableLink } from 'src/app/core/utils/operation-timetable-link';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -8,12 +9,15 @@ import {
     input,
     output,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
-import { OperationNumberColorPipe } from 'src/app/core/pipes/operation-number-color.pipe';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
+import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { TripLabelComponent } from 'src/app/shared/trip-label/trip-label.component';
 import { TrainDiagramSelectedTripInfo } from '../../interfaces/train-diagram-selected-trip-info.interface';
+import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
 /**
  * N1 ダイヤグラムのタップ情報パネル（5.7・07-03 追加）。
@@ -31,21 +35,30 @@ import { TrainDiagramSelectedTripInfo } from '../../interfaces/train-diagram-sel
     styleUrl: './train-diagram-info-panel.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        FormationNumberLinkComponent,
         RouterLink,
+        MatButtonModule,
         MatIconModule,
         TripLabelComponent,
         DateFnsPipe,
-        OperationNumberColorPipe,
+        OperationNumberTagComponent,
     ],
     host: {
         class: 'tw-fixed tw-inset-x-0 tw-bottom-0 tw-z-30 tw-block tw-rounded-t-xl tw-border tw-border-solid tw-border-grey-200 tw-bg-white tw-shadow-lg lg:tw-inset-x-auto lg:tw-bottom-4 lg:tw-right-4 lg:tw-w-[22rem] lg:tw-rounded-card',
     },
 })
 export class TrainDiagramInfoPanelComponent {
+    /** 見ているダイヤ。運用番号のチップをそのダイヤの運用別時刻表へのリンクにする */
+    readonly calendarId = input<string | null | undefined>(undefined);
+    protected readonly operationTimetableLink = operationTimetableLink;
     readonly #elementRef = inject(ElementRef<HTMLElement>);
     readonly #destroyRef = inject(DestroyRef);
 
+    readonly #operationPostDialog = inject(OperationPostDialogService);
+
     readonly info = input.required<TrainDiagramSelectedTripInfo>();
+    /** 投稿ボタンを出すか（今日のダイヤのときだけ。M30） */
+    readonly canPost = input(false);
 
     readonly closed = output<void>();
     readonly heightChange = output<number>();
@@ -64,5 +77,14 @@ export class TrainDiagramInfoPanelComponent {
             observer.observe(this.#elementRef.nativeElement);
             this.#destroyRef.onDestroy(() => observer.disconnect());
         });
+    }
+
+    openPost(): void {
+        const operationNumber = this.info().operationNumber;
+        if (!operationNumber) {
+            return;
+        }
+        this.#operationPostDialog.open('train_diagram', { operationNumber });
+        this.closed.emit();
     }
 }

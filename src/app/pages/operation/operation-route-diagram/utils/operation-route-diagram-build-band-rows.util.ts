@@ -21,8 +21,8 @@ export const ROUTE_DIAGRAM_CHIP_HEIGHT = 19;
 export const ROUTE_DIAGRAM_CHIP_RADIUS = 4;
 export const ROUTE_DIAGRAM_TRIP_NUMBER_FONT_SIZE = 14;
 const LABEL_GAP = 4;
-/** 回送のチップと線の色（grey-500） */
-export const ROUTE_DIAGRAM_NON_REVENUE_COLOR = '#9e9e9e';
+/** 回送のチップと線の色。DB の回送・試運転・不明の色と同じ（白字のコントラスト 3.45） */
+export const ROUTE_DIAGRAM_NON_REVENUE_COLOR = '#8a8a8a';
 
 export interface OperationRouteDiagramBandRow {
     tripOperationListId: string;
@@ -48,8 +48,8 @@ export interface OperationRouteDiagramBandRow {
     centerY: number;
     leftX: number;
     rightX: number;
-    leftTime?: string;
-    rightTime?: string;
+    leftTime?: string | null;
+    rightTime?: string | null;
     /** 左端の外側に書く字（時刻。図の外の端は駅名＋時刻） */
     leftLabel?: string;
     /** 右端の外側に書く字 */
@@ -63,7 +63,7 @@ export interface OperationRouteDiagramBandRow {
     /** ○・△ を描くか（図の外の端には描かない） */
     depotOutMarker: boolean;
     depotInMarker: boolean;
-    /** 別の運用への乗り移りの端（□で描く） */
+    /** 別の運用への運番変更の端（□で描く） */
     depotOutTransfer: boolean;
     depotInTransfer: boolean;
     depotOutX: number;

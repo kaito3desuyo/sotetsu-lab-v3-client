@@ -24,14 +24,15 @@ import { Router } from '@angular/router';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
-import { AgencyListStateQuery } from 'src/app/global-states/agency-list.state';
-import { CalendarListStateQuery } from 'src/app/global-states/calendar-list.state';
-import { RouteStationListStateQuery } from 'src/app/global-states/route-station-list.state';
-import { TodaysCalendarListStateQuery } from 'src/app/global-states/todays-calendar-list.state';
+import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { AppButtonComponent } from '../app-button/app-button.component';
+import { LazyOptionsDirective } from '../lazy-options/lazy-options.directive';
 import { PanelCardComponent } from '../panel-card/panel-card.component';
 import { SegmentToggleComponent } from '../segment-toggle/segment-toggle.component';
 import { SegmentToggleOption } from '../segment-toggle/segment-toggle-option.type';
@@ -57,6 +58,7 @@ type Form = FormGroup<{
         PanelCardComponent,
         AppButtonComponent,
         DateFnsPipe,
+        LazyOptionsDirective,
     ],
 })
 export class TimetableSearchCardComponent {
@@ -89,25 +91,41 @@ export class TimetableSearchCardComponent {
     });
 
     readonly selectedTripDirection = toSignal(
-        this.form.get('tripDirection').valueChanges,
-        { initialValue: this.form.get('tripDirection').value },
+        this.form.controls.tripDirection.valueChanges,
+        { initialValue: this.form.controls.tripDirection.value },
     );
 
-    readonly calendars = toSignal(inject(CalendarListStateQuery).calendars$);
-    readonly #routeStations = toSignal(
-        inject(RouteStationListStateQuery).routeStations$,
-        { initialValue: [] },
-    );
-    readonly #agencies = toSignal(inject(AgencyListStateQuery).agencies$, {
-        initialValue: [],
-    });
+    readonly calendars = inject(CalendarListState).calendars;
+    readonly #routeStations = inject(RouteStationListState).routeStations;
+    readonly #agencies = inject(AgencyListState).agencies;
     /** 駅 select の選択肢を「会社名 路線名」でまとめる（ユーザー指示 2026-09-23）。 */
     readonly stationGroups = computed(() =>
         buildStationGroups(this.#routeStations(), this.#agencies()),
     );
-    readonly #todaysCalendarId = toSignal(
-        inject(TodaysCalendarListStateQuery).todaysCalendarId$,
+    /** 選んでいるダイヤ・駅。選択肢を作る前（lazy-options）の select の表示に使う。 */
+    readonly #selectedCalendarId = toSignal(
+        this.form.controls.calendarId.valueChanges,
+        { initialValue: this.form.controls.calendarId.value },
     );
+    readonly #selectedStationId = toSignal(
+        this.form.controls.stationId.valueChanges,
+        { initialValue: this.form.controls.stationId.value },
+    );
+    readonly selectedCalendar = computed(() =>
+        this.calendars().find(
+            (calendar) => calendar.calendarId === this.#selectedCalendarId(),
+        ),
+    );
+    readonly selectedStation = computed(() => {
+        const stationId = this.#selectedStationId();
+        return stationId
+            ? this.stationGroups()
+                  .flatMap((group) => group.stations)
+                  .find((station) => station.stationId === stationId)
+            : undefined;
+    });
+    readonly #todaysCalendarId = inject(TodaysCalendarListState)
+        .todaysCalendarId;
 
     readonly #initialState = computed(() => ({
         calendarId: this.calendarId() || (this.#todaysCalendarId() ?? ''),
@@ -117,14 +135,13 @@ export class TimetableSearchCardComponent {
     }));
 
     constructor() {
-        this.form
-            .get('searchByStation')
-            .valueChanges.pipe(takeUntilDestroyed())
+        this.form.controls.searchByStation.valueChanges
+            .pipe(takeUntilDestroyed())
             .subscribe((bool) => {
                 if (bool) {
-                    this.form.get('stationId').enable();
+                    this.form.controls.stationId.enable();
                 } else {
-                    this.form.get('stationId').disable();
+                    this.form.controls.stationId.disable();
                 }
             });
 
@@ -136,7 +153,7 @@ export class TimetableSearchCardComponent {
     }
 
     onTripDirectionChange(value: number): void {
-        this.form.get('tripDirection').setValue(value);
+        this.form.controls.tripDirection.setValue(value);
     }
 
     submit(): void {
