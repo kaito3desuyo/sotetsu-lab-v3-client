@@ -3,7 +3,6 @@ import {
     Component,
     afterNextRender,
     computed,
-    effect,
     inject,
     input,
     output,
@@ -11,7 +10,6 @@ import {
 } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
-import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
 import { editTripCommands } from '../trip-edit/trip-edit-commands';
 import { toAccessibleNumber } from '../accessible-number.util';
@@ -127,18 +125,10 @@ export class TripLabelComponent {
         equal: isSameTripLabelEdit,
     });
     readonly #canEdit = inject(UserState).canEditTimetable;
-    readonly #specialList = inject(SpecialCalendarListState);
-    /** 臨時ダイヤの id。一覧が届いていない間は null（臨時か判定できないので、メニューを出さずリンクのままにする） */
-    readonly #specialIds = computed<ReadonlySet<string> | null>(() =>
-        this.#specialList.loaded()
-            ? new Set(this.#specialList.specials().map((s) => s.calendarId))
-            : null,
-    );
     protected readonly editLink = computed(() => {
         const edit = this.#editValue();
-        const specialIds = this.#specialIds();
-        return edit && this.#hydrated() && this.#canEdit() && specialIds
-            ? editTripCommands(edit.trip, edit.selected, specialIds)
+        return edit && this.#hydrated() && this.#canEdit()
+            ? editTripCommands(edit.trip)
             : null; // 列車のダイヤが null のときも null（今のリンクのまま）
     });
 
@@ -150,12 +140,6 @@ export class TripLabelComponent {
 
     constructor() {
         afterNextRender(() => this.#hydrated.set(true));
-        // 編集できる人で、edit が渡されたときだけ臨時ダイヤの一覧を取る（ゲストと SSR では取らない）
-        effect(() => {
-            if (this.#canEdit() && this.#editValue()) {
-                this.#specialList.ensureLoaded();
-            }
-        });
     }
     readonly chipSize = input<'sm' | 'md'>('md');
 

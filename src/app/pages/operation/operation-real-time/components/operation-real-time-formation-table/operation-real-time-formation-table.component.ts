@@ -6,6 +6,7 @@ import {
 } from '@angular/core';
 import { renderInSteps } from 'src/app/core/utils/render-in-steps';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { OperationRealTimeFormationCardComponent } from '../operation-real-time-formation-card/operation-real-time-formation-card.component';
 import { OperationRealTimeSkeletonLedgerComponent } from '../operation-real-time-skeleton-ledger/operation-real-time-skeleton-ledger.component';
@@ -27,6 +28,7 @@ import { matchesGroupFilter } from 'src/app/shared/operation-group.util';
 export class OperationRealTimeFormationTableComponent {
     readonly #store = inject(OperationRealTimeStore);
     readonly #agencyListState = inject(AgencyListState);
+    readonly #todaysCalendarListState = inject(TodaysCalendarListState);
 
     readonly agencies = this.#agencyListState.agencies;
     /**
@@ -37,6 +39,9 @@ export class OperationRealTimeFormationTableComponent {
     readonly stations = this.#store.stations;
     readonly tripClasses = this.#store.tripClasses;
     readonly calendar = this.#store.calendar;
+    /** 今日の臨時のダイヤの id。現在位置の列車の ◆ の判定に使う */
+    readonly specialCalendarIds =
+        this.#todaysCalendarListState.todaysSpecialCalendarIds;
     readonly itineraryLinks = this.#store.itineraryLinks;
     readonly operations = this.#store.sortedOperations;
     readonly formations = this.#store.sortedFormations;

@@ -2,7 +2,9 @@ import '@testing-library/jest-dom';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
+import { signal } from '@angular/core';
 import { of } from 'rxjs';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { NextSegmentCandidateDto } from 'src/app/libs/operation/usecase/dtos/next-segment-candidate.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import {
@@ -41,7 +43,7 @@ describe('AdminTimetableEditFormNextSegmentComponent', () => {
         return new FormBuilder().group({
             calendarId: ['cal-1'],
             tripOperationLists: [segments],
-            nextTripOperationListId: [next],
+            nextByOperationId: [{ 'op-1': next, 'op-2': 'keep' }],
         }) as unknown as IAdminTimetableEditFormTrip;
     }
 
@@ -49,7 +51,7 @@ describe('AdminTimetableEditFormNextSegmentComponent', () => {
         candidates: NextSegmentCandidateDto[],
         next: string | null = null,
         arrivalTime: string | null = '08:00',
-        operationCalendarId: string | null = null,
+        calendarId = 'cal-1',
         segments?: IAdminTimetableEditFormOriginalSegment[],
     ): Promise<string[]> {
         findManyNextSegmentCandidates.mockReturnValue(of(candidates));
@@ -57,10 +59,9 @@ describe('AdminTimetableEditFormNextSegmentComponent', () => {
             AdminTimetableEditFormNextSegmentComponent,
         );
         fixture.componentRef.setInput('tripForm', makeTripForm(next, segments));
-        fixture.componentRef.setInput(
-            'operationCalendarId',
-            operationCalendarId,
-        );
+        fixture.componentRef.setInput('operationId', 'op-1');
+        fixture.componentRef.setInput('operationNumber', '54');
+        fixture.componentRef.setInput('calendarId', calendarId);
         fixture.componentRef.setInput('stationId', 'ebina');
         fixture.componentRef.setInput('arrivalTime', arrivalTime);
         fixture.detectChanges();
@@ -89,6 +90,13 @@ describe('AdminTimetableEditFormNextSegmentComponent', () => {
                 {
                     provide: OperationService,
                     useValue: { findManyNextSegmentCandidates },
+                },
+                {
+                    provide: SpecialCalendarListState,
+                    useValue: {
+                        specials: signal([{ calendarId: 'sp-1' }]),
+                        ensureLoaded: jest.fn(),
+                    },
                 },
             ],
         });
@@ -121,7 +129,7 @@ describe('AdminTimetableEditFormNextSegmentComponent', () => {
         });
     });
 
-    it('運用だけを開いたダイヤがあれば、候補はそのダイヤで引く', async () => {
+    it('候補は、入力のダイヤの運用から探す', async () => {
         await render([], null, '08:00', 'cal-sp');
 
         expect(findManyNextSegmentCandidates).toHaveBeenCalledWith({
@@ -136,7 +144,7 @@ describe('AdminTimetableEditFormNextSegmentComponent', () => {
             [candidate('b', '12K', 30600, true)],
             'b',
             '08:00',
-            null,
+            'cal-1',
             [
                 {
                     id: 'copy',
@@ -176,5 +184,128 @@ describe('AdminTimetableEditFormNextSegmentComponent', () => {
         const options = await render([candidate('b', '12K', 30600, true)], 'b');
 
         expect(options).toEqual(['なし', '12K　08:30']);
+    });
+});
+
+describe('AdminTimetableEditFormNextSegmentComponent の選択', () => {
+    it('選んだ値はこの運番のぶんだけ nextByOperationId に入れ、ほかの運番は変えない', async () => {
+        const findMany = jest.fn(() => of([candidate('b', '12K', 30600)]));
+        TestBed.configureTestingModule({
+            imports: [AdminTimetableEditFormNextSegmentComponent],
+            providers: [
+                {
+                    provide: OperationService,
+                    useValue: { findManyNextSegmentCandidates: findMany },
+                },
+                {
+                    provide: SpecialCalendarListState,
+                    useValue: {
+                        specials: signal([]),
+                        ensureLoaded: jest.fn(),
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(
+            AdminTimetableEditFormNextSegmentComponent,
+        );
+        const tripForm = new FormBuilder().group({
+            calendarId: ['cal-1'],
+            tripOperationLists: [[]],
+            nextByOperationId: [{ 'op-1': null, 'op-2': 'keep' }],
+        }) as unknown as IAdminTimetableEditFormTrip;
+        fixture.componentRef.setInput('tripForm', tripForm);
+        fixture.componentRef.setInput('operationId', 'op-1');
+        fixture.componentRef.setInput('calendarId', 'cal-1');
+        fixture.componentRef.setInput('stationId', 'ebina');
+        fixture.componentRef.setInput('arrivalTime', '08:00');
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        fixture.componentInstance.onSelect('b');
+
+        expect(tripForm.controls.nextByOperationId.value).toEqual({
+            'op-1': 'b',
+            'op-2': 'keep',
+        });
+        expect(tripForm.controls.nextByOperationId.dirty).toBe(true);
+    });
+});
+
+describe('AdminTimetableEditFormNextSegmentComponent の候補の日（asSpecial）', () => {
+    const findMany = jest.fn();
+
+    async function callWith(
+        operationCalendarId: string,
+        tripCalendarId: string,
+    ): Promise<unknown> {
+        findMany.mockReset();
+        findMany.mockReturnValue(of([]));
+        TestBed.configureTestingModule({
+            imports: [AdminTimetableEditFormNextSegmentComponent],
+            providers: [
+                {
+                    provide: OperationService,
+                    useValue: { findManyNextSegmentCandidates: findMany },
+                },
+                {
+                    provide: SpecialCalendarListState,
+                    useValue: {
+                        specials: signal([
+                            { calendarId: 'sp-1' },
+                            { calendarId: 'sp-2' },
+                        ]),
+                        ensureLoaded: jest.fn(),
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(
+            AdminTimetableEditFormNextSegmentComponent,
+        );
+        const tripForm = new FormBuilder().group({
+            calendarId: [tripCalendarId],
+            tripOperationLists: [[]],
+            nextByOperationId: [{}],
+        }) as unknown as IAdminTimetableEditFormTrip;
+        fixture.componentRef.setInput('tripForm', tripForm);
+        fixture.componentRef.setInput('operationId', 'op-1');
+        fixture.componentRef.setInput('calendarId', operationCalendarId);
+        fixture.componentRef.setInput('stationId', 'ebina');
+        fixture.componentRef.setInput('arrivalTime', '08:00');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return findMany.mock.calls[0][0];
+    }
+
+    it('運用のダイヤが臨時なら、そのダイヤを asSpecial にする', async () => {
+        expect(await callWith('sp-1', 'sp-2')).toEqual({
+            calendarId: 'sp-1',
+            stationId: 'ebina',
+            afterSeconds: 28800,
+            asSpecial: 'sp-1',
+        });
+    });
+
+    it('運用のダイヤが定期で列車のダイヤが臨時なら、列車のダイヤを asSpecial にする', async () => {
+        expect(await callWith('cal-1', 'sp-2')).toEqual({
+            calendarId: 'cal-1',
+            stationId: 'ebina',
+            afterSeconds: 28800,
+            asSpecial: 'sp-2',
+        });
+    });
+
+    it('どちらも定期なら asSpecial を渡さない', async () => {
+        const args = (await callWith('cal-1', 'cal-1')) as Record<
+            string,
+            unknown
+        >;
+        expect(args).toEqual({
+            calendarId: 'cal-1',
+            stationId: 'ebina',
+            afterSeconds: 28800,
+        });
+        expect('asSpecial' in args).toBe(false);
     });
 });

@@ -424,6 +424,18 @@ describe('CalendarQuery', () => {
             controller.verify();
         });
 
+        it('運用の口は読んだときの番号を渡せば expectedOperationNumbers も送る', () => {
+            const { query, controller } = setup();
+            query.putOperations('W1', ['91K'], ['91K', '92K']).subscribe();
+            const put = controller.expectOne(`${url}/W1/operations`);
+            expect(put.request.body).toEqual({
+                operationNumbers: ['91K'],
+                expectedOperationNumbers: ['91K', '92K'],
+            });
+            put.flush(null, { status: 204, statusText: 'No Content' });
+            controller.verify();
+        });
+
         it("findMany は 'timetable' の失効で取り直す", () => {
             const { query, controller } = setup();
             const invalidator = TestBed.inject(QueryInvalidator);

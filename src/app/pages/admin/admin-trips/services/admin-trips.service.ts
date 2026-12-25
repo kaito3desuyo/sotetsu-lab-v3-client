@@ -9,6 +9,30 @@ import { AdminTripsStore } from '../stores/admin-trips.store';
 /** loaded は取れて反映した、stale は取っている間に新しい取得が始まり捨てた、failed は取れなかった */
 export type FetchResult = 'loaded' | 'failed' | 'stale';
 
+/** 始発の時刻（翌日の 0 時過ぎは日を足す）の秒。始発の時刻が無い列車は null */
+function firstSeconds(trip: TripSummaryDto): number | null {
+    if (trip.firstDays === null || trip.firstTime === null) return null;
+    const [h, m, sec] = trip.firstTime.split(':').map(Number);
+    return (trip.firstDays - 1) * 86400 + h * 3600 + m * 60 + (sec ?? 0);
+}
+
+/** 上りと下りを混ぜて、始発の時刻の順に並べる。始発の時刻が無い列車は後ろへ（同じ時刻は元の順のまま） */
+function sortByFirstTime(trips: TripSummaryDto[]): TripSummaryDto[] {
+    return trips
+        .map((trip, index) => ({ trip, index, at: firstSeconds(trip) }))
+        .sort((a, b) => {
+            if (a.at === null || b.at === null) {
+                return a.at === b.at
+                    ? a.index - b.index
+                    : a.at === null
+                      ? 1
+                      : -1;
+            }
+            return a.at - b.at || a.index - b.index;
+        })
+        .map((x) => x.trip);
+}
+
 /** 管理の列車のページの取得と削除 */
 @Injectable()
 export class AdminTripsService {
@@ -19,19 +43,21 @@ export class AdminTripsService {
     /**
      * 選んだダイヤと向きの列車を取り、ストアに置く。古い応答は捨てる。
      * 停車駅を選んでいれば stationId 付きの一覧（trips）に加えて、
-     * つなぐ候補のために絞っていない一覧（unfilteredTrips）も別に取る
+     * 追加の候補のために絞っていない一覧（unfilteredTrips）も別に取る
      */
     fetch(
         calendarId: string,
-        tripDirection: number,
+        /** null は上り・下りの両方（tripDirection を渡さずに 1 回で取る） */
+        tripDirection: number | null,
         stopStationId: string | null,
         forceReload = false,
     ): Observable<FetchResult> {
         const seq = this.#store.nextFetchSeq();
         this.#store.enableLoading();
+        const direction = tripDirection === null ? {} : { tripDirection };
         const unfiltered$ = this.#tripBlockService.findTripSummaries({
             calendarId,
-            tripDirection,
+            ...direction,
             forceReload,
         });
         const source$: Observable<{
@@ -45,7 +71,7 @@ export class AdminTripsService {
                 : forkJoin({
                       trips: this.#tripBlockService.findTripSummaries({
                           calendarId,
-                          tripDirection,
+                          ...direction,
                           stationId: stopStationId,
                           forceReload,
                       }),
@@ -54,8 +80,14 @@ export class AdminTripsService {
         return source$.pipe(
             map(({ trips, unfilteredTrips }): FetchResult => {
                 if (!this.#store.isLatestFetch(seq)) return 'stale';
-                this.#store.setTrips(trips);
-                this.#store.setUnfilteredTrips(unfilteredTrips);
+                this.#store.setTrips(
+                    tripDirection === null ? sortByFirstTime(trips) : trips,
+                );
+                this.#store.setUnfilteredTrips(
+                    tripDirection === null
+                        ? sortByFirstTime(unfilteredTrips)
+                        : unfilteredTrips,
+                );
                 return 'loaded';
             }),
             catchError((error: unknown) => {

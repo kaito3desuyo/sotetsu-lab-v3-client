@@ -206,6 +206,22 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
             },
         );
 
+        it.each(['00000000-0000-4000-8000-000000000009', 'abc'])(
+            '古い operation_calendar_id（%s）が付いていても無視して、付けないときと同じ画面にする',
+            async (value) => {
+                await open({
+                    calendar_id: CALENDAR,
+                    trip_direction: '0',
+                    trip_block_id: BLOCK_A,
+                    operation_calendar_id: value,
+                });
+
+                expect(notFoundShown()).toBe(false);
+                expect(mark).not.toHaveBeenCalled();
+                expect(service.fetchOperations).toHaveBeenCalled();
+            },
+        );
+
         it('ダイヤが無いと api が返したら、見つからない表示にする', async () => {
             service.fetchCalendar.mockReturnValue(of(false));
             await open({ calendar_id: CALENDAR, trip_direction: '0' });
@@ -608,7 +624,6 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                     {
                         mode: store.mode(),
                         calendarId: store.calendarId(),
-                        operationCalendarId: store.operationCalendarId(),
                         tripDirection: store.tripDirection(),
                         tripBlockId: store.tripBlockId(),
                     },
@@ -621,7 +636,6 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
             await open({
                 calendar_id: CALENDAR,
                 trip_direction: '1',
-                operation_calendar_id: OTHER_CALENDAR,
             });
 
             const trips = [{ tripNumber: '101' }];
@@ -643,7 +657,6 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                 {
                     calendar_id: OTHER_CALENDAR,
                     trip_direction: 0,
-                    operation_calendar_id: OTHER_CALENDAR,
                 },
             ]);
         });

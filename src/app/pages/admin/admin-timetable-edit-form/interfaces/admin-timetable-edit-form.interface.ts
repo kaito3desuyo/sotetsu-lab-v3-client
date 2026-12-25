@@ -19,9 +19,11 @@ export type IAdminTimetableEditFormTrip = FormGroup<{
     depotOut: FormControl<boolean>;
     calendarId: FormControl<string | null>;
     times: FormArray<IAdminTimetableEditFormTripTime>;
-    operationId: FormControl<string>;
+    /** 選んだ運番（運用の id）。選択肢にある運番だけを入れる */
+    operationIds: FormControl<string[]>;
+    /** 運番ごとの「次の運用」（区間の id）。区間が 1 つの運番だけ入れる */
+    nextByOperationId: FormControl<Record<string, string | null>>;
     tripOperationLists: FormControl<IAdminTimetableEditFormOriginalSegment[]>;
-    nextTripOperationListId: FormControl<string | null>;
 }>;
 
 /** 編集前の運用区間（表示しない。保存で id とつながりを送り返す） */
@@ -33,6 +35,11 @@ export interface IAdminTimetableEditFormOriginalSegment {
     nextTripOperationListId?: string | null;
     /** false なら、開いたダイヤの運用ではない割り当て。運番の欄では扱わず、保存でそのまま送り返す（無ければ扱う） */
     editable?: boolean;
+    /**
+     * 列車の始発から終着までの区間か（読み込んだときの駅で決める）。false なら途中で交代する区間で、
+     * 保存でも駅を変えない。無い（古い下書き）ときは、扱える区間が 1 つだけなら始発から終着とみなす
+     */
+    spansTrip?: boolean;
 }
 
 /** 1 列車ぶんのフォームの値（下書きに保存する形） */
@@ -100,9 +107,24 @@ export interface IAdminTimetableEditFormGridCell {
     departureTime: IAdminTimetableEditFormGridTimeCell;
 }
 
+/** 「次の運用」を選ぶ運番 1 つぶん */
+export interface IAdminTimetableEditFormNextOperation {
+    operationId: string;
+    operationNumber: string;
+    /** 運番が属するダイヤ。候補はこのダイヤの運用から探す */
+    calendarId: string;
+    stationId: string | null;
+    arrivalTime: string | null;
+}
+
 export interface IAdminTimetableEditFormGridTripView {
     tripIndex: number;
     tripForm: IAdminTimetableEditFormTrip;
+    /** 閉じた運用番号の欄に出す、選んだ運番（「54・16K(変)」） */
+    operationLabel: string;
+    /** operationLabel を運番ごとに分けたもの。閉じた欄で、運番の途中で折り返さないため */
+    operationLabelItems: string[];
+    nextOperations: IAdminTimetableEditFormNextOperation[];
     tripNumber: string;
     destination: string;
     /** 終着駅と、その到着時刻（`HH:mm`）。「次の運用」の候補を引く */

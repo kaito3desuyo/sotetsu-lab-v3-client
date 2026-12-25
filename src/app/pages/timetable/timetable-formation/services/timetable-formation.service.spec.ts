@@ -116,6 +116,26 @@ describe('Service: TimetableFormation', () => {
         expect(store.calendar()?.calendarId).toBe('c1');
     });
 
+    it('運用の列車をその日の date で取り、その日の臨時のダイヤの id をストアに入れる', async () => {
+        calendarService.findManyActive.mockReturnValue(
+            of([
+                { calendarId: 'c1', kind: 'regular' },
+                { calendarId: 'sp1', kind: 'special' },
+            ]),
+        );
+        sightingService.findOneTimeCrossSectionByFormationNumber.mockReturnValue(
+            of({ expectedSighting: { operation: { operationId: 'op-a' } } }),
+        );
+        await run('2026-11-12', 'tomorrow');
+        expect(operationService.findOneWithTrips).toHaveBeenCalledWith(
+            expect.objectContaining({
+                operationId: 'op-a',
+                date: '2026-11-12',
+            }),
+        );
+        expect(store.specialCalendarIds()).toEqual(['sp1']);
+    });
+
     it('その日に定期が無ければ noCalendar', async () => {
         calendarService.findManyActive.mockReturnValue(
             of([{ calendarId: 'sp1', kind: 'special' }]),

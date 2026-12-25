@@ -9,12 +9,15 @@ import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
+import { collapseRepeated } from '../../../shared/collapse-repeated.util';
 import {
     buildMonthWeeks,
     shiftMonth,
+    WeekdayTone,
+    weekdayTone,
 } from '../../../shared/records-month.util';
 
-const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 interface CalendarEntry {
     id: string;
@@ -28,8 +31,8 @@ interface CalendarCell {
     date: string;
     day: number;
     isToday: boolean;
-    /** 土曜・日曜・祝日 */
-    isRed: boolean;
+    /** 日曜・祝日は sunday、土曜は saturday */
+    tone: WeekdayTone;
     /** 祝日名。祝日でなければ null */
     holidayName: string | null;
     /** 運行しない日 */
@@ -74,7 +77,7 @@ export class RecordsOperationCalendarComponent {
 
     protected readonly weekdays = WEEKDAYS.map((label, index) => ({
         label,
-        isRed: index >= 5,
+        tone: weekdayTone(index, false),
     }));
 
     protected readonly monthLabels = computed(() => {
@@ -96,17 +99,21 @@ export class RecordsOperationCalendarComponent {
                 const isOff = serviceDays[date] === false;
                 const entries = isOff
                     ? []
-                    : (byDate[date] ?? []).map((s) => ({
-                          id: s.operationSightingId,
-                          // 編成が付いていない目撃は、番号を出さず「不明」と書く
-                          formationNumber: s.formation?.formationNumber ?? null,
-                          inferred: !!s.sightedAsOperation,
-                      }));
+                    : collapseRepeated(
+                          (byDate[date] ?? []).map((s) => ({
+                              id: s.operationSightingId,
+                              // 編成が付いていない目撃は、番号を出さず「不明」と書く
+                              formationNumber:
+                                  s.formation?.formationNumber ?? null,
+                              inferred: !!s.sightedAsOperation,
+                          })),
+                          // 途中入出庫の写しで同じ編成が続くときは 1 つにまとめる
+                          (entry) => entry.formationNumber,
+                      );
                 const holidayName = this.holidays()[date] ?? null;
                 return {
                     date,
-                    // 月曜始まりなので、右の 2 列が土曜・日曜
-                    isRed: column >= 5 || holidayName !== null,
+                    tone: weekdayTone(column, holidayName !== null),
                     holidayName,
                     day: Number(date.slice(8)),
                     isToday: date === this.today(),

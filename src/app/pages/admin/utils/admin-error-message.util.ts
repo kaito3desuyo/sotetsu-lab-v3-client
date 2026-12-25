@@ -14,6 +14,12 @@ export function adminErrorMessage(
         if (typeof message === 'string' && message) return message;
         return '入力内容に誤りがあります';
     }
+    if (error.status === 409) {
+        // 読んだあとにほかの人に変えられた。api の文が読み込み直しを促す
+        const message = (error.error as { message?: unknown } | null)?.message;
+        if (typeof message === 'string' && message) return message;
+        return options.fallback;
+    }
     if (error.status === 403) return options.forbidden;
     if (error.status === 404)
         return '対象が見つかりません。再読み込みしてください';

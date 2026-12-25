@@ -114,6 +114,13 @@ export class TimetableOperationService {
                     ? r.active.map((c) => c.calendarId)
                     : [];
                 this.#store.setCalendar(calendar);
+                this.#store.setSpecialCalendarIds(
+                    byDate
+                        ? r.active
+                              .filter((c) => c.kind === 'special')
+                              .map((c) => c.calendarId)
+                        : [],
+                );
                 this.#store.setSightings(r.sightings);
                 this.#store.setFormationNumbers(r.formations);
                 if (!calendar) return of(undefined);
@@ -140,8 +147,10 @@ export class TimetableOperationService {
                             !hasOwnSighting(r.sightings, op.operationId);
                         return forkJoin({
                             trips: this.#operationService
+                                // 日付の形は、その日の臨時の決まりで列車を選ばせる（臨時の日の列車が定期と重ならない）
                                 .findOneWithTrips({
                                     operationId: op.operationId,
+                                    ...(byDate ? { date: date! } : {}),
                                     forceReload,
                                 })
                                 .pipe(catchError(() => fail(null))),

@@ -411,6 +411,19 @@ describe('TripBlockQuery', () => {
             expect(result).toEqual([row]);
         });
 
+        it('findTripSummaries は tripDirection を省くと、パラメータに入れずに両方向を頼む', () => {
+            const { query, controller } = setup();
+            query.findTripSummaries({ calendarId: 'cal-1' }).subscribe();
+
+            const req = controller.expectOne(
+                (r) => r.url === `${v3ApiUrl}/trip-summaries`,
+            );
+            expect(req.request.params.has('tripDirection')).toBe(false);
+            expect(req.request.params.get('calendarId')).toBe('cal-1');
+            req.flush([]);
+            controller.verify();
+        });
+
         it('findTripSummaries は stationId があれば付け、無ければ付けない。新しい項目は素通しで出る', () => {
             const { query, controller } = setup();
             const withStation = {

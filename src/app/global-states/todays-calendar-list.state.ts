@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { computed, inject } from '@angular/core';
 import {
     patchState,
     signalStore,
@@ -44,6 +44,13 @@ export const TodaysCalendarListState = signalStore(
          */
         todaysCalendarIds: () =>
             entities().map((calendar) => calendar.calendarId),
+        /** 今日運転日がある臨時ダイヤの id（列車に ◆ を付けるかの判定に使う） */
+        todaysSpecialCalendarIds: computed(
+            () =>
+                new Set(
+                    todaysSpecials().map((calendar) => calendar.calendarId),
+                ),
+        ),
         /** URL にダイヤが無いときに選ぶ組（今日の臨時がちょうど 1 つならその臨時） */
         todaysSelection: () =>
             pickTodaysSelection(

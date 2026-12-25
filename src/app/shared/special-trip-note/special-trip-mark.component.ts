@@ -4,7 +4,7 @@ import {
     specialTripMarkSymbol,
 } from './special-trip-note.util';
 
-/** 臨時の列車の ◆ と、臨時ダイヤの運転日に運休する列車の ◇。意味は表の下の注記に書く */
+/** 運転日の限られた列車（臨時ダイヤの列車）の ◆ と、運休日のある列車（臨時の日に運休する定期の列車）の ◇ */
 @Component({
     selector: 'app-special-trip-mark',
     template: `<span role="img" [attr.aria-label]="label()">{{
@@ -22,7 +22,7 @@ export class SpecialTripMarkComponent {
 
     protected label(): string {
         return this.mark() === 'special'
-            ? '臨時の列車'
-            : '臨時ダイヤの運転日に運休する列車';
+            ? '運転日の限られた列車'
+            : '運休日のある列車';
     }
 }

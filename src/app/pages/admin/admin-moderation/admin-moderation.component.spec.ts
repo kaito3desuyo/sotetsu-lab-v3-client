@@ -86,6 +86,77 @@ describe('AdminModerationComponent', () => {
         expect(cells).toContain('12101');
     });
 
+    it('運番は app-operation-number-tag で出し、投稿時刻は等幅', async () => {
+        await render([sighting('s1')]);
+
+        const row = el().querySelectorAll('tbody tr')[0];
+        expect(row.querySelector('app-operation-number-tag')).toHaveTextContent(
+            '10A',
+        );
+        expect(row.querySelector('.tw-tabular-nums')).toHaveTextContent(
+            '11/2 19:00:05',
+        );
+    });
+
+    describe('md 未満の 2 段の一覧', () => {
+        function items(): NodeListOf<Element> {
+            return el().querySelectorAll(
+                '[data-testid="moderation-sighting-item"]',
+            );
+        }
+
+        it('1 段目に時刻・札・編成・状態、2 段目に投稿者の名前・表示名・印を出す', async () => {
+            await render([
+                sighting('s1', {
+                    author: author({ newAccount: true }),
+                }),
+            ]);
+
+            expect(items()).toHaveLength(1);
+            const first = items()[0].querySelector(
+                '[data-testid="moderation-sighting-line1"]',
+            ) as HTMLElement;
+            expect(first).toHaveTextContent('11/2 19:00:05');
+            expect(
+                first.querySelector('app-operation-number-tag'),
+            ).toHaveTextContent('10A');
+            expect(
+                first.querySelector('a[href*="/timetable/formation"]'),
+            ).not.toBeNull();
+            expect(first).toHaveTextContent('有効');
+            const second = items()[0].querySelector(
+                '[data-testid="moderation-sighting-line2"]',
+            ) as HTMLElement;
+            expect(
+                second.querySelector('a[href="/admin/moderation/users/u1"]'),
+            ).toHaveTextContent('taro');
+            expect(second).toHaveTextContent('太郎');
+            expect(second).toHaveTextContent('登録して間もない');
+        });
+
+        it('ゲストは文字だけ、無効は無効にした人を添える', async () => {
+            await render([
+                sighting('s1', {
+                    invalidated: true,
+                    invalidatedBy: { userId: 'u9', username: 'editor1' },
+                }),
+            ]);
+
+            expect(items()[0]).toHaveTextContent('ゲスト');
+            expect(items()[0].querySelector('a[href*="/users/"]')).toBeNull();
+            expect(items()[0]).toHaveTextContent('無効');
+            expect(items()[0]).toHaveTextContent('editor1');
+        });
+
+        it('表と同じ data-testid を付けず、md 以上では隠す', async () => {
+            await render([sighting('s1')]);
+
+            expect(items()[0].closest('ul')?.className).toContain(
+                'md:tw-hidden',
+            );
+        });
+    });
+
     it('編成は目撃の日の編成別時刻表へのリンクになる', async () => {
         await render([sighting('s1')]);
 

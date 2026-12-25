@@ -25,29 +25,29 @@ const none = new Set<string>();
 const ids = (r: { trip: TripSummaryDto }[]) => r.map((c) => c.trip.tripNumber);
 
 describe('findGroupCandidates', () => {
-    it('前は 0 分と 5 分が入り 6 分は入らない。間と番号の順に並ぶ', () => {
+    it('前は 0 分と 15 分が入り 16 分は入らない。間と番号の順に並ぶ', () => {
         const trips = [
-            trip('P6', { lastStationId: 'm', lastTime: '09:54:00' }),
-            trip('P5', { lastStationId: 'm', lastTime: '09:55:00' }),
+            trip('P16', { lastStationId: 'm', lastTime: '09:44:00' }),
+            trip('P15', { lastStationId: 'm', lastTime: '09:45:00' }),
             trip('P0b', { lastStationId: 'm', lastTime: '10:00:00' }),
             trip('P0a', { lastStationId: 'm', lastTime: '10:00:00' }),
             trip('P2', { lastStationId: 'm', lastTime: '09:58:00' }),
         ];
         const r = findGroupCandidates(self, trips, none);
-        expect(ids(r.before)).toEqual(['P0a', 'P0b', 'P2', 'P5']);
-        expect(r.before.map((c) => c.gapMinutes)).toEqual([0, 0, 2, 5]);
+        expect(ids(r.before)).toEqual(['P0a', 'P0b', 'P2', 'P15']);
+        expect(r.before.map((c) => c.gapMinutes)).toEqual([0, 0, 2, 15]);
         expect(r.after).toEqual([]);
     });
 
-    it('後ろは 0 分と 5 分が入り 6 分は入らない', () => {
+    it('後ろは 0 分と 15 分が入り 16 分は入らない', () => {
         const trips = [
-            trip('N6', { firstStationId: 'n', firstTime: '10:36:00' }),
-            trip('N5', { firstStationId: 'n', firstTime: '10:35:00' }),
+            trip('N16', { firstStationId: 'n', firstTime: '10:46:00' }),
+            trip('N15', { firstStationId: 'n', firstTime: '10:45:00' }),
             trip('N0', { firstStationId: 'n', firstTime: '10:30:00' }),
         ];
         const r = findGroupCandidates(self, trips, none);
-        expect(ids(r.after)).toEqual(['N0', 'N5']);
-        expect(r.after.map((c) => c.gapMinutes)).toEqual([0, 5]);
+        expect(ids(r.after)).toEqual(['N0', 'N15']);
+        expect(r.after.map((c) => c.gapMinutes)).toEqual([0, 15]);
     });
 
     it('負の間（相手が先に終わっていない）は入らない', () => {

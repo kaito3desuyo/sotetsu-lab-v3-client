@@ -225,10 +225,10 @@ export class TripBlockQuery {
             );
     }
 
-    /** 指定ダイヤ・方向の列車の、始発と終着だけの一覧 */
+    /** 指定ダイヤ・方向の列車の、始発と終着だけの一覧。tripDirection を省くと上り・下りの両方が返る */
     findTripSummaries(params: {
         calendarId: string;
-        tripDirection: number;
+        tripDirection?: number;
         /** 指定すると、その駅の停車日・時刻（stationDays・stationTime）が付く */
         stationId?: string;
         forceReload?: boolean;
@@ -246,7 +246,12 @@ export class TripBlockQuery {
                             params: new HttpParams({
                                 fromObject: {
                                     calendarId,
-                                    tripDirection: String(tripDirection),
+                                    ...(tripDirection !== undefined
+                                        ? {
+                                              tripDirection:
+                                                  String(tripDirection),
+                                          }
+                                        : {}),
                                     ...(stationId ? { stationId } : {}),
                                 },
                             }),

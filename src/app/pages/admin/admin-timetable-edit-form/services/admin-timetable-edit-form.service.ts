@@ -26,6 +26,7 @@ import {
     AdminTimetableEditFormDraftStore,
 } from '../stores/admin-timetable-edit-form-draft.store';
 import { AdminTimetableEditFormStore } from '../stores/admin-timetable-edit-form.store';
+import { OperationOptionGroup } from '../utils/operation-option-groups.util';
 import { routeIdsTraversedBy } from '../utils/admin-timetable-edit-form-route.util';
 import { ownAgencyRouteIds } from 'src/app/shared/own-agency-route-ids.util';
 import { TripBlockFields } from 'src/app/libs/trip-block/usecase/trip-block-fields';
@@ -35,6 +36,19 @@ const COPY_SOURCE_CANDIDATE_FIELDS: TripBlockFields = {
     trip: ['tripNumber', 'tripClassId'],
     time: ['stationId', 'stopSequence', 'arrivalTime', 'departureTime'],
 };
+
+/** 臨時の最初の運転日（無ければ空文字） */
+function firstDateOf(special: SpecialCalendarDetailsDto): string {
+    return [...special.operatingDates].sort()[0] ?? '';
+}
+
+/** 運用を取る前のまとまり */
+interface OperationGroupSource {
+    calendarId: string;
+    label: string;
+    kind: 'regular' | 'special';
+    operatingDates: string[];
+}
 
 /** `GET /v3/calendars/:id` の応答から、臨時の項目を読む（kind が special のときだけ） */
 function toSpecialCalendar(
@@ -148,74 +162,170 @@ export class AdminTimetableEditFormService {
     }
 
     /**
-     * 運用の選択肢。ダイヤの運用だけを開いたとき（operation_calendar_id）はそのダイヤの運用だけ。
-     * 臨時で運用が none・append なら、親の運用も足す。臨時かどうかは fetchCalendar と同じ応答
-     * （取得は使い回される）から読むので、ダイヤの取得を待たずに同時に呼べる
+     * 運用の選択肢。開いたダイヤから、ダイヤごとの見出しのまとまり（OperationOptionGroup）を組む。
+     * - 定期: その定期、続けて親がその定期の臨時（運用を持つもの）を最初の運転日の順に
+     * - 運休日つき: 親ごとに、定期とその親の臨時。自身のまとまりは作らない
+     * - 臨時: 臨時自身、置き換えでなければ続けて親の定期
+     * 同じ運用が 2 つのまとまりに出ないよう、先に出たほうに残す。
+     * ダイヤの取得は fetchCalendar と同じ応答（使い回される）なので、同時に呼べる
      */
     fetchOperations(): Observable<void> {
         const calendarId = this.#store.calendarId();
-        const operationCalendarId = this.#store.operationCalendarId();
 
-        const special$ =
-            calendarId && !operationCalendarId
-                ? this.#calendarService
-                      .findOne({ calendarId })
-                      .pipe(
-                          map((data) =>
-                              data ? toSpecialCalendar(data) : null,
+        const calendar$ = calendarId
+            ? this.#calendarService.findOne({ calendarId })
+            : of(null);
+
+        return calendar$.pipe(
+            switchMap((calendar) => this.#buildSources(calendarId, calendar)),
+            switchMap((sources) =>
+                sources.length === 0
+                    ? of([] as OperationOptionGroup[])
+                    : forkJoin(
+                          sources.map((source) =>
+                              this.#operationService
+                                  .findManyByCalendarId({
+                                      calendarId: source.calendarId,
+                                  })
+                                  .pipe(
+                                      map((operations) => ({
+                                          ...source,
+                                          operations,
+                                      })),
+                                  ),
                           ),
-                      )
-                : of(null);
-
-        return special$.pipe(
-            switchMap((special) => {
-                const calendarIds: (string | undefined)[] = operationCalendarId
-                    ? [operationCalendarId]
-                    : special
-                      ? [
-                            calendarId ?? undefined,
-                            ...(special.operationMode === 'replace'
-                                ? []
-                                : special.parentCalendarIds),
-                        ]
-                      : [calendarId ?? undefined];
-
-                return forkJoin(
-                    calendarIds.map((id) =>
-                        this.#operationService.findManyByCalendarId({
-                            calendarId: id,
-                        }),
-                    ),
-                );
-            }),
-            map((lists) => {
-                // 親と臨時で同じ運用が重なっても 1 つにする（1 つのダイヤだけならそのまま）
-                const all =
-                    lists.length === 1
-                        ? lists[0]
-                        : [
-                              ...new Map(
-                                  lists.flat().map((o) => [o.operationId, o]),
-                              ).values(),
-                          ];
-                const operations = all
-                    .filter((o) => o.operationNumber !== '100')
-                    // リアルタイム運用情報と同じ順（数字 → G → K）
-                    .sort(
-                        (a, b) =>
-                            Number(
-                                generateOperationSortNumber(a.operationNumber),
-                            ) -
-                            Number(
-                                generateOperationSortNumber(b.operationNumber),
-                            ),
-                    );
-                this.#store.setOperations(
-                    operations,
-                    all.map((o) => o.operationId),
-                );
+                      ),
+            ),
+            map((fetched) => {
+                const seen = new Set<string>();
+                const groups: OperationOptionGroup[] = [];
+                for (const source of fetched) {
+                    const operations = source.operations
+                        .filter(
+                            (o) =>
+                                o.operationNumber !== '100' &&
+                                !seen.has(o.operationId),
+                        )
+                        // リアルタイム運用情報と同じ順（数字 → G → K）
+                        .sort(
+                            (a, b) =>
+                                Number(
+                                    generateOperationSortNumber(
+                                        a.operationNumber,
+                                    ),
+                                ) -
+                                Number(
+                                    generateOperationSortNumber(
+                                        b.operationNumber,
+                                    ),
+                                ),
+                        );
+                    if (operations.length === 0) continue;
+                    for (const o of operations) seen.add(o.operationId);
+                    groups.push({
+                        calendarId: source.calendarId,
+                        label: source.label,
+                        kind: source.kind,
+                        operatingDates: source.operatingDates,
+                        operations,
+                    });
+                }
+                this.#store.setOperationGroups(groups);
             }),
         );
+    }
+
+    /** まとまりの元（ダイヤ・見出し・種別）を、出す順に組む。運用はまだ取らない */
+    #buildSources(
+        calendarId: string | null,
+        calendar: CalendarDetailsDto | null,
+    ): Observable<OperationGroupSource[]> {
+        // ダイヤが取れないとき（未指定・無い）は、指定のダイヤの運用だけを定期として出す
+        if (!calendar) {
+            return of(
+                calendarId
+                    ? [
+                          {
+                              calendarId,
+                              label: '',
+                              kind: 'regular' as const,
+                              operatingDates: [],
+                          },
+                      ]
+                    : [],
+            );
+        }
+
+        const toSpecialSource = (
+            special: SpecialCalendarDetailsDto,
+        ): OperationGroupSource => ({
+            calendarId: special.calendarId,
+            label: `${special.calendarName}の日`,
+            kind: 'special',
+            operatingDates: [...special.operatingDates].sort(),
+        });
+        const regularSource = (
+            c: CalendarDetailsDto,
+        ): OperationGroupSource => ({
+            calendarId: c.calendarId,
+            label: c.calendarName,
+            kind: 'regular',
+            operatingDates: [],
+        });
+        /** 親の定期のまとまりと、その親を持つ臨時のまとまり */
+        const parentWithSpecials = (
+            parent: CalendarDetailsDto,
+        ): Observable<OperationGroupSource[]> =>
+            this.#calendarService
+                .findManySpecial({ parentCalendarId: parent.calendarId })
+                .pipe(
+                    map((specials) => [
+                        regularSource(parent),
+                        ...specials
+                            .filter((o) => o.operationMode !== 'none')
+                            .sort((a, b) =>
+                                firstDateOf(a).localeCompare(firstDateOf(b)),
+                            )
+                            .map(toSpecialSource),
+                    ]),
+                );
+
+        if (calendar.kind === 'special') {
+            const special = toSpecialCalendar(calendar);
+            if (!special) return of([]);
+            const parentIds =
+                special.operationMode === 'replace'
+                    ? []
+                    : special.parentCalendarIds;
+            return forkJoin([
+                of([toSpecialSource(special)]),
+                ...parentIds.map((id) =>
+                    this.#calendarService
+                        .findOne({ calendarId: id })
+                        .pipe(
+                            map((parent) =>
+                                parent ? [regularSource(parent)] : [],
+                            ),
+                        ),
+                ),
+            ]).pipe(map((lists) => lists.flat()));
+        }
+
+        if (calendar.kind === 'cancellable') {
+            return forkJoin(
+                (calendar.parentCalendarIds ?? []).map((id) =>
+                    this.#calendarService
+                        .findOne({ calendarId: id })
+                        .pipe(
+                            switchMap((parent) =>
+                                parent ? parentWithSpecials(parent) : of([]),
+                            ),
+                        ),
+                ),
+            ).pipe(map((lists) => lists.flat()));
+        }
+
+        return parentWithSpecials(calendar);
     }
 
     fetchTripClasses(): Observable<void> {
@@ -389,7 +499,6 @@ export class AdminTimetableEditFormService {
             {
                 mode: this.#store.mode(),
                 calendarId: this.#store.calendarId(),
-                operationCalendarId: this.#store.operationCalendarId(),
                 tripDirection: this.#store.tripDirection(),
                 tripBlockId: this.#store.tripBlockId(),
             },
@@ -407,7 +516,6 @@ export class AdminTimetableEditFormService {
         const context = {
             mode: this.#store.mode(),
             calendarId: this.#store.calendarId(),
-            operationCalendarId: this.#store.operationCalendarId(),
             tripDirection: this.#store.tripDirection(),
             tripBlockId: this.#store.tripBlockId(),
         };

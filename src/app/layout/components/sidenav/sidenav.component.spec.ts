@@ -137,47 +137,39 @@ describe('SidenavComponent', () => {
             },
         );
 
-        it('editor には「管理」の下に投稿管理・列車の追加・列車・定期ダイヤ・臨時ダイヤの 5 行を出す', () => {
+        it('editor には「管理」の下に投稿管理・列車・定期ダイヤ・臨時ダイヤの 4 行を出す', () => {
             const element = render('editor');
             expect(headings(element)).toContain('管理');
             expect(adminRows(element)).toEqual([
                 ['投稿管理', '/admin/moderation'],
-                ['列車の追加', '/admin/timetable/add'],
                 ['列車', '/admin/trips'],
                 ['定期ダイヤ', '/admin/regular-timetable'],
                 ['臨時ダイヤ', '/admin/special-timetable'],
             ]);
-            const text = element.textContent ?? '';
-            expect(text.indexOf('管理')).toBeLessThan(
-                text.indexOf('列車の追加'),
-            );
+            expect(element).not.toHaveTextContent('列車の追加');
         });
 
         it.each([
+            '/admin/trips',
+            '/admin/trips;calendar_id=c1;trip_direction=0',
             '/admin/timetable/add;calendar_id=c1;trip_direction=0',
             '/admin/timetable/copy;calendar_id=c1;trip_block_id=b1',
             '/admin/timetable/update;calendar_id=c1;trip_block_id=b1',
-        ])(
-            '%s を開くと「列車の追加」が現在地（is-active）になる',
-            async (url) => {
-                const element = render('editor');
-                await TestBed.inject(Router).navigateByUrl(url);
-                fixture.detectChanges();
-                await fixture.whenStable();
-                fixture.detectChanges();
+        ])('%s を開くと「列車」が現在地（is-active）になる', async (url) => {
+            const element = render('editor');
+            await TestBed.inject(Router).navigateByUrl(url);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
 
-                const link = element.querySelector(
-                    'a[href="/admin/timetable/add"]',
-                );
-                expect(link).toHaveClass('is-active');
-                expect(link).toHaveAttribute('href', '/admin/timetable/add');
-                expect(
-                    element.querySelector('a[href="/admin/moderation"]'),
-                ).not.toHaveClass('is-active');
-            },
-        );
+            const link = element.querySelector('a[href="/admin/trips"]');
+            expect(link).toHaveClass('is-active');
+            expect(
+                element.querySelector('a[href="/admin/moderation"]'),
+            ).not.toHaveClass('is-active');
+        });
 
-        it('/admin/timetable-xxx では「列車の追加」を現在地にしない', async () => {
+        it('/admin/special-timetable では「列車」を現在地にしない', async () => {
             const element = render('editor');
             await TestBed.inject(Router).navigateByUrl(
                 '/admin/special-timetable',
@@ -187,15 +179,14 @@ describe('SidenavComponent', () => {
             fixture.detectChanges();
 
             expect(
-                element.querySelector('a[href="/admin/timetable/add"]'),
+                element.querySelector('a[href="/admin/trips"]'),
             ).not.toHaveClass('is-active');
         });
 
-        it('manager には定期ダイヤ・祝日・改造の記録を足した 7 行をこの順に出す', () => {
+        it('manager には定期ダイヤ・祝日・改造の記録を足した 6 行をこの順に出す', () => {
             const element = render('manager');
             expect(adminRows(element)).toEqual([
                 ['投稿管理', '/admin/moderation'],
-                ['列車の追加', '/admin/timetable/add'],
                 ['列車', '/admin/trips'],
                 ['定期ダイヤ', '/admin/regular-timetable'],
                 ['臨時ダイヤ', '/admin/special-timetable'],

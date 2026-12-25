@@ -84,4 +84,18 @@ describe('AdsenseUnitComponent', () => {
         await render();
         expect(ads).toHaveLength(0);
     });
+
+    it('AdSense が ins に付けた data-ad-status を status で知らせる', async () => {
+        (window as unknown as AdsWindow).adsbygoogle = [];
+        setup();
+        const statuses: string[] = [];
+        fixture.componentInstance.status.subscribe((s) => statuses.push(s));
+        await render();
+
+        const ins: HTMLElement = fixture.nativeElement.querySelector('ins');
+        ins.setAttribute('data-ad-status', 'filled');
+        await new Promise((r) => setTimeout(r));
+
+        expect(statuses).toEqual(['filled']);
+    });
 });

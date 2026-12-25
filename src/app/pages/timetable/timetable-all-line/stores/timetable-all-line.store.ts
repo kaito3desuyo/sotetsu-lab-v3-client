@@ -44,8 +44,6 @@ type StoreProps = {
     calendarId: CalendarDetailsDto['calendarId'] | null;
     tripDirection: TripDetailsDto['tripDirection'] | null;
     tripBlockId: TripBlockDetailsDto['tripBlockId'] | null;
-    /** 運用の割り当てで開いた臨時ダイヤ（operation_calendar_id）。無ければ null */
-    operationCalendarId: CalendarDetailsDto['calendarId'] | null;
     stations: StationDetailsDto[];
     agencies: AgencyDetailsDto[];
     /** 路線チップの並び順（routeId）。ハンバーガーメニューの駅名選択・列車位置情報と同じ順 */
@@ -80,7 +78,6 @@ const initialState: StoreProps = {
     calendarId: null,
     tripDirection: null,
     tripBlockId: null,
-    operationCalendarId: null,
     stations: [],
     agencies: [],
     routeOrder: [],
@@ -454,11 +451,6 @@ export const TimetableAllLineStore = signalStore(
                         pageSettings: { ...state.pageSettings, pageIndex: 0 },
                     }));
                 }
-            },
-            setOperationCalendarId(
-                operationCalendarId: CalendarDetailsDto['calendarId'] | null,
-            ): void {
-                patchState(store, { operationCalendarId });
             },
             setStations(stations: StationDetailsDto[]): void {
                 patchState(store, { stations });

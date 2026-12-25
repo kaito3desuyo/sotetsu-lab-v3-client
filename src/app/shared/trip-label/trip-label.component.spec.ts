@@ -299,36 +299,5 @@ describe('TripLabelComponent', () => {
             renderWith('editor', false);
             expect(findManySpecial).not.toHaveBeenCalled();
         });
-
-        it('一覧は部品が何個あっても 1 回だけ取る', () => {
-            renderWith('editor', true);
-            renderWith('editor', true);
-            renderWith('editor', true);
-            expect(findManySpecial).toHaveBeenCalledTimes(1);
-        });
-
-        it('一覧が届くまでは今のリンクのまま、届いたらメニューにする', () => {
-            const pending = new Subject<SpecialCalendarDetailsDto[]>();
-            specials$ = pending;
-            const fixture = renderWith('editor', true);
-            const el = fixture.nativeElement as HTMLElement;
-            expect(el.querySelector('button')).toBeNull();
-            expect(el.querySelector('a')).not.toBeNull();
-            pending.next([]);
-            pending.complete();
-            fixture.detectChanges();
-            expect(el.querySelector('a')).toBeNull();
-            expect(el.querySelector('button[data-trip-number]')).not.toBeNull();
-        });
-
-        it('一覧が取れなかったときは今のリンクのまま', () => {
-            specials$ = new Observable((subscriber) =>
-                subscriber.error(new Error('fail')),
-            );
-            const fixture = renderWith('editor', true);
-            const el = fixture.nativeElement as HTMLElement;
-            expect(el.querySelector('button')).toBeNull();
-            expect(el.querySelector('a')).not.toBeNull();
-        });
     });
 });

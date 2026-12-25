@@ -16,7 +16,7 @@ import {
 import { AdminTimetableEditFormValidator } from '../validators/admin-timetable-edit-form.validator';
 
 /**
- * 1 列車ぶんのフォームを作る。列車があればその値で埋め（運用番号は更新のときだけ）、
+ * 1 列車ぶんのフォームを作る。列車があればその値で埋め（運番は更新のときだけ）、
  * 無ければ全駅「経由しない」の空の列車にする。times は stations と同じ並び。
  */
 export function buildTripFormGroup({
@@ -40,6 +40,11 @@ export function buildTripFormGroup({
     editableOperationIds?: ReadonlySet<string>;
 }): IAdminTimetableEditFormTrip {
     if (trip) {
+        const stops = [...(trip.times ?? [])].sort(
+            (a, b) => a.stopSequence - b.stopSequence,
+        );
+        const firstStationId = stops[0]?.stationId;
+        const lastStationId = stops[stops.length - 1]?.stationId;
         const segments = (
             mode === EAdminTimetableEditFormMode.UPDATE
                 ? (trip.tripOperationLists ?? []).map((o) => ({
@@ -49,6 +54,10 @@ export function buildTripFormGroup({
                       endStationId: o.endStationId,
                       nextTripOperationListId:
                           o.nextTripOperationListId ?? null,
+                      spansTrip:
+                          (!o.startStationId ||
+                              o.startStationId === firstStationId) &&
+                          (!o.endStationId || o.endStationId === lastStationId),
                       ...(editableOperationIds &&
                       !editableOperationIds.has(o.operationId ?? '')
                           ? { editable: false }
@@ -57,6 +66,9 @@ export function buildTripFormGroup({
                 : []
         ) as IAdminTimetableEditFormOriginalSegment[];
         const editableSegments = segments.filter(isEditableSegment);
+        const operationIds = [
+            ...new Set(editableSegments.map((o) => o.operationId)),
+        ];
         return fb.group({
             tripId: [trip.tripId],
             serviceId: [serviceId, [Validators.required]],
@@ -67,7 +79,14 @@ export function buildTripFormGroup({
             tripBlockId: [trip.tripBlockId],
             depotIn: [trip.depotIn],
             depotOut: [trip.depotOut],
-            calendarId: [calendarId, [Validators.required]],
+            // 更新のときは列車がもともと持つダイヤを残す。開いたダイヤで送ると、運休日つきへ
+            // 移した（置き換えた）列車が親の定期に戻っていた（api も 422 で断る）
+            calendarId: [
+                mode === EAdminTimetableEditFormMode.UPDATE && trip.calendarId
+                    ? trip.calendarId
+                    : calendarId,
+                [Validators.required],
+            ],
             times: fb.array(
                 stations.map((station) =>
                     buildTripTimeFormGroup({
@@ -83,20 +102,12 @@ export function buildTripFormGroup({
                     AdminTimetableEditFormValidator.stopTimesShouldBeLaterThanPrevStopTimes,
                 ],
             ),
-            operationId: [
-                {
-                    value: editableSegments[0]?.operationId ?? '',
-                    // 区間が 2 つ以上の列車は、ここでは運番を変えない（区間を潰さない）
-                    disabled: editableSegments.length > 1,
-                },
-            ],
+            operationIds: fb.nonNullable.control<string[]>(operationIds),
+            nextByOperationId: fb.nonNullable.control<
+                Record<string, string | null>
+            >(nextByOperationIdOf(editableSegments)),
             /** 元の区間（表示しない）。保存で id とつながりを送り返すため */
             tripOperationLists: [segments],
-            nextTripOperationListId: [
-                (editableSegments.length === 1
-                    ? (editableSegments[0].nextTripOperationListId ?? null)
-                    : null) as string | null,
-            ],
         }) as IAdminTimetableEditFormTrip;
     }
 
@@ -118,9 +129,11 @@ export function buildTripFormGroup({
                 AdminTimetableEditFormValidator.stopTimesShouldBeLaterThanPrevStopTimes,
             ],
         ),
-        operationId: [''],
+        operationIds: fb.nonNullable.control<string[]>([]),
+        nextByOperationId: fb.nonNullable.control<
+            Record<string, string | null>
+        >({}),
         tripOperationLists: [[] as IAdminTimetableEditFormOriginalSegment[]],
-        nextTripOperationListId: [null as string | null],
     }) as IAdminTimetableEditFormTrip;
 }
 
@@ -182,4 +195,22 @@ export function isEditableSegment(
     segment: IAdminTimetableEditFormOriginalSegment,
 ): boolean {
     return segment.editable !== false;
+}
+
+/** 運番ごとの「次の運用」。区間が 1 つの運番だけ入れる（2 つ以上ある運番は変えない） */
+export function nextByOperationIdOf(
+    editableSegments: readonly IAdminTimetableEditFormOriginalSegment[],
+): Record<string, string | null> {
+    const result: Record<string, string | null> = {};
+    for (const operationId of new Set(
+        editableSegments.map((o) => o.operationId),
+    )) {
+        const own = editableSegments.filter(
+            (o) => o.operationId === operationId,
+        );
+        if (own.length === 1) {
+            result[operationId] = own[0].nextTripOperationListId ?? null;
+        }
+    }
+    return result;
 }

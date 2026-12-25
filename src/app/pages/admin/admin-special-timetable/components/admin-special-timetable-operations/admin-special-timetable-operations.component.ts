@@ -1,3 +1,4 @@
+import { compareOperationNumbers } from 'src/app/core/utils/generate-operation-sort-number';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -59,9 +60,7 @@ export class AdminSpecialTimetableOperationsComponent implements OnInit {
     );
     protected readonly sorted = computed(() =>
         [...this.operations()].sort((a, b) =>
-            a.operationNumber.localeCompare(b.operationNumber, 'ja', {
-                numeric: true,
-            }),
+            compareOperationNumbers(a.operationNumber, b.operationNumber),
         ),
     );
 

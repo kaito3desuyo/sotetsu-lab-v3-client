@@ -21,6 +21,7 @@ import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { visibleStations } from 'src/app/core/utils/visible-stations.util';
 import { EAdminTimetableEditFormMode } from '../enums/admin-timetable-edit-form.enum';
+import { OperationOptionGroup } from '../utils/operation-option-groups.util';
 
 type StoreProps = {
     mode: EAdminTimetableEditFormMode | null;
@@ -28,8 +29,6 @@ type StoreProps = {
     tripDirection: ETripDirection | null;
     tripBlockId: string | null;
     calendar: CalendarDetailsDto | null;
-    /** 運用だけを開いた臨時ダイヤの id（URL の operation_calendar_id）。あれば運用の選択肢はそのダイヤの運用だけ */
-    operationCalendarId: string | null;
     /** 開いたダイヤが臨時のときの、臨時だけの項目 */
     specialCalendar: SpecialCalendarDetailsDto | null;
     /** 臨時のコピー元の候補を出す親の定期ダイヤ */
@@ -42,6 +41,8 @@ type StoreProps = {
     selectedRouteIds: string[];
     stations: StationDetailsDto[];
     operations: OperationDetailsDto[];
+    /** 運用番号の欄の選択肢。ダイヤごとの見出しのまとまり */
+    operationGroups: OperationOptionGroup[];
     tripClasses: TripClassDetailsDto[];
     copySourceCandidates: TripBlockDetailsDto[];
     targetTripBlock: TripBlockDetailsDto | null;
@@ -58,7 +59,6 @@ const initialProps: StoreProps = {
     tripDirection: null,
     tripBlockId: null,
     calendar: null,
-    operationCalendarId: null,
     specialCalendar: null,
     parentCalendars: [],
     copySourceCalendarId: null,
@@ -67,6 +67,7 @@ const initialProps: StoreProps = {
     selectedRouteIds: [],
     stations: [],
     operations: [],
+    operationGroups: [],
     tripClasses: [],
     copySourceCandidates: [],
     targetTripBlock: null,
@@ -175,9 +176,6 @@ export const AdminTimetableEditFormStore = signalStore(
             setCalendar(calendar: CalendarDetailsDto): void {
                 patchState(store, { calendar });
             },
-            setOperationCalendarId(operationCalendarId: string | null): void {
-                patchState(store, { operationCalendarId });
-            },
             setSpecialCalendar(
                 specialCalendar: SpecialCalendarDetailsDto | null,
                 parentCalendars: CalendarDetailsDto[],
@@ -219,6 +217,15 @@ export const AdminTimetableEditFormStore = signalStore(
                 ),
             ): void {
                 patchState(store, { operations, editableOperationIds });
+            },
+            /** まとまりを置き、全部の運用を平らにして operations と editableOperationIds にも入れる */
+            setOperationGroups(operationGroups: OperationOptionGroup[]): void {
+                const operations = operationGroups.flatMap((g) => g.operations);
+                patchState(store, {
+                    operationGroups,
+                    operations,
+                    editableOperationIds: operations.map((o) => o.operationId),
+                });
             },
             setTripClasses(tripClasses: TripClassDetailsDto[]): void {
                 patchState(store, { tripClasses });

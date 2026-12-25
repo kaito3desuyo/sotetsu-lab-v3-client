@@ -132,6 +132,42 @@ describe('AdminTripsService', () => {
         expect(store.unfilteredTrips()).toEqual([trip('A')]);
     });
 
+    it('向きを null にすると、tripDirection を渡さずに 1 回で取り、始発の時刻の順に混ぜる', () => {
+        const at = (
+            tripNumber: string,
+            tripDirection: number,
+            firstDays: number | null,
+            firstTime: string | null,
+        ): TripSummaryDto => ({
+            ...trip(tripNumber),
+            tripDirection,
+            firstDays,
+            firstTime,
+        });
+        tripBlockService.findTripSummaries.mockReturnValue(
+            of([
+                at('U2', 0, 1, '08:00:00'),
+                at('U1', 0, 1, '06:00:00'),
+                at('D1', 1, 1, '07:00:00'),
+                at('N', 0, null, null),
+                at('L', 1, 2, '00:10:00'),
+            ]),
+        );
+        service.fetch('c1', null, null).subscribe();
+        expect(tripBlockService.findTripSummaries).toHaveBeenCalledTimes(1);
+        expect(tripBlockService.findTripSummaries).toHaveBeenCalledWith({
+            calendarId: 'c1',
+            forceReload: false,
+        });
+        expect(store.trips().map((t) => t.tripNumber)).toEqual([
+            'U1',
+            'D1',
+            'U2',
+            'L',
+            'N',
+        ]);
+    });
+
     it('fetchOperationNumbers は ids ごとに運用を取り、id → 番号にまとめる', () => {
         operationService.findManyByCalendarId.mockImplementation(
             (p: { calendarId: string }) =>
