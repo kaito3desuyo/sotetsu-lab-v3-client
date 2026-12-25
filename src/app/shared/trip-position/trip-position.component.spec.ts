@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
-import { TripOperationListDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-operation-list-details.dto';
+import { TripOperationListWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-operation-list-details.dto';
 import { TripPosition, TripPositionComponent } from './trip-position.component';
 
 const stations = [
@@ -26,7 +26,8 @@ function tol(params: {
     depotIn?: boolean;
     depotOut?: boolean;
     id?: string;
-}): TripOperationListDetailsDto {
+    calendarId?: string | null;
+}): TripOperationListWithTimesDto {
     return {
         tripOperationListId: params.id ?? 'tol',
         trip: {
@@ -34,12 +35,13 @@ function tol(params: {
             tripClassId: 'tc-rapid',
             tripDirection: 0,
             tripBlockId: 'tb',
+            calendarId: params.calendarId ?? null,
             depotIn: params.depotIn ?? false,
             depotOut: params.depotOut ?? false,
         },
         startTime: { stationId: params.from, departureTime: params.fromTime },
         endTime: { stationId: params.to, arrivalTime: params.toTime },
-    } as TripOperationListDetailsDto;
+    } as TripOperationListWithTimesDto;
 }
 
 describe('TripPositionComponent', () => {
@@ -63,6 +65,69 @@ describe('TripPositionComponent', () => {
         fixture = TestBed.createComponent(TripPositionComponent);
         fixture.componentRef.setInput('stations', stations);
         fixture.componentRef.setInput('tripClasses', tripClasses);
+    });
+
+    describe('臨時の列車の ◆', () => {
+        const running = (calendarId: string | null) => ({
+            current: tol({
+                from: 's-yokohama',
+                fromTime: '11:17:00',
+                to: 's-ebina',
+                toTime: '11:53:00',
+                calendarId,
+            }),
+        });
+        const mark = (): HTMLElement | null =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-special-trip-mark',
+            );
+
+        it('臨時のダイヤの列車は種別の左隣に ◆ を出す', () => {
+            fixture.componentRef.setInput(
+                'specialCalendarIds',
+                new Set(['sp-1']),
+            );
+            const text = render(running('sp-1'));
+
+            expect(mark()?.textContent?.trim()).toBe('◆');
+            expect(mark()?.nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+            expect(text).toBe('◆ 快速 2021 横浜 11:17 → 海老名 11:53');
+        });
+
+        it('定期のダイヤの列車には出さない', () => {
+            fixture.componentRef.setInput(
+                'specialCalendarIds',
+                new Set(['sp-1']),
+            );
+            render(running('reg'));
+
+            expect(mark()).toBeNull();
+        });
+
+        it('臨時の id が渡されなければ出さない', () => {
+            render(running('sp-1'));
+
+            expect(mark()).toBeNull();
+        });
+
+        it('現在の列車が無い（出庫前など）ときは出さない', () => {
+            fixture.componentRef.setInput(
+                'specialCalendarIds',
+                new Set(['sp-1']),
+            );
+            render({
+                next: tol({
+                    from: 's-yokohama',
+                    fromTime: '11:17:00',
+                    to: 's-ebina',
+                    toTime: '11:53:00',
+                    calendarId: 'sp-1',
+                    depotOut: true,
+                }),
+            });
+
+            expect(mark()).toBeNull();
+        });
     });
 
     it('走行中は種別・列番と発着を出す', () => {
@@ -145,7 +210,7 @@ describe('TripPositionComponent', () => {
         expect(text).toBe('海老名 08:23 → 入庫済△');
     });
 
-    describe('入出庫をともなわない乗り移り（depot=false）', () => {
+    describe('入出庫をともなわない運番変更（depot=false）', () => {
         const to = (rule: number, operationNumber = '15K') => ({
             tripOperationListId: 'x',
             tripId: 'x',
@@ -218,7 +283,7 @@ describe('TripPositionComponent', () => {
             expect(text).toBe('海老名 08:52 → 17K へ□');
         });
 
-        it('入庫も立つ乗り移りの間隙は「一時入庫」と移る先を △ で出す', () => {
+        it('入庫も立つ運番変更の間隙は「一時入庫」と移る先を △ で出す', () => {
             fixture.componentRef.setInput('links', [
                 link('p', { next: to(2, '15K') }),
             ]);
@@ -242,7 +307,7 @@ describe('TripPositionComponent', () => {
             expect(text).toBe('海老名 09:33 → 一時入庫 15K へ△');
         });
 
-        it('入庫も立つ乗り移りで続きが別の駅から始まっても「一時入庫」と移る先を出す', () => {
+        it('入庫も立つ運番変更で続きが別の駅から始まっても「一時入庫」と移る先を出す', () => {
             fixture.componentRef.setInput('links', [
                 link('p', { next: to(2, '15K') }),
             ]);
@@ -266,7 +331,7 @@ describe('TripPositionComponent', () => {
             expect(text).toBe('横浜 11:27 → 一時入庫 15K へ△');
         });
 
-        it('入出庫も立つ乗り移りの端は従来どおり「出庫前○」', () => {
+        it('入出庫も立つ運番変更の端は従来どおり「出庫前○」', () => {
             fixture.componentRef.setInput('links', [
                 link('n', { previous: to(2) }),
             ]);

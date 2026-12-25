@@ -16,6 +16,10 @@ export const serverRoutes: ServerRoute[] = [
     { path: 'login', renderMode: RenderMode.Client, headers: NO_STORE },
     { path: 'register', renderMode: RenderMode.Client, headers: NO_STORE },
     { path: 'maintenance', renderMode: RenderMode.Client, headers: NO_STORE },
+    // 管理の画面は 1 行にまとめる（/admin そのものにはページが無い）
+    { path: 'admin', renderMode: RenderMode.Client, headers: NO_STORE },
+    { path: 'admin/**', renderMode: RenderMode.Client, headers: NO_STORE },
+    // 古い URL（クライアントで /admin 以下へ転送する）
     { path: 'timetable/add', renderMode: RenderMode.Client, headers: NO_STORE },
     {
         path: 'timetable/copy',
@@ -27,9 +31,20 @@ export const serverRoutes: ServerRoute[] = [
         renderMode: RenderMode.Client,
         headers: NO_STORE,
     },
+    {
+        path: 'timetable/special',
+        renderMode: RenderMode.Client,
+        headers: NO_STORE,
+    },
     { path: 'moderation', renderMode: RenderMode.Client, headers: NO_STORE },
     {
         path: 'moderation/**',
+        renderMode: RenderMode.Client,
+        headers: NO_STORE,
+    },
+    { path: 'my-page', renderMode: RenderMode.Client, headers: NO_STORE },
+    {
+        path: 'my-page/**',
         renderMode: RenderMode.Client,
         headers: NO_STORE,
     },
@@ -52,6 +67,16 @@ export const serverRoutes: ServerRoute[] = [
     },
     { path: 'timetable/station', renderMode: RenderMode.Server, headers: LONG },
     {
+        path: 'timetable/formation',
+        renderMode: RenderMode.Server,
+        headers: LONG,
+    },
+    {
+        path: 'timetable/operation',
+        renderMode: RenderMode.Server,
+        headers: LONG,
+    },
+    {
         path: 'timetable/all-line',
         renderMode: RenderMode.Server,
         headers: LONG,
@@ -59,8 +84,17 @@ export const serverRoutes: ServerRoute[] = [
     { path: 'train-diagram', renderMode: RenderMode.Server, headers: LONG },
     { path: 'train-location', renderMode: RenderMode.Server, headers: LONG },
     { path: 'library/vehicle', renderMode: RenderMode.Server, headers: LONG },
+    {
+        path: 'records/formation/edit',
+        renderMode: RenderMode.Client,
+        headers: NO_STORE,
+    },
+    { path: 'records/formation', renderMode: RenderMode.Server, headers: LONG },
+    { path: 'records/operation', renderMode: RenderMode.Server, headers: LONG },
     { path: 'privacy-policy', renderMode: RenderMode.Server, headers: LONG },
     { path: 'disclaimer', renderMode: RenderMode.Server, headers: LONG },
+    { path: 'guide', renderMode: RenderMode.Server, headers: LONG },
+    { path: 'glossary', renderMode: RenderMode.Server, headers: LONG },
     {
         path: '**',
         renderMode: RenderMode.Server,

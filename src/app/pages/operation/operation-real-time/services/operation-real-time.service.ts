@@ -1,17 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import {
-    format,
-    getHours,
-    setHours,
-    setMilliseconds,
-    setMinutes,
-    setSeconds,
-    subDays,
-} from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
-import { flow } from 'es-toolkit';
 import { Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -46,7 +36,7 @@ export class OperationRealTimeService {
             })
             .pipe(
                 tap((data) => {
-                    this.#store.setRoutes(data.routes);
+                    this.#store.setRoutes(data?.routes ?? []);
                     this.#store.setAgencyOrder(
                         agenciesInThroughServiceOrder(
                             this.#agencyListState.agencies(),
@@ -83,16 +73,7 @@ export class OperationRealTimeService {
     }
 
     fetchCalendar(): Observable<void> {
-        const generateBaseDate: (unixtime: number) => string = flow(
-            (unixtime: number) => toZonedTime(unixtime, 'Asia/Tokyo'),
-            (date: Date) => (getHours(date) < 4 ? subDays(date, 1) : date),
-            (date: Date) => setHours(date, 4),
-            (date: Date) => setMinutes(date, 0),
-            (date: Date) => setSeconds(date, 0),
-            (date: Date) => setMilliseconds(date, 0),
-            (date: Date) => format(date, 'yyyy-MM-dd'),
-        );
-        const date = generateBaseDate(Date.now());
+        const date = railwayDateKey();
 
         return this.#calendarService
             .findOneBySpecificDate({
@@ -107,12 +88,8 @@ export class OperationRealTimeService {
     }
 
     fetchOperations(): Observable<void> {
-        const calendarId = this.#store.calendar().calendarId;
-
         return this.#operationService
-            .findManyByCalendarId({
-                calendarId,
-            })
+            .findManyActive({ date: railwayDateKey() })
             .pipe(
                 tap((data) => {
                     this.#store.setOperations(data);
@@ -122,18 +99,13 @@ export class OperationRealTimeService {
     }
 
     /**
-     * 運用のつながり。位置表示で乗り移りの端を見分けるためだけに使うので、
+     * 運用のつながり。位置表示で運番変更の端を見分けるためだけに使うので、
      * 取れなくても空として扱い（従来の入出庫の値だけの判定）、ページは止めない。
      * 取れなかったことは failed で返す（呼び出し側が、劣化した中身を圏外用に保存しないため）。
      */
     fetchItineraryLinks(): Observable<{ failed: boolean }> {
-        const calendarId = this.#store.calendar()?.calendarId;
-        if (!calendarId) {
-            this.#store.setItineraryLinks([]);
-            return of({ failed: false });
-        }
         return this.#operationService
-            .findManyItineraryLinks({ calendarId })
+            .findManyItineraryLinks({ date: railwayDateKey() })
             .pipe(
                 tap((links) => {
                     this.#store.setItineraryLinks(links);
@@ -146,26 +118,8 @@ export class OperationRealTimeService {
             );
     }
 
-    fetchOperationGroups(params?: { forceReload?: boolean }): Observable<void> {
-        return this.#operationService.findManyGroups(params).pipe(
-            tap((data) => {
-                this.#store.setOperationGroups(data);
-            }),
-            map(() => undefined),
-        );
-    }
-
     fetchFormations(): Observable<void> {
-        const generateBaseDate: (unixtime: number) => string = flow(
-            (unixtime: number) => toZonedTime(unixtime, 'Asia/Tokyo'),
-            (date: Date) => (getHours(date) < 4 ? subDays(date, 1) : date),
-            (date: Date) => setHours(date, 4),
-            (date: Date) => setMinutes(date, 0),
-            (date: Date) => setSeconds(date, 0),
-            (date: Date) => setMilliseconds(date, 0),
-            (date: Date) => format(date, 'yyyy-MM-dd'),
-        );
-        const date = generateBaseDate(Date.now());
+        const date = railwayDateKey();
 
         return this.#formationService
             .findManyBySpecificPeriod({
@@ -253,17 +207,7 @@ export class OperationRealTimeService {
         const operations = this.#store.sortedOperations();
         const formations = this.#store.sortedFormations();
 
-        const generateBaseDate: (unixtime: number) => string = flow(
-            (unixtime: number) => toZonedTime(unixtime, 'Asia/Tokyo'),
-            (date: Date) => (getHours(date) < 4 ? subDays(date, 1) : date),
-            (date: Date) => setHours(date, 4),
-            (date: Date) => setMinutes(date, 0),
-            (date: Date) => setSeconds(date, 0),
-            (date: Date) => setMilliseconds(date, 0),
-            (date: Date) => format(date, 'yyyy-MM-dd'),
-        );
-
-        const date = generateBaseDate(Date.now());
+        const date = railwayDateKey();
 
         return this.#operationSightingService
             .findManyBySpecificPeriod({
@@ -293,6 +237,8 @@ export class OperationRealTimeService {
                             filtered,
                         );
                     }
+
+                    this.#store.setHistoriesFresh(true);
                 }),
                 map(() => undefined),
             );

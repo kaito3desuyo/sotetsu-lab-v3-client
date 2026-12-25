@@ -17,47 +17,37 @@
             class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-text-sm tw-text-muted"
         >
             @if (info().operationNumber) {
-                <!-- 運用番号は運用群の色。運用 ID があれば運用行路図へのリンク（列車位置情報と同じ） -->
-                @if (info().operationId) {
-                    <a
-                        data-operation-number
-                        class="tw-rounded tw-px-1 tw-font-bold tw-text-ink tw-no-underline"
-                        [style.background-color]="
-                            info().operationNumber | operationNumberColor
-                        "
-                        [routerLink]="[
-                            '/operation',
-                            'route-diagram',
-                            { operation_id: info().operationId },
-                        ]"
-                        (click)="closed.emit()"
-                        >{{ info().operationNumber }}</a
-                    >
-                } @else {
-                    <span
-                        data-operation-number
-                        class="tw-rounded tw-px-1 tw-font-bold tw-text-ink"
-                        [style.background-color]="
-                            info().operationNumber | operationNumberColor
-                        "
-                        >{{ info().operationNumber }}</span
-                    >
-                }
+                <!-- 運用番号は共通のチップ（docs/design.md 運用番号のチップ）。運用 ID があれば
+                     運用行路図へのリンク（列車位置情報と同じ）。押したらパネルを閉じる -->
+                <app-operation-number-tag
+                    data-operation-number
+                    [operationNumber]="info().operationNumber ?? ''"
+                    [link]="
+                        operationTimetableLink(info().operationNumber, {
+                            calendarId: calendarId(),
+                        })
+                    "
+                    (click)="
+                        info().operationNumber && calendarId() && closed.emit()
+                    "
+                ></app-operation-number-tag>
             }
             @if (info().formationNumber) {
                 <span class="tw-whitespace-nowrap"
                     >編成
-                    <b class="tw-text-ink">{{
-                        info().formationNumber
-                    }}</b></span
-                >
+                    <b class="tw-text-ink"
+                        ><app-formation-number-link
+                            [formationNumber]="info().formationNumber"
+                            (click)="closed.emit()"
+                        ></app-formation-number-link></b
+                ></span>
             }
             @if (info().sightingTime; as sightingTime) {
                 <span class="tw-whitespace-nowrap"
                     >（目撃
                     {{
                         sightingTime
-                            | dateFns: { format: 'MM/dd', parseISO: true }
+                            | dateFns: { format: 'M/d', parseISO: true }
                     }}）</span
                 >
             }
@@ -72,12 +62,29 @@
         </a>
     </div>
 
-    <button
-        type="button"
-        class="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-full tw-border-0 tw-bg-white"
-        aria-label="閉じる"
-        (click)="closed.emit()"
+    <!-- 右の列: 上に閉じる、下に投稿（ユーザー指示 2026-11-11「閉じるボタンの真下・表示範囲の右下に張り付ける」） -->
+    <div
+        class="tw-flex tw-flex-col tw-items-end tw-justify-between tw-gap-2 tw-self-stretch"
     >
-        <mat-icon>close</mat-icon>
-    </button>
+        <button
+            type="button"
+            class="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-full tw-border-0 tw-bg-white"
+            aria-label="閉じる"
+            (click)="closed.emit()"
+        >
+            <mat-icon>close</mat-icon>
+        </button>
+        @if (canPost() && info().operationNumber) {
+            <button
+                type="button"
+                mat-stroked-button
+                class="app-button app-button-secondary"
+                aria-label="この運用で投稿"
+                (click)="openPost()"
+            >
+                <mat-icon>edit_note</mat-icon>
+                投稿
+            </button>
+        }
+    </div>
 </div>

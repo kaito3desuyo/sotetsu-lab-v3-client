@@ -1,0 +1,300 @@
+<!-- 先頭の行の上の罫線は、角の丸みで両端が削れて短く見えるので消す（面の端が区切りになる） -->
+<!-- 一覧を 1 枚の格子にし、列車の行は subgrid で列を共有する。列車番号の列はいちばん長い列車番号の幅になり、駅と時刻の左端がそろう -->
+<ol
+    class="tw-m-0 tw-grid tw-list-none tw-grid-cols-[auto_minmax(0,1fr)_auto_auto] tw-gap-x-2 tw-overflow-hidden tw-rounded-card tw-bg-white tw-p-0 [&>li:first-child]:tw-border-t-0 [&>li]:tw-col-span-full"
+    data-testid="trip-list"
+>
+    @for (row of rows(); track $index; let i = $index) {
+        @switch (row.kind) {
+            @case ('trip') {
+                <!-- 過ぎた列車は字だけを muted にする。行を半透明にすると muted より薄くなり、種別の色も薄れた（Fable のレビュー A6） -->
+                <li
+                    class="tw-grid tw-grid-cols-subgrid tw-border-0 tw-border-t tw-border-solid tw-border-rule"
+                    [class.tw-text-muted]="states()[i] === 'past'"
+                    [class.tw-bg-accent-50]="states()[i] === 'running'"
+                    [class.tw-bg-paper-2]="
+                        wide() && isSelected(row) && states()[i] !== 'running'
+                    "
+                    [attr.data-state]="states()[i]"
+                >
+                    <div
+                        class="tw-col-span-full tw-grid tw-grid-cols-subgrid tw-items-center tw-px-3 tw-py-2"
+                    >
+                        <!-- 狭い画面は種別と列車番号を 2 段に積む。1 列目が細くなり、運用番号の札を足しても「羽沢横浜国大」が 1 行に収まる（360px で確かめた） -->
+                        <!-- ◆ は種別の左隣（運用表・駅別時刻表と同じ）。臨時ダイヤの列車だけ。狭い画面は種別を 2 段に積んで上に寄せるので、◆（高さ 12px）の中心を種別チップ（14.5px）の中心に 1.25px 下げて合わせる（360px で実測） -->
+                        <div
+                            class="tw-col-start-1 tw-flex tw-flex-row tw-items-start tw-gap-1 xl:tw-items-center"
+                        >
+                            @if (isSpecial(row)) {
+                                <app-special-trip-mark
+                                    class="tw-shrink-0 tw-text-xs max-xl:tw-translate-y-[1.25px]"
+                                    mark="special"
+                                ></app-special-trip-mark>
+                            }
+                            <app-trip-label
+                                class="tw-font-bold max-xl:tw-flex-col max-xl:tw-items-start max-xl:tw-gap-0.5"
+                                chipSize="sm"
+                                [tripClassName]="
+                                    row.trip.trip?.tripClass?.tripClassName
+                                "
+                                [tripClassColor]="
+                                    row.trip.trip?.tripClass?.tripClassColor
+                                "
+                                [tripNumber]="row.trip.trip?.tripNumber"
+                                [edit]="
+                                    pageTripEdit(row.trip.trip, calendarId())
+                                "
+                                [link]="link(row)"
+                            ></app-trip-label>
+                        </div>
+                        <div
+                            data-testid="trip-stations"
+                            class="tw-col-start-2 tw-grid tw-min-w-0 tw-grid-cols-[auto_auto_auto_1fr] tw-items-center tw-gap-x-1.5 tw-text-[13px] tw-leading-snug xl:tw-flex xl:tw-flex-row xl:tw-gap-x-1 xl:tw-text-sm"
+                        >
+                            <!-- 狭い画面は 1 段目に発・着の駅名、2 段目にそれぞれの時刻。矢印は 2 段の真ん中に置く。広い画面は横 1 列に並べる -->
+                            <span class="tw-col-start-1 tw-row-start-1">{{
+                                name(row.trip.startStationId)
+                            }}</span>
+                            <span
+                                class="tw-col-start-1 tw-row-start-2 tw-tabular-nums"
+                                >{{ startClock(row) }}</span
+                            >
+                            <span
+                                class="tw-col-start-2 tw-row-span-2 tw-row-start-1"
+                                >→</span
+                            >
+                            <span class="tw-col-start-3 tw-row-start-1">{{
+                                name(row.trip.endStationId)
+                            }}</span>
+                            <span
+                                class="tw-col-start-3 tw-row-start-2 tw-tabular-nums"
+                                >{{ endClock(row) }}</span
+                            >
+                            <!-- 走行中と目撃の時刻。狭い画面は時刻の下の 3 段目に置く。駅名の横に置くと、運用番号の札と並んで駅名が折り返す -->
+                            <span
+                                class="tw-col-span-3 tw-col-start-1 tw-row-start-3 tw-flex tw-flex-row tw-gap-2 tw-text-xs tw-font-bold xl:tw-ml-auto"
+                            >
+                                @if (states()[i] === 'running') {
+                                    <span data-testid="running-label"
+                                        >走行中</span
+                                    >
+                                }
+                                @for (t of row.sightingTimes; track $index) {
+                                    <span data-testid="sighted-label"
+                                        >目撃 {{ sightingClock(t) }}</span
+                                    >
+                                }
+                            </span>
+                        </div>
+                        <!-- どの列車にも運用番号を出す。同日引き継ぎと、目撃の無い所を推定で埋めた列車（途中入出庫のあとを含む）は「?」を付ける -->
+                        <app-operation-number-tag
+                            class="tw-col-start-3"
+                            [operationNumber]="row.operationNumber"
+                            [inferred]="row.inferred"
+                            [link]="
+                                operationTimetableLink(
+                                    row.operationNumber,
+                                    operationLinkAt()
+                                )
+                            "
+                        ></app-operation-number-tag>
+                        <!-- 開くのは右の矢羽根だけ。mat-icon-button を 40px 四方に縮め、-m-2 で列の幅は矢羽根の 24px のままにする（全線時刻表の 36px のボタンと同じやり方） -->
+                        <button
+                            type="button"
+                            mat-icon-button
+                            data-testid="trip-toggle"
+                            class="tw-col-start-4 -tw-m-2 !tw-h-10 !tw-w-10 !tw-p-2 tw-text-muted"
+                            [attr.aria-label]="toggleLabel(row)"
+                            [attr.aria-expanded]="isOpen(row)"
+                            (click)="toggle(row)"
+                        >
+                            <mat-icon aria-hidden="true">{{
+                                wide()
+                                    ? 'chevron_right'
+                                    : isExpanded(row)
+                                      ? 'expand_less'
+                                      : 'expand_more'
+                            }}</mat-icon>
+                        </button>
+                    </div>
+                    @if (!wide() && isExpanded(row)) {
+                        <ng-container
+                            *ngTemplateOutlet="
+                                timesList;
+                                context: { $implicit: row }
+                            "
+                        ></ng-container>
+                    }
+                </li>
+            }
+            @case ('depot') {
+                <li
+                    class="tw-border-0 tw-border-t tw-border-solid tw-border-rule tw-px-3 tw-py-1 tw-text-xs tw-text-muted"
+                >
+                    {{ row.label === 'out' ? '○' : '△' }}
+                    {{ name(row.stationId) }} {{ row.time }}
+                    {{ row.label === 'out' ? '出庫' : '入庫' }}
+                </li>
+            }
+            @case ('transfer') {
+                <li
+                    class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-1 tw-border-0 tw-border-t tw-border-solid tw-border-rule tw-px-3 tw-py-1 tw-text-xs tw-text-muted"
+                >
+                    <span>□ {{ name(row.stationId) }} で運番変更</span>
+                    <app-operation-number-tag
+                        [operationNumber]="row.from"
+                        [link]="
+                            operationTimetableLink(row.from, operationLinkAt())
+                        "
+                    ></app-operation-number-tag>
+                    <span>→</span>
+                    <app-operation-number-tag
+                        [operationNumber]="row.to"
+                        [link]="
+                            operationTimetableLink(row.to, operationLinkAt())
+                        "
+                    ></app-operation-number-tag>
+                </li>
+            }
+            @case ('swap') {
+                <li
+                    class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-1 tw-border-0 tw-border-t tw-border-solid tw-border-rule tw-px-3 tw-py-1 tw-text-xs tw-text-muted"
+                >
+                    <span
+                        >{{
+                            sightingClock(row.sightingTime)
+                        }}
+                        の目撃により</span
+                    >
+                    @if (row.toOperationNumber === null) {
+                        <!-- 運用は変わらず、編成だけが入れ替わった行（運用別時刻表の「X に差し替え」を逆から見たもの） -->
+                        @if (row.fromFormationNumber) {
+                            <app-formation-number-link
+                                [formationNumber]="row.fromFormationNumber"
+                                [date]="date()"
+                            ></app-formation-number-link>
+                        }
+                        <span>{{
+                            row.fromFormationNumber
+                                ? 'から差し替え'
+                                : '差し替え'
+                        }}</span>
+                    } @else {
+                        <app-operation-number-tag
+                            [operationNumber]="row.toOperationNumber"
+                            [link]="
+                                operationTimetableLink(
+                                    row.toOperationNumber,
+                                    operationLinkAt()
+                                )
+                            "
+                        ></app-operation-number-tag>
+                        @if (row.fromFormationNumber) {
+                            <span
+                                >に変更（<app-formation-number-link
+                                    [formationNumber]="row.fromFormationNumber"
+                                    [date]="date()"
+                                ></app-formation-number-link
+                                >と差し替え）</span
+                            >
+                        } @else {
+                            <span>に変更</span>
+                        }
+                    }
+                </li>
+            }
+            @case ('unknown') {
+                <li
+                    class="tw-flex tw-flex-col tw-gap-2 tw-border-0 tw-border-t tw-border-solid tw-border-rule tw-px-3 tw-py-3 tw-text-sm"
+                    data-testid="unknown-row"
+                >
+                    <p class="tw-m-0">
+                        {{ sightingClock(row.evictedBy.sightingTime) }} に
+                        <app-formation-number-link
+                            [formationNumber]="row.evictedBy.formationNumber"
+                            [date]="date()"
+                        ></app-formation-number-link>
+                        が
+                        {{ row.lastOperationNumber }} で目撃されるまでは
+                        {{ row.lastOperationNumber }}
+                        でした。その後の運用は分かりません。
+                    </p>
+                    <button
+                        type="button"
+                        class="tw-w-fit tw-cursor-pointer tw-border-0 tw-p-0 tw-text-sm tw-text-accent-ink tw-underline [background-color:transparent] [font-family:inherit]"
+                        data-testid="post-link"
+                        (click)="
+                            postRequested.emit(
+                                postOperationNumber(i, row.lastOperationNumber)
+                            )
+                        "
+                    >
+                        目撃を投稿する
+                    </button>
+                </li>
+            }
+        }
+    }
+</ol>
+
+<!-- 広い画面は、押した列車の各駅の時刻を一覧の右に出す。一覧を下へ送っても画面に残す -->
+@if (wide()) {
+    <aside
+        class="tw-sticky tw-top-14 tw-rounded-card tw-bg-white tw-px-4 tw-py-3"
+        data-testid="trip-detail"
+    >
+        @if (selectedRow(); as row) {
+            <div
+                class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-text-sm"
+            >
+                <!-- ◆ は種別の左隣。臨時ダイヤの列車だけ -->
+                @if (isSpecial(row)) {
+                    <app-special-trip-mark
+                        class="-tw-mr-1 tw-shrink-0 tw-text-xs"
+                        mark="special"
+                    ></app-special-trip-mark>
+                }
+                <app-trip-label
+                    class="tw-font-bold"
+                    chipSize="sm"
+                    [tripClassName]="row.trip.trip?.tripClass?.tripClassName"
+                    [tripClassColor]="row.trip.trip?.tripClass?.tripClassColor"
+                    [tripNumber]="row.trip.trip?.tripNumber"
+                    [edit]="pageTripEdit(row.trip.trip, calendarId())"
+                    [link]="link(row)"
+                ></app-trip-label>
+                <span class="tw-tabular-nums"
+                    >{{ name(row.trip.startStationId) }} {{ startClock(row) }} →
+                    {{ name(row.trip.endStationId) }} {{ endClock(row) }}</span
+                >
+            </div>
+            <ng-container
+                *ngTemplateOutlet="timesList; context: { $implicit: row }"
+            ></ng-container>
+        } @else {
+            <p class="tw-m-0 tw-text-sm tw-text-muted">
+                列車を選択すると、各駅の時刻をここに表示します。
+            </p>
+        }
+    </aside>
+}
+
+<ng-template #timesList let-row>
+    <ul
+        class="tw-col-span-full tw-m-0 tw-list-none tw-px-3 tw-py-2 tw-text-xs xl:tw-px-0 xl:tw-text-[13px]"
+        data-testid="trip-times"
+    >
+        @for (time of times(row); track time.timeId) {
+            <li class="tw-flex tw-flex-row tw-gap-2 tw-py-0.5">
+                <span class="tw-min-w-0 tw-flex-1">{{
+                    name(time.stationId)
+                }}</span>
+                @if (passing(time)) {
+                    <span class="tw-text-muted">通過</span>
+                } @else {
+                    <span class="tw-tabular-nums">{{ clock(time) }}</span>
+                }
+            </li>
+        }
+    </ul>
+</ng-template>

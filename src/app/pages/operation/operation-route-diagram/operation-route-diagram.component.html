@@ -1,8 +1,9 @@
-@if (isLoading()) {
+@if (isLoading() && !notFound()) {
     <div
         class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
     >
         <mat-progress-bar
+            aria-label="読み込み中"
             color="accent"
             mode="indeterminate"
         ></mat-progress-bar>
@@ -40,47 +41,41 @@
                     >
                         <mat-label>ダイヤ</mat-label>
                         <mat-select
-                            [value]="selectedCalendarId()"
-                            (valueChange)="onCalendarChange($event)"
+                            [value]="selectedCalendarValue()"
+                            (valueChange)="onCalendarValueChange($event)"
                             appLazyOptions
                             #lazyCalendar="appLazyOptions"
                         >
                             @if (lazyCalendar.ready()) {
                                 @for (
-                                    calendar of calendars();
-                                    track calendar.calendarId
+                                    option of calendarOptions();
+                                    track option.value
                                 ) {
-                                    <mat-option [value]="calendar.calendarId">
-                                        {{
-                                            calendar.startDate
-                                                | dateFns
-                                                    : {
-                                                          format: 'yyyy/M/d改正',
-                                                          parseFormat:
-                                                              'yyyy-MM-dd',
-                                                      }
-                                        }}
-                                        {{ calendar.calendarName }}
+                                    <mat-option [value]="option.value">
+                                        <ng-container
+                                            *ngTemplateOutlet="
+                                                optionLabel;
+                                                context: { $implicit: option }
+                                            "
+                                        ></ng-container>
                                     </mat-option>
                                 }
-                            } @else if (selectedCalendar(); as selected) {
-                                <mat-option [value]="selected.calendarId">
-                                    {{
-                                        selected.startDate
-                                            | dateFns
-                                                : {
-                                                      format: 'yyyy/M/d改正',
-                                                      parseFormat: 'yyyy-MM-dd',
-                                                  }
-                                    }}
-                                    {{ selected.calendarName }}
+                            } @else if (selectedOption(); as selected) {
+                                <mat-option [value]="selected.value">
+                                    <ng-container
+                                        *ngTemplateOutlet="
+                                            optionLabel;
+                                            context: { $implicit: selected }
+                                        "
+                                    ></ng-container>
                                 </mat-option>
                             }
                         </mat-select>
                     </mat-form-field>
                     <app-today-calendar-button
-                        [calendarId]="selectedCalendarId()"
-                        (selectToday)="onCalendarChange($event)"
+                        [calendarId]="selection()?.calendarId"
+                        [specialId]="selection()?.specialId ?? null"
+                        (selectToday)="onSelectToday()"
                     ></app-today-calendar-button>
                 </div>
                 <mat-form-field class="tw-w-full" subscriptSizing="dynamic">
@@ -104,7 +99,7 @@
                  届く前もボタンの高さ（36px）を取っておき、届いたときに図を押し下げない -->
             @if (searchOperationId()) {
                 <div class="tw-flex tw-flex-col tw-gap-2">
-                    <p class="tw-m-0 tw-text-xs tw-text-grey-600">前後の運用</p>
+                    <p class="tw-m-0 tw-text-xs tw-text-muted">前後の運用</p>
                     <div class="tw-min-h-[36px]">
                         <app-step-nav
                             [prev]="neighborOperations().prev"
@@ -116,13 +111,20 @@
             }
         </div>
     </app-operation-route-diagram-route-filter>
-    <!-- 運用番号を選ぶ手段（検索カード）を広告より前に置く。
-         運用番号が未設定のとき、「運用番号を設定して検索してください」という空状態と
-         実際に設定できるコントロールの間に 280px の広告が挟まっており、
-         このページ上で操作できること自体が見えなかった（audit C6）。
-         2026-10-22 に検索カードを無くし、選択欄は上の帯に寄せた。 -->
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.operationRouteDiagram"
+    ></app-ad-placeholder>
+    <!-- 運用番号の選択欄は上の帯にあり、広告枠はその下に置く（2026-10-22 に検索カードを無くして帯に寄せた）。 -->
     <div class="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">
-        @if (isAwaitingOperationTrips()) {
+        @if (notFound()) {
+            <!-- URL の運用が不正、または存在しない。帯は残し、図の場所だけ見つからない表示にする -->
+            <div
+                class="tw-flex tw-min-h-0 tw-flex-1 tw-items-center tw-justify-center tw-rounded-card tw-bg-white"
+            >
+                <app-not-found-content></app-not-found-content>
+            </div>
+        } @else if (isAwaitingOperationTrips()) {
             <!-- 取る前は図と同じ白地に、ダイヤの帯（48px）と図の場所を残りの高さいっぱいに取る。
                以前は路線の絞り込みの行が後から出て図を押し下げていた（CLS 0.89・2026-10-22） -->
             <div
@@ -153,6 +155,7 @@
                 [stations]="stations()"
                 [tripOperationLists]="tripOperationLists()"
                 [calendar]="calendar()"
+                [special]="selectedSpecial()"
                 [operation]="operation()"
                 [linkLabels]="linkLabels()"
                 [itineraryLinks]="itineraryLinks()"
@@ -160,9 +163,9 @@
             ></app-operation-route-diagram-drawing>
         } @else {
             <!-- G12: mockup-07 準拠の3点セット（アイコン+説明+次アクション）。 -->
-            <!-- カードの場所（残りの高さ）の中央に出す -->
+            <!-- カードの場所（残りの高さ）を白いカードにし、その中央に出す（列車運行図と同じ） -->
             <div
-                class="tw-flex tw-min-h-0 tw-flex-1 tw-items-center tw-justify-center"
+                class="tw-flex tw-min-h-0 tw-flex-1 tw-items-center tw-justify-center tw-rounded-card tw-bg-white"
             >
                 <app-empty-state
                     icon="route"
@@ -174,3 +177,20 @@
         }
     </div>
 </main>
+
+<!-- 定期は「改正日 名前」、臨時は親の下に字下げして名前だけ（運用表と同じ。書き方は Task 9 で決める） -->
+<ng-template #optionLabel let-option>
+    @if (option.special; as special) {
+        <span class="tw-pl-4">{{ special.calendarName }}</span>
+    } @else {
+        {{
+            option.calendar.startDate
+                | dateFns
+                    : {
+                          format: 'yyyy/M/d改正',
+                          parseFormat: 'yyyy-MM-dd',
+                      }
+        }}
+        {{ option.calendar.calendarName }}
+    }
+</ng-template>

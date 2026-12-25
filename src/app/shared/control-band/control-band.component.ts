@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { ControlBandSummaryPart } from './control-band-summary.util';
 
 export type ControlBandCollapse = 'page' | 'box';
 
@@ -25,6 +26,8 @@ const GUTTER_MARGIN =
 const GUTTER_PADDING_X = 'tw-px-4 md:tw-px-6 lg:tw-px-8 xl:tw-px-16';
 /** 開く・畳むの動き（ユーザー指示 2026-10-06「開く/畳む動きはアニメーションしてほしい」） */
 const MOTION = 'tw-duration-200 tw-ease-out motion-reduce:tw-transition-none';
+/** 開き終えたことにするまでの長さ。動き（200ms）より少し長くする */
+const SETTLE_FALLBACK_MS = 250;
 let nextId = 0;
 
 /**
@@ -80,7 +83,11 @@ export class ControlBandComponent {
     /** サーバーには document が無いので、Angular が渡すものを使う */
     readonly #document = inject(DOCUMENT);
 
-    readonly summary = input('');
+    /**
+     * 要約の行の項目。間に灰色の区切りを置き、sm 未満では short があればそれを出す。
+     * 並べる順は「何の表か → 向き → 絞り込み」
+     */
+    readonly summaryParts = input<readonly ControlBandSummaryPart[]>([]);
     readonly filterActive = input(false);
     readonly clearable = input(false);
     readonly collapse = input<ControlBandCollapse>('page');
@@ -132,16 +139,38 @@ export class ControlBandComponent {
             : '';
         return `tw-absolute tw-inset-x-0 tw-top-full tw-grid tw-bg-white tw-transition-[grid-template-rows] ${MOTION} ${rows}${rule}`;
     });
-    readonly contentInnerClass = computed(() =>
-        this.open()
-            ? 'tw-min-h-0 tw-overflow-y-auto tw-max-h-[calc(100dvh_-_88px)] md:tw-max-h-[calc(100dvh_-_104px)]'
-            : 'tw-min-h-0 tw-overflow-hidden',
-    );
+    /**
+     * 開き終えたか。伸びている途中は中身が枠に収まらず、縦のスクロールを許すとスクロールバーが一瞬出る
+     * （ユーザー指摘 2026-11-18「アニメーション途中にスクロールバーが出るのはなかなかうざい」）。
+     * 伸び終えるまでは overflow-hidden にし、終えてから overflow-y-auto にする
+     */
+    readonly #settled = signal(false);
+    readonly contentInnerClass = computed(() => {
+        if (!this.open()) return 'tw-min-h-0 tw-overflow-hidden';
+        const overflow = this.#settled()
+            ? 'tw-overflow-y-auto'
+            : 'tw-overflow-hidden';
+        return `tw-min-h-0 ${overflow} tw-max-h-[calc(100dvh_-_88px)] md:tw-max-h-[calc(100dvh_-_104px)]`;
+    });
     readonly contentPaddingClass = computed(() =>
         this.flush() ? '' : `tw-py-4 ${GUTTER_PADDING_X}`,
     );
 
     constructor() {
+        // 開くたびに「伸びている途中」に戻す。動きを減らす設定では transitionend が来ないので、
+        // 動きの長さ（200ms）を過ぎたら開き終えたことにする
+        effect((onCleanup) => {
+            if (!this.open()) {
+                this.#settled.set(false);
+                return;
+            }
+            this.#settled.set(false);
+            const id = setTimeout(
+                () => this.#settled.set(true),
+                SETTLE_FALLBACK_MS,
+            );
+            onCleanup(() => clearTimeout(id));
+        });
         effect(() => {
             if (this.collapse() !== 'page') return;
             this.#document.documentElement.style.setProperty(
@@ -156,6 +185,12 @@ export class ControlBandComponent {
                 );
             }
         });
+    }
+
+    /** 操作部の高さが伸び終えた（中の要素の transition は数えない） */
+    onContentTransitionEnd(event: TransitionEvent): void {
+        if (event.target !== event.currentTarget) return;
+        if (this.open()) this.#settled.set(true);
     }
 
     toggle(): void {
@@ -176,12 +211,15 @@ export class ControlBandComponent {
 
     /**
      * Tab で帯の外へ出たら閉じる。開いたまま幕の裏の本文にフォーカスが移らないようにする。
-     * mat-select などの選択肢は帯の外（cdk の overlay、または popover）に出るので、そこへ移るのは帯の中と同じに扱う
+     * mat-select などの選択肢は帯の外（cdk の overlay、または popover）に出るので、そこへ移るのは帯の中と同じに扱う。
+     * 帯を包む要素へ移るのも閉じない。ページを移ったあとは main に tabindex=-1 が付き、帯の中のフォーカスできない所
+     * （欄のラベル・空き）を押すとフォーカスが main へ移る（ユーザー指摘 2026-11-18）。Tab では tabindex=-1 に止まらない
      */
     onFocusOut(event: FocusEvent): void {
         if (!this.open()) return;
         const next = event.relatedTarget as HTMLElement | null;
-        if (!next || this.#host.nativeElement.contains(next)) return;
+        const host = this.#host.nativeElement;
+        if (!next || host.contains(next) || next.contains(host)) return;
         if (next.closest?.('.cdk-overlay-container, [popover]')) return;
         this.close();
     }

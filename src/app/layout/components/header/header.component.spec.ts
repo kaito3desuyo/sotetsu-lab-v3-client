@@ -4,7 +4,10 @@ import { unprotected } from '@ngrx/signals/testing';
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { provideRouter, Router } from '@angular/router';
+import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.service';
+import { PageHelpSheetComponent } from 'src/app/layout/page-help/page-help-sheet.component';
 import { UserState } from 'src/app/global-states/user.state';
 
 import { HeaderComponent } from './header.component';
@@ -13,11 +16,20 @@ describe('HeaderComponent', () => {
     let component: HeaderComponent;
     let fixture: ComponentFixture<HeaderComponent>;
     let router: Router;
+    let open: jest.Mock;
+    let sendEvent: jest.Mock;
 
     beforeEach(async () => {
+        open = jest.fn();
+        sendEvent = jest.fn();
         await TestBed.configureTestingModule({
             imports: [HeaderComponent],
-            providers: [provideHttpClient(withXhr())],
+            providers: [
+                provideHttpClient(withXhr()),
+                provideRouter([]),
+                { provide: MatBottomSheet, useValue: { open } },
+                { provide: GoogleAnalyticsService, useValue: { sendEvent } },
+            ],
         }).compileComponents();
 
         router = TestBed.inject(Router);
@@ -27,6 +39,71 @@ describe('HeaderComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('「?」（このページの見方）はアカウントのボタンより前にある', () => {
+        fixture.detectChanges();
+
+        const buttons: HTMLButtonElement[] = Array.from(
+            fixture.nativeElement.querySelectorAll('header button'),
+        );
+        const labels = buttons.map((b) => b.getAttribute('aria-label'));
+        const help = labels.indexOf('このページの見方');
+        expect(help).toBeGreaterThanOrEqual(0);
+        expect(help).toBeLessThan(labels.indexOf('アカウントメニューを開く'));
+    });
+
+    it('「?」を押すと、パスの型でシートを開き help_open を送る', () => {
+        jest.spyOn(router, 'url', 'get').mockReturnValue(
+            '/operation/table;calendar_id=x',
+        );
+        fixture.componentRef.setInput('pageTitle', '運用表');
+        fixture.detectChanges();
+
+        const help: HTMLButtonElement = fixture.nativeElement.querySelector(
+            'header button[aria-label="このページの見方"]',
+        );
+        help.click();
+
+        expect(open).toHaveBeenCalledWith(PageHelpSheetComponent, {
+            data: { pageTitle: '運用表', path: '/operation/table' },
+            ariaLabel: '運用表の見方',
+        });
+        expect(sendEvent).toHaveBeenCalledWith('help_open', {
+            page: '/operation/table',
+        });
+    });
+
+    it('pageTitle が無いとき、シートの名前はサイトの見方', () => {
+        fixture.detectChanges();
+
+        (
+            fixture.nativeElement.querySelector(
+                'header button[aria-label="このページの見方"]',
+            ) as HTMLButtonElement
+        ).click();
+
+        expect(open).toHaveBeenCalledWith(
+            PageHelpSheetComponent,
+            expect.objectContaining({ ariaLabel: 'Sotetsu Lab. の見方' }),
+        );
+    });
+
+    it('投稿者ページでは help_open に投稿者の id を送らない', () => {
+        jest.spyOn(router, 'url', 'get').mockReturnValue(
+            '/admin/moderation/users/abc-123',
+        );
+        fixture.detectChanges();
+
+        (
+            fixture.nativeElement.querySelector(
+                'header button[aria-label="このページの見方"]',
+            ) as HTMLButtonElement
+        ).click();
+
+        expect(sendEvent).toHaveBeenCalledWith('help_open', {
+            page: '/admin/moderation/users/:userId',
+        });
     });
 
     it('pageTitle 未指定時はロゴ表記「Sotetsu Lab.」を表示する', () => {
@@ -55,6 +132,45 @@ describe('HeaderComponent', () => {
         );
         const iconNames = icons.map((icon) => icon.textContent?.trim());
         expect(iconNames).not.toContain('refresh');
+    });
+
+    it('ログイン中は名前が /my-page へのリンク', () => {
+        patchState(unprotected(TestBed.inject(UserState)), {
+            userId: 'u1',
+            displayName: '相鉄太郎',
+        });
+        fixture.detectChanges();
+
+        const link: HTMLAnchorElement | null =
+            fixture.nativeElement.querySelector('header a[href="/my-page"]');
+        expect(link?.textContent?.trim()).toBe('相鉄太郎');
+        expect(link).toHaveClass('[color:inherit]', 'tw-underline');
+        expect(fixture.nativeElement.querySelector('header')).toHaveTextContent(
+            /ようこそ\s*相鉄太郎 さん/,
+        );
+    });
+
+    it('viewer は名前をリンクにしない（マイページには入れない）', () => {
+        patchState(unprotected(TestBed.inject(UserState)), {
+            userId: 'u2',
+            displayName: '閲覧太郎',
+            role: 'viewer',
+        });
+        fixture.detectChanges();
+
+        const header: HTMLElement =
+            fixture.nativeElement.querySelector('header');
+        expect(header.querySelector('a[href="/my-page"]')).toBeNull();
+        expect(header).toHaveTextContent(/ようこそ\s*閲覧太郎\s*さん/);
+    });
+
+    it('ゲストの「ゲスト さん」はリンクにしない', () => {
+        fixture.detectChanges();
+
+        const header: HTMLElement =
+            fixture.nativeElement.querySelector('header');
+        expect(header.querySelector('a')).toBeNull();
+        expect(header).toHaveTextContent(/ゲスト さん/);
     });
 
     it('新規登録は、今のページを return_to にして /register へ移る', () => {
@@ -138,6 +254,10 @@ describe('HeaderComponent をサーバーで描くとき', () => {
             providers: [
                 provideHttpClient(withXhr()),
                 { provide: PLATFORM_ID, useValue: 'server' },
+                {
+                    provide: GoogleAnalyticsService,
+                    useValue: { sendEvent: jest.fn() },
+                },
             ],
         }).compileComponents();
         patchState(unprotected(TestBed.inject(UserState)), {

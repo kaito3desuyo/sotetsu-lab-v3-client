@@ -1,10 +1,9 @@
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { format } from 'date-fns';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { EMPTY, Observable, Subject, of, throwError } from 'rxjs';
 import { OfflineSnapshots } from 'src/app/core/offline/offline-snapshots';
-import { getRailwayDate } from 'src/app/core/utils/railway-day';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
 import { TrainLocationService } from './services/train-location.service';
@@ -52,7 +51,10 @@ describe('TrainLocationComponent の圏外の保存', () => {
             imports: [TrainLocationComponent],
             providers: [
                 // 実際の Router だと、コンストラクタの補正の遷移が後から失敗して他のテストへ漏れる
-                { provide: Router, useValue: { navigate: jest.fn() } },
+                {
+                    provide: Router,
+                    useValue: { navigate: jest.fn(), events: EMPTY },
+                },
                 {
                     provide: ActivatedRoute,
                     useValue: {
@@ -66,6 +68,7 @@ describe('TrainLocationComponent の圏外の保存', () => {
                         fetchTripClasses: () => of(undefined),
                         fetchTripBlocks: () => tripBlocks$,
                         fetchItineraryLinks: () => itineraryLinks$,
+                        fetchOperationIds: () => of(undefined),
                         fetchStationAxis: () => stationAxis$,
                         fetchMissingOperationSightingTimeCrossSections: () =>
                             sightings$,
@@ -192,6 +195,39 @@ describe('TrainLocationComponent の圏外の保存', () => {
         expect(store.hasFetchedTrainLocation()).toBe(true);
     });
 
+    it('前後の運用の取得だけ失敗したら知らせの帯を出し、次に取れたら消す', async () => {
+        const notice = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-partial-failure-notice',
+            );
+        itineraryLinks$ = of({ failed: true });
+
+        await component.fetchData(both);
+        fixture.detectChanges();
+
+        expect(store.partialFailure()).toBe(true);
+        expect(notice()).not.toBeNull();
+
+        itineraryLinks$ = of({ failed: false });
+        await component.fetchData(both);
+        fixture.detectChanges();
+
+        expect(store.partialFailure()).toBe(false);
+        expect(notice()).toBeNull();
+    });
+
+    it('全部取れたら知らせの帯を出さない', async () => {
+        await component.fetchData(both);
+        fixture.detectChanges();
+
+        expect(store.partialFailure()).toBe(false);
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-partial-failure-notice',
+            ),
+        ).toBeNull();
+    });
+
     it('前の取得が失敗していたら、路線だけの取り直しが成功しても保存しない（ダイヤと路線の組がずれるため）', async () => {
         tripBlocks$ = throwError(() => new Error('offline'));
         await expect(component.fetchData(both)).rejects.toThrow('offline');
@@ -308,7 +344,7 @@ describe('TrainLocationComponent の圏外の保存', () => {
         const sightingConditions = () => ({
             calendarId: 'cal-1',
             routeId: 'route-1',
-            date: format(getRailwayDate(new Date()), 'yyyy-MM-dd'),
+            date: railwayDateKey(),
         });
 
         it('目撃が取れたら、日付つきで別の key に保存する', async () => {

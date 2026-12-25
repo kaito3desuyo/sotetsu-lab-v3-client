@@ -3,6 +3,7 @@
      2 行目: ダイヤ・時刻へ跳ぶ・今・方向・横の縮尺 -->
 <div class="tw-px-3 tw-pt-2">
     <app-filter-chips
+        ariaLabel="路線で絞り込み"
         mode="multiple"
         [scrollMode]="true"
         [options]="routeOptions()"
@@ -13,31 +14,72 @@
     <div
         class="tw-flex tw-min-h-14 tw-flex-wrap tw-items-center tw-gap-x-4 tw-gap-y-2 tw-py-2"
     >
-        <mat-form-field
-            subscriptSizing="dynamic"
-            class="tw-min-w-0 tw-basis-full sm:tw-w-80 sm:tw-flex-none sm:tw-basis-auto"
-        >
-            <mat-label>ダイヤ</mat-label>
-            <mat-select
-                [value]="calendarId()"
-                (selectionChange)="onCalendarChange($event.value)"
-                appLazyOptions
-                #lazyCalendar="appLazyOptions"
+        <!-- ダイヤで開くか、日付で開くか。日付で開くと、その日に有効な臨時も含めて描く -->
+        <app-segment-toggle
+            class="!tw-w-40"
+            ariaLabel="ダイヤと日付の切り替え"
+            [options]="modeOptions"
+            [value]="mode()"
+            (valueChange)="onModeChange($event)"
+        ></app-segment-toggle>
+
+        @if (mode() === 'date') {
+            <mat-form-field subscriptSizing="dynamic" class="tw-w-44">
+                <mat-label>日付</mat-label>
+                <input
+                    matInput
+                    [matDatepicker]="datePicker"
+                    [value]="dateValue()"
+                    (dateChange)="onDateInput($event)"
+                />
+                <mat-datepicker-toggle
+                    matSuffix
+                    [for]="datePicker"
+                ></mat-datepicker-toggle>
+                <mat-datepicker #datePicker></mat-datepicker>
+            </mat-form-field>
+
+            <button
+                mat-stroked-button
+                type="button"
+                data-today-button
+                class="app-button app-button-secondary tw-whitespace-nowrap"
+                (click)="todayClick.emit()"
             >
-                <mat-select-trigger>{{ calendarLabel() }}</mat-select-trigger>
-                @if (lazyCalendar.ready()) {
-                    @for (calendar of calendars(); track calendar.calendarId) {
-                        <mat-option [value]="calendar.calendarId">{{
-                            calendarSummaryLabel(calendar)
+                今日
+            </button>
+        } @else {
+            <mat-form-field
+                subscriptSizing="dynamic"
+                class="tw-min-w-0 tw-basis-full sm:tw-w-80 sm:tw-flex-none sm:tw-basis-auto"
+            >
+                <mat-label>ダイヤ</mat-label>
+                <mat-select
+                    [value]="calendarId()"
+                    (selectionChange)="onCalendarChange($event.value)"
+                    appLazyOptions
+                    #lazyCalendar="appLazyOptions"
+                >
+                    <mat-select-trigger>{{
+                        calendarLabel()
+                    }}</mat-select-trigger>
+                    @if (lazyCalendar.ready()) {
+                        @for (
+                            calendar of calendars();
+                            track calendar.calendarId
+                        ) {
+                            <mat-option [value]="calendar.calendarId">{{
+                                calendarSummaryLabel(calendar)
+                            }}</mat-option>
+                        }
+                    } @else if (selectedCalendar(); as selected) {
+                        <mat-option [value]="selected.calendarId">{{
+                            calendarSummaryLabel(selected)
                         }}</mat-option>
                     }
-                } @else if (selectedCalendar(); as selected) {
-                    <mat-option [value]="selected.calendarId">{{
-                        calendarSummaryLabel(selected)
-                    }}</mat-option>
-                }
-            </mat-select>
-        </mat-form-field>
+                </mat-select>
+            </mat-form-field>
+        }
 
         <mat-form-field subscriptSizing="dynamic" class="tw-w-36">
             <mat-label>時刻へ跳ぶ</mat-label>
@@ -56,23 +98,22 @@
                 mat-stroked-button
                 type="button"
                 data-now-button
-                class="tw-whitespace-nowrap"
+                class="app-button app-button-secondary tw-whitespace-nowrap"
                 (click)="jumpToNow.emit()"
             >
                 今
             </button>
         }
 
-        <mat-button-toggle-group
-            class="tw-whitespace-nowrap"
+        <!-- 上り/下りの切り替えは共通の app-segment-toggle（docs/design.md 操作カード）。
+             全幅の部品なので、この行では幅を決めて並べる -->
+        <app-segment-toggle
+            class="!tw-w-52"
+            ariaLabel="方向"
+            [options]="directionOptions"
             [value]="directionFilter()"
-            (change)="directionFilterChange.emit($event.value)"
-            aria-label="方向"
-        >
-            <mat-button-toggle value="up">上り</mat-button-toggle>
-            <mat-button-toggle value="down">下り</mat-button-toggle>
-            <mat-button-toggle value="both">両方</mat-button-toggle>
-        </mat-button-toggle-group>
+            (valueChange)="onDirectionChange($event)"
+        ></app-segment-toggle>
 
         <span class="tw-inline-flex tw-items-center tw-whitespace-nowrap">
             <button
@@ -80,7 +121,7 @@
                 type="button"
                 data-zoom-out
                 aria-label="横の縮尺を小さくする"
-                matTooltip="Ctrl+Shift+スクロールでも変えられます（Ctrl+スクロールで縦の縮尺）"
+                matTooltip="Ctrl+Shift+スクロールでも変更できます（Ctrl+スクロールで縦の縮尺）"
                 (click)="zoomStep.emit(-1)"
             >
                 <mat-icon>zoom_out</mat-icon>
@@ -90,7 +131,7 @@
                 type="button"
                 data-zoom-in
                 aria-label="横の縮尺を大きくする"
-                matTooltip="Ctrl+Shift+スクロールでも変えられます（Ctrl+スクロールで縦の縮尺）"
+                matTooltip="Ctrl+Shift+スクロールでも変更できます（Ctrl+スクロールで縦の縮尺）"
                 (click)="zoomStep.emit(1)"
             >
                 <mat-icon>zoom_in</mat-icon>

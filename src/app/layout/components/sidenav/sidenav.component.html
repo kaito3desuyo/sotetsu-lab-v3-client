@@ -1,11 +1,9 @@
 <!-- N3 Side-rail（docs/design.md）。手組みの <a> 羅列をやめ mat-nav-list に寄せる。
      素の <a> は preflight 無効下でブラウザ既定の青下線のまま出ており、
      現在地の表示も無かった（audit C5）。 -->
-<nav
-    class="tw-h-full tw-w-full tw-overflow-y-auto tw-bg-white"
-    aria-label="メインナビゲーション"
->
-    <mat-nav-list>
+<div class="tw-h-full tw-w-full tw-overflow-y-auto tw-bg-white">
+    <!-- mat-nav-list が role="navigation" を持つので、外側は nav にしない（入れ子の navigation になる） -->
+    <mat-nav-list aria-label="メインナビゲーション">
         <a
             mat-list-item
             routerLink="/"
@@ -15,7 +13,7 @@
             <span matListItemTitle>TOP</span>
         </a>
 
-        <h3 matSubheader>時刻表</h3>
+        <h2 matSubheader>時刻表</h2>
         <!-- 駅名セレクトは上り/下りリンクの遷移先を決める機能を持つため残す。
              リンクと同列に並べず、時刻表グループに属するフォーム領域として囲う。 -->
         <div class="station-filter">
@@ -70,8 +68,22 @@
         >
             <span matListItemTitle>{{ timetableLinkPrefix() }} 下り</span>
         </a>
+        <a
+            mat-list-item
+            routerLink="/timetable/formation"
+            routerLinkActive="is-active"
+        >
+            <span matListItemTitle>編成別時刻表</span>
+        </a>
+        <a
+            mat-list-item
+            routerLink="/timetable/operation"
+            routerLinkActive="is-active"
+        >
+            <span matListItemTitle>運用別時刻表</span>
+        </a>
 
-        <h3 matSubheader>列車</h3>
+        <h2 matSubheader>列車</h2>
         <a
             mat-list-item
             [routerLink]="['/train-diagram']"
@@ -87,7 +99,7 @@
             <span matListItemTitle>列車位置情報</span>
         </a>
 
-        <h3 matSubheader>運用情報</h3>
+        <h2 matSubheader>運用情報</h2>
         <a
             mat-list-item
             routerLink="/operation/real-time"
@@ -104,16 +116,29 @@
         </a>
         <a
             mat-list-item
-            [routerLink]="[
-                '/operation/table',
-                { calendar_id: todaysCalendarId() },
-            ]"
+            [routerLink]="operationTableLink()"
             routerLinkActive="is-active"
         >
             <span matListItemTitle>運用表</span>
         </a>
 
-        <h3 matSubheader>ライブラリ</h3>
+        <h2 matSubheader>記録</h2>
+        <a
+            mat-list-item
+            routerLink="/records/formation"
+            routerLinkActive="is-active"
+        >
+            <span matListItemTitle>編成の記録</span>
+        </a>
+        <a
+            mat-list-item
+            routerLink="/records/operation"
+            routerLinkActive="is-active"
+        >
+            <span matListItemTitle>運用の記録</span>
+        </a>
+
+        <h2 matSubheader>ライブラリ</h2>
         <a
             mat-list-item
             routerLink="/library/vehicle"
@@ -122,18 +147,72 @@
             <span matListItemTitle>相鉄の車両</span>
         </a>
 
+        @if (canShowMyPage()) {
+            <h2 matSubheader>アカウント</h2>
+            <a mat-list-item routerLink="/my-page" routerLinkActive="is-active">
+                <span matListItemTitle>マイページ</span>
+            </a>
+        }
+
+        @if (canOpenAdmin()) {
+            <h2 matSubheader>管理</h2>
+        }
         @if (canModerate()) {
-            <h3 matSubheader>管理</h3>
             <a
                 mat-list-item
-                routerLink="/moderation"
+                routerLink="/admin/moderation"
                 routerLinkActive="is-active"
             >
                 <span matListItemTitle>投稿管理</span>
             </a>
         }
+        @if (canEditTimetable()) {
+            <a
+                mat-list-item
+                routerLink="/admin/trips"
+                [class.is-active]="isTripsSectionUrl()"
+            >
+                <span matListItemTitle>列車</span>
+            </a>
+            <a
+                mat-list-item
+                routerLink="/admin/regular-timetable"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>定期ダイヤ</span>
+            </a>
+            <a
+                mat-list-item
+                routerLink="/admin/special-timetable"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>臨時ダイヤ</span>
+            </a>
+        }
+        @if (isManager()) {
+            <a
+                mat-list-item
+                routerLink="/admin/holidays"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>祝日</span>
+            </a>
+            <a
+                mat-list-item
+                routerLink="/admin/formation-modifications"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>改造の記録</span>
+            </a>
+        }
 
-        <h3 matSubheader>このサイトについて</h3>
+        <h2 matSubheader>このサイトについて</h2>
+        <a mat-list-item routerLink="/guide" routerLinkActive="is-active">
+            <span matListItemTitle>使い方</span>
+        </a>
+        <a mat-list-item routerLink="/glossary" routerLinkActive="is-active">
+            <span matListItemTitle>用語集</span>
+        </a>
         <a
             mat-list-item
             routerLink="/privacy-policy"
@@ -144,5 +223,24 @@
         <a mat-list-item routerLink="/disclaimer" routerLinkActive="is-active">
             <span matListItemTitle>免責事項</span>
         </a>
+        <!-- 外部リンク。新しいタブで開き、現在地（is-active）は付けない -->
+        <a
+            mat-list-item
+            [href]="supportUrl"
+            target="_blank"
+            rel="noopener"
+            aria-label="pixivFANBOX で支援する（新しいタブで開きます）"
+            (click)="onSupportLinkClick()"
+        >
+            <!-- 幅が狭いので end スロット（matListItemMeta）には置かず、
+                 題の末尾に文字と同じ大きさで並べる（置くと題が途中で切れる） -->
+            <span matListItemTitle>
+                pixivFANBOX で支援する<mat-icon
+                    aria-hidden="true"
+                    class="tw-ml-1 !tw-h-4 !tw-w-4 tw-align-[-3px] !tw-text-base"
+                    >open_in_new</mat-icon
+                >
+            </span>
+        </a>
     </mat-nav-list>
-</nav>
+</div>

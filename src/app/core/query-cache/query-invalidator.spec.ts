@@ -67,6 +67,26 @@ describe('QueryInvalidator', () => {
         expect(invalidator.requestCache('timetable')).toBe('default');
     });
 
+    it("'formation' から 1 時間（API の CACHE_CONTROL.MASTER の max-age=3600）のあいだは reload、過ぎたら default", () => {
+        const { invalidator, tags } = setup();
+
+        expect(RELOAD_WINDOW_MS.formation).toBe(3_600_000);
+        expect(WRITTEN_AT_KEYS.formation).toBe(
+            'sotetsu-lab:formation-written-at',
+        );
+
+        invalidator.invalidate('formation');
+        expect(tags).toEqual(['formation']);
+        expect(invalidator.requestCache('formation')).toBe('reload');
+        expect(invalidator.requestCache('timetable')).toBe('default');
+
+        jest.advanceTimersByTime(3_600_000 - 1);
+        expect(invalidator.requestCache('formation')).toBe('reload');
+
+        jest.advanceTimersByTime(1);
+        expect(invalidator.requestCache('formation')).toBe('default');
+    });
+
     it("'timetable' の時刻を localStorage に書き、読み込み直した後のサービスも引き継ぐ", () => {
         const { invalidator } = setup();
         invalidator.invalidate('timetable');

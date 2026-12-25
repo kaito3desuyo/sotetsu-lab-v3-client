@@ -3,6 +3,7 @@ import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { baseTripClassName } from 'src/app/shared/trip-class-base-name.util';
 import { TrainLocationCard } from '../interfaces/train-location-card.interface';
 
@@ -75,6 +76,7 @@ function determineBlockDestinationStationId(
  *   目撃クロスセクションが未取得・存在しない場合は undefined のまま（カード側で非表示にする）。
  * - 編成の所属会社名は、クロスセクションの formation.agencyId を呼び出し側が渡す
  *   `agencyNameById`（グローバル AgencyList 由来）で解決する（解決不能なら undefined）。
+ * - 運用は `allowedOperationIds`（そのページが読む運用の id）に入る行から選ぶ（pickTripOperationList）。
  */
 export function buildTrainLocationCards(
     tripBlocks: readonly TripBlockDetailsDto[],
@@ -85,6 +87,7 @@ export function buildTrainLocationCards(
     calendarId: string,
     stationNameById: ReadonlyMap<string, string>,
     agencyNameById: ReadonlyMap<string, string> = new Map(),
+    allowedOperationIds?: ReadonlySet<string>,
 ): Map<string, TrainLocationCard> {
     const cards = new Map<string, TrainLocationCard>();
 
@@ -105,8 +108,11 @@ export function buildTrainLocationCards(
                 ? (stationNameById.get(destinationStationId) ?? '')
                 : '';
 
-            const operationNumber =
-                trip.tripOperationLists?.[0]?.operation?.operationNumber;
+            const operationList = pickTripOperationList(
+                trip,
+                allowedOperationIds,
+            );
+            const operationNumber = operationList?.operation?.operationNumber;
             const formation =
                 includeFormation && operationNumber
                     ? operationSightingTimeCrossSections[operationNumber]
@@ -124,7 +130,7 @@ export function buildTrainLocationCards(
                 tripClassName: baseTripClassName(trip.tripClass?.tripClassName),
                 tripClassColor: trip.tripClass?.tripClassColor ?? '#8a8a8a',
                 operationNumber,
-                operationId: trip.tripOperationLists?.[0]?.operationId,
+                operationId: operationList?.operationId,
                 destinationName,
                 direction:
                     trip.tripDirection === ETripDirection.INBOUND

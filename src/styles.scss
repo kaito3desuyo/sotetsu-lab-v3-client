@@ -82,9 +82,9 @@ $sotetsu-lab-v3-client-warn: mat.m2-define-palette(mat.$m2-red-palette);
 
 // @import url('https://fonts.googleapis.com/css?family=Quicksand');
 
-$sotetsu-lab-v3-client-font-family: 'Helvetica Neue', Arial,
-    'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'BIZ UDPGothic', Meiryo,
-    sans-serif;
+$sotetsu-lab-v3-client-font-family:
+    'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans',
+    'BIZ UDPGothic', Meiryo, sans-serif;
 
 // -apple-system, BlinkMacSystemFont, Roboto, 'Yu Gothic UI',
 //     '游ゴシック体', YuGothic, 'Yu Gothic Medium', sans-serif;
@@ -112,8 +112,6 @@ $sotetsu-lab-v3-client-theme: mat.m2-define-light-theme(
 @include mat.all-component-typographies($sotetsu-lab-v3-client-typography);
 
 // カスタムCSS
-// @import 'app/general/styles/margin.scss';
-// @import 'app/general/styles/padding.scss';
 
 // html,
 // body {
@@ -124,6 +122,9 @@ body {
     margin: 0;
     font-family: $sotetsu-lab-v3-client-font-family;
     font-feature-settings: 'pkna';
+    // 本文の色は --color-ink（docs/design.md Theme）。以前は Material 既定の黒（#000）で、
+    // tw-text-ink を付けた所だけ紺寄りになり、同じ編成番号がページで違う色に見えた（2026-11-13）
+    color: var(--color-ink);
 
     // カードの境界は影ではなく**面の明度差**で作る（ユーザー判断 2026-08-22）。
     // 以前はページもカードも #ffffff で、影だけが唯一の境界だった。
@@ -132,28 +133,108 @@ body {
     background-color: var(--color-paper-2);
 }
 
+// 文の中のリンクと補助の導線（docs/design.md CTA voice Tertiary）。紺の字に下線。
+// 以前は読むページがブラウザ既定の青、運用表の「行路図を見る ›」が下線なしの黒だった
+.app-link,
+.app-prose a {
+    color: var(--color-structure);
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+}
+
+// 読むページ（使い方・用語集・利用規約・プライバシーポリシー）の本文と見出し（docs/design.md Typography「見出しの階段」）。
+// 以前は mat-typography の 14px の本文と 20px・400 の見出しで、本文 16px の下限を割り、h3 が本文と見分けにくかった
+.app-prose {
+    font-size: 16px;
+    line-height: 1.75;
+
+    // 本文に URL をそのまま書いたリンクが、320px で 78px はみ出していた（プライバシーポリシー）。
+    // 区切れる所の無い長い語だけを折り返す
+    a {
+        overflow-wrap: anywhere;
+    }
+
+    h2 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 28px;
+        font-weight: 700;
+    }
+
+    h3,
+    h4 {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 700;
+    }
+}
+
 .mat-sidenav {
     width: 250px;
 }
 
-.mat-sidenav-content {
+// Material の .mat-drawer-content { height: 100% } は後から読まれるので、1 段強いセレクタで上書きする
+.mat-sidenav-container .mat-sidenav-content {
     width: 100vw;
-    height: calc(100vh - 64px) !important;
+    height: calc(100vh - 64px);
     will-change: transform;
 }
 
-.mat-card {
-    border-radius: unset !important;
+// 重なって出る物（ダイアログ・下から出るシート）の角丸はカードと同じ 8px（docs/design.md 面の掟）。
+// 重なる物なので影は Material のまま残す。
+html {
+    @include mat.dialog-overrides(
+        (
+            container-shape: 8px,
+        )
+    );
+    @include mat.bottom-sheet-overrides(
+        (
+            container-shape: 8px,
+        )
+    );
+}
+
+// 選ばれていないタブの字は Material 既定の黒 54% だと paper-2 の上で 4.49:1 と 4.5:1 に届かないので、
+// 補助の字と同じ --color-muted（5.02:1）にする。M2 の theme はトークンを .mat-mdc-tab-group に置くため、同じ所で上書きする
+.mat-mdc-tab-group {
+    @include mat.tabs-overrides(
+        (
+            inactive-label-text-color: var(--color-muted),
+            inactive-hover-label-text-color: var(--color-muted),
+            inactive-focus-label-text-color: var(--color-muted),
+        )
+    );
+}
+
+// Material はスマホ幅のシートに角丸の class を付けないので、上の 2 隅は自前で丸める
+.mat-bottom-sheet-container {
+    border-top-left-radius: var(--mat-bottom-sheet-container-shape);
+    border-top-right-radius: var(--mat-bottom-sheet-container-shape);
 }
 
 @media (max-width: 599px) {
-    .mat-sidenav-content {
-        height: calc(100vh - 56px) !important;
+    .mat-sidenav-container .mat-sidenav-content {
+        height: calc(100vh - 56px);
     }
 }
 
 .adsbygoogle {
     text-align: center;
+}
+
+// 広告が入ったら、縞の下地・点線の枠・「広告」の札を隠す。
+// 枠より小さい広告のまわりに下地が見えないようにする。
+// data-ad-status は AdSense が ins に付ける（filled / unfilled。ヘルプ answer/10762946）。
+// ins は子の部品の中にあり、AdSense が後から属性を付けるので、全体のスタイルに置く。
+.ad-placeholder-stripes:has(ins.adsbygoogle[data-ad-status='filled']) {
+    border-color: transparent;
+    background-image: none;
+
+    > span {
+        visibility: hidden;
+    }
 }
 
 // R-8: :focus-visible の可視化（キーボード操作時のフォーカスリングを保証する）。
@@ -163,9 +244,19 @@ body {
 // リング色は面の明度で使い分ける（docs/design.md 色の掟 3）。
 // 旧実装は #001556 単色で、同色の primary-500 を敷いたヘッダー上ではリングが
 // 背景に完全に溶けていた（実測 1.00:1）。
+// 離す間は 1px（2026-12-25 にユーザーが B 案を選んだ。2px だと要素から浮いて見えた）。
+// 太さは 2px から下げない（WCAG 2.4.13 は外周 2px の面積を求める）
 :focus-visible {
     outline: 2px solid var(--color-focus) !important;
-    outline-offset: 2px !important;
+    outline-offset: 1px !important;
+}
+
+// 入力欄とセレクトはクリックでも :focus-visible に当たり、form-field の枠の中にもう 1 本の枠が出ていた。
+// 選ばれたことは form-field の枠の色と太さの変化で分かるので、リングを重ねない。
+// form-field の中のアイコンボタン（日付の暦など）には、今までどおりリングを出す
+.mat-mdc-form-field .mat-mdc-input-element:focus-visible,
+.mat-mdc-form-field .mat-mdc-select:focus-visible {
+    outline: none !important;
 }
 
 // 濃色面（ヘッダー等）では明色リングに切り替える（structure 上で 9.5:1）
@@ -183,6 +274,12 @@ body {
 // パネル自体にはリングを出さず、項目はキーボードで移ったとき（cdk-keyboard-focused）だけ出す
 .mat-mdc-menu-panel:focus-visible,
 .mat-mdc-menu-item:focus-visible:not(.cdk-keyboard-focused) {
+    outline: none !important;
+}
+
+// プログラムでフォーカスした本文の main（本文へ移動・ページ移動後。focusMainContent）に、
+// キーボード操作のあとだけページ全体を囲むリングが出る。main はフォーカスの目印にしない
+main[tabindex='-1']:focus-visible {
     outline: none !important;
 }
 
@@ -217,9 +314,110 @@ main > :empty:not(hr):not(img):not(input):not(textarea):not(canvas):not(svg) {
 }
 
 .weekday {
-    background: rgb(66, 139, 202) !important;
+    background: rgb(66, 139, 202);
 }
 
 .holiday {
-    background: rgb(217, 83, 79) !important;
+    background: rgb(217, 83, 79);
+}
+
+// ボタンの見た目（docs/design.md CTA voice）。主アクション=オレンジ塗り・副アクション=白地紺枠。
+// app-button の中だけでなく、`<a mat-stroked-button>` などのリンクのボタンにも同じ見た目を付けるため、
+// グローバルな class にする（`class="app-button app-button-secondary"`）。
+// M2 テーマは `--mat-button-*` トークンを `.mat-mdc-unelevated-button` 等の構造クラスに直接セットするので、
+// 構造クラスに対して色・枠線を直接指定して確実に上書きする。字の太さも Material の指定（500）に負けないよう、
+// 構造クラスと重ねて詳細度を上げる。
+.app-button.mat-mdc-button-base {
+    // 押せない印だけのボタン（disabledInteractive）にも、disabled と同じく hover の状態層を出さない
+    &.mat-mdc-button-disabled-interactive:hover
+        > .mat-mdc-button-persistent-ripple::before {
+        opacity: 0;
+    }
+
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    // ラベルを折り返さない。入力欄の横に並ぶ内容幅のボタンが、狭い幅で
+    // 「運用 / 表」「行路 / 図」と 2 行に折れていた（2026-09-23）
+    white-space: nowrap;
+
+    &.mat-mdc-button-disabled {
+        cursor: not-allowed;
+    }
+}
+
+// 主アクション: オレンジ塗り・暗色字（disabled でも同色を維持し不透明度のみ下げる）
+// 文字色は白ではなく --color-accent-ink。白字はオレンジ地で 2.79:1 と AA 不合格、
+// 暗色字なら 6.38:1。accent の L=70.3% > 50% のため docs/design.md 色の掟 2 が暗色を定める。
+.app-button-primary.mat-mdc-unelevated-button {
+    @include mat.button-overrides(
+        (
+            filled-container-color: var(--color-accent),
+            filled-label-text-color: var(--color-accent-ink),
+            filled-disabled-container-color: var(--color-accent),
+            filled-disabled-label-text-color: var(--color-accent-ink),
+        )
+    );
+    border: 0;
+
+    &.mat-mdc-button-disabled {
+        opacity: 0.5;
+    }
+}
+
+// 副アクション: 白地紺枠（disabled でも同色を維持し不透明度のみ下げる）
+.app-button-secondary.mat-mdc-outlined-button {
+    @include mat.button-overrides(
+        (
+            outlined-label-text-color: var(--color-structure),
+            outlined-outline-color: var(--color-structure),
+            outlined-outline-width: 2px,
+            outlined-disabled-label-text-color: var(--color-structure),
+            outlined-disabled-outline-color: var(--color-structure),
+        )
+    );
+    // outlined には地の色のトークンが無いので、そのまま塗る
+    background-color: var(--color-control);
+
+    &.mat-mdc-button-disabled {
+        opacity: 0.5;
+    }
+}
+
+// 動きを抑える設定のとき、読み込みのバー（mat-progress-bar）の不定の動きを止める。
+// 動かない帯として残し、読み込み中であることは分かるようにする（左右に流れるのをやめるだけ）
+@media (prefers-reduced-motion: reduce) {
+    .mat-mdc-progress-bar.mdc-linear-progress--indeterminate {
+        .mdc-linear-progress__primary-bar,
+        .mdc-linear-progress__secondary-bar,
+        .mdc-linear-progress__bar-inner {
+            animation: none !important;
+        }
+
+        .mdc-linear-progress__primary-bar {
+            left: 0;
+            // 部品が style 属性に transform（scaleX）を書くので、!important で打ち消す
+            transform: none !important;
+        }
+
+        .mdc-linear-progress__secondary-bar {
+            display: none;
+        }
+    }
+}
+
+// 小さいリンクの押せる範囲を、見た目と寸法を変えずに 24px の高さへ広げる（WCAG 2.5.8）。
+// 横は文字の幅のまま。隣のリンクとの間に重なりを作らない。
+.app-hit-area {
+    position: relative;
+}
+
+.app-hit-area::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 24px;
+    transform: translateY(-50%);
 }

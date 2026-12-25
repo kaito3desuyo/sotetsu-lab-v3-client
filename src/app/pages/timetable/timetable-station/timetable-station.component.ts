@@ -1,11 +1,14 @@
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    Injector,
     computed,
     effect,
     inject,
     PLATFORM_ID,
+    signal,
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,9 +17,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
-import { format } from 'date-fns';
 import { lastValueFrom } from 'rxjs';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
+import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
+import { PartialFailureNoticeComponent } from 'src/app/shared/partial-failure-notice/partial-failure-notice.component';
 import { OfflineConditions } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { calendarCacheTag } from 'src/app/core/ssr/cache-control';
@@ -25,7 +29,7 @@ import { PageMeta } from 'src/app/core/ssr/page-meta';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
 import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
 import { formatPageTitle } from 'src/app/core/utils/format-page-title.util';
-import { getRailwayDate } from 'src/app/core/utils/railway-day';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
@@ -33,6 +37,13 @@ import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-l
 import { tripDirectionLabel } from 'src/app/libs/trip/usecase/constants/trip.constant';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.util';
+import {
+    omitNullishParams,
+    parseUuid,
+    readUrlParam,
+} from 'src/app/shared/url-params/url-param';
+import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
+import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-found-content.component';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
@@ -42,6 +53,8 @@ import {
     findNeighborStations,
 } from 'src/app/shared/station-groups.util';
 import { findInboundDirection } from 'src/app/shared/inbound-direction.util';
+import { SpecialTripNoteComponent } from 'src/app/shared/special-trip-note/special-trip-note.component';
+import { buildSpecialTripMarks } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { StepNavComponent } from 'src/app/shared/step-nav/step-nav.component';
 import { StepTarget } from 'src/app/shared/step-nav/step-target.type';
 import { StickyDirectionToggleComponent } from 'src/app/shared/sticky-direction-toggle/sticky-direction-toggle.component';
@@ -50,6 +63,8 @@ import { TimetableStationTableComponent } from './components/timetable-station-t
 import { TimetableStationService } from './services/timetable-station.service';
 import { TimetableStationStore } from './stores/timetable-station.store';
 import { formatTimetableStationSummary } from './utils/timetable-station-summary.util';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 /** 駅の選択欄の先頭の「全線（駅を選ばない）」の値。選ぶと全線時刻表へ移る（2026-10-22） */
 export const ALL_LINE_OPTION = '__all-line__';
@@ -59,6 +74,7 @@ export const ALL_LINE_OPTION = '__all-line__';
     templateUrl: './timetable-station.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatDividerModule,
         MatFormFieldModule,
         MatProgressBarModule,
@@ -67,7 +83,10 @@ export const ALL_LINE_OPTION = '__all-line__';
         ControlBandComponent,
         EmptyStateComponent,
         LazyOptionsDirective,
+        NotFoundContentComponent,
         SkeletonBarComponent,
+        SpecialTripNoteComponent,
+        PartialFailureNoticeComponent,
         StepNavComponent,
         StickyDirectionToggleComponent,
         TimetableStationTableComponent,
@@ -75,11 +94,14 @@ export const ALL_LINE_OPTION = '__all-line__';
     ],
 })
 export class TimetableStationComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
+    readonly #injector = inject(Injector);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
     readonly #notificationService = inject(NotificationService);
     readonly #store = inject(TimetableStationStore);
+    readonly #operationPostCardService = inject(OperationPostCardService);
     readonly #timetableStationService = inject(TimetableStationService);
     readonly #todaysCalendarListState = inject(TodaysCalendarListState);
     readonly #calendarListState = inject(CalendarListState);
@@ -88,6 +110,10 @@ export class TimetableStationComponent {
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
     readonly #ssrResponse = inject(SsrResponse);
     readonly #pageMeta = inject(PageMeta);
+    readonly #pageNotFound = inject(PageNotFound);
+
+    /** URL に値があるのに不正、または存在しない ID のとき true（本体の代わりに見つからない表示を出す） */
+    readonly notFound = signal(false);
 
     readonly calendars = this.#calendarListState.calendars;
     readonly stationOptions = this.#routeStationListState.stations;
@@ -125,6 +151,7 @@ export class TimetableStationComponent {
 
     readonly isLoading = this.#store.isLoading;
     readonly hasFetchedTimetable = this.#store.hasFetchedTimetable;
+    readonly partialFailure = this.#store.partialFailure;
     /** 骨組みの時の行の数と、1 行の列車のセルの数 */
     readonly skeletonHours = Array.from({ length: 4 }, (_, i) => i);
     readonly skeletonCells = Array.from({ length: 6 }, (_, i) => i);
@@ -183,6 +210,17 @@ export class TimetableStationComponent {
         );
     });
 
+    /** 表に出ている列車の ◆ と、表の下の注記（臨時の運転日・運休日） */
+    readonly #specialTrips = computed(() =>
+        buildSpecialTripMarks(
+            this.#timetableStationService.specialTripContext(),
+            this.#store.trips(),
+            this.calendarId(),
+        ),
+    );
+    readonly specialMarks = computed(() => this.#specialTrips().marks);
+    readonly specialNotes = computed(() => this.#specialTrips().notes);
+
     readonly isEmpty = computed(
         () => !!this.calendar() && this.timetableData().length === 0,
     );
@@ -211,17 +249,67 @@ export class TimetableStationComponent {
 
     constructor() {
         // 取ったデータで題名を詳しくする（spec 5.1。題名のためだけに API を叩かない）
-        effect(() => this.#pageMeta.setTitle(this.pageTitle()));
+        // 見つからない間は動かさない（PageNotFound.mark() の題名を上書きしない）
+        effect(() => {
+            if (this.notFound()) return;
+            this.#pageMeta.setTitle(this.pageTitle());
+        });
+
+        // 自分が運用目撃情報を投稿したとき、この画面の充当編成を取り直す
+        this.#operationPostCardService.submitEvent$
+            .pipe(takeUntilDestroyed(this.#destroyRef))
+            .subscribe(() => void this.#refetchSightingsAfterPost());
 
         this.#route.paramMap
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((paramMap) => {
-                const rawCalendarId = paramMap.get('calendar_id');
-                const rawStationId = paramMap.get('station_id');
-                // 読めない向き（"abc" など）は、無いときと同じ扱いにする
-                const tripDirection = parseTripDirectionParam(
-                    paramMap.get('trip_direction'),
+                const calendarIdParam = readUrlParam(
+                    paramMap.get('calendar_id'),
+                    parseUuid,
                 );
+                const stationIdParam = readUrlParam(
+                    paramMap.get('station_id'),
+                    parseUuid,
+                );
+                const tripDirectionParam = readUrlParam(
+                    paramMap.get('trip_direction'),
+                    parseTripDirectionParam,
+                );
+
+                // 値があるのに不正（"undefined"・"abc" など）、または駅の一覧に無い駅なら、
+                // 見つからない表示にして取得しない。駅の一覧は pageResolver が初期化を待つので追加の取得は要らない
+                // （一覧が空のときは、読み込みの失敗と区別できないので判定しない）
+                const stations = this.stationOptions();
+                if (
+                    calendarIdParam.kind === 'invalid' ||
+                    stationIdParam.kind === 'invalid' ||
+                    tripDirectionParam.kind === 'invalid' ||
+                    (stationIdParam.kind === 'ok' &&
+                        stations.length > 0 &&
+                        !stations.some(
+                            (station) =>
+                                station.stationId === stationIdParam.value,
+                        ))
+                ) {
+                    this.#markNotFound();
+                    return;
+                }
+                if (this.notFound()) {
+                    this.notFound.set(false);
+                    this.#pageNotFound.clear();
+                }
+
+                // 値が無いものは今までどおり補う
+                const rawCalendarId =
+                    calendarIdParam.kind === 'ok'
+                        ? calendarIdParam.value
+                        : null;
+                const rawStationId =
+                    stationIdParam.kind === 'ok' ? stationIdParam.value : null;
+                const tripDirection =
+                    tripDirectionParam.kind === 'ok'
+                        ? tripDirectionParam.value
+                        : null;
 
                 // 既定表示（mockup-01）: パラメータ不足時は 横浜 / 今日のダイヤ / 上り へ補完
                 if (!rawCalendarId || !rawStationId || tripDirection === null) {
@@ -275,6 +363,13 @@ export class TimetableStationComponent {
             });
     }
 
+    #markNotFound(): void {
+        // 取得中の古い結果が、見つからない表示のあとで何かを書かないようにする
+        this.#store.nextFetchSeq();
+        this.notFound.set(true);
+        this.#pageNotFound.mark();
+    }
+
     async fetchData(): Promise<void> {
         const seq = this.#store.nextFetchSeq();
         this.#store.enableLoading();
@@ -293,8 +388,12 @@ export class TimetableStationComponent {
                 lastValueFrom(this.#timetableStationService.fetchCalendar()),
                 lastValueFrom(this.#timetableStationService.fetchTrips()),
                 lastValueFrom(this.#timetableStationService.fetchTripClasses()),
-                lastValueFrom(this.#timetableStationService.fetchStations()),
                 lastValueFrom(this.#timetableStationService.fetchOperations()),
+                lastValueFrom(
+                    this.#timetableStationService.fetchSpecialTripContext(
+                        this.selectedCalendar(),
+                    ),
+                ),
             ]);
             const failure = results.find(
                 (result) => result.status === 'rejected',
@@ -313,9 +412,24 @@ export class TimetableStationComponent {
                 }
                 throw failure.reason;
             }
-            // 取得がすべて成功した中身を、次に圏外のときのために保存する
+            // ダイヤの取得が成功して「無い」（null）と返ったときだけ、見つからない表示にする
+            // （失敗は上で今までどおり扱っている）
+            if (
+                this.#store.isLatestFetch(seq) &&
+                results[0].status === 'fulfilled' &&
+                results[0].value === false
+            ) {
+                this.#markNotFound();
+                return;
+            }
+            // 取得がすべて成功した中身を、次に圏外のときのために保存する。
+            // サーバーの削った運行で描いた回は全量でないので保存せず、全量を取り直したあとに保存する
             if (this.#store.isLatestFetch(seq)) {
-                void this.#store.saveOfflineSnapshot('main', conditions);
+                if (this.#timetableStationService.usedTransferredTrips()) {
+                    this.#scheduleFullTripsRefetch(seq, conditions);
+                } else {
+                    void this.#store.saveOfflineSnapshot('main', conditions);
+                }
             }
             // 時刻表はここで描ける。充当編成はセルの中だけなので、待たずに出す
             // 古い取得が先に終わっても骨組みを消さない（いちばん新しい取得だけが true にする）
@@ -331,25 +445,106 @@ export class TimetableStationComponent {
                 );
                 // 目撃は Service Worker に残らないので、時刻表とは別に、日付つきで保存する
                 if (this.#store.isLatestFetch(seq)) {
+                    // 前に保存した分に戻したときも、取れなかったことは知らせる
+                    this.#store.setPartialFailure(!sightingsFetched);
                     await this.#saveOrRestoreSightings({
                         conditions: {
                             ...conditions,
-                            date: format(
-                                getRailwayDate(new Date()),
-                                'yyyy-MM-dd',
-                            ),
+                            date: railwayDateKey(),
                         },
                         fetched: sightingsFetched,
                     });
                 }
             } else {
                 this.#store.resetOperationSightingTimeCrossSections();
+                this.#store.setPartialFailure(false);
             }
         } finally {
             // 途中の reject でローディングバーと骨組みが永久残留しないことを保証する
             if (this.#store.isLatestFetch(seq)) {
                 this.#store.setHasFetchedTimetable(true);
             }
+            this.#store.disableLoading();
+        }
+    }
+
+    /**
+     * サーバーの削った運行で描いた回だけ、描き終えたあとの idle に全量を取り直して入れ替える。
+     * 取り直しの前に駅などを替えたら（世代が進む、または鍵を使った印が外れる）何もしない。
+     */
+    #scheduleFullTripsRefetch(
+        seq: number,
+        conditions: OfflineConditions,
+    ): void {
+        afterNextRender(
+            () => {
+                const run = () => void this.#refetchFullTrips(seq, conditions);
+                if (typeof requestIdleCallback === 'function') {
+                    requestIdleCallback(run);
+                } else {
+                    setTimeout(run, 0);
+                }
+            },
+            { injector: this.#injector },
+        );
+    }
+
+    async #refetchFullTrips(
+        seq: number,
+        conditions: OfflineConditions,
+    ): Promise<void> {
+        if (
+            !this.#store.isLatestFetch(seq) ||
+            !this.#timetableStationService.usedTransferredTrips()
+        ) {
+            return;
+        }
+        try {
+            await lastValueFrom(this.#timetableStationService.fetchTrips());
+        } catch {
+            // 取れなくても、削った運行でこの駅の行は正しく描けている。そのままにする
+            return;
+        }
+        if (this.#store.isLatestFetch(seq)) {
+            void this.#store.saveOfflineSnapshot('main', conditions);
+        }
+    }
+
+    /**
+     * 投稿のあと、この画面の充当編成（目撃の断面）だけを取り直す。
+     * 時刻表・ダイヤ・駅は取り直さない。充当編成を出していない（今日のダイヤでない）ときは何もしない。
+     * 投稿は 'sighting' のキャッシュを捨てるので、ここで最新が取れる。
+     */
+    async #refetchSightingsAfterPost(): Promise<void> {
+        if (!this.showCurrentFormation()) return;
+
+        const seq = this.#store.currentFetchSeq();
+        const conditions = {
+            calendarId: this.#store.calendarId(),
+            stationId: this.#store.stationId(),
+            tripDirection: this.#store.tripDirection(),
+            date: railwayDateKey(),
+        };
+        this.#store.enableLoading();
+        try {
+            const fetched = await lastValueFrom(
+                this.#timetableStationService.fetchOperationSightingTimeCrossSections(),
+            );
+            if (!fetched) {
+                this.#notificationService.open(
+                    'データの取得に失敗しました',
+                    'OK',
+                );
+            } else if (this.#store.isLatestFetch(seq)) {
+                void this.#store.saveOfflineSnapshot('sightings', conditions);
+            }
+            if (this.#store.isLatestFetch(seq)) {
+                this.#store.setPartialFailure(!fetched);
+            }
+        } catch (error) {
+            console.error(error);
+            this.#notificationService.open('データの取得に失敗しました', 'OK');
+        } finally {
             this.#store.disableLoading();
         }
     }
@@ -380,25 +575,29 @@ export class TimetableStationComponent {
         if (stationId === ALL_LINE_OPTION) {
             this.#handleNavigationResult(
                 this.#router.navigate([
-                    'timetable',
-                    'all-line',
-                    {
-                        calendar_id: this.calendarId(),
-                        trip_direction: this.tripDirection(),
-                    },
+                    ...omitNullishParams([
+                        'timetable',
+                        'all-line',
+                        {
+                            calendar_id: this.calendarId(),
+                            trip_direction: this.tripDirection(),
+                        },
+                    ]),
                 ]),
             );
             return;
         }
         if (stationId === this.stationId()) return;
         const navigation = this.#router.navigate([
-            'timetable',
-            'station',
-            {
-                calendar_id: this.calendarId(),
-                station_id: stationId,
-                trip_direction: this.tripDirection(),
-            },
+            ...omitNullishParams([
+                'timetable',
+                'station',
+                {
+                    calendar_id: this.calendarId(),
+                    station_id: stationId,
+                    trip_direction: this.tripDirection(),
+                },
+            ]),
         ]);
         this.#handleNavigationResult(navigation);
     }
@@ -406,13 +605,15 @@ export class TimetableStationComponent {
     onCalendarChange(calendarId: string): void {
         if (calendarId === this.calendarId()) return;
         const navigation = this.#router.navigate([
-            'timetable',
-            'station',
-            {
-                calendar_id: calendarId,
-                station_id: this.stationId(),
-                trip_direction: this.tripDirection(),
-            },
+            ...omitNullishParams([
+                'timetable',
+                'station',
+                {
+                    calendar_id: calendarId,
+                    station_id: this.stationId(),
+                    trip_direction: this.tripDirection(),
+                },
+            ]),
         ]);
         this.#handleNavigationResult(navigation);
     }
@@ -426,13 +627,15 @@ export class TimetableStationComponent {
         if (tripDirection === this.tripDirection()) return;
 
         const navigation = this.#router.navigate([
-            'timetable',
-            'station',
-            {
-                calendar_id: this.calendarId(),
-                station_id: this.stationId(),
-                trip_direction: tripDirection,
-            },
+            ...omitNullishParams([
+                'timetable',
+                'station',
+                {
+                    calendar_id: this.calendarId(),
+                    station_id: this.stationId(),
+                    trip_direction: tripDirection,
+                },
+            ]),
         ]);
 
         this.#handleNavigationResult(navigation);

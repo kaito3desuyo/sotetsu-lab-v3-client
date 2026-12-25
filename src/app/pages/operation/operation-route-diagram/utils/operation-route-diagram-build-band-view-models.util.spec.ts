@@ -1,5 +1,5 @@
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
-import { TripOperationListDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-operation-list-details.dto';
+import { TripOperationListWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-operation-list-details.dto';
 import { buildBandViewModels } from './operation-route-diagram-build-band-view-models.util';
 
 function station(stationId: string, stationName: string): StationDetailsDto {
@@ -14,7 +14,7 @@ const stations = [
 
 function tripOperationList(
     overrides: Record<string, unknown> = {},
-): TripOperationListDetailsDto {
+): TripOperationListWithTimesDto {
     return {
         tripOperationListId: 'tol-1',
         startTime: {
@@ -39,7 +39,7 @@ function tripOperationList(
             },
         },
         ...overrides,
-    } as TripOperationListDetailsDto;
+    } as TripOperationListWithTimesDto;
 }
 
 describe('buildBandViewModels', () => {
@@ -131,7 +131,7 @@ describe('buildBandViewModels', () => {
                         tripClass: {
                             tripClassId: 'tc-3',
                             tripClassName: '回送',
-                            tripClassColor: '#9e9e9e',
+                            tripClassColor: '#8a8a8a',
                         },
                     },
                 }),
@@ -208,7 +208,7 @@ describe('buildBandViewModels', () => {
                         tripClass: {
                             tripClassId: 'tc-3',
                             tripClassName: '回送',
-                            tripClassColor: '#9e9e9e',
+                            tripClassColor: '#8a8a8a',
                         },
                     },
                 }),
@@ -228,7 +228,7 @@ describe('buildBandViewModels', () => {
                         tripClass: {
                             tripClassId: 'tc-3',
                             tripClassName: '回送',
-                            tripClassColor: '#9e9e9e',
+                            tripClassColor: '#8a8a8a',
                         },
                     },
                 }),
@@ -302,7 +302,7 @@ describe('buildBandViewModels', () => {
         expect(vm.depotInMarker).toBe(true);
     });
 
-    describe('乗り移りは入出庫の値に頼らず、つながりで見分ける', () => {
+    describe('運番変更は入出庫の値に頼らず、つながりで見分ける', () => {
         const end = (rule: number) => ({
             tripOperationListId: 'x',
             tripId: 'x',
@@ -321,7 +321,7 @@ describe('buildBandViewModels', () => {
                 ...patch,
             }) as never;
 
-        it('depot が false でも、乗り移りの端は線を切り □ を出す', () => {
+        it('depot が false でも、運番変更の端は線を切り □ を出す', () => {
             const [vm] = buildBandViewModels([tripOperationList()], stations, [
                 link({ previous: end(2), next: end(2) }),
             ]);
@@ -333,7 +333,7 @@ describe('buildBandViewModels', () => {
             expect(vm.depotOutTransfer).toBe(true);
         });
 
-        it('depot も立つ乗り移りの端は △○ のまま □ にしない', () => {
+        it('depot も立つ運番変更の端は △○ のまま □ にしない', () => {
             const [vm] = buildBandViewModels(
                 [
                     tripOperationList({

@@ -11,7 +11,6 @@ const createTrip: CreateTripDto = {
     depotIn: false,
     depotOut: false,
     calendarId: 'calendar',
-    extraCalendarId: null,
     times: [
         {
             stationId: 'a',
@@ -55,7 +54,6 @@ describe('TripBlockModelBuilder', () => {
                     depotIn: false,
                     depotOut: false,
                     calendarId: 'calendar',
-                    extraCalendarId: null,
                     times: [
                         {
                             stationId: 'a',

@@ -1,7 +1,9 @@
+import { summaryPartsText } from 'src/app/shared/control-band/control-band-summary.util';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import { NO_ERRORS_SCHEMA, PLATFORM_ID } from '@angular/core';
+import { NO_ERRORS_SCHEMA, PLATFORM_ID, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import {
     BehaviorSubject,
@@ -16,8 +18,10 @@ import { OfflineSnapshots } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
 import { SocketService } from 'src/app/core/services/socket.service';
+import { UserState } from 'src/app/global-states/user.state';
 import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { OperationRealTimeService } from './services/operation-real-time.service';
 import { OperationRealTimeComponent } from './operation-real-time.component';
 import {
@@ -49,7 +53,7 @@ describe('OperationRealTimeComponent', () => {
                 OperationRealTimeService,
                 {
                     provide: SocketService,
-                    useValue: { on: () => EMPTY },
+                    useValue: { on: () => EMPTY, resync: () => EMPTY },
                 },
                 {
                     provide: NotificationService,
@@ -82,7 +86,23 @@ describe('OperationRealTimeComponent', () => {
             'button[data-testid="post-fab"]',
         ) as HTMLButtonElement;
         fab.click();
-        expect(open).toHaveBeenCalledWith();
+        expect(open).toHaveBeenCalledWith('realtime_fab');
+    });
+
+    // 子を差し替えた構成なので、枠の中の ins は描かれない。枠の位置と渡した枠 ID を見る
+    it('凡例のすぐ下に、取り直さない広告枠を置く', () => {
+        fixture.detectChanges();
+        const ad = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-ad-placeholder',
+        ) as
+            | (HTMLElement & { adSlot?: number; refreshOnNavigation?: boolean })
+            | null;
+        expect(ad).not.toBeNull();
+        expect(ad?.previousElementSibling?.tagName).toBe(
+            'APP-OPERATION-REAL-TIME-LEGEND',
+        );
+        expect(ad?.adSlot).toBe(AD_SLOTS.realTime);
+        expect(ad?.refreshOnNavigation).toBe(false);
     });
 
     it('投稿カードを出さない', () => {
@@ -111,7 +131,10 @@ describe('OperationRealTimeComponent の配置', () => {
                 provideRouter([]),
                 deviceStorageStub,
                 OperationRealTimeService,
-                { provide: SocketService, useValue: { on: () => EMPTY } },
+                {
+                    provide: SocketService,
+                    useValue: { on: () => EMPTY, resync: () => EMPTY },
+                },
                 { provide: NotificationService, useValue: { open: () => {} } },
                 {
                     provide: OperationPostCardService,
@@ -175,6 +198,7 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
     let service: Record<string, jest.Mock>;
     let notification: { open: jest.Mock };
     let socket$: Subject<unknown>;
+    let resync$: Subject<void>;
     let submit$: Subject<void>;
 
     let store: InstanceType<typeof OperationRealTimeStore>;
@@ -188,7 +212,6 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
         jest.useFakeTimers();
         const ok = () => jest.fn(() => of(undefined));
         service = {
-            fetchOperationGroups: ok(),
             fetchRoutes: ok(),
             fetchStations: ok(),
             fetchTripClasses: ok(),
@@ -204,6 +227,7 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
         };
         notification = { open: jest.fn() };
         socket$ = new Subject<unknown>();
+        resync$ = new Subject<void>();
         submit$ = new Subject<void>();
 
         await TestBed.configureTestingModule({
@@ -212,7 +236,10 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
                 provideRouter([]),
                 deviceStorageStub,
                 { provide: OperationRealTimeService, useValue: service },
-                { provide: SocketService, useValue: { on: () => socket$ } },
+                {
+                    provide: SocketService,
+                    useValue: { on: () => socket$, resync: () => resync$ },
+                },
                 { provide: NotificationService, useValue: notification },
                 {
                     provide: OperationPostCardService,
@@ -287,6 +314,7 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
             'OK',
         );
         expect(finalUpdateTime()).toBe(0);
+        expect(notification.open).toHaveBeenCalledTimes(1);
     });
 
     it('他人の投稿後の取り直しが成功したら、更新できたと知らせ、最終更新時刻を進める', async () => {
@@ -299,6 +327,48 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
             'OK',
         );
         expect(finalUpdateTime()).toBeGreaterThan(0);
+        expect(notification.open).toHaveBeenCalledTimes(1);
+        expect(notification.open).not.toHaveBeenCalledWith('更新中...', 'OK');
+    });
+
+    it('resync でも目撃を取り直すが、更新できたとは知らせない', async () => {
+        service['fetchOperationSightingTimeCrossSections'].mockClear();
+
+        resync$.next();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(
+            service['fetchOperationSightingTimeCrossSections'],
+        ).toHaveBeenCalledTimes(1);
+        expect(isLoading()).toBe(false);
+        expect(finalUpdateTime()).toBeGreaterThan(0);
+        expect(notification.open).not.toHaveBeenCalled();
+    });
+
+    it('自動更新が無効なら、resync で取り直さない', async () => {
+        store.setIsEnableAutoReload(false);
+        service['fetchOperationSightingTimeCrossSections'].mockClear();
+
+        resync$.next();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(
+            service['fetchOperationSightingTimeCrossSections'],
+        ).not.toHaveBeenCalled();
+    });
+
+    it('resync の取り直しが失敗したら、失敗を知らせる', async () => {
+        service['fetchSightingHistories'].mockImplementation(fail);
+
+        resync$.next();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(isLoading()).toBe(false);
+        expect(notification.open).toHaveBeenCalledWith(
+            'データの取得に失敗しました',
+            'OK',
+        );
+        expect(finalUpdateTime()).toBe(0);
     });
 
     it('timetable の合図でも目撃を取り直す', async () => {
@@ -312,6 +382,45 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
         ).toHaveBeenCalledTimes(1);
     });
 
+    it('合図が続けて来たら、前の取り直しが終わってから次を取る（古い応答が新しい断面を上書きしない）', async () => {
+        const first = new Subject<void>();
+        const crossSections =
+            service['fetchOperationSightingTimeCrossSections'];
+        crossSections.mockClear();
+        crossSections
+            .mockImplementationOnce(() => first)
+            .mockImplementation(() => of(undefined));
+
+        signal('{"type":"sighting"}');
+        signal('{"type":"sighting"}');
+        await jest.advanceTimersByTimeAsync(0);
+        expect(crossSections).toHaveBeenCalledTimes(1);
+
+        first.next();
+        first.complete();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(crossSections).toHaveBeenCalledTimes(2);
+        expect(isLoading()).toBe(false);
+    });
+
+    it('前の取り直しが失敗しても、次の合図では取り直す', async () => {
+        const crossSections =
+            service['fetchOperationSightingTimeCrossSections'];
+        crossSections.mockClear();
+        crossSections.mockImplementationOnce(fail);
+
+        signal('{"type":"sighting"}');
+        await jest.advanceTimersByTimeAsync(0);
+        signal('{"type":"sighting"}');
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(crossSections).toHaveBeenCalledTimes(2);
+        expect(notification.open).toHaveBeenLastCalledWith(
+            'データが更新されました',
+            'OK',
+        );
+    });
+
     it('古い sendSighting の転送（{action}）では取り直さない', async () => {
         service['fetchOperationSightingTimeCrossSections'].mockClear();
 
@@ -322,6 +431,202 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
             service['fetchOperationSightingTimeCrossSections'],
         ).not.toHaveBeenCalled();
         expect(notification.open).not.toHaveBeenCalled();
+    });
+});
+
+describe('OperationRealTimeComponent の目撃募集の札', () => {
+    let fixture: ComponentFixture<OperationRealTimeComponent>;
+    let store: InstanceType<typeof OperationRealTimeStore>;
+    const isViewer = signal(false);
+
+    const running = { current: {}, prev: null, next: null } as never;
+
+    beforeEach(async () => {
+        isViewer.set(false);
+        const ok = () => jest.fn(() => of(undefined));
+        const service = {
+            fetchRoutes: ok(),
+            fetchStations: ok(),
+            fetchTripClasses: ok(),
+            fetchCalendar: ok(),
+            fetchOperations: ok(),
+            fetchItineraryLinks: ok(),
+            fetchFormations: ok(),
+            fetchCurrentPositions: ok(),
+            fetchOperationSightingTimeCrossSections: ok(),
+            fetchFormationSightingTimeCrossSections: ok(),
+            fetchSightingHistories: ok(),
+            fetchCurrentPositionThatShouldUpdate: ok(),
+        };
+        await TestBed.configureTestingModule({
+            imports: [OperationRealTimeComponent],
+            providers: [
+                provideRouter([]),
+                deviceStorageStub,
+                { provide: OperationRealTimeService, useValue: service },
+                {
+                    provide: SocketService,
+                    useValue: { on: () => EMPTY, resync: () => EMPTY },
+                },
+                { provide: NotificationService, useValue: { open: () => {} } },
+                { provide: UserState, useValue: { isViewer } },
+                {
+                    provide: OperationPostCardService,
+                    useValue: { submitEvent$: EMPTY },
+                },
+            ],
+        })
+            .overrideComponent(OperationRealTimeComponent, {
+                set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
+            })
+            .compileComponents();
+
+        store = TestBed.inject(OperationRealTimeStore);
+        store.setOperations([
+            { operationNumber: '12K' },
+            { operationNumber: '52K' },
+            { operationNumber: '100' },
+        ] as never);
+        for (const operationNumber of ['12K', '52K']) {
+            store.setCurrentPosition(operationNumber, running);
+            store.setOperationSightingHistory(operationNumber, []);
+        }
+        store.setHistoriesFresh(true);
+        fixture = TestBed.createComponent(OperationRealTimeComponent);
+        fixture.detectChanges();
+    });
+
+    afterEach(() => fixture.destroy());
+
+    const callOperations = () =>
+        fixture.componentInstance
+            .callOperations()
+            .map((o) => o.operationNumber);
+    const chip = () =>
+        fixture.debugElement.query(
+            By.css('app-operation-real-time-sighting-call'),
+        );
+    const chipInputs = () =>
+        chip().properties as { count: number; active: boolean };
+    const onlyNumbers = () => {
+        const set = fixture.componentInstance.callOperationNumbers();
+        return set === null ? null : [...set];
+    };
+
+    it('募集中の運用は絞り込み後の運用から選ぶ', () => {
+        expect(callOperations()).toEqual(['12K', '52K']);
+
+        store.setSelectedGroupNames(['5K群']);
+        fixture.detectChanges();
+
+        expect(callOperations()).toEqual(['52K']);
+        expect(chipInputs().count).toBe(1);
+    });
+
+    it('今日の履歴を取れていない間は、在線と空の履歴があっても募集中の運用を出さない', () => {
+        store.setHistoriesFresh(false);
+        fixture.detectChanges();
+
+        expect(callOperations()).toEqual([]);
+
+        store.setHistoriesFresh(true);
+        fixture.detectChanges();
+
+        expect(callOperations()).toEqual(['12K', '52K']);
+    });
+
+    it('スマホでは札を画面の左下に浮かせ、件数と絞りの状態を渡す（行を足さない）', () => {
+        const el = chip().nativeElement as HTMLElement;
+
+        expect(chipInputs()).toEqual(
+            expect.objectContaining({ count: 2, active: false }),
+        );
+        // 白い帯の行に入れない。後から現れても一覧を押し下げない（CLS）
+        expect(el.className).toContain('!tw-fixed');
+        expect(el.parentElement?.className ?? '').not.toContain('tw-bg-white');
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'app-operation-real-time-sighting-call',
+            ).length,
+        ).toBe(1);
+    });
+
+    it('スマホで編成順のタブを開いている間は札を出さない（札が絞るのは運用順）', () => {
+        fixture.componentInstance.onMobileTabChange(1);
+        fixture.detectChanges();
+        expect(chip()).toBeNull();
+
+        fixture.componentInstance.onMobileTabChange(0);
+        fixture.detectChanges();
+        expect(chip()).not.toBeNull();
+    });
+
+    it('0 件なら札を描かない', () => {
+        store.setHistoriesFresh(false);
+        fixture.detectChanges();
+
+        expect(chip()).toBeNull();
+    });
+
+    it('viewer には札を出さない（絞りも効かない）', () => {
+        fixture.componentInstance.onToggleCallFilter();
+        fixture.detectChanges();
+        expect(onlyNumbers()).toEqual(['12K', '52K']);
+
+        isViewer.set(true);
+        fixture.detectChanges();
+
+        expect(chip()).toBeNull();
+        expect(fixture.componentInstance.showCallChip()).toBe(false);
+        expect(onlyNumbers()).toBeNull();
+    });
+
+    it('札を押すと運用順が募集中だけに絞られ、もう一度押すと解ける', () => {
+        expect(onlyNumbers()).toBeNull();
+
+        chip().triggerEventHandler('toggled', undefined);
+        fixture.detectChanges();
+
+        expect(chipInputs().active).toBe(true);
+        expect(onlyNumbers()).toEqual(['12K', '52K']);
+
+        chip().triggerEventHandler('toggled', undefined);
+        fixture.detectChanges();
+
+        expect(chipInputs().active).toBe(false);
+        expect(onlyNumbers()).toBeNull();
+    });
+
+    it('絞り中に募集中が入れ替わっても 1 件以上あるうちは絞りを解かない', () => {
+        fixture.componentInstance.onToggleCallFilter();
+        fixture.detectChanges();
+
+        // 毎分の更新で在線と履歴が書き換わり、募集中の顔ぶれが変わる
+        store.setOperationSightingHistory('12K', [{}] as never);
+        fixture.detectChanges();
+
+        expect(callOperations()).toEqual(['52K']);
+        expect(fixture.componentInstance.callOnly()).toBe(true);
+        expect(onlyNumbers()).toEqual(['52K']);
+    });
+
+    it('絞り中に募集中が 0 件になると絞りを解き、1 件に戻っても絞りは戻らない', () => {
+        fixture.componentInstance.onToggleCallFilter();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.callOnly()).toBe(true);
+
+        store.setHistoriesFresh(false);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.callOnly()).toBe(false);
+        expect(onlyNumbers()).toBeNull();
+
+        store.setHistoriesFresh(true);
+        fixture.detectChanges();
+
+        expect(callOperations().length).toBeGreaterThan(0);
+        expect(fixture.componentInstance.callOnly()).toBe(false);
+        expect(onlyNumbers()).toBeNull();
     });
 });
 
@@ -351,7 +656,6 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         operations: [{ operationId: 'saved-operation' }] as never,
         itineraryLinks: [{ operationItineraryLinkId: 'saved-link' }] as never,
         formations: [{ formationId: 'saved-formation' }] as never,
-        operationGroups: [{ name: 'saved-group' }] as never,
         operationSightingTimeCrossSections: { '1': { a: 1 } } as never,
         formationSightingTimeCrossSections: { '2': { a: 2 } } as never,
         operationSightingHistories: { '3': [] },
@@ -379,7 +683,6 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         restore.mockReset();
         const ok = () => jest.fn(() => of(undefined));
         service = {
-            fetchOperationGroups: ok(),
             fetchRoutes: ok(),
             fetchStations: ok(),
             fetchTripClasses: ok(),
@@ -402,7 +705,10 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
                 provideRouter([]),
                 deviceStorageStub,
                 { provide: OperationRealTimeService, useValue: service },
-                { provide: SocketService, useValue: { on: () => EMPTY } },
+                {
+                    provide: SocketService,
+                    useValue: { on: () => EMPTY, resync: () => EMPTY },
+                },
                 { provide: NotificationService, useValue: notification },
                 {
                     provide: OperationPostCardService,
@@ -479,6 +785,35 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         expect(isLoading()).toBe(false);
     });
 
+    it('前後の運用の取得だけ失敗したら、凡例の下に「一部取れませんでした」を出す', async () => {
+        service['fetchItineraryLinks'].mockImplementation(() =>
+            of({ failed: true }),
+        );
+
+        await create();
+        fixture.detectChanges();
+
+        expect(store.partialFailure()).toBe(true);
+        // 帯の中身は共通部品の spec で確かめる（ここは部品が置かれているかだけ）
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-partial-failure-notice',
+            ),
+        ).not.toBeNull();
+    });
+
+    it('全部取れたら「一部取れませんでした」を出さない', async () => {
+        await create();
+        fixture.detectChanges();
+
+        expect(store.partialFailure()).toBe(false);
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-partial-failure-notice',
+            ),
+        ).toBeNull();
+    });
+
     it('失敗したら保存した中身を戻し、最終更新に保存した時刻を出し、失敗の通知は出さない', async () => {
         service['fetchCalendar'].mockImplementation(failLater);
         restore.mockImplementation(restoreSaved);
@@ -500,6 +835,81 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         );
         expect(isLoading()).toBe(false);
         expect(save).not.toHaveBeenCalled();
+    });
+
+    describe('取得の順番（依存の 3 波）', () => {
+        const WAVE1 = [
+            'fetchRoutes',
+            'fetchStations',
+            'fetchTripClasses',
+            'fetchCalendar',
+            'fetchFormations',
+        ];
+        const WAVE2 = ['fetchOperations', 'fetchItineraryLinks'];
+        const WAVE3 = [
+            'fetchCurrentPositions',
+            'fetchOperationSightingTimeCrossSections',
+            'fetchFormationSightingTimeCrossSections',
+            'fetchSightingHistories',
+        ];
+        let pending: Record<string, Subject<unknown>>;
+
+        const hold = (names: string[]) => {
+            for (const name of names) {
+                pending[name] = new Subject<unknown>();
+                service[name].mockImplementation(() => pending[name]);
+            }
+        };
+        const finish = async (name: string, value: unknown = undefined) => {
+            pending[name].next(value);
+            pending[name].complete();
+            await jest.advanceTimersByTimeAsync(0);
+        };
+        const called = (names: string[]) =>
+            names.filter((name) => service[name].mock.calls.length > 0);
+
+        beforeEach(() => {
+            pending = {};
+            hold([...WAVE1, ...WAVE2, ...WAVE3]);
+        });
+
+        it('互いに依存しない 5 本を同時に投げ、ダイヤの後に運用を、運用と編成の後に断面と現在位置を投げる', async () => {
+            await create();
+            expect(called(WAVE1)).toEqual(WAVE1);
+            expect(called([...WAVE2, ...WAVE3])).toEqual([]);
+
+            for (const name of WAVE1) await finish(name);
+            expect(called(WAVE2)).toEqual(WAVE2);
+            expect(called(WAVE3)).toEqual([]);
+
+            await finish('fetchOperations');
+            await finish('fetchItineraryLinks', { failed: false });
+            expect(called(WAVE3)).toEqual(WAVE3);
+
+            for (const name of WAVE3) await finish(name);
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(isLoading()).toBe(false);
+        });
+
+        it('同じ波の 1 本が失敗しても、残りが終わるまで保存した中身に戻さず、次の波は投げない', async () => {
+            restore.mockImplementation(restoreSaved);
+            await create();
+
+            pending['fetchCalendar'].error(new Error('offline'));
+            await jest.advanceTimersByTimeAsync(0);
+            for (const name of [
+                'fetchRoutes',
+                'fetchStations',
+                'fetchTripClasses',
+            ])
+                await finish(name);
+            expect(restore).not.toHaveBeenCalled();
+
+            await finish('fetchFormations');
+            expect(restore).toHaveBeenCalledTimes(1);
+            expect(called([...WAVE2, ...WAVE3])).toEqual([]);
+            expect(isLoading()).toBe(false);
+        });
     });
 
     it('取得済みの中身があるときは、失敗しても保存した中身に戻さず、今の失敗の文言を出す', async () => {
@@ -598,7 +1008,6 @@ describe('OperationRealTimeComponent の操作帯の要約（ストアの並べ�
                 {
                     provide: OperationRealTimeService,
                     useValue: {
-                        fetchOperationGroups: ok(),
                         fetchRoutes: ok(),
                         fetchStations: ok(),
                         fetchTripClasses: ok(),
@@ -613,7 +1022,10 @@ describe('OperationRealTimeComponent の操作帯の要約（ストアの並べ�
                         fetchCurrentPositionThatShouldUpdate: ok(),
                     },
                 },
-                { provide: SocketService, useValue: { on: () => EMPTY } },
+                {
+                    provide: SocketService,
+                    useValue: { on: () => EMPTY, resync: () => EMPTY },
+                },
                 { provide: NotificationService, useValue: { open: () => {} } },
                 {
                     provide: OperationPostCardService,
@@ -649,7 +1061,9 @@ describe('OperationRealTimeComponent の操作帯の要約（ストアの並べ�
         ] as never);
         store.setSelectedGroupNames(['1群']);
 
-        expect(fixture.componentInstance.bandSummary()).toContain('1/2 運用');
+        expect(
+            summaryPartsText(fixture.componentInstance.bandSummary()),
+        ).toContain('1/2 運用');
     });
 
     it('2026-10-06 より前に保存した群名は、今の名前にして要約に出す', () => {
@@ -659,16 +1073,15 @@ describe('OperationRealTimeComponent の操作帯の要約（ストアの並べ�
         store.setSelectedGroupNames(['3G群']);
 
         expect(fixture.componentInstance.filterActive()).toBe(true);
-        expect(fixture.componentInstance.bandSummary()).toContain(
-            'G群（目黒線）',
-        );
-        expect(fixture.componentInstance.bandSummary()).not.toContain('3G群');
+        const text = summaryPartsText(fixture.componentInstance.bandSummary());
+        expect(text).toContain('G群（目黒線）');
+        expect(text).not.toContain('3G群');
     });
 });
 
 describe('OperationRealTimeComponent をサーバーで描くとき', () => {
     it('中身を取らず、引き継がない', async () => {
-        const fetchOperationGroups = jest.fn(() => of(undefined));
+        const fetchRoutes = jest.fn(() => of(undefined));
         await TestBed.configureTestingModule({
             imports: [OperationRealTimeComponent],
             providers: [
@@ -677,11 +1090,14 @@ describe('OperationRealTimeComponent をサーバーで描くとき', () => {
                 { provide: PLATFORM_ID, useValue: 'server' },
                 {
                     provide: OperationRealTimeService,
-                    useValue: { fetchOperationGroups },
+                    useValue: { fetchRoutes },
                 },
                 {
                     provide: SocketService,
-                    useValue: { on: () => new Subject() },
+                    useValue: {
+                        on: () => new Subject(),
+                        resync: () => EMPTY,
+                    },
                 },
                 { provide: NotificationService, useValue: { open: jest.fn() } },
                 {
@@ -697,7 +1113,7 @@ describe('OperationRealTimeComponent をサーバーで描くとき', () => {
 
         const fixture = TestBed.createComponent(OperationRealTimeComponent);
 
-        expect(fetchOperationGroups).not.toHaveBeenCalled();
+        expect(fetchRoutes).not.toHaveBeenCalled();
         expect(fixture.nativeElement).toHaveAttribute('ngskiphydration');
     });
 });

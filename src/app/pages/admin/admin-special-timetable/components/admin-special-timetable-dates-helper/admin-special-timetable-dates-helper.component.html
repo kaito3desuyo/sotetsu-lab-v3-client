@@ -1,0 +1,59 @@
+<div
+    class="tw-flex tw-flex-col tw-gap-3 tw-rounded-card tw-border tw-border-solid tw-border-rule tw-p-3"
+    data-testid="dates-helper"
+>
+    <div class="tw-flex tw-flex-wrap tw-gap-3">
+        <mat-form-field subscriptSizing="dynamic" class="tw-w-40">
+            <mat-label>開始日</mat-label>
+            <input
+                matInput
+                data-testid="helper-from"
+                [matDatepicker]="fromPicker"
+                [formControl]="from"
+            />
+            <mat-datepicker-toggle
+                matSuffix
+                [for]="fromPicker"
+            ></mat-datepicker-toggle>
+            <mat-datepicker #fromPicker></mat-datepicker>
+        </mat-form-field>
+        <mat-form-field subscriptSizing="dynamic" class="tw-w-40">
+            <mat-label>終了日</mat-label>
+            <input
+                matInput
+                data-testid="helper-to"
+                [matDatepicker]="toPicker"
+                [formControl]="to"
+            />
+            <mat-datepicker-toggle
+                matSuffix
+                [for]="toPicker"
+            ></mat-datepicker-toggle>
+            <mat-datepicker #toPicker></mat-datepicker>
+        </mat-form-field>
+    </div>
+    <app-segment-toggle
+        ariaLabel="曜日の区分"
+        data-testid="helper-kind"
+        [options]="kindOptions"
+        [value]="kind.value"
+        (valueChange)="kind.setValue($any($event))"
+    ></app-segment-toggle>
+    <p class="tw-m-0 tw-text-sm tw-text-muted">
+        土休日は、土日と親ダイヤの祝日です。親ダイヤが運行しない日は入りません。
+    </p>
+    <div>
+        <button
+            mat-stroked-button
+            class="app-button app-button-secondary"
+            type="button"
+            data-testid="helper-add"
+            [disabled]="
+                busy() || !from.value || !to.value || parents().length === 0
+            "
+            (click)="add()"
+        >
+            日付を追加
+        </button>
+    </div>
+</div>

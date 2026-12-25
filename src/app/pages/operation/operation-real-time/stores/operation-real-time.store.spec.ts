@@ -209,7 +209,7 @@ describe('OperationRealTimeStore', () => {
     it('currentPositionsThatShouldUpdate は呼ぶたびに今の時刻で判定する', () => {
         jest.useFakeTimers();
         try {
-            jest.setSystemTime(new Date('2026-10-27T10:00:00'));
+            jest.setSystemTime(new Date('2026-10-27T10:00:00+09:00'));
             const store = TestBed.inject(OperationRealTimeStore);
             // 出庫前（次の始発が 10:30）
             store.setCurrentPosition('11', {
@@ -226,9 +226,34 @@ describe('OperationRealTimeStore', () => {
 
             expect(store.currentPositionsThatShouldUpdate()).toHaveLength(0);
 
-            jest.setSystemTime(new Date('2026-10-27T10:31:00'));
+            jest.setSystemTime(new Date('2026-10-27T10:31:00+09:00'));
 
             expect(store.currentPositionsThatShouldUpdate()).toHaveLength(1);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('currentPositionsThatShouldUpdate は端末の時刻帯によらず日本時間で判定する', () => {
+        jest.useFakeTimers();
+        try {
+            // JST 10:30
+            jest.setSystemTime(new Date('2026-10-27T01:30:00Z'));
+            const store = TestBed.inject(OperationRealTimeStore);
+            const position = (departureTime: string, id: string) =>
+                ({
+                    prev: null,
+                    current: null,
+                    next: { startTime: { departureDays: 1, departureTime } },
+                    operation: { operationId: id, operationNumber: id },
+                }) as never;
+            store.setCurrentPosition('a', position('10:29:00', 'a'));
+            store.setCurrentPosition('b', position('10:31:00', 'b'));
+
+            const result = store.currentPositionsThatShouldUpdate();
+
+            expect(result).toHaveLength(1);
+            expect(result[0].operation.operationId).toBe('a');
         } finally {
             jest.useRealTimers();
         }
@@ -265,7 +290,6 @@ describe('OperationRealTimeStore', () => {
                 'operations',
                 'itineraryLinks',
                 'formations',
-                'operationGroups',
                 'operationSightingTimeCrossSections',
                 'formationSightingTimeCrossSections',
                 'operationSightingHistories',
@@ -273,6 +297,27 @@ describe('OperationRealTimeStore', () => {
                 'currentPositions',
             ].sort(),
         );
+    });
+
+    it('restoreSnapshot は履歴を新しいとは見なさず、snapshot にも入れない', () => {
+        const store = TestBed.inject(OperationRealTimeStore);
+        store.setHistoriesFresh(true);
+        const snapshot = store.snapshot();
+
+        store.restoreSnapshot(snapshot, 1_700_000_000_000);
+
+        expect(store.historiesFresh()).toBe(false);
+        expect(Object.keys(snapshot)).not.toContain('historiesFresh');
+    });
+
+    it('historiesFresh は最初 false で、setHistoriesFresh で切り替わる', () => {
+        const store = TestBed.inject(OperationRealTimeStore);
+
+        expect(store.historiesFresh()).toBe(false);
+
+        store.setHistoriesFresh(true);
+
+        expect(store.historiesFresh()).toBe(true);
     });
 
     it('圏外用の保存は main のキーで、保存した中身と時刻を戻す', async () => {

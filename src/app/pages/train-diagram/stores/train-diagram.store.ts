@@ -1,4 +1,4 @@
-import { computed } from '@angular/core';
+import { computed, inject } from '@angular/core';
 import {
     patchState,
     signalStore,
@@ -8,9 +8,11 @@ import {
     withMethods,
     withState,
 } from '@ngrx/signals';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { RouteDetailsDto } from 'src/app/libs/route/usecase/dtos/route-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
@@ -37,7 +39,12 @@ import {
 export type DiagramDirectionFilter = 'up' | 'down' | 'both';
 
 type StoreProps = {
+    /** ダイヤで開いたときのダイヤ。日付モードでは null */
     calendarId: string | null;
+    /** 日付モードで開いた日（yyyy-MM-dd）。ダイヤで開いたときは null */
+    date: string | null;
+    /** 日付モードのその日に有効な全ダイヤ（定期・運休日つき・臨時）。臨時の線を破線にするために使う。ダイヤで開いたときは空 */
+    activeCalendars: ActiveCalendarDto[];
     /** 選択中の路線 ID 集合（複数選択）。空 = 全路線扱い（網羅駅軸をそのまま表示。絞り込みは全ページで「空＝全部」）。 */
     selectedRouteIds: string[];
     /** 横（時間軸）の縮尺（px/分）。chart 本体の縮尺の一次情報。 */
@@ -52,11 +59,6 @@ type StoreProps = {
     directionFilter: DiagramDirectionFilter;
     /** ServiceService.findOneWithStations 由来の網羅駅（全線時刻表と同一の並び順）。 */
     networkStations: StationDetailsDto[];
-    /**
-     * 全路線（routeStations() 由来）。駅軸上で隣接しない
-     * 接続駅（分岐駅）を複製挿入する判定（buildStationAxis の routesOrderedStationIds）に使う。
-     */
-    routeStations: RouteDetailsDto[];
     tripClasses: TripClassDetailsDto[];
     tripBlocksByDirection: Record<number, TripBlockDetailsDto[]>;
     selectedTripId: string | null;
@@ -67,8 +69,12 @@ type StoreProps = {
     loadingQueue: boolean[];
     /** いまのダイヤの列車を取り終えたか（失敗しても true）。取る前は図の代わりに骨組みを出す。保存しない */
     hasFetchedTrainDiagram: boolean;
-    /** 車両の前後の運用（運番が変わるつながり）。入出庫の端が乗り移りなら □ で描く。取れなければ空 */
+    /** 画面は出せたが、一部の取得（運用のつながり）に失敗したか。知らせの帯を出す。保存には入れない */
+    partialFailure: boolean;
+    /** 車両の前後の運用（運番が変わるつながり）。入出庫の端が運番変更なら □ で描く。取れなければ空 */
     itineraryLinks: OperationItineraryLinkDto[];
+    /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行を選ぶ範囲。取れなければ空。保存しない */
+    operationIds: string[];
 };
 
 /**
@@ -78,11 +84,13 @@ type StoreProps = {
 export type TrainDiagramSnapshot = Pick<
     StoreProps,
     | 'networkStations'
-    | 'routeStations'
     | 'tripClasses'
     | 'tripBlocksByDirection'
     | 'itineraryLinks'
->;
+> & {
+    /** 日付モードのその日のダイヤ。ダイヤで開いたときは入れない */
+    activeCalendars?: ActiveCalendarDto[];
+};
 
 /** 圏外のために端末に保存する目撃（運用番号ごと。列車の保存とは別に、日付つきで保存する） */
 export type TrainDiagramSightingsSnapshot =
@@ -90,19 +98,22 @@ export type TrainDiagramSightingsSnapshot =
 
 const initialState: StoreProps = {
     calendarId: null,
+    date: null,
+    activeCalendars: [],
     selectedRouteIds: [],
     pxPerMinute: DEFAULT_PX_PER_MINUTE,
     axisPxPerMinute: null,
     directionFilter: 'both',
     networkStations: [],
-    routeStations: [],
     tripClasses: [],
     tripBlocksByDirection: {},
     selectedTripId: null,
     operationSightingTimeCrossSections: {},
     itineraryLinks: [],
+    operationIds: [],
     loadingQueue: [],
     hasFetchedTrainDiagram: false,
+    partialFailure: false,
 };
 
 /**
@@ -192,6 +203,13 @@ function toStationAxis(
 export const TrainDiagramStore = signalStore(
     { providedIn: 'root' },
     withState<StoreProps>(initialState),
+    withComputed(() => ({
+        /**
+         * 全路線（RouteStationListState から読む）。駅軸上で隣接しない
+         * 接続駅（分岐駅）を複製挿入する判定（buildStationAxis の routesOrderedStationIds）に使う。
+         */
+        routeStations: inject(RouteStationListState).routeStations,
+    })),
     withComputed(
         ({
             networkStations,
@@ -247,6 +265,12 @@ export const TrainDiagramStore = signalStore(
             setCalendarId(calendarId: string | null): void {
                 patchState(store, { calendarId });
             },
+            setDate(date: string | null): void {
+                patchState(store, { date });
+            },
+            setActiveCalendars(activeCalendars: ActiveCalendarDto[]): void {
+                patchState(store, { activeCalendars });
+            },
             setSelectedRouteIds(routeIds: string[]): void {
                 patchState(store, { selectedRouteIds: routeIds });
             },
@@ -278,9 +302,6 @@ export const TrainDiagramStore = signalStore(
             setNetworkStations(stations: StationDetailsDto[]): void {
                 patchState(store, { networkStations: stations });
             },
-            setRouteStations(routeStations: RouteDetailsDto[]): void {
-                patchState(store, { routeStations });
-            },
             setTripClasses(tripClasses: TripClassDetailsDto[]): void {
                 patchState(store, { tripClasses });
             },
@@ -293,6 +314,9 @@ export const TrainDiagramStore = signalStore(
                 itineraryLinks: OperationItineraryLinkDto[],
             ): void {
                 patchState(store, { itineraryLinks });
+            },
+            setOperationIds(operationIds: string[]): void {
+                patchState(store, { operationIds });
             },
             setSelectedTripId(tripId: string | null): void {
                 patchState(store, { selectedTripId: tripId });
@@ -321,6 +345,10 @@ export const TrainDiagramStore = signalStore(
             resetLoading(): void {
                 patchState(store, { loadingQueue: [] });
             },
+            /** 一部の取得に失敗したか。取れたら false に戻す */
+            setPartialFailure(partialFailure: boolean): void {
+                patchState(store, { partialFailure });
+            },
             /** いまのダイヤの列車を取り終えたか（失敗しても true）。取る前は図の代わりに骨組みを出す */
             setHasFetchedTrainDiagram(value: boolean): void {
                 patchState(store, { hasFetchedTrainDiagram: value });
@@ -329,20 +357,23 @@ export const TrainDiagramStore = signalStore(
             snapshot(): TrainDiagramSnapshot {
                 return {
                     networkStations: store.networkStations(),
-                    routeStations: store.routeStations(),
                     tripClasses: store.tripClasses(),
                     tripBlocksByDirection: store.tripBlocksByDirection(),
                     itineraryLinks: store.itineraryLinks(),
+                    ...(store.activeCalendars().length > 0
+                        ? { activeCalendars: store.activeCalendars() }
+                        : {}),
                 };
             },
             /** 保存した中身を戻す（条件の calendarId・selectedRouteIds と画面の設定は今のまま） */
             restoreSnapshot(data: TrainDiagramSnapshot): void {
                 patchState(store, {
                     networkStations: data.networkStations,
-                    routeStations: data.routeStations,
                     tripClasses: data.tripClasses,
                     tripBlocksByDirection: data.tripBlocksByDirection,
                     itineraryLinks: data.itineraryLinks,
+                    // 古い保存には無い
+                    activeCalendars: data.activeCalendars ?? [],
                 });
             },
             /** 圏外のために保存する目撃を取り出す */

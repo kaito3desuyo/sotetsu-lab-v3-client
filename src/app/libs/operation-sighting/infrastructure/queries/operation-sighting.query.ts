@@ -5,9 +5,11 @@ import { omitBy } from 'es-toolkit';
 import { Observable } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { QueryCache } from 'src/app/core/query-cache/query-cache';
+import { requireBody } from 'src/app/core/utils/require-body';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { toFieldsParams } from 'src/app/core/utils/to-fields-params';
 import { environment } from 'src/environments/environment';
+import { MyOperationSightingDto } from '../../usecase/dtos/my-operation-sighting.dto';
 import { OperationSightingAuthorDto } from '../../usecase/dtos/operation-sighting-author.dto';
 import { OperationSightingListParamsDto } from '../../usecase/dtos/operation-sighting-list-params.dto';
 import { OperationSightingRecentDto } from '../../usecase/dtos/operation-sighting-recent.dto';
@@ -17,6 +19,7 @@ import { OperationSightingDetailsDto } from '../../usecase/dtos/operation-sighti
 import { OperationSightingTimeCrossSectionDto } from '../../usecase/dtos/operation-sighting-time-cross-section.dto';
 import { OperationSightingDtoBuilder } from '../builders/operation-sighting.dto.builder';
 import { OperationSightingTimeCrossSectionDtoBuilder } from '../builders/operation-sighting-time-cross-section.dto.builder';
+import { MyOperationSightingModel } from '../models/my-operation-sighting.model';
 import {
     OperationSightingRecentModel,
     OperationSightingSummaryModel,
@@ -46,6 +49,8 @@ export class OperationSightingQuery {
         to: string;
         includeInvalidated?: boolean;
         includeCarriedOver?: boolean;
+        formationNumber?: string;
+        operationNumber?: string;
         forceReload?: boolean;
     }): Observable<OperationSightingDetailsDto[]> {
         const {
@@ -53,19 +58,33 @@ export class OperationSightingQuery {
             to,
             includeInvalidated,
             includeCarriedOver,
+            formationNumber,
+            operationNumber,
             forceReload,
         } = params;
 
         return this.#cache
             .get({
                 name: 'findManyBySpecificPeriod',
-                params: { from, to, includeInvalidated, includeCarriedOver },
+                params: {
+                    from,
+                    to,
+                    includeInvalidated,
+                    includeCarriedOver,
+                    formationNumber,
+                    operationNumber,
+                },
                 fetch: () =>
                     this.#http.get<OperationSightingModel[]>(
                         `${this.#v3ApiUrl}/from/${from}/to/${to}`,
                         {
                             params: omitBy(
-                                { includeInvalidated, includeCarriedOver },
+                                {
+                                    includeInvalidated,
+                                    includeCarriedOver,
+                                    formationNumber,
+                                    operationNumber,
+                                },
                                 (v) => v === undefined,
                             ),
                             observe: 'response',
@@ -76,7 +95,9 @@ export class OperationSightingQuery {
             })
             .pipe(
                 map((res) =>
-                    OperationSightingDtoBuilder.buildFromModels(res.body),
+                    OperationSightingDtoBuilder.buildFromModels(
+                        requireBody(res),
+                    ),
                 ),
             );
     }
@@ -153,7 +174,7 @@ export class OperationSightingQuery {
     findOneTimeCrossSectionByOperationNumber(params: {
         operationNumber: string;
         forceReload?: boolean;
-    }): Observable<OperationSightingTimeCrossSectionDto> {
+    }): Observable<OperationSightingTimeCrossSectionDto | null> {
         const { operationNumber, forceReload } = params;
 
         return this.#cache
@@ -183,18 +204,25 @@ export class OperationSightingQuery {
 
     findOneTimeCrossSectionByFormationNumber(params: {
         formationNumber: string;
+        searchTime?: string;
         forceReload?: boolean;
-    }): Observable<OperationSightingTimeCrossSectionDto> {
-        const { formationNumber, forceReload } = params;
+    }): Observable<OperationSightingTimeCrossSectionDto | null> {
+        const { formationNumber, searchTime, forceReload } = params;
 
         return this.#cache
             .get({
                 name: 'findOneTimeCrossSectionByFormationNumber',
-                params: { formationNumber },
+                params: { formationNumber, searchTime },
                 fetch: () =>
                     this.#http.get<OperationSightingTimeCrossSectionModel>(
                         `${this.#v3ApiUrl}/time-cross-section/formation-number/${formationNumber}`,
                         {
+                            params: new HttpParams({
+                                fromObject: omitBy(
+                                    { searchTime },
+                                    (v) => v === undefined,
+                                ),
+                            }),
                             observe: 'response',
                             cache: this.#invalidator.requestCache('sighting'),
                         },
@@ -227,6 +255,22 @@ export class OperationSightingQuery {
                     OperationSightingDtoBuilder.buildSummariesFromModels(
                         models,
                     ),
+                ),
+            );
+    }
+
+    /** 本人の目撃（裏付けつき）。QueryCache を通さず、呼ぶたびに取る */
+    findManyMine(
+        params: OperationSightingListParamsDto = {},
+    ): Observable<MyOperationSightingDto[]> {
+        return this.#http
+            .get<MyOperationSightingModel[]>(
+                `${environment.apiUrl}/v3/users/me/operation-sightings`,
+                { params: this.#listParams(params) },
+            )
+            .pipe(
+                map((models) =>
+                    OperationSightingDtoBuilder.buildMineFromModels(models),
                 ),
             );
     }

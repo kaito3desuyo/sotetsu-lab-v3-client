@@ -1,5 +1,5 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import { NO_ERRORS_SCHEMA, PLATFORM_ID, Provider } from '@angular/core';
+import { NO_ERRORS_SCHEMA, PLATFORM_ID, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     ActivatedRoute,
@@ -7,12 +7,25 @@ import {
     provideRouter,
     Router,
 } from '@angular/router';
-import { Observable, Subject, of, switchMap, throwError, timer } from 'rxjs';
+import {
+    BehaviorSubject,
+    Observable,
+    Subject,
+    of,
+    switchMap,
+    throwError,
+    timer,
+} from 'rxjs';
 
 import { OfflineSnapshots } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
+import { PageMeta } from 'src/app/core/ssr/page-meta';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { TimetableStationService } from './services/timetable-station.service';
 import { TimetableStationStore } from './stores/timetable-station.store';
 import {
@@ -35,10 +48,12 @@ describe('TimetableStationComponent', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: () => of(undefined),
                         fetchTrips: () => of(undefined),
+                        usedTransferredTrips: () => false,
                         fetchTripClasses: () => of(undefined),
-                        fetchStations: () => of(undefined),
                         fetchOperations: () => of(undefined),
                         fetchOperationSightingTimeCrossSections: () =>
                             of(undefined),
@@ -67,47 +82,355 @@ describe('TimetableStationComponent', () => {
     });
 });
 
-describe('TimetableStationComponent の URL の向き', () => {
-    it('向きが読めない URL は、無いときと同じく上りに置き換える', async () => {
-        const params = {
-            calendar_id: 'cal-1',
-            station_id: 'st-1',
-            trip_direction: 'abc',
-        };
+describe('TimetableStationComponent の URL の値', () => {
+    const CALENDAR = '00000000-0000-4000-8000-000000000001';
+    const STATION = '00000000-0000-4000-8000-0000000000a1';
+    const UNKNOWN_STATION = '00000000-0000-4000-8000-0000000000ff';
+    const TODAY = '00000000-0000-4000-8000-0000000000dd';
+
+    const mark = jest.fn();
+    const clear = jest.fn();
+    const setTitle = jest.fn();
+    const fetchCalendar = jest.fn((): Observable<boolean> => of(true));
+    const fetchTrips = jest.fn(() => of(undefined));
+    let params$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+    let navigate: jest.SpyInstance;
+
+    async function create(
+        params: Record<string, string>,
+        options: { stations?: { stationId: string }[] } = {},
+    ): Promise<ComponentFixture<TimetableStationComponent>> {
+        params$ = new BehaviorSubject(convertToParamMap(params));
+        const ok = () => of(undefined);
         await TestBed.configureTestingModule({
             imports: [TimetableStationComponent],
             providers: [
                 provideRouter([]),
+                { provide: ActivatedRoute, useValue: { paramMap: params$ } },
+                { provide: PageNotFound, useValue: { mark, clear } },
+                { provide: PageMeta, useValue: { setTitle } },
                 {
-                    provide: ActivatedRoute,
-                    useValue: { paramMap: of(convertToParamMap(params)) },
+                    provide: RouteStationListState,
+                    useValue: {
+                        stations: () =>
+                            options.stations ?? [
+                                { stationId: STATION, stationName: '横浜' },
+                            ],
+                        routeStations: () => [],
+                        operatingSystemEndsByRouteId: () => ({}),
+                    },
                 },
-                { provide: TimetableStationService, useValue: {} },
+                {
+                    provide: TodaysCalendarListState,
+                    useValue: {
+                        todaysCalendarId: () => TODAY,
+                        todaysCalendarIds: () => [TODAY],
+                    },
+                },
+                {
+                    provide: TimetableStationService,
+                    useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
+                        fetchCalendar,
+                        fetchTrips,
+                        usedTransferredTrips: () => false,
+                        fetchTripClasses: ok,
+                        fetchOperations: ok,
+                        fetchOperationSightingTimeCrossSections: ok,
+                    },
+                },
                 { provide: NotificationService, useValue: { open: () => {} } },
             ],
         })
             .overrideComponent(TimetableStationComponent, {
-                set: { template: '', imports: [] },
+                set: {
+                    imports: [LazyOptionsDirective],
+                    schemas: [NO_ERRORS_SCHEMA],
+                },
             })
             .compileComponents();
-        const navigate = jest
+        navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
+        const fixture = TestBed.createComponent(TimetableStationComponent);
+        fixture.detectChanges();
+        await flush();
+        fixture.detectChanges();
+        return fixture;
+    }
 
-        TestBed.createComponent(TimetableStationComponent);
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const hasNotFound = (f: ComponentFixture<unknown>) =>
+        f.nativeElement.querySelector('app-not-found-content') !== null;
+    const hasStationTable = (f: ComponentFixture<unknown>) =>
+        f.nativeElement.querySelector('app-timetable-station-table') !== null;
+    const hasBody = (f: ComponentFixture<unknown>) =>
+        f.nativeElement.querySelector('app-control-band') !== null;
 
+    afterEach(() => {
+        jest.clearAllMocks();
+        fetchCalendar.mockImplementation(() => of(true));
+    });
+
+    // Angular は matrix の値の undefined を "undefined" と書く（2026-11-07 の本番で 422）
+    it.each([
+        { calendar_id: 'undefined', station_id: STATION, trip_direction: '0' },
+        { calendar_id: CALENDAR, station_id: 'undefined', trip_direction: '0' },
+        { calendar_id: CALENDAR, station_id: STATION, trip_direction: 'abc' },
+        { calendar_id: CALENDAR, station_id: STATION, trip_direction: '2' },
+        { calendar_id: CALENDAR, station_id: STATION, trip_direction: '' },
+        {
+            calendar_id: CALENDAR,
+            station_id: UNKNOWN_STATION,
+            trip_direction: '0',
+        },
+    ])('%j は見つからない表示にして、補いも取得もしない', async (params) => {
+        const fixture = await create(params);
+
+        expect(mark).toHaveBeenCalledTimes(1);
+        expect(fetchCalendar).not.toHaveBeenCalled();
+        expect(fetchTrips).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(hasNotFound(fixture)).toBe(true);
+        expect(hasBody(fixture)).toBe(true); // 操作帯は残す
+        expect(hasStationTable(fixture)).toBe(false);
+    });
+
+    it('不正な URL から正しい URL へ戻ったら、見つからない題名を捨ててから、詳しい題名を入れ直す', async () => {
+        const fixture = await create({
+            calendar_id: 'undefined',
+            station_id: STATION,
+            trip_direction: '0',
+        });
+        expect(mark).toHaveBeenCalledTimes(1);
+        expect(clear).not.toHaveBeenCalled();
+        setTitle.mockClear();
+
+        params$.next(
+            convertToParamMap({
+                calendar_id: CALENDAR,
+                station_id: STATION,
+                trip_direction: '0',
+            }),
+        );
+        await flush();
+        fixture.detectChanges();
+
+        expect(clear).toHaveBeenCalledTimes(1);
+        expect(hasNotFound(fixture)).toBe(false);
+        // effect の setTitle は clear より後（clear が詳しい題名を消さない）
+        expect(setTitle).toHaveBeenCalled();
+        expect(clear.mock.invocationCallOrder[0]).toBeLessThan(
+            setTitle.mock.invocationCallOrder[0],
+        );
+    });
+
+    it('駅の一覧が空のときは、駅の存在で決めない（読み込みの失敗と区別できない）', async () => {
+        const fixture = await create(
+            {
+                calendar_id: CALENDAR,
+                station_id: UNKNOWN_STATION,
+                trip_direction: '0',
+            },
+            { stations: [] },
+        );
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(hasNotFound(fixture)).toBe(false);
+        expect(fetchCalendar).toHaveBeenCalled();
+    });
+
+    it('向きが無い URL は、今までどおり上りに置き換える', async () => {
+        const fixture = await create({
+            calendar_id: CALENDAR,
+            station_id: STATION,
+        });
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(hasNotFound(fixture)).toBe(false);
         expect(navigate).toHaveBeenCalledWith(
             [
                 'timetable',
                 'station',
                 {
-                    calendar_id: 'cal-1',
-                    station_id: 'st-1',
+                    calendar_id: CALENDAR,
+                    station_id: STATION,
                     trip_direction: '0',
                 },
             ],
             { replaceUrl: true },
         );
+    });
+
+    it('ダイヤが無い URL は、今までどおり今日のダイヤに置き換える', async () => {
+        await create({ station_id: STATION, trip_direction: '1' });
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledWith(
+            [
+                'timetable',
+                'station',
+                {
+                    calendar_id: TODAY,
+                    station_id: STATION,
+                    trip_direction: '1',
+                },
+            ],
+            { replaceUrl: true },
+        );
+    });
+
+    it('値が全部正しければ、見つからない表示にせず取得する', async () => {
+        const fixture = await create({
+            calendar_id: CALENDAR,
+            station_id: STATION,
+            trip_direction: '1',
+        });
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(fetchCalendar).toHaveBeenCalled();
+        expect(hasNotFound(fixture)).toBe(false);
+        expect(hasBody(fixture)).toBe(true);
+    });
+
+    it('存在しないダイヤ（api が null を返す）は、取得のあとで見つからない表示にする', async () => {
+        fetchCalendar.mockImplementation(() => of(false));
+        const fixture = await create({
+            calendar_id: CALENDAR,
+            station_id: STATION,
+            trip_direction: '0',
+        });
+
+        expect(mark).toHaveBeenCalledTimes(1);
+        expect(hasNotFound(fixture)).toBe(true);
+        expect(hasBody(fixture)).toBe(true); // 操作帯は残す
+        expect(hasStationTable(fixture)).toBe(false);
+    });
+
+    it('ダイヤの取得の失敗（5xx・通信の失敗）は見つからない表示にせず、今までどおり失敗として扱う', async () => {
+        fetchCalendar.mockImplementation(() =>
+            throwError(() => new Error('500')),
+        );
+        // fetchData() は失敗を投げ直す（既存の振る舞い）。本物の失敗だけ受け流す
+        const original = TimetableStationComponent.prototype.fetchData;
+        const spy = jest
+            .spyOn(TimetableStationComponent.prototype, 'fetchData')
+            .mockImplementation(function (this: TimetableStationComponent) {
+                return original.call(this).catch(() => undefined);
+            });
+        const fixture = await create({
+            calendar_id: CALENDAR,
+            station_id: STATION,
+            trip_direction: '0',
+        });
+
+        spy.mockRestore();
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(hasNotFound(fixture)).toBe(false);
+        expect(hasBody(fixture)).toBe(true);
+    });
+
+    it('前の URL の「無い」が遅れて届いても、今の正しい URL を見つからない表示にしない', async () => {
+        const first$ = new Subject<boolean>();
+        fetchCalendar.mockImplementationOnce(() => first$);
+        const fixture = await create({
+            calendar_id: CALENDAR,
+            station_id: STATION,
+            trip_direction: '0',
+        });
+
+        params$.next(
+            convertToParamMap({
+                calendar_id: CALENDAR,
+                station_id: STATION,
+                trip_direction: '1',
+            }),
+        );
+        await flush();
+        first$.next(false);
+        first$.complete();
+        await flush();
+        fixture.detectChanges();
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(hasNotFound(fixture)).toBe(false);
+        expect(hasBody(fixture)).toBe(true);
+    });
+
+    it('見つからない表示の操作帯でダイヤを選ぶと Router で遷移し、読み込みの帯は出さない', async () => {
+        const fixture = await create({
+            calendar_id: CALENDAR,
+            station_id: 'undefined',
+            trip_direction: '0',
+        });
+        navigate.mockClear();
+
+        fixture.componentInstance.onCalendarChange(
+            '99999999-2222-3333-4444-555555555555',
+        );
+
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(navigate.mock.calls[0][0])).not.toContain(
+            'undefined',
+        );
+        expect(
+            fixture.nativeElement.querySelector('mat-progress-bar'),
+        ).toBeNull();
+    });
+
+    it('見つからない表示から正しい URL へ移ると、本体に戻って取得し題名も付け直す', async () => {
+        const fixture = await create({
+            calendar_id: CALENDAR,
+            station_id: 'undefined',
+            trip_direction: '0',
+        });
+        expect(hasNotFound(fixture)).toBe(true);
+        setTitle.mockClear();
+
+        params$.next(
+            convertToParamMap({
+                calendar_id: CALENDAR,
+                station_id: STATION,
+                trip_direction: '0',
+            }),
+        );
+        await flush();
+        fixture.detectChanges();
+
+        expect(hasNotFound(fixture)).toBe(false);
+        expect(hasBody(fixture)).toBe(true);
+        expect(fetchCalendar).toHaveBeenCalled();
+        expect(setTitle).toHaveBeenCalledWith(
+            expect.stringContaining('時刻表'),
+        );
+    });
+
+    it('見つからない表示のとき、題名を上書きしない', async () => {
+        await create({
+            calendar_id: CALENDAR,
+            station_id: 'undefined',
+            trip_direction: '0',
+        });
+        TestBed.inject(TimetableStationStore).setTripDirection(1);
+        TestBed.tick();
+
+        expect(setTitle).not.toHaveBeenCalled();
+    });
+
+    it('見つからない表示のとき、読み込みの帯は出さない', async () => {
+        const fixture = await create({
+            calendar_id: CALENDAR,
+            station_id: 'undefined',
+            trip_direction: '0',
+        });
+        TestBed.inject(TimetableStationStore).enableLoading();
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('mat-progress-bar'),
+        ).toBeNull();
     });
 });
 
@@ -122,7 +445,7 @@ describe('TimetableStationComponent の読み込み中', () => {
 
     beforeEach(async () => {
         // fetchData() は失敗を投げ直す（既存の振る舞い）。コンストラクタは受け止めないので、
-        // zone.js が未処理の拒否としてテストを落とす。ここでは本物の fetchData の失敗だけ受け流す
+        // 未処理の拒否としてテストを落とす。ここでは本物の fetchData の失敗だけ受け流す
         const original = TimetableStationComponent.prototype.fetchData;
         fetchDataSpy = jest
             .spyOn(TimetableStationComponent.prototype, 'fetchData')
@@ -141,8 +464,10 @@ describe('TimetableStationComponent の読み込み中', () => {
                     useValue: {
                         paramMap: of(
                             convertToParamMap({
-                                calendar_id: 'cal-1',
-                                station_id: 'st-1',
+                                calendar_id:
+                                    '00000000-0000-4000-8000-000000000001',
+                                station_id:
+                                    '00000000-0000-4000-8000-0000000000a1',
                                 trip_direction: '0',
                             }),
                         ),
@@ -151,10 +476,12 @@ describe('TimetableStationComponent の読み込み中', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: () => calendar$,
                         fetchTrips: ok,
+                        usedTransferredTrips: () => false,
                         fetchTripClasses: ok,
-                        fetchStations: ok,
                         fetchOperations: ok,
                         fetchOperationSightingTimeCrossSections: ok,
                     },
@@ -190,7 +517,7 @@ describe('TimetableStationComponent の読み込み中', () => {
 
     it('取り終わるまでは時刻表の骨組みを出し、「この条件の列車情報はありません」を出さない', () => {
         TestBed.inject(TimetableStationStore).setCalendar({
-            calendarId: 'cal-1',
+            calendarId: '00000000-0000-4000-8000-000000000001',
         } as never);
         fixture.detectChanges();
 
@@ -202,7 +529,7 @@ describe('TimetableStationComponent の読み込み中', () => {
 
     it('取り終えて 0 件なら空表示を出す', async () => {
         TestBed.inject(TimetableStationStore).setCalendar({
-            calendarId: 'cal-1',
+            calendarId: '00000000-0000-4000-8000-000000000001',
         } as never);
 
         await finishFetch();
@@ -286,8 +613,10 @@ describe('TimetableStationComponent の帯の操作', () => {
                     useValue: {
                         paramMap: of(
                             convertToParamMap({
-                                calendar_id: 'cal-1',
-                                station_id: 'st-1',
+                                calendar_id:
+                                    '00000000-0000-4000-8000-000000000001',
+                                station_id:
+                                    '00000000-0000-4000-8000-0000000000a1',
                                 trip_direction: '1',
                             }),
                         ),
@@ -296,10 +625,12 @@ describe('TimetableStationComponent の帯の操作', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: () => of(undefined),
                         fetchTrips: () => of(undefined),
+                        usedTransferredTrips: () => false,
                         fetchTripClasses: () => of(undefined),
-                        fetchStations: () => of(undefined),
                         fetchOperations: () => of(undefined),
                         fetchOperationSightingTimeCrossSections: () =>
                             of(undefined),
@@ -326,16 +657,26 @@ describe('TimetableStationComponent の帯の操作', () => {
         expect(navigate).toHaveBeenCalledWith([
             'timetable',
             'all-line',
-            { calendar_id: 'cal-1', trip_direction: 1 },
+            {
+                calendar_id: '00000000-0000-4000-8000-000000000001',
+                trip_direction: 1,
+            },
         ]);
     });
 
     it('前後の駅へ送ると、ダイヤ・方向を引き継いで駅だけ替える', () => {
-        component.onStep({ id: 'st-2', label: '希望ヶ丘' });
+        component.onStep({
+            id: '00000000-0000-4000-8000-0000000000a2',
+            label: '希望ヶ丘',
+        });
         expect(navigate).toHaveBeenCalledWith([
             'timetable',
             'station',
-            { calendar_id: 'cal-1', station_id: 'st-2', trip_direction: 1 },
+            {
+                calendar_id: '00000000-0000-4000-8000-000000000001',
+                station_id: '00000000-0000-4000-8000-0000000000a2',
+                trip_direction: 1,
+            },
         ]);
     });
 });
@@ -360,10 +701,12 @@ describe('TimetableStationComponent のサーバー', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar,
                         fetchTrips: () => of(undefined),
+                        usedTransferredTrips: () => false,
                         fetchTripClasses: () => of(undefined),
-                        fetchStations: () => of(undefined),
                         fetchOperations: () => of(undefined),
                         fetchOperationSightingTimeCrossSections: () =>
                             of(undefined),
@@ -398,7 +741,11 @@ describe('TimetableStationComponent のサーバー', () => {
 
     it('サーバーではダイヤのタグを付ける', async () => {
         await setup(
-            { calendar_id: 'cal-1', station_id: 'st-1', trip_direction: '0' },
+            {
+                calendar_id: '00000000-0000-4000-8000-000000000001',
+                station_id: '00000000-0000-4000-8000-0000000000a1',
+                trip_direction: '0',
+            },
             [
                 {
                     provide: SsrResponse,
@@ -409,13 +756,19 @@ describe('TimetableStationComponent のサーバー', () => {
 
         TestBed.createComponent(TimetableStationComponent);
 
-        expect(addCacheTags).toHaveBeenCalledWith(['calendar:cal-1']);
+        expect(addCacheTags).toHaveBeenCalledWith([
+            'calendar:00000000-0000-4000-8000-000000000001',
+        ]);
         expect(fetchCalendar).toHaveBeenCalled();
     });
 
     it('サーバーでは今日のダイヤでも充当編成を出さない（ブラウザの最初の描画と形をそろえる）', async () => {
         await setup(
-            { calendar_id: 'cal-1', station_id: 'st-1', trip_direction: '0' },
+            {
+                calendar_id: '00000000-0000-4000-8000-000000000001',
+                station_id: '00000000-0000-4000-8000-0000000000a1',
+                trip_direction: '0',
+            },
             [
                 {
                     provide: SsrResponse,
@@ -423,7 +776,7 @@ describe('TimetableStationComponent のサーバー', () => {
                 },
             ],
         );
-        setTodaysCalendars(['cal-1']);
+        setTodaysCalendars(['00000000-0000-4000-8000-000000000001']);
 
         const component = TestBed.createComponent(
             TimetableStationComponent,
@@ -443,15 +796,19 @@ describe('TimetableStationComponent の圏外の保存', () => {
     const save = jest.fn(() => Promise.resolve());
     const restore = jest.fn();
 
-    const calendar = { calendarId: 'cal-1' } as never;
+    const calendar = {
+        calendarId: '00000000-0000-4000-8000-000000000001',
+    } as never;
     const trips = [{ tripId: 'trip-1' }] as never;
     const tripBlocks = [{ tripBlockId: 'block-1' }] as never;
     const tripClasses = [{ tripClassId: 'class-1' }] as never;
-    const stations = [{ stationId: 'st-1' }] as never;
+    const stations = [
+        { stationId: '00000000-0000-4000-8000-0000000000a1' },
+    ] as never;
     const operations = [{ operationId: 'op-1' }] as never;
     const conditions = {
-        calendarId: 'cal-1',
-        stationId: 'st-1',
+        calendarId: '00000000-0000-4000-8000-000000000001',
+        stationId: '00000000-0000-4000-8000-0000000000a1',
         tripDirection: 0,
     };
 
@@ -482,8 +839,10 @@ describe('TimetableStationComponent の圏外の保存', () => {
                     useValue: {
                         paramMap: of(
                             convertToParamMap({
-                                calendar_id: 'cal-1',
-                                station_id: 'st-1',
+                                calendar_id:
+                                    '00000000-0000-4000-8000-000000000001',
+                                station_id:
+                                    '00000000-0000-4000-8000-0000000000a1',
                                 trip_direction: '0',
                             }),
                         ),
@@ -492,10 +851,12 @@ describe('TimetableStationComponent の圏外の保存', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: ok,
                         fetchTrips: () => trips$,
+                        usedTransferredTrips: () => false,
                         fetchTripClasses: ok,
-                        fetchStations: ok,
                         fetchOperations: () => operations$,
                         fetchOperationSightingTimeCrossSections: ok,
                     },
@@ -516,7 +877,6 @@ describe('TimetableStationComponent の圏外の保存', () => {
         store.setTrips(trips);
         store.setTripBlocks(tripBlocks);
         store.setTripClasses(tripClasses);
-        store.setStations(stations);
         store.setOperations(operations);
     };
 
@@ -526,7 +886,6 @@ describe('TimetableStationComponent の圏外の保存', () => {
         store.setTrips([]);
         store.setTripBlocks([]);
         store.setTripClasses([]);
-        store.setStations([]);
         store.setOperations([]);
     };
 
@@ -557,7 +916,6 @@ describe('TimetableStationComponent の圏外の保存', () => {
                 trips,
                 tripBlocks,
                 tripClasses,
-                stations,
                 operations,
             },
         });
@@ -601,7 +959,6 @@ describe('TimetableStationComponent の圏外の保存', () => {
             trips,
             tripBlocks,
             tripClasses,
-            stations,
             operations,
         });
         expect(fixture.componentInstance.isLoading()).toBe(false);
@@ -665,5 +1022,139 @@ describe('TimetableStationComponent の圏外の保存', () => {
         expect(restore).toHaveBeenCalled();
         expect(fixture.componentInstance.isLoading()).toBe(false);
         expect(fixture.componentInstance.hasFetchedTimetable()).toBe(true);
+    });
+});
+
+describe('TimetableStationComponent の投稿後の取り直し', () => {
+    const calendarId = '00000000-0000-4000-8000-000000000001';
+    const open = jest.fn();
+    const fetchTrips = jest.fn(() => of(undefined));
+    const fetchSightings = jest.fn<Observable<boolean>, []>(() => of(true));
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    const setup = async (todayIds: string[]) => {
+        const ok = () => of(undefined);
+        await TestBed.configureTestingModule({
+            imports: [TimetableStationComponent],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        paramMap: of(
+                            convertToParamMap({
+                                calendar_id: calendarId,
+                                station_id:
+                                    '00000000-0000-4000-8000-0000000000a1',
+                                trip_direction: '0',
+                            }),
+                        ),
+                    },
+                },
+                {
+                    provide: TimetableStationService,
+                    useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
+                        fetchCalendar: ok,
+                        fetchTrips,
+                        usedTransferredTrips: () => false,
+                        fetchTripClasses: ok,
+                        fetchOperations: ok,
+                        fetchOperationSightingTimeCrossSections: fetchSightings,
+                    },
+                },
+                { provide: NotificationService, useValue: { open } },
+                {
+                    provide: OfflineSnapshots,
+                    useValue: { save: jest.fn(), restore: jest.fn() },
+                },
+            ],
+        })
+            .overrideComponent(TimetableStationComponent, {
+                set: { template: '', imports: [] },
+            })
+            .compileComponents();
+        setTodaysCalendars(todayIds);
+        const fixture = TestBed.createComponent(TimetableStationComponent);
+        await flush();
+        // 作ったときの取得を数えないようにする
+        jest.clearAllMocks();
+        return fixture;
+    };
+
+    afterEach(() => {
+        jest.clearAllMocks();
+        fetchSightings.mockImplementation(() => of(true));
+        TestBed.inject(TimetableStationStore).setPartialFailure(false);
+        TestBed.inject(TimetableStationStore).resetLoading();
+    });
+
+    it('投稿されたら充当編成だけを 1 回取り直し、時刻表は取り直さない', async () => {
+        const fixture = await setup([calendarId]);
+
+        TestBed.inject(OperationPostCardService).emitSubmitEvent();
+        await flush();
+
+        expect(fetchSightings).toHaveBeenCalledTimes(1);
+        expect(fetchTrips).not.toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
+        fixture.destroy();
+    });
+
+    it('今日のダイヤでなければ何も取らない', async () => {
+        const fixture = await setup([]);
+
+        TestBed.inject(OperationPostCardService).emitSubmitEvent();
+        await flush();
+
+        expect(fetchSightings).not.toHaveBeenCalled();
+        expect(fetchTrips).not.toHaveBeenCalled();
+        fixture.destroy();
+    });
+
+    it('取得に失敗したら通知を出し、投げない', async () => {
+        const fixture = await setup([calendarId]);
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => {});
+        fetchSightings.mockImplementation(() =>
+            throwError(() => new Error('offline')),
+        );
+
+        TestBed.inject(OperationPostCardService).emitSubmitEvent();
+        await flush();
+
+        expect(open).toHaveBeenCalledWith('データの取得に失敗しました', 'OK');
+        expect(TestBed.inject(TimetableStationStore).isLoading()).toBe(false);
+        consoleError.mockRestore();
+        fixture.destroy();
+    });
+
+    it('取れなかった（false）ときも通知を出す', async () => {
+        const fixture = await setup([calendarId]);
+        fetchSightings.mockImplementation(() => of(false));
+
+        TestBed.inject(OperationPostCardService).emitSubmitEvent();
+        await flush();
+
+        expect(open).toHaveBeenCalledWith('データの取得に失敗しました', 'OK');
+        fixture.destroy();
+    });
+
+    it('取り直しが取れなかったら知らせの帯の印を立て、次に取れたら消す', async () => {
+        const fixture = await setup([calendarId]);
+        const store = TestBed.inject(TimetableStationStore);
+        fetchSightings.mockImplementation(() => of(false));
+
+        TestBed.inject(OperationPostCardService).emitSubmitEvent();
+        await flush();
+        expect(store.partialFailure()).toBe(true);
+
+        fetchSightings.mockImplementation(() => of(true));
+        TestBed.inject(OperationPostCardService).emitSubmitEvent();
+        await flush();
+        expect(store.partialFailure()).toBe(false);
+        fixture.destroy();
     });
 });

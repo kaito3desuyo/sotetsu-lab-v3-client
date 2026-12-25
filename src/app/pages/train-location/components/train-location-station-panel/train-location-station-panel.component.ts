@@ -1,13 +1,21 @@
+import {
+    operationTimetableLink,
+    OperationTimetableLinkAt,
+} from 'src/app/core/utils/operation-timetable-link';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    inject,
     input,
     signal,
 } from '@angular/core';
-import { OperationNumberColorPipe } from 'src/app/core/pipes/operation-number-color.pipe';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { RouterLink } from '@angular/router';
-import { format } from 'date-fns';
+import { formatJst } from 'src/app/core/utils/railway-day';
+import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { TripLabelComponent } from 'src/app/shared/trip-label/trip-label.component';
 import {
     StationArrival,
@@ -18,6 +26,7 @@ import {
     readStationPanelOpen,
     writeStationPanelOpen,
 } from '../../utils/train-location-storage.util';
+import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
 /**
  * 駅の欄: 選んだ駅に次に来る列車を上り・下りに分けて出す（spec「駅の欄」）。
@@ -28,18 +37,29 @@ import {
     templateUrl: './train-location-station-panel.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        FormationNumberLinkComponent,
         RouterLink,
+        MatButtonModule,
+        MatIconModule,
         TripLabelComponent,
         NgTemplateOutlet,
-        OperationNumberColorPipe,
+        OperationNumberTagComponent,
     ],
     host: { class: 'tw-block' },
 })
 export class TrainLocationStationPanelComponent {
+    /** 運用番号のチップから今日の運用別時刻表へ */
+    protected readonly operationTimetableLink = operationTimetableLink;
+    readonly #operationPostDialog = inject(OperationPostDialogService);
+
     readonly stationId = input<string | null>(null);
     readonly stationName = input<string>('');
     readonly interchangeRoutes = input<TrainLocationInterchangeRoute[]>([]);
     readonly arrivals = input<StationArrivals>({ inbound: [], outbound: [] });
+    /** 各行に投稿ボタンを出すか（今日のダイヤのときだけ。M30） */
+    readonly canPost = input(false);
+    /** 運用番号のチップの開き方。今日のダイヤなら 'today'、ほかのダイヤを見ているならそのダイヤの形 */
+    readonly operationLinkAt = input<OperationTimetableLinkAt>('today');
 
     readonly isOpen = signal(readStationPanelOpen());
 
@@ -68,17 +88,28 @@ export class TrainLocationStationPanelComponent {
     }
 
     timeLabel(arrival: StationArrival): string {
-        return format(arrival.time, 'HH:mm') + (arrival.isPassing ? '頃' : '');
+        return (
+            formatJst(arrival.time, 'HH:mm') + (arrival.isPassing ? '頃' : '')
+        );
     }
 
     /** あと何分ラベル（Math.floor）が「2分」以下になる行は淡い accent の地にする */
     departureLabel(arrival: StationArrival): string {
         return arrival.departureTime
-            ? format(arrival.departureTime, 'HH:mm')
+            ? formatJst(arrival.departureTime, 'HH:mm')
             : '';
     }
 
     isImminent(arrival: StationArrival): boolean {
         return arrival.minutesUntil < 3;
+    }
+
+    openPost(row: StationArrival): void {
+        if (!row.operationNumber) {
+            return;
+        }
+        this.#operationPostDialog.open('train_location', {
+            operationNumber: row.operationNumber,
+        });
     }
 }

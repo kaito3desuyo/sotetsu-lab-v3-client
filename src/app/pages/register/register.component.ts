@@ -11,7 +11,6 @@ import {
     Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -31,7 +30,6 @@ import { UserService } from 'src/app/libs/user/usecase/user.service';
     imports: [
         ReactiveFormsModule,
         RouterLink,
-        MatCardModule,
         MatFormFieldModule,
         MatInputModule,
         MatButtonModule,
@@ -51,6 +49,9 @@ export class RegisterComponent {
     readonly #passwordsNotMatchValidator: ValidatorFn = (formGroup) => {
         const passwordControl = formGroup.get('password');
         const confirmPasswordControl = formGroup.get('confirmPassword');
+        if (!passwordControl || !confirmPasswordControl) {
+            return null;
+        }
 
         const password = formGroup.get('password')?.value;
         const confirmPassword = formGroup.get('confirmPassword')?.value;
@@ -135,8 +136,8 @@ export class RegisterComponent {
 
         const result = await tryCatchAsync<void, FetchError>(
             this.#userService.registerUser({
-                username,
-                password,
+                username: username ?? '',
+                password: password ?? '',
             }),
         );
 

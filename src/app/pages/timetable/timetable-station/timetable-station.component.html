@@ -1,8 +1,9 @@
-@if (isLoading()) {
+@if (isLoading() && !notFound()) {
     <div
         class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
     >
         <mat-progress-bar
+            aria-label="読み込み中"
             color="accent"
             mode="indeterminate"
         ></mat-progress-bar>
@@ -18,7 +19,7 @@
          ダイヤの選択中表示「2026/3/14改正 土休日ダイヤ」は約 270px 要り、390px で
          横に並べると改正日の途中で省略される（2026-09-23 実測）。
          並びはダイヤ → 駅（ユーザー指示 2026-10-23。運用表・運用行路図と同じく左がダイヤ） -->
-    <app-control-band [summary]="bandSummary()">
+    <app-control-band [summaryParts]="bandSummary()">
         <header
             class="tw-grid tw-grid-cols-1 tw-gap-x-2 tw-gap-y-4 sm:tw-grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:tw-max-w-[48rem]"
         >
@@ -93,29 +94,37 @@
                     [value]="stationId()"
                     (valueChange)="onStationChange($event)"
                     appLazyOptions
+                    [appLazyOptionsSteps]="stationGroups().length"
                     #lazyStation="appLazyOptions"
                 >
                     <mat-option [value]="allLineOption"
-                        >全線（駅を選ばない）</mat-option
+                        >全線（駅を選択しない）</mat-option
                     >
                     <mat-divider></mat-divider>
-                    @if (lazyStation.ready()) {
-                        @for (group of stationGroups(); track group.routeId) {
-                            <mat-optgroup [label]="group.label">
-                                @for (
-                                    station of group.stations;
-                                    track station.stationId
-                                ) {
-                                    <mat-option [value]="station.stationId">
-                                        {{ station.stationName }}
-                                    </mat-option>
-                                }
-                            </mat-optgroup>
+                    <!-- 押す前は、空き時間に作り終えた群だけを出す（P9）。選んでいる駅は全部そろうまで末尾にも置く -->
+                    @for (
+                        group of lazyStation.ready()
+                            ? stationGroups()
+                            : stationGroups().slice(0, lazyStation.built());
+                        track group.routeId
+                    ) {
+                        <mat-optgroup [label]="group.label">
+                            @for (
+                                station of group.stations;
+                                track station.stationId
+                            ) {
+                                <mat-option [value]="station.stationId">
+                                    {{ station.stationName }}
+                                </mat-option>
+                            }
+                        </mat-optgroup>
+                    }
+                    @if (!lazyStation.ready()) {
+                        @if (selectedStation(); as station) {
+                            <mat-option [value]="station.stationId">
+                                {{ station.stationName }}
+                            </mat-option>
                         }
-                    } @else if (selectedStation(); as station) {
-                        <mat-option [value]="station.stationId">
-                            {{ station.stationName }}
-                        </mat-option>
                     }
                 </mat-select>
             </mat-form-field>
@@ -126,7 +135,7 @@
             <div
                 class="tw-mt-4 tw-flex tw-flex-col tw-gap-2 md:tw-max-w-[48rem]"
             >
-                <p class="tw-m-0 tw-text-xs tw-text-grey-600">前後の駅</p>
+                <p class="tw-m-0 tw-text-xs tw-text-muted">前後の駅</p>
                 <app-step-nav
                     [prev]="neighborStations().prev"
                     [next]="neighborStations().next"
@@ -135,6 +144,16 @@
             </div>
         }
     </app-control-band>
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.timetableStation"
+    ></app-ad-placeholder>
+
+    <!-- 一部の取得に失敗したときの知らせ（docs/design.md「一部取れなかったとき」）。広告枠の下・上り/下りの上。
+         左右は main の p-4 のまま（上り/下りの切り替えと同じ 16px） -->
+    @if (partialFailure()) {
+        <app-partial-failure-notice></app-partial-failure-notice>
+    }
 
     <!-- G0-3/G1: 上り/下りは全幅2セグメントトグル（shared/sticky-direction-toggle）。
          長い時刻表を読みながら切り替えられるよう、これだけトップバーの直下に貼り付ける
@@ -145,7 +164,9 @@
     ></app-sticky-direction-toggle>
 
     <div>
-        @if (!hasFetchedTimetable()) {
+        @if (notFound()) {
+            <app-not-found-content></app-not-found-content>
+        } @else if (!hasFetchedTimetable()) {
             <!-- 取る前は画面からヘッダーを引いた高さで、時刻表と同じ形（時の列・列車のセル 81px。ダイヤの帯は 2026-10-22 に外した）の
                  骨組みを出す。以前は取る前に「この条件の列車情報はありません」が出て、その下の検索カードが
                  届いた時刻表に押し出されていた（CLS 0.51・2026-10-22） -->
@@ -181,14 +202,19 @@
             <app-empty-state
                 icon="train"
                 message="この条件の列車情報はありません"
-                subtitle="ダイヤまたは方向を変えてお試しください。"
+                subtitle="ダイヤまたは方向を変更してお試しください。"
                 [actionLabel]="oppositeDirectionActionLabel()"
                 (actionClick)="onDirectionChange(oppositeDirection())"
             ></app-empty-state>
         } @else if (calendar()) {
             <app-timetable-station-table
                 [showCurrentFormation]="showCurrentFormation()"
+                [specialMarks]="specialMarks()"
             ></app-timetable-station-table>
+            <app-special-trip-note
+                class="tw-mt-4"
+                [notes]="specialNotes()"
+            ></app-special-trip-note>
         }
     </div>
 </main>

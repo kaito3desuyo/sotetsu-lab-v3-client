@@ -1,11 +1,15 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { RouteService } from 'src/app/libs/route/usecase/route.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
 import { TRIP_BLOCK_TIMELINE_FIELDS } from 'src/app/libs/trip-block/usecase/trip-block-fields';
+import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TrainLocationStore } from '../stores/train-location.store';
 import { attachTripClasses } from 'src/app/shared/attach-trip-classes.util';
@@ -16,8 +20,17 @@ export class TrainLocationService {
     readonly #routeService = inject(RouteService);
     readonly #tripClassService = inject(TripClassService);
     readonly #tripBlockService = inject(TripBlockService);
+    readonly #calendarService = inject(CalendarService);
     readonly #operationSightingService = inject(OperationSightingService);
     readonly #operationService = inject(OperationService);
+    readonly #todaysCalendarListState = inject(TodaysCalendarListState);
+
+    /** 現在時刻モードは有効なダイヤの組、時刻指定モードは calendar_id が無ければ取るものが無い */
+    #hasNothingToFetch(): boolean {
+        return this.#store.mode() === 'now'
+            ? this.#todaysCalendarListState.activeCalendarIds().length === 0
+            : !this.#store.calendarId();
+    }
 
     fetchTripClasses(): Observable<void> {
         return this.#tripClassService.findMany({}).pipe(
@@ -29,6 +42,24 @@ export class TrainLocationService {
     }
 
     /**
+     * ダイヤがあるかを確かめる（URL の calendar_id が実在するか）。api は無い ID に 404 でなく
+     * 200 と空の本文（null）を返すので、無いと分かったら false を返す。失敗（5xx・通信の失敗）はエラーのまま流す。
+     */
+    fetchCalendar(): Observable<boolean> {
+        const calendarId = this.#store.calendarId();
+
+        if (!calendarId) {
+            return of(true);
+        }
+
+        return this.#calendarService
+            .findOne({ calendarId })
+            .pipe(
+                map((calendar) => calendar !== null && calendar !== undefined),
+            );
+    }
+
+    /**
      * 指定 calendarId の全列車データ（上下バルク）を取得する。
      * `TripBlockService.findManyByCalendarId` は infrastructure 層で calendarId をキーに
      * キャッシュされるため、train-diagram（N1）と同一 calendarId であればページ間遷移でも
@@ -36,42 +67,60 @@ export class TrainLocationService {
      */
     fetchTripBlocks(): Observable<void> {
         const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
+        const calendarIds = isNow
+            ? this.#todaysCalendarListState.activeCalendarIds()
+            : [];
 
-        if (!calendarId) {
+        if (this.#hasNothingToFetch()) {
             this.#store.setTripBlocksByDirection({});
             return of(undefined);
         }
 
-        return this.#tripBlockService
-            .findManyByCalendarId({
-                calendarId,
-                fields: TRIP_BLOCK_TIMELINE_FIELDS,
-            })
-            .pipe(
-                tap((data) => {
-                    this.#store.setTripBlocksByDirection(
-                        attachTripClasses(data, this.#store.tripClasses()),
-                    );
-                }),
-                map(() => undefined),
-            );
+        // 現在時刻モードはその日に有効なダイヤの組、時刻指定モードは URL の calendar_id で取る
+        const tripBlocks$: Observable<Record<number, TripBlockDetailsDto[]>> =
+            isNow
+                ? this.#tripBlockService
+                      .findManyByCalendarIds({
+                          calendarIds,
+                          fields: TRIP_BLOCK_TIMELINE_FIELDS,
+                      })
+                      .pipe(map((blocks) => ({ 0: blocks })))
+                : this.#tripBlockService.findManyByCalendarId({
+                      calendarId: calendarId as string,
+                      fields: TRIP_BLOCK_TIMELINE_FIELDS,
+                  });
+
+        return tripBlocks$.pipe(
+            tap((data) => {
+                this.#store.setTripBlocksByDirection(
+                    attachTripClasses(data, this.#store.tripClasses()),
+                );
+            }),
+            map(() => undefined),
+        );
     }
 
     /**
-     * 運用の乗り移りを見分けるつながり（運用表・行路図・列車ダイヤグラムと同じ口）を取る。
+     * 運番変更を見分けるつながり（運用表・行路図・列車ダイヤグラムと同じ口）を取る。
      * 折返しの判定にだけ使うので、取れなくても空として扱い（従来の判定のまま）、ページは止めない。
      * 取れなかったことは failed で返す（呼び出し側が、劣化した中身を圏外用に保存しないため）。
      */
     fetchItineraryLinks(): Observable<{ failed: boolean }> {
         const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
 
-        if (!calendarId) {
+        if (this.#hasNothingToFetch()) {
             this.#store.setItineraryLinks([]);
             return of({ failed: false });
         }
 
         return this.#operationService
-            .findManyItineraryLinks({ calendarId })
+            .findManyItineraryLinks(
+                isNow
+                    ? { date: railwayDateKey() }
+                    : { calendarId: calendarId as string },
+            )
             .pipe(
                 tap((links) => {
                     this.#store.setItineraryLinks(links);
@@ -84,6 +133,42 @@ export class TrainLocationService {
             );
     }
 
+    /**
+     * 列車の運用の行を選ぶ範囲（見ているダイヤの運用の id）を取る。
+     * 現在時刻モードはその日に有効な運用、時刻指定モードは URL のダイヤの運用。
+     * 取れなくても空として扱い（先頭の行を使う）、ページは止めない。
+     */
+    fetchOperationIds(): Observable<void> {
+        const calendarId = this.#store.calendarId();
+        const isNow = this.#store.mode() === 'now';
+
+        if (this.#hasNothingToFetch()) {
+            this.#store.setOperationIds([]);
+            return of(undefined);
+        }
+
+        return (
+            isNow
+                ? this.#operationService.findManyActive({
+                      date: railwayDateKey(),
+                  })
+                : this.#operationService.findManyByCalendarId({
+                      calendarId: calendarId as string,
+                  })
+        ).pipe(
+            tap((operations) => {
+                this.#store.setOperationIds(
+                    operations.map((o) => o.operationId),
+                );
+            }),
+            map(() => undefined),
+            catchError(() => {
+                this.#store.setOperationIds([]);
+                return of(undefined);
+            }),
+        );
+    }
+
     /** 選択路線の駅軸（stationSequence 昇順）を取得する。 */
     fetchStationAxis(): Observable<void> {
         const routeId = this.#store.selectedRouteId();
@@ -94,8 +179,8 @@ export class TrainLocationService {
         }
 
         return this.#routeService.findOneWithStations({ routeId }).pipe(
-            tap(({ stations }) => {
-                const ordered = [...stations].sort(
+            tap((data) => {
+                const ordered = [...(data?.stations ?? [])].sort(
                     (a, b) =>
                         (a.stationSequence ?? 0) - (b.stationSequence ?? 0),
                 );
@@ -122,10 +207,22 @@ export class TrainLocationService {
             return of(false);
         }
 
+        return this.fetchOperationSightingTimeCrossSections(missing).pipe(
+            map(() => true),
+        );
+    }
+
+    /**
+     * 取っている分も含めて、指定した運用の目撃クロスセクションを取り直してストアに入れる。
+     * 投稿のあと（'sighting' のキャッシュは捨てられている）に使う。
+     */
+    fetchOperationSightingTimeCrossSections(
+        operationNumbers: readonly string[],
+    ): Observable<void> {
         // 運用ごとに 1 本ずつ取っていたのを、まとめて返す口 1 本にする（api ADR-0003）
         return this.#operationSightingService
             .findManyTimeCrossSectionsByOperationNumbers({
-                operationNumbers: missing,
+                operationNumbers: Array.from(new Set(operationNumbers)),
             })
             .pipe(
                 tap((data) => {
@@ -139,7 +236,7 @@ export class TrainLocationService {
                         );
                     }
                 }),
-                map(() => true),
+                map(() => undefined),
             );
     }
 }

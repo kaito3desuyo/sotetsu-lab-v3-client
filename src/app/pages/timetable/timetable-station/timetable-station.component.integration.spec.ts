@@ -1,9 +1,12 @@
+import { By } from '@angular/platform-browser';
 import {
     Component,
     ChangeDetectionStrategy,
     input,
     signal,
 } from '@angular/core';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import {
     ComponentFixture,
     ComponentFixtureAutoDetect,
@@ -28,7 +31,6 @@ import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-cal
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
-import { StationService } from 'src/app/libs/station/usecase/station.service';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
@@ -44,8 +46,8 @@ import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.d
  * 非同期遅延つき）の後、**追加操作なしで**充当編成が描画されることを検証する。
  * ルートコンポーネント→実ストア→実テーブル→実セルを実描画で通す。
  */
-const CAL = 'cal-2026-weekday';
-const YOKOHAMA = 'st-yokohama';
+const CAL = '00000000-0000-4000-8000-000000000001';
+const YOKOHAMA = '00000000-0000-4000-8000-0000000000a3';
 
 const calendarDto = {
     calendarId: CAL,
@@ -116,6 +118,30 @@ class StubSearchCardComponent {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * 取得はどれも実時間の delay で返るので、描画が条件を満たすまで待つ。
+ * 決まった時間だけ待つと、CI の遅いマシンで間に合わずに落ちた（2026-11-16、#325 の CI）
+ */
+async function waitForRender(
+    fixture: ComponentFixture<TimetableStationComponent>,
+    done: (root: HTMLElement) => boolean,
+    timeoutMs = 5000,
+): Promise<void> {
+    const root = fixture.nativeElement as HTMLElement;
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+        fixture.detectChanges();
+        if (done(root) || Date.now() > deadline) {
+            return;
+        }
+        await sleep(20);
+    }
+}
+
+/** 2 本の列車の行（6001・6003）が描かれたら、初回の取得が済んだとみなす */
+const tripsRendered = (root: HTMLElement): boolean =>
+    ['6001', '6003'].every((n) => root.textContent?.includes(n));
+
 async function setup(overrides?: {
     operationSighting?: unknown;
     tripBlock?: unknown;
@@ -158,7 +184,10 @@ async function setup(overrides?: {
             // ---- libs モック（初回ロードの実解決順序・非同期性をエミュレート） ----
             {
                 provide: CalendarService,
-                useValue: { findOne: () => of(calendarDto).pipe(delay(1)) },
+                useValue: {
+                    findOne: () => of(calendarDto).pipe(delay(1)),
+                    findManySpecial: () => of([]),
+                },
             },
             {
                 provide: TripClassService,
@@ -171,15 +200,6 @@ async function setup(overrides?: {
                                 tripClassColor: '#808080',
                             },
                         ]).pipe(delay(1)),
-                },
-            },
-            {
-                provide: StationService,
-                useValue: {
-                    findMany: () =>
-                        of([{ stationId: YOKOHAMA, stationName: '横浜' }]).pipe(
-                            delay(1),
-                        ),
                 },
             },
             {
@@ -221,6 +241,7 @@ async function setup(overrides?: {
                     MatProgressBarModule,
                     MatSelectModule,
                     DateFnsPipe,
+                    AdPlaceholderComponent,
                     ControlBandComponent,
                     EmptyStateComponent,
                     LazyOptionsDirective,
@@ -265,13 +286,31 @@ describe('TimetableStationComponent 統合（初回ロードの表示モデル�
         globalThis.IntersectionObserver = originalObserver;
     });
 
+    it('操作帯のすぐ下に、このページの広告ユニットの枠を置く', async () => {
+        const fixture = await setup();
+        await waitForRender(fixture, tripsRendered);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const ads = root.querySelectorAll('app-ad-placeholder');
+        expect(ads).toHaveLength(1);
+        expect(ads[0].previousElementSibling?.tagName).toBe('APP-CONTROL-BAND');
+        // jsdom では枠の高さが 0 なので ins は描かれない。枠に渡した ID を見る
+        expect(
+            fixture.debugElement
+                .query(By.directive(AdPlaceholderComponent))
+                .componentInstance.adSlot(),
+        ).toBe(AD_SLOTS.timetableStation);
+    });
+
     it('初回フェッチ解決後、追加操作なしで全セルに充当編成が描画される', async () => {
         const fixture = await setup();
 
         // fetchData の全 await（calendar・運行・種別・駅・運用を並行 → crossSections）が
         // 実時間で解決するのを待つ
-        await sleep(300);
-        fixture.detectChanges();
+        await waitForRender(fixture, (root) =>
+            ['10708', '21101'].every((n) => root.textContent?.includes(n)),
+        );
 
         const text = (fixture.nativeElement as HTMLElement).textContent;
         expect(text).toContain('10708');
@@ -279,10 +318,42 @@ describe('TimetableStationComponent 統合（初回ロードの表示モデル�
         expect(text).not.toContain('不明');
     });
 
+    it('時ごとに section を作り、sr-only の h2「{時} 時」とセルの ul > li で読める', async () => {
+        const fixture = await setup();
+        await waitForRender(fixture, tripsRendered);
+
+        const root = fixture.nativeElement as HTMLElement;
+        const sections = root.querySelectorAll('article > section');
+        expect(sections.length).toBeGreaterThan(0);
+        for (const section of Array.from(sections)) {
+            const h2 = section.querySelector(':scope > h2');
+            expect(h2?.classList).toContain('tw-sr-only');
+            expect(h2?.textContent?.trim()).toMatch(/^\d+ 時$/);
+        }
+        for (const ul of Array.from(
+            root.querySelectorAll('article > section ul'),
+        )) {
+            expect(ul).toHaveAttribute('role', 'list');
+        }
+        // 見える時の数字は、h2 と二重に読まれないよう読み上げから外す
+        for (const section of Array.from(sections)) {
+            const visibleHour = section.querySelector(
+                ':scope > div > span.tw-sticky',
+            );
+            expect(visibleHour).toHaveAttribute('aria-hidden', 'true');
+        }
+        const cells = root.querySelectorAll(
+            'article > section ul > li[app-timetable-station-trip-cell]',
+        );
+        expect(cells.length).toBeGreaterThan(0);
+        expect(
+            root.querySelectorAll('app-timetable-station-trip-cell').length,
+        ).toBe(0);
+    });
+
     it('下部に「時刻表を検索する」カードは出ない（帯に寄せた）', async () => {
         const fixture = await setup();
-        await sleep(300);
-        fixture.detectChanges();
+        await waitForRender(fixture, tripsRendered);
 
         expect(
             (fixture.nativeElement as HTMLElement).querySelector(
@@ -301,8 +372,9 @@ describe('TimetableStationComponent 統合（初回ロードの表示モデル�
             },
         });
 
-        await sleep(300);
-        fixture.detectChanges();
+        await waitForRender(fixture, (root) =>
+            ['21101', '不明'].every((s) => root.textContent?.includes(s)),
+        );
 
         const text = (fixture.nativeElement as HTMLElement).textContent;
         // 結果に無い運用（51）のみ「不明」、ある運用（52）は編成表示
@@ -319,8 +391,7 @@ describe('TimetableStationComponent 統合（初回ロードの表示モデル�
         );
         const fixture = await setup({ tripBlock: { findManyByFilter } });
 
-        await sleep(300);
-        fixture.detectChanges();
+        await waitForRender(fixture, tripsRendered);
 
         const text = (fixture.nativeElement as HTMLElement).textContent;
         expect(findManyByFilter).toHaveBeenCalledTimes(1);

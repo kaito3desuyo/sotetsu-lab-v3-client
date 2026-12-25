@@ -144,6 +144,7 @@ describe('OperationRouteDiagramStore', () => {
         store.setSelectedRouteIds(['honsen']);
         const data = {
             operationTrips: { trips: [] },
+            special: { calendarId: 'S' },
             itineraryLinks: [{ tripOperationListId: 'link-1' }],
             stations: [{ stationId: 'st-1' }],
             stationAliases: { 'st-2': 'st-1' },
@@ -186,6 +187,7 @@ describe('OperationRouteDiagramStore', () => {
             conditions,
             data: {
                 operationTrips: expect.anything(),
+                special: null,
                 itineraryLinks: [],
                 stations,
                 stationAliases: {},
@@ -214,5 +216,37 @@ describe('OperationRouteDiagramStore', () => {
             apply: expect.any(Function),
         });
         expect(store.stations()).toEqual([{ stationId: 'st-2' }]);
+    });
+
+    it('linkCalendarId は、URL の組があればその親、無ければ運用のダイヤ', () => {
+        store.setOperationTrips({
+            operation: { calendarId: 'special-cal' },
+            trips: [],
+        } as never);
+        expect(store.linkCalendarId()).toBe('special-cal');
+
+        store.setSelection({ calendarId: 'parent', specialId: 'S' });
+        expect(store.linkCalendarId()).toBe('parent');
+
+        store.setSelection(null);
+        expect(store.linkCalendarId()).toBe('special-cal');
+    });
+
+    it('組を替えると special を null にし、同じ組なら残す', () => {
+        const special = { calendarId: 'S', calendarName: '臨' } as never;
+        store.setSelection({ calendarId: 'P', specialId: 'S' });
+        store.setSpecial(special);
+
+        store.setSelection({ calendarId: 'P', specialId: 'S' });
+        expect(store.special()).toBe(special);
+
+        store.setSelection({ calendarId: 'Q', specialId: null });
+        expect(store.special()).toBeNull();
+    });
+
+    it('圏外用の保存の中身に special を含める', () => {
+        const special = { calendarId: 'S' } as never;
+        store.setSpecial(special);
+        expect(store.snapshot().special).toBe(special);
     });
 });

@@ -22,13 +22,19 @@ import { visibleStations } from 'src/app/core/utils/visible-stations.util';
 import { AgencyDetailsDto } from 'src/app/libs/agency/usecase/dtos/agency-details.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
-import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
-import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import {
+    TripBlockDetailsDto,
+    TripBlockWithTripsDto,
+} from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
+import {
+    TripDetailsDto,
+    TripWithTimesDto,
+} from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import {
     FilterChipOption,
     FilterChipValue,
 } from 'src/app/shared/filter-chips/filter-chip-option.type';
-import { sortByThroughServiceAgency } from 'src/app/shared/agencies-in-through-service-order.util';
+import { buildRouteChipOptions } from 'src/app/shared/route-chip-options.util';
 import { ownAgencyRouteIds } from 'src/app/shared/own-agency-route-ids.util';
 import { hasVisibleStop, tripEndpoints } from '../utils/trip-endpoints.util';
 import { traversedRouteIds } from '../utils/traversed-route-ids.util';
@@ -42,11 +48,21 @@ type StoreProps = {
     agencies: AgencyDetailsDto[];
     /** 路線チップの並び順（routeId）。ハンバーガーメニューの駅名選択・列車位置情報と同じ順 */
     routeOrder: string[];
-    tripBlocks: TripBlockDetailsDto[];
+    tripBlocks: TripBlockWithTripsDto[];
     selectedRouteIds: string[];
     pageSettings: PageEvent;
     loadingQueue: boolean[];
     hasFetchedTripBlocks: boolean;
+    /**
+     * `tripBlocks` が、サーバーが 1 ページ目に描いた分だけ（全量でない）か。
+     * 全量が届く（setTripBlocks・restoreSnapshot）と false に戻る。
+     */
+    isPartial: boolean;
+    /** 削った配列を積んだときの 1 ページの本数と、ページ送りに出す全体の本数 */
+    partialPageSize: number;
+    partialListedCount: number;
+    /** isPartial の間に、路線の絞り込みを利用者が変えたか（削った配列では描けない） */
+    partialRoutesChanged: boolean;
 };
 
 /**
@@ -74,6 +90,10 @@ const initialState: StoreProps = {
     },
     loadingQueue: [],
     hasFetchedTripBlocks: false,
+    isPartial: false,
+    partialPageSize: 0,
+    partialListedCount: 0,
+    partialRoutesChanged: false,
 };
 
 /** 表示方向に並べ替えた駅リスト（上り = 逆順）。 */
@@ -103,13 +123,9 @@ const SORTED_ORDER_KEY = makeStateKey<SortedOrderTransfer>(
  * （並びは全駅で決め、絞り込みは行を隠すだけ）。並べ方は sort-trips.util.ts を参照。
  */
 function sortedAllTrips(
-    orderedStations: StationDetailsDto[],
-    tripBlocks: TripBlockDetailsDto[],
-    presorted?: TripBlockDetailsDto[],
-): TripDetailsDto[] {
-    return (
-        presorted ?? TimetableAllLineUtil.sortTrips(orderedStations, tripBlocks)
-    ).flatMap((tripBlock) => tripBlock.trips);
+    sortedBlocks: TripBlockWithTripsDto[],
+): TripWithTimesDto[] {
+    return sortedBlocks.flatMap((tripBlock) => tripBlock.trips);
 }
 
 /** TransferState の並びで tripBlocks を並べる。条件・中身が合わなければ null。 */
@@ -117,8 +133,8 @@ function applyTransferredOrder(
     transferred: SortedOrderTransfer | null,
     calendarId: CalendarDetailsDto['calendarId'] | null,
     tripDirection: TripDetailsDto['tripDirection'] | null,
-    tripBlocks: TripBlockDetailsDto[],
-): TripBlockDetailsDto[] | null {
+    tripBlocks: TripBlockWithTripsDto[],
+): TripBlockWithTripsDto[] | null {
     if (
         !transferred ||
         transferred.calendarId !== calendarId ||
@@ -164,42 +180,13 @@ function extractRoutes(
     return [...seen.values()];
 }
 
-/**
- * 路線チップの選択肢。会社ごとにまとめ（`group` = 会社名）、会社は会社チップと同じ
- * 「相鉄と直通を始めた順」、会社の中の路線はハンバーガーメニューの駅名選択と同じ系統順
- * （RouteStationListState の整列順）にする（ユーザー指示 2026-09-24。列車位置情報・
- * 列車ダイヤグラムも同じ）。並び順に無い路線は、駅の並び順のまま後ろに付ける。
- */
+/** 路線チップの選択肢（並びは buildRouteChipOptions。列車の入力の操作帯と共通） */
 function extractRouteOptions(
     stations: StationDetailsDto[],
     agencies: AgencyDetailsDto[],
     routeOrder: string[],
 ): FilterChipOption[] {
-    const agencyNames = new Map(
-        agencies.map((agency) => [agency.agencyId, agency.agencyName]),
-    );
-    const rank = (routeId: string): number => {
-        const index = routeOrder.indexOf(routeId);
-        return index < 0 ? Infinity : index;
-    };
-    const routesInOrder = extractRoutes(stations)
-        .map((route, index) => ({ route, index }))
-        .sort(
-            (a, b) =>
-                rank(a.route.routeId) - rank(b.route.routeId) ||
-                a.index - b.index,
-        )
-        .map(({ route }) => route);
-    // 会社のまとまりは会社チップと同じ「相鉄と直通を始めた順」（会社の中は系統順のまま）
-    return sortByThroughServiceAgency(
-        routesInOrder,
-        (route) => route.agencyId,
-        agencies,
-    ).map((route) => ({
-        value: route.routeId,
-        label: route.routeName,
-        group: route.agencyId ? agencyNames.get(route.agencyId) : undefined,
-    }));
+    return buildRouteChipOptions(extractRoutes(stations), agencies, routeOrder);
 }
 
 export const TimetableAllLineStore = signalStore(
@@ -217,6 +204,10 @@ export const TimetableAllLineStore = signalStore(
             loadingQueue,
             calendarId,
             hasFetchedTripBlocks,
+            isPartial,
+            partialPageSize,
+            partialListedCount,
+            partialRoutesChanged,
         }) => {
             const transferState = inject(TransferState);
             const isServer = isPlatformServer(inject(PLATFORM_ID));
@@ -230,10 +221,10 @@ export const TimetableAllLineStore = signalStore(
             // サーバーで並べた順を TransferState で渡し、ブラウザの最初の 1 回は並べ替えない。
             // computed の中で TransferState を書く・消すのは副作用だが、SSR から hydration への
             // 1 回きりの受け渡しなので許す（使い終わりはキーの remove で表し、旗は持たない）
-            const sortedTrips = computed(() => {
+            const sortedBlocks = computed(() => {
                 const blocks = tripBlocks();
                 if (blocks.length === 0) {
-                    return sortedAllTrips(orderedStations(), blocks);
+                    return blocks;
                 }
                 if (isServer) {
                     const sorted = TimetableAllLineUtil.sortTrips(
@@ -245,10 +236,17 @@ export const TimetableAllLineStore = signalStore(
                         tripDirection: tripDirection(),
                         order: sorted.map((tripBlock) => tripBlock.tripBlockId),
                     });
-                    return sortedAllTrips(orderedStations(), blocks, sorted);
+                    return sorted;
+                }
+                // 削った配列はサーバーで並べた順のまま届く。並びの鍵は全量が届くまで残す
+                if (isPartial()) {
+                    return blocks;
                 }
                 if (!transferState.hasKey(SORTED_ORDER_KEY)) {
-                    return sortedAllTrips(orderedStations(), blocks);
+                    return TimetableAllLineUtil.sortTrips(
+                        orderedStations(),
+                        blocks,
+                    );
                 }
                 const presorted = applyTransferredOrder(
                     transferState.get(SORTED_ORDER_KEY, null),
@@ -257,12 +255,12 @@ export const TimetableAllLineStore = signalStore(
                     blocks,
                 );
                 transferState.remove(SORTED_ORDER_KEY);
-                return sortedAllTrips(
-                    orderedStations(),
-                    blocks,
-                    presorted ?? undefined,
+                return (
+                    presorted ??
+                    TimetableAllLineUtil.sortTrips(orderedStations(), blocks)
                 );
             });
+            const sortedTrips = computed(() => sortedAllTrips(sortedBlocks()));
             /**
              * 列に出す列車。路線の絞り込み中は、表示駅に 1 つも停まらない（隠れた路線で完結する）列車を
              * 外す（ユーザー指示 2026-09-24）。並びは全駅で決めたものをそのまま使う。
@@ -277,7 +275,19 @@ export const TimetableAllLineStore = signalStore(
                 );
                 return trips.filter((trip) => hasVisibleStop(trip, visibleIds));
             });
+            /**
+             * 削った配列では描けない状態（2 ページ目以降・利用者が変えた路線の絞り込み）。
+             * 全量が届くまで列を出さず、読み込み中の表示にする
+             */
+            const isAwaitingFullTrips = computed(
+                () =>
+                    isPartial() &&
+                    (partialRoutesChanged() ||
+                        pageSettings().pageIndex !== 0 ||
+                        pageSettings().pageSize !== partialPageSize()),
+            );
             const pagedTrips = computed(() => {
+                if (isAwaitingFullTrips()) return [];
                 const settings = pageSettings();
                 return listedTrips().filter(
                     (_, i) =>
@@ -293,12 +303,21 @@ export const TimetableAllLineStore = signalStore(
                  */
                 pagination: computed(() => ({
                     ...pageSettings(),
-                    length: listedTrips().length,
+                    length: isPartial()
+                        ? partialListedCount()
+                        : listedTrips().length,
                 })),
+                /** ダイヤ並び替え済みの運行（ページング前）。サーバーが 1 ページ目の分を削って積むのに使う */
+                sortedBlocks,
+                /** 絞り込み後の列に出す列車（ページング前） */
+                listedTrips,
+
                 isLoading: computed(() => loadingQueue().length > 0),
                 /** ダイヤがあって、まだ取り終えていない（骨組みを出すとき） */
                 isAwaitingTripBlocks: computed(
-                    () => !!calendarId() && !hasFetchedTripBlocks(),
+                    () =>
+                        (!!calendarId() && !hasFetchedTripBlocks()) ||
+                        isAwaitingFullTrips(),
                 ),
 
                 /**
@@ -394,6 +413,13 @@ export const TimetableAllLineStore = signalStore(
                 pageSettings: { ...state.pageSettings, pageIndex: 0 },
             }));
         };
+        /** 利用者が絞り込みを変えた。削った配列の間は、全量が届くまで列を出さない */
+        const changeSelectedRouteIds = (routeIds: FilterChipValue[]): void => {
+            setSelectedRouteIds(routeIds);
+            if (store.isPartial()) {
+                patchState(store, { partialRoutesChanged: true });
+            }
+        };
 
         return {
             nextFetchSeq(): number {
@@ -402,11 +428,13 @@ export const TimetableAllLineStore = signalStore(
             isLatestFetch(seq: number): boolean {
                 return seq === fetchSeq;
             },
-            setCalendarId(calendarId: CalendarDetailsDto['calendarId']): void {
+            setCalendarId(
+                calendarId: CalendarDetailsDto['calendarId'] | null,
+            ): void {
                 patchState(store, { calendarId });
             },
             setTripDirection(
-                tripDirection: TripDetailsDto['tripDirection'],
+                tripDirection: TripDetailsDto['tripDirection'] | null,
             ): void {
                 patchState(store, { tripDirection });
             },
@@ -414,7 +442,7 @@ export const TimetableAllLineStore = signalStore(
              * trip_block_id が変わったらページネーションを 0 に戻す（旧 resolver と同じ挙動）。
              */
             setTripBlockId(
-                tripBlockId: TripBlockDetailsDto['tripBlockId'],
+                tripBlockId: TripBlockDetailsDto['tripBlockId'] | null,
             ): void {
                 const changed = store.tripBlockId() !== tripBlockId;
                 patchState(store, { tripBlockId });
@@ -427,13 +455,35 @@ export const TimetableAllLineStore = signalStore(
             setStations(stations: StationDetailsDto[]): void {
                 patchState(store, { stations });
             },
-            setTripBlocks(tripBlocks: TripBlockDetailsDto[]): void {
-                patchState(store, { tripBlocks });
+            /** 全量を入れる。削った配列で描いていた状態も終わる */
+            setTripBlocks(tripBlocks: TripBlockWithTripsDto[]): void {
+                patchState(store, {
+                    tripBlocks,
+                    isPartial: false,
+                    partialRoutesChanged: false,
+                });
+            },
+            /**
+             * サーバーが 1 ページ目に描いた分だけ（サーバーで並べた順）を入れる。全量が届くまで isPartial が true。
+             * `listedCount` は、ページ送りに出す絞り込み後の全体の本数。
+             */
+            setPartialTripBlocks(params: {
+                tripBlocks: TripBlockWithTripsDto[];
+                pageSize: number;
+                listedCount: number;
+            }): void {
+                patchState(store, {
+                    tripBlocks: params.tripBlocks,
+                    isPartial: true,
+                    partialPageSize: params.pageSize,
+                    partialListedCount: params.listedCount,
+                    partialRoutesChanged: false,
+                });
             },
             setPageSettings(pageSettings: PageEvent): void {
                 patchState(store, { pageSettings });
             },
-            setSelectedRouteIds,
+            setSelectedRouteIds: changeSelectedRouteIds,
             setAgencies(agencies: AgencyDetailsDto[]): void {
                 patchState(store, { agencies });
             },
@@ -494,6 +544,8 @@ export const TimetableAllLineStore = signalStore(
                     agencies: data.agencies,
                     routeOrder: data.routeOrder,
                     tripBlocks: data.tripBlocks,
+                    isPartial: false,
+                    partialRoutesChanged: false,
                 });
             },
         };

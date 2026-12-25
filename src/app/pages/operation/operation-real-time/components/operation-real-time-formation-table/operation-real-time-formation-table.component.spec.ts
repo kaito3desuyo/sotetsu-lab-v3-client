@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import { OperationCurrentPositionDto } from 'src/app/libs/operation/usecase/dtos/operation-current-position.dto';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
@@ -20,6 +21,12 @@ const expecting = (operationNumber: string) =>
     ({
         expectedSighting: { operation: { operationNumber } },
     }) as OperationSightingTimeCrossSectionDto;
+
+/** 今日の臨時のダイヤ（◆ の判定に使う）。実物は HTTP で取るので差し替える */
+const todaysCalendarListStub = {
+    provide: TodaysCalendarListState,
+    useValue: { todaysSpecialCalendarIds: signal(new Set(['sp-1'])) },
+};
 
 const deviceStorageStub = {
     provide: DeviceStorage,
@@ -41,6 +48,7 @@ async function createTable(
                 provide: AgencyListState,
                 useValue: { agencies: signal([]) },
             },
+            todaysCalendarListStub,
         ],
     })
         .overrideComponent(OperationRealTimeFormationTableComponent, {
@@ -101,6 +109,7 @@ describe('OperationRealTimeFormationTableComponent', () => {
                     provide: AgencyListState,
                     useValue: { agencies: signal([]) },
                 },
+                todaysCalendarListStub,
             ],
         })
             .overrideComponent(OperationRealTimeFormationTableComponent, {
@@ -130,8 +139,22 @@ describe('OperationRealTimeFormationTableComponent', () => {
     const numbers = () =>
         component.filteredFormations().map((f) => f.formationNumber);
 
+    it('今日の臨時のダイヤの id をカードへ渡す（現在位置の ◆ の判定用）', () => {
+        expect([...component.specialCalendarIds()]).toEqual(['sp-1']);
+    });
+
     it('何も選んでいなければ全部の編成を出す', () => {
         expect(numbers()).toEqual(['5101', '10701', '10702']);
+    });
+
+    it('2 列は 1536px から（1280px の 2 列ではカードが 269px で投稿ボタンがはみ出す）', () => {
+        const card = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-operation-real-time-formation-card',
+        );
+        const classes = card!.parentElement!.classList;
+
+        expect(classes.contains('2xl:tw-grid-cols-2')).toBe(true);
+        expect(classes.contains('xl:tw-grid-cols-2')).toBe(false);
     });
 
     it('会社で絞り込む', () => {

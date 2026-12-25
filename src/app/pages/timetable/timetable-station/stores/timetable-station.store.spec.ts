@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { buildCalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
 import { TimetableStationStore } from './timetable-station.store';
 
 const trip6436 = {
@@ -51,7 +52,7 @@ describe('TimetableStationStore', () => {
         // 付与された tripBlock を直接見る。↪ に出すかどうか（この先の列車だけ）は
         // TimetableStationFindOtherTripsInSameTripBlockPipe の責務で、その spec で確かめる
         const trip = data[0].trips[0];
-        const tripNumbers = trip.tripBlock.trips.map((o) => o.tripNumber);
+        const tripNumbers = trip.tripBlock?.trips.map((o) => o.tripNumber);
 
         expect(tripNumbers).toEqual(['9436', '6436']);
     });
@@ -106,5 +107,61 @@ describe('TimetableStationStore', () => {
 
         expect(store.calendarId()).toBe('cal-2');
         expect(store.snapshot()).toEqual(snapshot);
+    });
+    describe('operationIds（充当編成を取る運用）', () => {
+        const lists = (...ids: string[]) =>
+            ids.map((operationId) => ({ operationId }));
+        const trips = [
+            // 臨時の写しが先頭にある定期の列車
+            {
+                tripId: 'a',
+                calendarId: 'reg',
+                times: [],
+                tripOperationLists: lists('op-copy', 'op-reg'),
+            },
+            // 臨時ダイヤの列車
+            {
+                tripId: 'b',
+                calendarId: 'sp-1',
+                times: [],
+                tripOperationLists: lists('op-reg', 'op-sp'),
+            },
+            // 運用の行が無い列車
+            {
+                tripId: 'c',
+                calendarId: 'reg',
+                times: [],
+                tripOperationLists: [],
+            },
+        ] as never;
+
+        it('列車のダイヤに合う運用の行から選ぶ', () => {
+            const store = TestBed.inject(TimetableStationStore);
+            store.setTrips(trips);
+            store.setOperationScope(
+                buildCalendarOperationScope(
+                    'reg',
+                    new Map([
+                        [
+                            'reg',
+                            [{ operationId: 'op-reg', operationNumber: '95G' }],
+                        ],
+                        [
+                            'sp-1',
+                            [{ operationId: 'op-sp', operationNumber: '91K' }],
+                        ],
+                    ]),
+                ),
+            );
+
+            expect(store.operationIds()).toEqual(['op-reg', 'op-sp']);
+        });
+
+        it('範囲が無ければ先頭の行', () => {
+            const store = TestBed.inject(TimetableStationStore);
+            store.setTrips(trips);
+
+            expect(store.operationIds()).toEqual(['op-copy', 'op-reg']);
+        });
     });
 });

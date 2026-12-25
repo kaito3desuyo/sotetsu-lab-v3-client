@@ -1,6 +1,6 @@
 <section class="tw-flex tw-flex-col tw-gap-4 tw-p-6">
     <header class="tw-flex tw-flex-row tw-items-center tw-justify-between">
-        <h2 class="mat-h2 !tw-m-0">ダイヤを選択する</h2>
+        <h2 class="tw-m-0 tw-text-lg tw-font-bold">ダイヤを選択する</h2>
         <button
             mat-icon-button
             aria-label="ダイヤ選択ダイアログを閉じる"
@@ -30,6 +30,15 @@
                         }}
                         {{ calendar.calendarName }}
                     </mat-option>
+                }
+                @if (specials().length > 0) {
+                    <mat-optgroup label="臨時ダイヤ">
+                        @for (special of specials(); track special.calendarId) {
+                            <mat-option [value]="special.calendarId">
+                                {{ special.calendarName }}
+                            </mat-option>
+                        }
+                    </mat-optgroup>
                 }
             </mat-select>
         </mat-form-field>

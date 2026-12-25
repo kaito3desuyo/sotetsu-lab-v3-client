@@ -2,27 +2,47 @@ import { FetchError } from 'src/app/core/classes/custom-error';
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     inject,
     input,
     output,
+    viewChild,
+    ElementRef,
 } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.service';
 import { afterFirstRender } from 'src/app/core/ssr/first-render';
 import { tryCatchAsync } from 'src/app/core/utils/error-handling';
 import { safeReturnTo } from 'src/app/core/utils/return-to';
 import { TokenState } from 'src/app/global-states/token.state';
 import { UserState } from 'src/app/global-states/user.state';
 import { AuthService } from 'src/app/libs/auth/usecase/auth.service';
+import {
+    helpHeading,
+    toHelpPage,
+    toHelpPath,
+} from 'src/app/layout/page-help/page-help';
+import {
+    PageHelpSheetComponent,
+    PageHelpSheetData,
+} from 'src/app/layout/page-help/page-help-sheet.component';
 
 @Component({
     selector: 'app-header',
     templateUrl: './header.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatButtonModule, MatIconModule, MatMenuModule, MatSnackBarModule],
+    imports: [
+        MatButtonModule,
+        MatIconModule,
+        MatMenuModule,
+        MatSnackBarModule,
+        RouterLink,
+    ],
 })
 export class HeaderComponent {
     #router = inject(Router);
@@ -30,9 +50,18 @@ export class HeaderComponent {
     readonly #authService = inject(AuthService);
     readonly #tokenState = inject(TokenState);
     readonly #userState = inject(UserState);
+    readonly #bottomSheet = inject(MatBottomSheet);
+    readonly #ga = inject(GoogleAnalyticsService);
 
     /** サーバーと、それを引き継ぐ最初の描画はゲストの形にする（spec 5.3。CDN で別の人に配られるため） */
     readonly isLoggedIn = afterFirstRender(this.#userState.isLoggedIn, false);
+    /** 名前をマイページへのリンクにするか（サイドナビの canShowMyPage と同じ。viewer はガードに戻されるので行き止まりになる） */
+    readonly canLinkMyPage = afterFirstRender(
+        computed(
+            () => this.#userState.isLoggedIn() && !this.#userState.isViewer(),
+        ),
+        false,
+    );
     readonly displayName = this.#userState.displayName;
 
     /**
@@ -41,7 +70,20 @@ export class HeaderComponent {
      */
     readonly pageTitle = input<string>('');
 
+    /** サイドナビが開いているか（ハンバーガーの aria-expanded に出す） */
+    readonly menuOpen = input<boolean>(false);
+
+    private readonly menuButtonRef = viewChild<
+        unknown,
+        ElementRef<HTMLButtonElement>
+    >('menuButton', { read: ElementRef });
+
     clickButton = output<void>();
+
+    /** サイドナビを Esc や背景のクリックで閉じたとき、開いたボタンへフォーカスを戻す */
+    focusMenuButton(): void {
+        this.menuButtonRef()?.nativeElement.focus();
+    }
 
     /**
      * ログイン・登録のページから別の側へ移るときは、そのページが持つ return_to を引き継ぐ
@@ -56,6 +98,17 @@ export class HeaderComponent {
             );
         }
         return safeReturnTo(url);
+    }
+
+    /** 「?」: このページの見方をシートで出す（M25） */
+    onClickHelp(): void {
+        const path = toHelpPath(this.#router.url);
+        const data: PageHelpSheetData = { pageTitle: this.pageTitle(), path };
+        this.#bottomSheet.open(PageHelpSheetComponent, {
+            data,
+            ariaLabel: helpHeading(data.pageTitle),
+        });
+        this.#ga.sendEvent('help_open', { page: toHelpPage(path) });
     }
 
     onClickRegister(): void {

@@ -1,0 +1,551 @@
+@if (isLoading()) {
+    <div
+        class="tw-fixed tw-left-0 tw-top-[48px] tw-z-[60] tw-w-full md:tw-top-[64px]"
+    >
+        <mat-progress-bar
+            aria-label="読み込み中"
+            color="accent"
+            mode="indeterminate"
+        ></mat-progress-bar>
+    </div>
+}
+
+<main
+    class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
+>
+    <!-- 操作部はページ上端の全幅の白帯に載せる（運用表と同じ）。畳んだ間は要約の行だけが残る -->
+    <app-control-band
+        [summaryParts]="bandSummary()"
+        [filterActive]="filterActive()"
+        [clearable]="true"
+        (clear)="onClearFilter()"
+    >
+        <div
+            class="tw-flex tw-flex-col tw-gap-3 md:tw-flex-row md:tw-flex-wrap md:tw-items-center"
+            data-testid="trips-condition"
+        >
+            <mat-form-field
+                class="tw-min-w-0 md:tw-w-72 md:tw-flex-none"
+                subscriptSizing="dynamic"
+            >
+                <mat-label>ダイヤ</mat-label>
+                <mat-select
+                    data-testid="trips-calendar"
+                    [panelWidth]="null"
+                    [value]="calendarId()"
+                    (valueChange)="onCalendarChange($event)"
+                >
+                    <mat-select-trigger>{{
+                        selectedLabel()
+                    }}</mat-select-trigger>
+                    @for (
+                        option of calendarOptions();
+                        track option.calendarId
+                    ) {
+                        <mat-option [value]="option.calendarId">
+                            @if (option.isSpecial) {
+                                <span class="tw-pl-4">{{ option.label }}</span>
+                            } @else {
+                                {{ optionLabel(option) }}
+                            }
+                        </mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <div class="md:tw-w-48" data-testid="trips-direction">
+                <app-segment-toggle
+                    ariaLabel="方向"
+                    [options]="directionOptions"
+                    [value]="directionValue()"
+                    (valueChange)="onDirectionChange($event)"
+                ></app-segment-toggle>
+            </div>
+            <mat-form-field class="md:tw-w-44" subscriptSizing="dynamic">
+                <mat-label>列車番号</mat-label>
+                <input
+                    matInput
+                    type="text"
+                    autocomplete="off"
+                    #tripQueryInput
+                    data-testid="trips-query"
+                    [value]="tripNumberQuery()"
+                    (input)="onQueryInput($event)"
+                />
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-44" subscriptSizing="dynamic">
+                <mat-label>運用番号</mat-label>
+                <input
+                    matInput
+                    type="text"
+                    autocomplete="off"
+                    data-testid="trips-operation-query"
+                    [value]="filter().operationNumber"
+                    (input)="onOperationInput($event)"
+                />
+            </mat-form-field>
+        </div>
+        <div class="tw-mt-4" data-testid="trips-class-row">
+            <p class="tw-m-0 tw-mb-2 tw-text-xs tw-text-muted">種別</p>
+            <div data-testid="trips-class-chips">
+                <app-filter-chips
+                    ariaLabel="種別で絞り込み"
+                    mode="multiple"
+                    [options]="classChipOptions()"
+                    [selected]="filter().tripClassNames"
+                    (selectedChange)="onClassChange($event)"
+                ></app-filter-chips>
+            </div>
+        </div>
+        <div
+            class="tw-mt-4 tw-flex tw-flex-col tw-gap-3 md:tw-flex-row md:tw-flex-wrap md:tw-items-center"
+            data-testid="trips-station-row"
+        >
+            <mat-form-field class="md:tw-w-44" subscriptSizing="dynamic">
+                <mat-label>始発駅</mat-label>
+                <mat-select
+                    data-testid="trips-first-station"
+                    [value]="filter().firstStationId"
+                    (valueChange)="onFilterChange({ firstStationId: $event })"
+                >
+                    <mat-option [value]="null">すべて</mat-option>
+                    @for (o of firstStationOptions(); track o.stationId) {
+                        <mat-option [value]="o.stationId">{{
+                            o.name
+                        }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-44" subscriptSizing="dynamic">
+                <mat-label>終着駅</mat-label>
+                <mat-select
+                    data-testid="trips-last-station"
+                    [value]="filter().lastStationId"
+                    (valueChange)="onFilterChange({ lastStationId: $event })"
+                >
+                    <mat-option [value]="null">すべて</mat-option>
+                    @for (o of lastStationOptions(); track o.stationId) {
+                        <mat-option [value]="o.stationId">{{
+                            o.name
+                        }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-44" subscriptSizing="dynamic">
+                <mat-label>停車駅</mat-label>
+                <mat-select
+                    data-testid="trips-stop-station"
+                    [value]="filter().stopStationId"
+                    (valueChange)="onFilterChange({ stopStationId: $event })"
+                >
+                    <mat-option [value]="null">すべて</mat-option>
+                    @for (o of stopStationOptions(); track o.stationId) {
+                        <mat-option [value]="o.stationId">{{
+                            o.name
+                        }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-36" subscriptSizing="dynamic">
+                <mat-label>何時台から</mat-label>
+                <mat-select
+                    data-testid="trips-from-hour"
+                    [value]="filter().fromHour"
+                    (valueChange)="onFilterChange({ fromHour: $event })"
+                >
+                    <mat-option [value]="null">指定なし</mat-option>
+                    @for (h of hourOptions; track h) {
+                        <mat-option [value]="h">{{ h }}時台</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-36" subscriptSizing="dynamic">
+                <mat-label>何時台まで</mat-label>
+                <mat-select
+                    data-testid="trips-to-hour"
+                    [value]="filter().toHour"
+                    (valueChange)="onFilterChange({ toHour: $event })"
+                >
+                    <mat-option [value]="null">指定なし</mat-option>
+                    @for (h of hourOptions; track h) {
+                        <mat-option [value]="h">{{ h }}時台</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            <mat-form-field class="md:tw-w-36" subscriptSizing="dynamic">
+                <mat-label>グループ</mat-label>
+                <mat-select
+                    data-testid="trips-group-filter"
+                    [value]="filter().group"
+                    (valueChange)="onFilterChange({ group: $event })"
+                >
+                    @for (o of groupOptions; track o.label) {
+                        <mat-option [value]="o.value">{{ o.label }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+        </div>
+    </app-control-band>
+
+    @if (notFound()) {
+        <app-not-found-content></app-not-found-content>
+    } @else {
+        @if (loadError() && !loaded()) {
+            <section
+                class="tw-flex tw-flex-col tw-gap-2 tw-rounded-card tw-bg-white tw-p-4"
+            >
+                <!-- 取れなくても、追加の画面へは進める -->
+                <div class="tw-flex tw-flex-row tw-justify-end">
+                    <ng-container [ngTemplateOutlet]="addButton"></ng-container>
+                </div>
+                <app-empty-state
+                    icon="error_outline"
+                    headingLevel="h2"
+                    message="データの取得に失敗しました"
+                    actionLabel="再読み込み"
+                    (actionClick)="reload()"
+                ></app-empty-state>
+            </section>
+        } @else if (loaded()) {
+            <section
+                class="tw-flex tw-flex-col tw-gap-2 tw-rounded-card tw-bg-white tw-p-4"
+                data-testid="trips-card"
+            >
+                <div
+                    class="tw-flex tw-flex-row tw-items-center tw-justify-between tw-gap-2"
+                >
+                    <p
+                        class="tw-m-0 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-text-sm tw-text-muted"
+                        data-testid="trips-count"
+                    >
+                        <span class="tw-whitespace-nowrap">{{
+                            countText()
+                        }}</span>
+                        @if (stopCountText()) {
+                            <span class="tw-whitespace-nowrap">{{
+                                stopCountText()
+                            }}</span>
+                        }
+                    </p>
+                    <ng-container [ngTemplateOutlet]="addButton"></ng-container>
+                </div>
+                @if (operationLoadFailedWhileFiltering()) {
+                    <!-- 運用番号の対応が無いと、運用番号で絞った全行が落ちる。原因を知らせて取り直せるようにする -->
+                    <app-empty-state
+                        icon="error_outline"
+                        message="運用番号を読み込めませんでした"
+                        actionLabel="再読み込み"
+                        data-testid="trips-operation-error"
+                        (actionClick)="reload()"
+                    ></app-empty-state>
+                }
+                @if (filteredTrips().length === 0) {
+                    @if (emptyByCondition()) {
+                        <app-empty-state
+                            icon="search_off"
+                            headingLevel="h2"
+                            message="条件に合う列車はありません"
+                            actionLabel="条件を解除"
+                            (actionClick)="onClearFilter()"
+                        ></app-empty-state>
+                    } @else {
+                        <app-empty-state
+                            icon="search_off"
+                            headingLevel="h2"
+                            message="このダイヤと方向の列車はありません"
+                        ></app-empty-state>
+                    }
+                } @else {
+                    <ul class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0">
+                        @for (item of listItems(); track item.key) {
+                            @if (item.kind === 'heading') {
+                                <!-- 始発の「時」の見出し。行の数には数えない -->
+                                <li
+                                    class="tw-m-0 tw-mt-6 tw-flex tw-items-baseline tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-pb-2"
+                                    data-testid="trips-hour-heading"
+                                >
+                                    <span
+                                        class="tw-text-sm tw-font-bold tw-text-primary-500"
+                                        >{{ item.hour }}</span
+                                    ><span
+                                        class="tw-text-xs tw-font-bold tw-text-muted"
+                                        >時台</span
+                                    >
+                                </li>
+                            } @else {
+                                @let trip = item.trip;
+                                <li
+                                    class="tw-relative tw-flex tw-flex-row tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2 hover:tw-bg-paper-2 md:tw-min-h-[52px] md:tw-py-0"
+                                    data-testid="trips-row"
+                                    [attr.data-trip-id]="trip.tripId"
+                                >
+                                    <!-- 360px では 1 段目に列車番号・種別・運用・本数、2 段目に始発 → 終着。md 以上は 1 行に並べる -->
+                                    <div
+                                        role="link"
+                                        tabindex="0"
+                                        class="tw-grid tw-min-w-0 tw-flex-1 tw-cursor-pointer tw-grid-cols-[minmax(0,1fr)_auto] tw-items-center tw-gap-x-2 tw-gap-y-1 md:tw-gap-x-2"
+                                        [class]="rowColumns()"
+                                        data-testid="trips-open"
+                                        [attr.aria-label]="
+                                            trip.tripNumber + ' を編集'
+                                        "
+                                        (click)="edit(trip)"
+                                        (keydown.enter)="edit(trip)"
+                                        (keydown.space)="
+                                            $event.preventDefault(); edit(trip)
+                                        "
+                                    >
+                                        <div
+                                            class="tw-flex tw-flex-row tw-items-center tw-gap-2 md:tw-contents"
+                                        >
+                                            <span
+                                                class="tw-text-base tw-font-bold tw-leading-6"
+                                                data-testid="trips-number"
+                                                >{{ trip.tripNumber }}</span
+                                            >
+                                            @if (bothDirections()) {
+                                                <span
+                                                    class="tw-box-border tw-inline-flex tw-h-4 tw-shrink-0 tw-items-center tw-justify-center tw-rounded tw-border tw-border-solid tw-border-rule-strong tw-px-1 tw-text-[10px] tw-leading-none tw-text-muted"
+                                                    data-testid="trips-direction-mark"
+                                                    >{{
+                                                        directionMark(trip)
+                                                    }}</span
+                                                >
+                                            }
+                                            <app-trip-class-chip
+                                                size="sm"
+                                                [label]="trip.tripClassName"
+                                                [color]="trip.tripClassColor"
+                                            ></app-trip-class-chip>
+                                            @if (
+                                                filter().stopStationId &&
+                                                trip.stationTime !== null
+                                            ) {
+                                                <span
+                                                    class="tw-whitespace-nowrap tw-text-sm tw-tabular-nums tw-text-muted md:tw-hidden"
+                                                    data-testid="trips-stop-time"
+                                                    >{{
+                                                        formatTime(
+                                                            trip.stationTime
+                                                        )
+                                                    }}</span
+                                                >
+                                            }
+                                        </div>
+                                        <div
+                                            class="tw-flex tw-flex-row tw-items-center tw-justify-end tw-gap-x-2 tw-pr-12 md:tw-order-last md:tw-pr-0"
+                                        >
+                                            <span
+                                                class="tw-flex tw-flex-row tw-items-center tw-gap-1"
+                                                data-testid="trips-operations"
+                                            >
+                                                @for (
+                                                    operation of item.operations;
+                                                    track $index
+                                                ) {
+                                                    <app-operation-number-tag
+                                                        [operationNumber]="
+                                                            operation
+                                                        "
+                                                    ></app-operation-number-tag>
+                                                }
+                                            </span>
+                                            @if (trip.groupSize >= 2) {
+                                                <span
+                                                    class="tw-inline-flex tw-items-center tw-gap-0.5 tw-whitespace-nowrap tw-rounded-full tw-bg-primary-50 tw-px-2 tw-py-0.5 tw-text-xs tw-leading-none tw-text-primary-500"
+                                                    data-testid="trips-group-size"
+                                                    ><mat-icon
+                                                        class="!tw-h-3.5 !tw-w-3.5 !tw-text-sm !tw-leading-none"
+                                                        aria-hidden="true"
+                                                        >link</mat-icon
+                                                    >{{
+                                                        trip.groupSize
+                                                    }}
+                                                    本</span
+                                                >
+                                            }
+                                        </div>
+                                        <div
+                                            class="tw-col-span-2 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-text-sm tw-leading-6 md:tw-contents"
+                                        >
+                                            <span
+                                                class="tw-flex tw-flex-row tw-gap-x-1 md:tw-contents"
+                                                data-testid="trips-first"
+                                            >
+                                                <span
+                                                    class="tw-whitespace-nowrap md:tw-truncate"
+                                                    >{{
+                                                        stationName(
+                                                            trip.firstStationId
+                                                        )
+                                                    }}</span
+                                                >
+                                                @if (
+                                                    trip.firstStationId !== null
+                                                ) {
+                                                    <span
+                                                        class="tw-whitespace-nowrap tw-tabular-nums"
+                                                        >{{
+                                                            formatTime(
+                                                                trip.firstTime
+                                                            )
+                                                        }}</span
+                                                    >
+                                                }
+                                            </span>
+                                            <span
+                                                class="tw-flex tw-h-6 tw-items-center tw-justify-center"
+                                                aria-hidden="true"
+                                                ><mat-icon
+                                                    class="!tw-h-[18px] !tw-w-[18px] !tw-text-[18px] !tw-leading-[18px] tw-text-muted"
+                                                    >east</mat-icon
+                                                ></span
+                                            >
+                                            <span
+                                                class="tw-flex tw-flex-row tw-gap-x-1 md:tw-contents"
+                                                data-testid="trips-last"
+                                            >
+                                                <span
+                                                    class="tw-whitespace-nowrap md:tw-truncate"
+                                                    >{{
+                                                        stationName(
+                                                            trip.lastStationId
+                                                        )
+                                                    }}</span
+                                                >
+                                                @if (
+                                                    trip.lastStationId !== null
+                                                ) {
+                                                    <span
+                                                        class="tw-whitespace-nowrap tw-tabular-nums"
+                                                        >{{
+                                                            formatTime(
+                                                                trip.lastTime
+                                                            )
+                                                        }}</span
+                                                    >
+                                                }
+                                            </span>
+                                            @if (filter().stopStationId) {
+                                                <span
+                                                    class="tw-hidden tw-whitespace-nowrap tw-text-muted md:tw-inline"
+                                                    data-testid="trips-stop"
+                                                    >{{
+                                                        stopTimeText(trip)
+                                                    }}</span
+                                                >
+                                            }
+                                        </div>
+                                    </div>
+                                    <button
+                                        mat-icon-button
+                                        type="button"
+                                        class="!tw-absolute tw-right-0 tw-top-[-4px] md:!tw-relative md:!tw-top-0"
+                                        data-testid="trips-menu"
+                                        [attr.aria-label]="
+                                            trip.tripNumber + ' の操作'
+                                        "
+                                        [matMenuTriggerFor]="actions"
+                                        [matMenuTriggerData]="{ trip: trip }"
+                                    >
+                                        <mat-icon>more_vert</mat-icon>
+                                    </button>
+                                </li>
+                            }
+                        }
+                    </ul>
+                }
+            </section>
+        }
+    }
+</main>
+
+<!-- 行ごとにメニューを作ると 900 本で重いので、1 つを使い回す -->
+<mat-menu #actions="matMenu" xPosition="before">
+    <ng-template matMenuContent let-trip="trip">
+        <button
+            mat-menu-item
+            type="button"
+            data-testid="trips-edit"
+            (click)="edit(trip)"
+        >
+            <mat-icon>edit</mat-icon>
+            <span>編集</span>
+        </button>
+        <button
+            mat-menu-item
+            type="button"
+            data-testid="trips-copy"
+            (click)="copy(trip)"
+        >
+            <mat-icon>content_copy</mat-icon>
+            <span>コピー</span>
+        </button>
+        <button
+            mat-menu-item
+            type="button"
+            data-testid="trips-group"
+            (click)="openGroupDialog(trip)"
+        >
+            <mat-icon>link</mat-icon>
+            <span>グループ</span>
+        </button>
+        <button
+            mat-menu-item
+            type="button"
+            class="!tw-text-red-800"
+            data-testid="trips-delete"
+            (click)="remove(trip)"
+        >
+            <mat-icon class="!tw-text-red-800">delete</mat-icon>
+            <span>削除</span>
+        </button>
+    </ng-template>
+</mat-menu>
+
+<!-- 列車を追加。両方のときは、上り・下りをメニューで選ぶ -->
+<ng-template #addButton>
+    @if (bothDirections()) {
+        <button
+            mat-flat-button
+            class="app-button app-button-primary"
+            type="button"
+            data-testid="trips-add"
+            [disabled]="!calendarId()"
+            [matMenuTriggerFor]="addMenu"
+        >
+            列車を追加
+        </button>
+    } @else {
+        <button
+            mat-flat-button
+            class="app-button app-button-primary"
+            type="button"
+            data-testid="trips-add"
+            [disabled]="!calendarId()"
+            (click)="addTrip(tripDirection() ?? inbound)"
+        >
+            列車を追加
+        </button>
+    }
+</ng-template>
+
+<mat-menu #addMenu="matMenu" xPosition="before">
+    <button
+        mat-menu-item
+        type="button"
+        data-testid="trips-add-inbound"
+        (click)="addTrip(inbound)"
+    >
+        <mat-icon>add</mat-icon>
+        <span>上りの列車を追加</span>
+    </button>
+    <button
+        mat-menu-item
+        type="button"
+        data-testid="trips-add-outbound"
+        (click)="addTrip(outbound)"
+    >
+        <mat-icon>add</mat-icon>
+        <span>下りの列車を追加</span>
+    </button>
+</mat-menu>

@@ -8,18 +8,20 @@ import {
     withMethods,
     withState,
 } from '@ngrx/signals';
-import { addDays, getHours, parse } from 'date-fns';
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
 import { withSettingsStorage } from 'src/app/core/store-features/with-settings-storage';
 import { generateOperationSortNumber } from 'src/app/core/utils/generate-operation-sort-number';
+import {
+    railwayDayStart,
+    toAbsoluteTime,
+} from 'src/app/core/utils/railway-day';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
 import { OperationCurrentPositionDto } from 'src/app/libs/operation/usecase/dtos/operation-current-position.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
-import { OperationGroupDto } from 'src/app/libs/operation/usecase/dtos/operation-group.dto';
 import { RouteDetailsDto } from 'src/app/libs/route/usecase/dtos/route-details.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
@@ -32,10 +34,15 @@ type StoreProps = {
     agencyOrder: string[];
     stations: StationDetailsDto[];
     tripClasses: TripClassDetailsDto[];
-    calendar: CalendarDetailsDto;
+    calendar: CalendarDetailsDto | null;
     operations: OperationDetailsDto[];
-    /** 運用のつながり（乗り移りの端の判定用）。永続化しない */
+    /** 運用のつながり（運番変更の端の判定用）。永続化しない */
     itineraryLinks: OperationItineraryLinkDto[];
+    /**
+     * 画面は出せたが、一部の取得（今は運用のつながり）に失敗したか。凡例の下に知らせを出す。
+     * 「無い」と「取れなかった」を見分けるため（Fable の全体レビュー「一部取れませんでした」）。保存には入れない
+     */
+    partialFailure: boolean;
     formations: FormationDetailsDto[];
     /**
      * 運用・編成を 1 回でも取ったか。空の配列だけでは「まだ取っていない」と「0 件」を区別できない。
@@ -43,7 +50,6 @@ type StoreProps = {
      */
     hasFetchedOperations: boolean;
     hasFetchedFormations: boolean;
-    operationGroups: OperationGroupDto[];
     selectedAgencyIds: string[];
     selectedGroupNames: string[];
     operationSightingTimeCrossSections: Record<
@@ -56,6 +62,8 @@ type StoreProps = {
     >;
     operationSightingHistories: Record<string, OperationSightingDetailsDto[]>;
     formationSightingHistories: Record<string, OperationSightingDetailsDto[]>;
+    /** 今日の目撃履歴を取得できたか。圏外の保存から戻した履歴は古いので false（保存には入れない） */
+    historiesFresh: boolean;
     currentPositions: Record<string, OperationCurrentPositionDto>;
     finalUpdateTime: number;
     loadingQueue: boolean[];
@@ -79,7 +87,6 @@ export type OperationRealTimeSnapshot = Pick<
     | 'operations'
     | 'itineraryLinks'
     | 'formations'
-    | 'operationGroups'
     | 'operationSightingTimeCrossSections'
     | 'formationSightingTimeCrossSections'
     | 'operationSightingHistories'
@@ -97,16 +104,17 @@ export const OperationRealTimeStore = signalStore(
         calendar: null,
         operations: [],
         itineraryLinks: [],
+        partialFailure: false,
         formations: [],
         hasFetchedOperations: false,
         hasFetchedFormations: false,
-        operationGroups: [],
         selectedAgencyIds: [],
         selectedGroupNames: [],
         operationSightingTimeCrossSections: {},
         formationSightingTimeCrossSections: {},
         operationSightingHistories: {},
         formationSightingHistories: {},
+        historiesFresh: false,
         currentPositions: {},
         finalUpdateTime: Math.floor(Date.now() / 1000),
         loadingQueue: [],
@@ -177,10 +185,13 @@ export const OperationRealTimeStore = signalStore(
         setItineraryLinks(links: OperationItineraryLinkDto[]): void {
             patchState(store, { itineraryLinks: links });
         },
+        setPartialFailure(partialFailure: boolean): void {
+            patchState(store, { partialFailure });
+        },
         setTripClasses(tripClasses: TripClassDetailsDto[]): void {
             patchState(store, { tripClasses });
         },
-        setCalendar(calendar: CalendarDetailsDto): void {
+        setCalendar(calendar: CalendarDetailsDto | null): void {
             patchState(store, { calendar });
         },
         setOperations(operations: OperationDetailsDto[]): void {
@@ -188,9 +199,6 @@ export const OperationRealTimeStore = signalStore(
         },
         setFormations(formations: FormationDetailsDto[]): void {
             patchState(store, { formations, hasFetchedFormations: true });
-        },
-        setOperationGroups(operationGroups: OperationGroupDto[]): void {
-            patchState(store, { operationGroups });
         },
         setSelectedAgencyIds(agencyIds: string[]): void {
             patchState(store, { selectedAgencyIds: agencyIds });
@@ -242,6 +250,9 @@ export const OperationRealTimeStore = signalStore(
                 },
             }));
         },
+        setHistoriesFresh(historiesFresh: boolean): void {
+            patchState(store, { historiesFresh });
+        },
         setCurrentPosition(
             operationNumber: string,
             currentPosition: OperationCurrentPositionDto,
@@ -272,7 +283,6 @@ export const OperationRealTimeStore = signalStore(
                 operations: store.operations(),
                 itineraryLinks: store.itineraryLinks(),
                 formations: store.formations(),
-                operationGroups: store.operationGroups(),
                 operationSightingTimeCrossSections:
                     store.operationSightingTimeCrossSections(),
                 formationSightingTimeCrossSections:
@@ -302,13 +312,14 @@ export const OperationRealTimeStore = signalStore(
                 formations: data.formations,
                 hasFetchedOperations: true,
                 hasFetchedFormations: true,
-                operationGroups: data.operationGroups,
                 operationSightingTimeCrossSections:
                     data.operationSightingTimeCrossSections,
                 formationSightingTimeCrossSections:
                     data.formationSightingTimeCrossSections,
                 operationSightingHistories: data.operationSightingHistories,
                 formationSightingHistories: data.formationSightingHistories,
+                // 保存した履歴は今日のものとは限らない。取り直すまで新しいとは見なさない
+                historiesFresh: false,
                 currentPositions: data.currentPositions,
                 finalUpdateTime: Math.floor(savedAt / 1000),
             });
@@ -349,11 +360,13 @@ export const OperationRealTimeStore = signalStore(
         currentPositionsThatShouldUpdate(): OperationCurrentPositionDto[] {
             const currentPositions = store.currentPositions();
             const now = new Date();
-            const target = (days: number, time: string) =>
-                addDays(
-                    parse(time, 'HH:mm:ss', now),
-                    days - (getHours(now) < 4 ? 1 : 0) - 1,
-                );
+            const base = railwayDayStart(now);
+            const target = (days: number | null, time: string | null) => {
+                if (days === null || time === null) {
+                    throw new TypeError('days and time are required.');
+                }
+                return toAbsoluteTime(base, days - 1, time);
+            };
 
             return Object.values(currentPositions)
                 .filter((position) => !!position)

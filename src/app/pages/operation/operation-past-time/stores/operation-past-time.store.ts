@@ -11,17 +11,14 @@ import {
 import {
     addDays,
     format,
-    getHours,
     parse,
-    parseISO,
     setHours,
     setMilliseconds,
     setMinutes,
     setSeconds,
-    subDays,
 } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
 import { flow, groupBy, isString } from 'es-toolkit';
+import { toRailwayDateKey } from 'src/app/core/utils/railway-day';
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
@@ -36,8 +33,8 @@ type OperationSightingsGroupedByDate = {
 };
 
 type StoreProps = {
-    referenceDate: string;
-    days: number;
+    referenceDate: string | null;
+    days: number | null;
     includeInvalidated: boolean;
     calendars: { date: string; calendar: CalendarDetailsDto }[];
     operations: OperationDetailsDto[];
@@ -71,7 +68,10 @@ const initialState: StoreProps = {
 };
 
 /** 基準日**から**先へ N 日間を返す（v2 以来の仕様。ユーザー確認 2026-09-24）。 */
-export function generateDates(referenceDate: string, days: number): string[] {
+export function generateDates(
+    referenceDate: string | null,
+    days: number | null,
+): string[] {
     if (!referenceDate || !days) return [];
 
     const initializeTime = flow(
@@ -101,15 +101,9 @@ function groupSightingsByFormationAndDate(
         (entries) =>
             entries.map(([formationId, sightingsOfFormation]) => [
                 formationId,
-                groupBy(sightingsOfFormation, (o) => {
-                    const date = toZonedTime(
-                        parseISO(o.sightingTime),
-                        'Asia/Tokyo',
-                    );
-                    const adjustedDate =
-                        getHours(date) < 4 ? subDays(date, 1) : date;
-                    return format(adjustedDate, 'yyyy-MM-dd');
-                }),
+                groupBy(sightingsOfFormation, (o) =>
+                    toRailwayDateKey(o.sightingTime),
+                ),
             ]),
         (arr): OperationSightingsGroupedByDate =>
             arr.reduce((base, [formationId, sightingsOfDate]) => {
@@ -146,11 +140,11 @@ export const OperationPastTimeStore = signalStore(
             isLatestFetch(seq: number): boolean {
                 return seq === fetchSeq;
             },
-            setReferenceDate(referenceDate: string): void {
-                patchState(store, { referenceDate });
+            setReferenceDate(referenceDate: string | undefined): void {
+                patchState(store, { referenceDate: referenceDate ?? null });
             },
-            setDays(days: number): void {
-                patchState(store, { days });
+            setDays(days: number | undefined): void {
+                patchState(store, { days: days ?? null });
             },
             setIncludeInvalidated(includeInvalidated: boolean): void {
                 patchState(store, { includeInvalidated });

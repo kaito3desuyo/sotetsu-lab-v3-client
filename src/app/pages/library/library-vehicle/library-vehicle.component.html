@@ -1,9 +1,6 @@
 <main
     class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
 >
-    <header>
-        <h2 class="mat-h2 !tw-m-0">相鉄の車両</h2>
-    </header>
     <div class="mat-typography tw-flex tw-flex-col tw-gap-4">
         <small>
             ※このページに記載されている文章・データは、閉鎖されたWebサイト「相鉄館」にて公開されていた内容を、現在の状況に合わせ加筆修正したものです。
@@ -12,10 +9,12 @@
             相模鉄道が所有する旅客用営業車両は、すべて20m・4扉に統一されており、2023年05月20日現在442両保有（歴代最多タイ）しています。過去には最大で442両を保有していた時期がありました。<br />
             内訳は以下の通りです。
         </p>
-        <h3>現役の形式</h3>
+        <h3 class="!tw-text-base !tw-font-bold">現役の形式</h3>
         <div class="tw-flex tw-flex-row tw-items-center tw-gap-2">
-            <h4 class="red">8000系</h4>
-            <small class="tw-mt-1">全130両製造 10両×11編成 60両現役 70両廃車</small>
+            <h4 class="!tw-text-base !tw-font-bold">8000系</h4>
+            <small class="tw-mt-1"
+                >全130両製造 10両×11編成 60両現役 70両廃車</small
+            >
         </div>
         <p>
             1990年から1999年にかけて、10連×13編成が製造され、「実質的に」相鉄車両の最大勢力となりました。「21世紀に通用する車両」として設計され、これまでの形式から様々な点が改善されています。<br />
@@ -33,7 +32,9 @@
             <table class="formation">
                 <tbody>
                     <tr>
-                        <th class="tw-text-left" colspan="5">←海老名・湘南台</th>
+                        <th class="tw-text-left" colspan="5">
+                            ←海老名・湘南台
+                        </th>
                         <th class="tw-text-right" colspan="5">
                             横浜・新横浜・東京都心→
                         </th>
@@ -139,7 +140,11 @@
                         <td>8615</td>
                         <td>8222</td>
                         <td>8122</td>
-                        <td class="right-controller">8708</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="8708"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -152,7 +157,11 @@
                         <td>8617</td>
                         <td>8225</td>
                         <td>8125</td>
-                        <td class="right-controller">8709</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="8709"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -165,7 +174,11 @@
                         <td>8619</td>
                         <td>8228</td>
                         <td>8128</td>
-                        <td class="right-controller">8710</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="8710"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -178,7 +191,11 @@
                         <td>8621</td>
                         <td>8231</td>
                         <td>8131</td>
-                        <td class="right-controller">8711</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="8711"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -191,7 +208,11 @@
                         <td>8623</td>
                         <td>8234</td>
                         <td>8134</td>
-                        <td class="right-controller">8712</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="8712"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -204,7 +225,11 @@
                         <td>8625</td>
                         <td>8237</td>
                         <td>8137</td>
-                        <td class="right-controller">8713</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="8713"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                 </tbody>
@@ -214,8 +239,10 @@
         <p>※海老名・湘南台よりから数えて3両目と6両目はセミクロスシート車</p>
 
         <div class="tw-mt-4 tw-flex tw-flex-row tw-items-center tw-gap-2">
-            <h4 class="red">9000系</h4>
-            <small class="tw-mt-1">全70両製造 10両×7編成 60両現役 10両廃車</small>
+            <h4 class="!tw-text-base !tw-font-bold">9000系</h4>
+            <small class="tw-mt-1"
+                >全70両製造 10両×7編成 60両現役 10両廃車</small
+            >
         </div>
         <p>
             1993年から2001年にかけて、10連×7編成が製造されました。8000系とは同時期製造ですが、製造企業が8000系は日立製作所なのに対し、9000系は東急車輛（現J-TREC
@@ -233,7 +260,9 @@
             <table class="formation">
                 <tbody>
                     <tr>
-                        <th class="tw-text-left" colspan="5">←海老名・湘南台</th>
+                        <th class="tw-text-left" colspan="5">
+                            ←海老名・湘南台
+                        </th>
                         <th class="tw-text-right" colspan="5">
                             横浜・新横浜・東京都心→
                         </th>
@@ -261,7 +290,11 @@
                         <td>9603</td>
                         <td>9204</td>
                         <td>9104</td>
-                        <td class="right-controller">9702</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="9702"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -274,7 +307,11 @@
                         <td>9605</td>
                         <td>9207</td>
                         <td>9107</td>
-                        <td class="right-controller">9703</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="9703"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -287,7 +324,11 @@
                         <td>9607</td>
                         <td>9210</td>
                         <td>9110</td>
-                        <td class="right-controller">9704</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="9704"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -300,7 +341,11 @@
                         <td>9609</td>
                         <td>9213</td>
                         <td>9113</td>
-                        <td class="right-controller">9705</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="9705"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -313,7 +358,11 @@
                         <td>9611</td>
                         <td>9216</td>
                         <td>9116</td>
-                        <td class="right-controller">9706</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="9706"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                     <tr>
@@ -326,7 +375,11 @@
                         <td>9613</td>
                         <td>9219</td>
                         <td>9119</td>
-                        <td class="right-controller">9707</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="9707"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                     </tr>
                 </tbody>
@@ -336,7 +389,7 @@
         <p>※海老名・湘南台よりから数えて3両目と6両目はセミクロスシート車</p>
 
         <div class="tw-mt-4 tw-flex tw-flex-row tw-items-center tw-gap-2">
-            <h4 class="teal">10000系</h4>
+            <h4 class="!tw-text-base !tw-font-bold">10000系</h4>
             <small class="tw-mt-1">
                 全70両製造 10両×3編成 8両×5編成 70両現役 廃車なし
             </small>
@@ -345,6 +398,7 @@
         <p>
             2001年（書類上は2002年）から2007年にかけて、10連×3編成、8連×5編成の計70両が製造されました。<br />
             JRのE231系と共通設計となっており、これにより大幅なコスト削減を図っています。10000系は同様にE231系と共通設計の東急5000系列と共に<a
+                class="app-link"
                 href="https://ja.wikipedia.org/wiki/%E9%80%9A%E5%8B%A4%E3%83%BB%E8%BF%91%E9%83%8A%E9%9B%BB%E8%BB%8A%E3%81%AE%E6%A8%99%E6%BA%96%E4%BB%95%E6%A7%98%E3%82%AC%E3%82%A4%E3%83%89%E3%83%A9%E3%82%A4%E3%83%B3"
                 target="_blank"
                 >通勤・近郊電車の標準仕様ガイドライン</a
@@ -360,7 +414,9 @@
             <table class="formation">
                 <tbody>
                     <tr>
-                        <th class="tw-text-left" colspan="5">←海老名・湘南台</th>
+                        <th class="tw-text-left" colspan="5">
+                            ←海老名・湘南台
+                        </th>
                         <th class="tw-text-right" colspan="5">
                             横浜・新横浜・東京都心→
                         </th>
@@ -375,7 +431,11 @@
                         <td>10601</td>
                         <td>10101</td>
                         <td>10201</td>
-                        <td class="right-controller">10701</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="10701"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2002年製造</td>
                     </tr>
                     <tr>
@@ -388,7 +448,11 @@
                         <td>10604</td>
                         <td>10103</td>
                         <td>10203</td>
-                        <td class="right-controller">10702</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="10702"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2002年製造</td>
                     </tr>
                     <tr>
@@ -399,7 +463,11 @@
                         <td>10607</td>
                         <td>10105</td>
                         <td>10205</td>
-                        <td class="right-controller">10703</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="10703"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                         <td class="description"></td>
                         <td class="description">2003年製造</td>
@@ -412,7 +480,11 @@
                         <td>10609</td>
                         <td>10107</td>
                         <td>10207</td>
-                        <td class="right-controller">10704</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="10704"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                         <td class="description"></td>
                         <td class="description">2004年製造</td>
@@ -425,7 +497,11 @@
                         <td>10611</td>
                         <td>10109</td>
                         <td>10209</td>
-                        <td class="right-controller">10705</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="10705"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                         <td class="description"></td>
                         <td class="description">2005年製造</td>
@@ -438,7 +514,11 @@
                         <td>10613</td>
                         <td>10111</td>
                         <td>10211</td>
-                        <td class="right-controller">10706</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="10706"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                         <td class="description"></td>
                         <td class="description">2005年製造</td>
@@ -451,7 +531,11 @@
                         <td>10615</td>
                         <td>10113</td>
                         <td>10213</td>
-                        <td class="right-controller">10707</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="10707"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description"></td>
                         <td class="description"></td>
                         <td class="description">2005年製造</td>
@@ -466,7 +550,11 @@
                         <td>10617</td>
                         <td>10115</td>
                         <td>10215</td>
-                        <td class="right-controller">10708</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="10708"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2007年製造</td>
                     </tr>
                 </tbody>
@@ -479,8 +567,10 @@
         </p>
 
         <div class="tw-mt-4 tw-flex tw-flex-row tw-items-center tw-gap-2">
-            <h4 class="blue">11000系</h4>
-            <small class="tw-mt-1">全50両製造 10両×5編成 50両現役 廃車なし</small>
+            <h4 class="!tw-text-base !tw-font-bold">11000系</h4>
+            <small class="tw-mt-1"
+                >全50両製造 10両×5編成 50両現役 廃車なし</small
+            >
         </div>
 
         <p>
@@ -501,7 +591,9 @@
             <table class="formation">
                 <tbody>
                     <tr>
-                        <th class="tw-text-left" colspan="5">←海老名・湘南台</th>
+                        <th class="tw-text-left" colspan="5">
+                            ←海老名・湘南台
+                        </th>
                         <th class="tw-text-right" colspan="5">
                             横浜・新横浜・東京都心→
                         </th>
@@ -516,7 +608,11 @@
                         <td>11301</td>
                         <td>11201</td>
                         <td>11101</td>
-                        <td class="right-controller">11001</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="11001"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2009年製造</td>
                     </tr>
                     <tr>
@@ -529,7 +625,11 @@
                         <td>11302</td>
                         <td>11202</td>
                         <td>11102</td>
-                        <td class="right-controller">11002</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="11002"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2009年製造</td>
                     </tr>
                     <tr>
@@ -542,7 +642,11 @@
                         <td>11303</td>
                         <td>11203</td>
                         <td>11103</td>
-                        <td class="right-controller">11003</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="11003"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2010年製造</td>
                     </tr>
                     <tr>
@@ -555,7 +659,11 @@
                         <td>11304</td>
                         <td>11204</td>
                         <td>11104</td>
-                        <td class="right-controller">11004</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="11004"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2011年製造</td>
                     </tr>
                     <tr>
@@ -568,7 +676,11 @@
                         <td>11305</td>
                         <td>11205</td>
                         <td>11105</td>
-                        <td class="right-controller">11005</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="11005"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2013年製造</td>
                     </tr>
                 </tbody>
@@ -581,8 +693,10 @@
         </p>
 
         <div class="tw-mt-4 tw-flex tw-flex-row tw-items-center tw-gap-2">
-            <h4 class="indigo">12000系</h4>
-            <small class="tw-mt-1">全60両製造 10両×6編成 60両現役 廃車なし</small>
+            <h4 class="!tw-text-base !tw-font-bold">12000系</h4>
+            <small class="tw-mt-1"
+                >全60両製造 10両×6編成 60両現役 廃車なし</small
+            >
         </div>
 
         <p>
@@ -604,7 +718,9 @@
             <table class="formation">
                 <tbody>
                     <tr>
-                        <th class="tw-text-left" colspan="5">←海老名・湘南台</th>
+                        <th class="tw-text-left" colspan="5">
+                            ←海老名・湘南台
+                        </th>
                         <th class="tw-text-right" colspan="5">
                             横浜・新横浜・東京都心→
                         </th>
@@ -619,7 +735,11 @@
                         <td>12401</td>
                         <td>12301</td>
                         <td>12201</td>
-                        <td class="right-controller">12101</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="12101"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2018年製造</td>
                     </tr>
                     <tr>
@@ -632,7 +752,11 @@
                         <td>12402</td>
                         <td>12302</td>
                         <td>12202</td>
-                        <td class="right-controller">12102</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="12102"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2019年製造</td>
                     </tr>
                     <tr>
@@ -645,7 +769,11 @@
                         <td>12403</td>
                         <td>12303</td>
                         <td>12203</td>
-                        <td class="right-controller">12103</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="12103"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2019年製造</td>
                     </tr>
                     <tr>
@@ -658,7 +786,11 @@
                         <td>12404</td>
                         <td>12304</td>
                         <td>12204</td>
-                        <td class="right-controller">12104</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="12104"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2019年製造</td>
                     </tr>
                     <tr>
@@ -671,7 +803,11 @@
                         <td>12405</td>
                         <td>12305</td>
                         <td>12205</td>
-                        <td class="right-controller">12105</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="12105"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2019年製造</td>
                     </tr>
                     <tr>
@@ -684,7 +820,11 @@
                         <td>12406</td>
                         <td>12306</td>
                         <td>12206</td>
-                        <td class="right-controller">12106</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="12106"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2020年製造</td>
                     </tr>
                 </tbody>
@@ -697,8 +837,10 @@
         </p>
 
         <div class="tw-mt-4 tw-flex tw-flex-row tw-items-center tw-gap-2">
-            <h4 class="indigo">20000系</h4>
-            <small class="tw-mt-1">全60両製造 10両×7編成 70両現役 廃車なし</small>
+            <h4 class="!tw-text-base !tw-font-bold">20000系</h4>
+            <small class="tw-mt-1"
+                >全60両製造 10両×7編成 70両現役 廃車なし</small
+            >
         </div>
         <p>
             2018年から2020年にかけて、10連×7編成が製造されました。<br />
@@ -720,7 +862,9 @@
             <table class="formation">
                 <tbody>
                     <tr>
-                        <th class="tw-text-left" colspan="5">←海老名・湘南台</th>
+                        <th class="tw-text-left" colspan="5">
+                            ←海老名・湘南台
+                        </th>
                         <th class="tw-text-right" colspan="5">
                             横浜・新横浜・東京都心→
                         </th>
@@ -735,7 +879,11 @@
                         <td>20401</td>
                         <td>20301</td>
                         <td>20201</td>
-                        <td class="right-controller">20101</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="20101"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2018年製造</td>
                     </tr>
                     <tr>
@@ -748,7 +896,11 @@
                         <td>20402</td>
                         <td>20302</td>
                         <td>20202</td>
-                        <td class="right-controller">20102</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="20102"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2020年製造</td>
                     </tr>
                     <tr>
@@ -761,7 +913,11 @@
                         <td>20403</td>
                         <td>20303</td>
                         <td>20203</td>
-                        <td class="right-controller">20103</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="20103"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2020年製造</td>
                     </tr>
                     <tr>
@@ -774,7 +930,11 @@
                         <td>20404</td>
                         <td>20304</td>
                         <td>20204</td>
-                        <td class="right-controller">20104</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="20104"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2020年製造</td>
                     </tr>
                     <tr>
@@ -787,7 +947,11 @@
                         <td>20405</td>
                         <td>20305</td>
                         <td>20205</td>
-                        <td class="right-controller">20105</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="20105"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2020年製造</td>
                     </tr>
                     <tr>
@@ -800,7 +964,11 @@
                         <td>20406</td>
                         <td>20306</td>
                         <td>20206</td>
-                        <td class="right-controller">20106</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="20106"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2020年製造</td>
                     </tr>
                     <tr>
@@ -813,7 +981,11 @@
                         <td>20407</td>
                         <td>20307</td>
                         <td>20207</td>
-                        <td class="right-controller">20107</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="20107"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2020年製造</td>
                     </tr>
                 </tbody>
@@ -825,7 +997,7 @@
         </p>
 
         <div class="tw-mt-4 tw-flex tw-flex-row tw-items-center tw-gap-2">
-            <h4 class="indigo">21000系</h4>
+            <h4 class="!tw-text-base !tw-font-bold">21000系</h4>
             <small class="tw-mt-1">全8両製造 8両×9編成 72両現役 廃車なし</small>
         </div>
         <p>
@@ -846,7 +1018,9 @@
             <table class="formation">
                 <tbody>
                     <tr>
-                        <th class="tw-text-left" colspan="4">←海老名・湘南台</th>
+                        <th class="tw-text-left" colspan="4">
+                            ←海老名・湘南台
+                        </th>
                         <th class="tw-text-right" colspan="4">
                             横浜・新横浜・東京都心→
                         </th>
@@ -859,7 +1033,11 @@
                         <td>21401</td>
                         <td>21301</td>
                         <td>21201</td>
-                        <td class="right-controller">21101</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21101"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2021年製造</td>
                     </tr>
                     <tr>
@@ -870,7 +1048,11 @@
                         <td>21402</td>
                         <td>21302</td>
                         <td>21202</td>
-                        <td class="right-controller">21102</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21102"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2021年製造</td>
                     </tr>
                     <tr>
@@ -881,7 +1063,11 @@
                         <td>21403</td>
                         <td>21303</td>
                         <td>21203</td>
-                        <td class="right-controller">21103</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21103"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2021年製造</td>
                     </tr>
                     <tr>
@@ -892,7 +1078,11 @@
                         <td>21404</td>
                         <td>21304</td>
                         <td>21204</td>
-                        <td class="right-controller">21104</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21104"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2021年製造</td>
                     </tr>
                     <tr>
@@ -903,7 +1093,11 @@
                         <td>21405</td>
                         <td>21305</td>
                         <td>21205</td>
-                        <td class="right-controller">21105</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21105"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2022年製造</td>
                     </tr>
                     <tr>
@@ -914,7 +1108,11 @@
                         <td>21406</td>
                         <td>21306</td>
                         <td>21206</td>
-                        <td class="right-controller">21106</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21106"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2022年製造</td>
                     </tr>
                     <tr>
@@ -925,7 +1123,11 @@
                         <td>21407</td>
                         <td>21307</td>
                         <td>21207</td>
-                        <td class="right-controller">21107</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21107"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2022年製造</td>
                     </tr>
                     <tr>
@@ -936,7 +1138,11 @@
                         <td>21408</td>
                         <td>21308</td>
                         <td>21208</td>
-                        <td class="right-controller">21108</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21108"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2023年製造</td>
                     </tr>
                     <tr>
@@ -947,7 +1153,11 @@
                         <td>21409</td>
                         <td>21309</td>
                         <td>21209</td>
-                        <td class="right-controller">21109</td>
+                        <td class="right-controller">
+                            <app-formation-number-link
+                                formationNumber="21109"
+                            ></app-formation-number-link>
+                        </td>
                         <td class="description">2023年製造</td>
                     </tr>
                 </tbody>
@@ -960,10 +1170,10 @@
 
         <br />
 
-        <h3>廃形式</h3>
+        <h3 class="!tw-text-base !tw-font-bold">廃形式</h3>
 
         <div class="tw-flex tw-flex-row tw-items-center tw-gap-2">
-            <h4 class="deep-orange">新7000系</h4>
+            <h4 class="!tw-text-base !tw-font-bold">新7000系</h4>
             <small class="tw-mt-1">全60両製造 10両×3編成 60両廃車</small>
         </div>
         <p>
@@ -973,13 +1183,17 @@
             2019年7月30日ごろの7713×10廃車を皮切りに老朽廃車が進行しており、2020年11月13日ごろをもって形式消滅となりました。
         </p>
         <h5>形式</h5>
-        <p>モハ7100・モハ7300・クハ7500・クハ7700・サハ7500・サハ7600・サハ7700</p>
+        <p>
+            モハ7100・モハ7300・クハ7500・クハ7700・サハ7500・サハ7600・サハ7700
+        </p>
         <h5>編成図</h5>
         <div class="tw-overflow-x-auto">
             <table class="formation">
                 <tbody>
                     <tr>
-                        <th class="tw-text-left" colspan="5">←海老名・湘南台</th>
+                        <th class="tw-text-left" colspan="5">
+                            ←海老名・湘南台
+                        </th>
                         <th class="tw-text-right" colspan="5">
                             横浜・新横浜・東京都心→
                         </th>

@@ -1,15 +1,21 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { QueryCache } from 'src/app/core/query-cache/query-cache';
+import { requireBody } from 'src/app/core/utils/require-body';
 import { environment } from 'src/environments/environment';
-import { TripBlockDetailsDto } from '../../usecase/dtos/trip-block-details.dto';
+import {
+    TripBlockDetailsDto,
+    TripBlockWithTripsDto,
+} from '../../usecase/dtos/trip-block-details.dto';
 import { TripBlockFields } from '../../usecase/trip-block-fields';
 import { TripBlockDtoBuilder } from '../builders/trip-block.dto.builder';
+import { TripSummaryDto } from '../../usecase/dtos/trip-summary.dto';
 import { TripBlockModel } from '../models/trip-block.model';
+import { TripSummaryModel } from '../models/trip-summary.model';
 
 @Injectable({ providedIn: 'root' })
 export class TripBlockQuery {
@@ -33,19 +39,33 @@ export class TripBlockQuery {
         calendarId: string;
         tripDirection: number;
         fields?: TripBlockFields;
+        /** 臨時ダイヤの列車も束ねる（運休日つきの列車は、指定しなくても束ねる） */
+        includeSpecials?: boolean;
         forceReload?: boolean;
-    }): Observable<TripBlockDetailsDto[]> {
-        const { calendarId, tripDirection, fields, forceReload } = params;
+        /** HTTP 要求に渡す文脈。キャッシュの鍵には入れない（応答の中身は変わらない） */
+        context?: HttpContext;
+    }): Observable<TripBlockWithTripsDto[]> {
+        const {
+            calendarId,
+            tripDirection,
+            fields,
+            includeSpecials,
+            forceReload,
+            context,
+        } = params;
 
         return this.#cache
             .get({
                 name: 'findManyByFilter',
-                params: { calendarId, tripDirection, fields },
+                params: { calendarId, tripDirection, fields, includeSpecials },
                 fetch: () => {
                     const httpParams = new HttpParams({
                         fromObject: {
                             calendarId,
                             tripDirection: String(tripDirection),
+                            ...(includeSpecials
+                                ? { includeSpecials: 'true' }
+                                : {}),
                             ...Object.fromEntries(
                                 Object.entries(fields ?? {}).map(
                                     ([resource, names]) => [
@@ -60,13 +80,19 @@ export class TripBlockQuery {
                         params: httpParams,
                         observe: 'response',
                         cache: this.#invalidator.requestCache('timetable'),
+                        context,
                     });
                 },
                 forceReload,
             })
             .pipe(
                 map((res) =>
-                    res.body.map((o) => TripBlockDtoBuilder.buildFromModel(o)),
+                    requireBody(res).map(
+                        (o) =>
+                            TripBlockDtoBuilder.buildFromModel(
+                                o,
+                            ) as TripBlockWithTripsDto,
+                    ),
                 ),
             );
     }
@@ -80,25 +106,28 @@ export class TripBlockQuery {
     findManyByCalendarId(params: {
         calendarId: string;
         fields?: TripBlockFields;
+        includeSpecials?: boolean;
         forceReload?: boolean;
-    }): Observable<Record<number, TripBlockDetailsDto[]>> {
-        const { calendarId, fields, forceReload } = params;
+    }): Observable<Record<number, TripBlockWithTripsDto[]>> {
+        const { calendarId, fields, includeSpecials, forceReload } = params;
 
         return this.#cache.get({
             name: 'findManyByCalendarId',
-            params: { calendarId, fields },
+            params: { calendarId, fields, includeSpecials },
             fetch: () =>
                 forkJoin({
                     0: this.findManyByFilter({
                         calendarId,
                         tripDirection: 0,
                         fields,
+                        includeSpecials,
                         forceReload,
                     }),
                     1: this.findManyByFilter({
                         calendarId,
                         tripDirection: 1,
                         fields,
+                        includeSpecials,
                         forceReload,
                     }),
                 }),
@@ -106,10 +135,72 @@ export class TripBlockQuery {
         });
     }
 
+    /**
+     * 指定した複数ダイヤ（calendarId の組）の列車を、上下（tripDirection=0/1）まとめて取得する。
+     * 渡したダイヤだけを返す（子のダイヤは含めない）。空なら HTTP を呼ばず [] を返す。
+     * 鍵は id を昇順に並べるので、順番が違っても同じキャッシュに当たる。
+     */
+    findManyByCalendarIds(params: {
+        calendarIds: string[];
+        fields?: TripBlockFields;
+        forceReload?: boolean;
+    }): Observable<TripBlockDetailsDto[]> {
+        const { fields, forceReload } = params;
+        const calendarIds = [...new Set(params.calendarIds)].sort();
+        if (calendarIds.length === 0) {
+            return of([]);
+        }
+
+        return this.#cache
+            .get({
+                name: 'findManyByCalendarIds',
+                params: { calendarIds, fields },
+                fetch: () =>
+                    forkJoin([
+                        this.#fetchByCalendarIds(calendarIds, 0, fields),
+                        this.#fetchByCalendarIds(calendarIds, 1, fields),
+                    ]),
+                forceReload,
+            })
+            .pipe(map(([down, up]) => [...down, ...up]));
+    }
+
+    #fetchByCalendarIds(
+        calendarIds: string[],
+        tripDirection: number,
+        fields?: TripBlockFields,
+    ): Observable<TripBlockDetailsDto[]> {
+        const httpParams = new HttpParams({
+            fromObject: {
+                calendarIds: calendarIds.join(','),
+                tripDirection: String(tripDirection),
+                ...Object.fromEntries(
+                    Object.entries(fields ?? {}).map(([resource, names]) => [
+                        `fields[${resource}]`,
+                        names.join(','),
+                    ]),
+                ),
+            },
+        });
+        return this.#http
+            .get<TripBlockModel[]>(this.#v3ApiUrl, {
+                params: httpParams,
+                observe: 'response',
+                cache: this.#invalidator.requestCache('timetable'),
+            })
+            .pipe(
+                map((res) =>
+                    requireBody(res).map((o) =>
+                        TripBlockDtoBuilder.buildFromModel(o),
+                    ),
+                ),
+            );
+    }
+
     findOneById(params: {
         id: string;
         forceReload?: boolean;
-    }): Observable<TripBlockDetailsDto> {
+    }): Observable<TripBlockWithTripsDto | null> {
         const { id, forceReload } = params;
 
         return this.#cache
@@ -127,8 +218,71 @@ export class TripBlockQuery {
                 map(
                     (res) =>
                         res.body &&
-                        TripBlockDtoBuilder.buildFromModel(res.body),
+                        (TripBlockDtoBuilder.buildFromModel(
+                            res.body,
+                        ) as TripBlockWithTripsDto),
                 ),
             );
+    }
+
+    /** 指定ダイヤ・方向の列車の、始発と終着だけの一覧。tripDirection を省くと上り・下りの両方が返る */
+    findTripSummaries(params: {
+        calendarId: string;
+        tripDirection?: number;
+        /** 指定すると、その駅の停車日・時刻（stationDays・stationTime）が付く */
+        stationId?: string;
+        forceReload?: boolean;
+    }): Observable<TripSummaryDto[]> {
+        const { calendarId, tripDirection, stationId, forceReload } = params;
+
+        return this.#cache
+            .get({
+                name: 'findTripSummaries',
+                params: { calendarId, tripDirection, stationId },
+                fetch: () =>
+                    this.#http.get<TripSummaryModel[]>(
+                        `${this.#v3ApiUrl}/trip-summaries`,
+                        {
+                            params: new HttpParams({
+                                fromObject: {
+                                    calendarId,
+                                    ...(tripDirection !== undefined
+                                        ? {
+                                              tripDirection:
+                                                  String(tripDirection),
+                                          }
+                                        : {}),
+                                    ...(stationId ? { stationId } : {}),
+                                },
+                            }),
+                            observe: 'response',
+                            cache: this.#invalidator.requestCache('timetable'),
+                        },
+                    ),
+                forceReload,
+            })
+            .pipe(map((res) => requireBody(res)));
+    }
+
+    /** 指定した運行ブロックの列車の、始発と終着だけの一覧 */
+    findTripSummariesByTripBlockId(
+        tripBlockId: string,
+        opts?: { forceReload?: boolean },
+    ): Observable<TripSummaryDto[]> {
+        return this.#cache
+            .get({
+                name: 'findTripSummariesByTripBlockId',
+                params: { tripBlockId },
+                fetch: () =>
+                    this.#http.get<TripSummaryModel[]>(
+                        `${this.#v3ApiUrl}/${tripBlockId}/trip-summaries`,
+                        {
+                            observe: 'response',
+                            cache: this.#invalidator.requestCache('timetable'),
+                        },
+                    ),
+                forceReload: opts?.forceReload,
+            })
+            .pipe(map((res) => requireBody(res)));
     }
 }

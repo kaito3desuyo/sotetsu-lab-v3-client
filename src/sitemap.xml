@@ -22,10 +22,22 @@
 		<loc>https://v3.sotetsu-lab.com/timetable/station</loc>
 	</url>
 	<url>
+		<loc>https://v3.sotetsu-lab.com/timetable/formation</loc>
+	</url>
+	<url>
+		<loc>https://v3.sotetsu-lab.com/timetable/operation</loc>
+	</url>
+	<url>
 		<loc>https://v3.sotetsu-lab.com/train-diagram</loc>
 	</url>
 	<url>
 		<loc>https://v3.sotetsu-lab.com/train-location</loc>
+	</url>
+	<url>
+		<loc>https://v3.sotetsu-lab.com/records/formation</loc>
+	</url>
+	<url>
+		<loc>https://v3.sotetsu-lab.com/records/operation</loc>
 	</url>
 	<url>
 		<loc>https://v3.sotetsu-lab.com/library/vehicle</loc>
@@ -35,5 +47,11 @@
 	</url>
 	<url>
 		<loc>https://v3.sotetsu-lab.com/disclaimer</loc>
+	</url>
+	<url>
+		<loc>https://v3.sotetsu-lab.com/guide</loc>
+	</url>
+	<url>
+		<loc>https://v3.sotetsu-lab.com/glossary</loc>
 	</url>
 </urlset>

@@ -1,3 +1,4 @@
+import { operationTimetableLink } from 'src/app/core/utils/operation-timetable-link';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -5,7 +6,8 @@ import {
     inject,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { format, subDays, subHours } from 'date-fns';
+import { format, parseISO, subDays } from 'date-fns';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
 import { FindByIdPipe } from 'src/app/core/pipes/find-by-id.pipe';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -21,8 +23,10 @@ import { OperationSightingRestorationDialogService } from 'src/app/shared/operat
 import { OperationPastTimeService } from '../../services/operation-past-time.service';
 import { OperationPastTimeStore } from '../../stores/operation-past-time.store';
 import { matchesAgencyFilter } from '../../utils/operation-past-time-filter.util';
+import { collapseRepeatedSightings } from '../../utils/collapse-repeated-sightings.util';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
+import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
 const INVALIDATED_BORDER_COLOR = 'rgb(183, 28, 28)';
 
@@ -32,6 +36,7 @@ const INVALIDATED_BORDER_COLOR = 'rgb(183, 28, 28)';
     styleUrl: './operation-past-time-table.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        FormationNumberLinkComponent,
         OperationNumberTagComponent,
         DateFnsPipe,
         FindByIdPipe,
@@ -40,6 +45,8 @@ const INVALIDATED_BORDER_COLOR = 'rgb(183, 28, 28)';
     ],
 })
 export class OperationPastTimeTableComponent {
+    /** 運用番号のチップから、その日の運用別時刻表へ */
+    protected readonly operationTimetableLink = operationTimetableLink;
     readonly #store = inject(OperationPastTimeStore);
     readonly #router = inject(Router);
     readonly #userState = inject(UserState);
@@ -64,6 +71,27 @@ export class OperationPastTimeTableComponent {
     readonly selectedAgencyIds = this.#store.selectedAgencyIds;
     // state の operationSightings（取得した一覧）ではなく、編成と運行日で分けた派生を読む
     readonly operationSightings = this.#store.operationSightingsGroupedByDate;
+    /** 表のマスに出す目撃。続けて同じ運用の写しは 1 件にまとめる */
+    readonly cellSightings = computed(() => {
+        const numbers = new Map(
+            this.operations().map((o) => [o.operationId, o.operationNumber]),
+        );
+        const numberOf = (s: OperationSightingDetailsDto) =>
+            numbers.get(s.operationId) ?? s.operationId;
+        return Object.fromEntries(
+            Object.entries(this.operationSightings()).map(
+                ([formationId, byDate]) => [
+                    formationId,
+                    Object.fromEntries(
+                        Object.entries(byDate).map(([date, sightings]) => [
+                            date,
+                            collapseRepeatedSightings(sightings, numberOf),
+                        ]),
+                    ),
+                ],
+            ),
+        );
+    });
     readonly hasFetchedPastTime = this.#store.hasFetchedPastTime;
     /** 骨組みの行の数（画面 1 枚分を埋める数。あふれた分は箱が隠す） */
     readonly skeletonRows = Array.from({ length: 24 }, (_, i) => i);
@@ -155,7 +183,10 @@ export class OperationPastTimeTableComponent {
             .subscribe({
                 next: ({ userId }) => {
                     if (userId) {
-                        this.#router.navigate(['/moderation/users', userId]);
+                        this.#router.navigate([
+                            '/admin/moderation/users',
+                            userId,
+                        ]);
                     } else {
                         this.#notificationService.open(
                             'ゲストの投稿です',
@@ -185,7 +216,7 @@ export class OperationPastTimeTableComponent {
      * （0〜4 時に押すと、まだ何も無い暦の翌日が最後の列になっていた）。
      */
     onDefaultSearch(): void {
-        const operatingDay = subHours(new Date(), 4);
+        const operatingDay = parseISO(railwayDateKey());
         const referenceDate = format(subDays(operatingDay, 6), 'yyyy-MM-dd');
         this.#router.navigate([
             'operation',

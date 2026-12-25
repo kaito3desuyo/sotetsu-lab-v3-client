@@ -1,12 +1,11 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import { Provider } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     ActivatedRoute,
     convertToParamMap,
     provideRouter,
 } from '@angular/router';
-import { format } from 'date-fns';
 import localForage from 'localforage';
 import { Observable, Subject, of } from 'rxjs';
 
@@ -15,7 +14,7 @@ import {
     OfflineSnapshots,
 } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
-import { getRailwayDate } from 'src/app/core/utils/railway-day';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
 import { TimetableStationService } from './services/timetable-station.service';
@@ -36,10 +35,10 @@ describe('TimetableStationComponent の充当編成の圏外の保存', () => {
     const crossSection = {
         operationNumber: '51',
     } as unknown as OperationSightingTimeCrossSectionDto;
-    const today = () => format(getRailwayDate(new Date()), 'yyyy-MM-dd');
+    const today = () => railwayDateKey();
     const conditions = (date: string) => ({
-        calendarId: 'cal-1',
-        stationId: 'st-1',
+        calendarId: '00000000-0000-4000-8000-000000000001',
+        stationId: '00000000-0000-4000-8000-0000000000a1',
         tripDirection: 0,
         date,
     });
@@ -67,8 +66,10 @@ describe('TimetableStationComponent の充当編成の圏外の保存', () => {
                     useValue: {
                         paramMap: of(
                             convertToParamMap({
-                                calendar_id: 'cal-1',
-                                station_id: 'st-1',
+                                calendar_id:
+                                    '00000000-0000-4000-8000-000000000001',
+                                station_id:
+                                    '00000000-0000-4000-8000-0000000000a1',
                                 trip_direction: '0',
                             }),
                         ),
@@ -77,10 +78,12 @@ describe('TimetableStationComponent の充当編成の圏外の保存', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: () => of(undefined),
                         fetchTrips: () => of(undefined),
+                        usedTransferredTrips: () => false,
                         fetchTripClasses: () => of(undefined),
-                        fetchStations: () => of(undefined),
                         fetchOperations: () => of(undefined),
                         fetchOperationSightingTimeCrossSections: () =>
                             sightingsFetched,
@@ -94,7 +97,7 @@ describe('TimetableStationComponent の充当編成の圏外の保存', () => {
                 set: { template: '', imports: [] },
             })
             .compileComponents();
-        setTodaysCalendars(['cal-1']);
+        setTodaysCalendars(['00000000-0000-4000-8000-000000000001']);
     };
 
     const sightingsSaves = () =>
@@ -112,6 +115,7 @@ describe('TimetableStationComponent の充当編成の圏外の保存', () => {
             TimetableStationStore,
         ).resetOperationSightingTimeCrossSections();
         TestBed.inject(TimetableStationStore).setHasFetchedTimetable(false);
+        TestBed.inject(TimetableStationStore).setPartialFailure(false);
         TestBed.inject(TimetableStationStore).resetLoading();
     });
 
@@ -162,6 +166,35 @@ describe('TimetableStationComponent の充当編成の圏外の保存', () => {
         );
         expect(sightingsSaves()).toHaveLength(0);
         expect(fixture.componentInstance.isLoading()).toBe(false);
+    });
+
+    it('充当編成が取れなかったら、前に保存した分に戻しても知らせの帯の印を立てる', async () => {
+        sightingsFetched = of(false);
+        getItem.mockImplementation((key: string) =>
+            Promise.resolve(
+                key === SIGHTINGS_KEY ? savedSightings(today()) : null,
+            ),
+        );
+        await setup();
+
+        fixture = TestBed.createComponent(TimetableStationComponent);
+        await flush();
+
+        expect(TestBed.inject(TimetableStationStore).partialFailure()).toBe(
+            true,
+        );
+    });
+
+    it('充当編成が取れたら、知らせの帯の印を立てない', async () => {
+        sightingsFetched = of(true);
+        await setup();
+
+        fixture = TestBed.createComponent(TimetableStationComponent);
+        await flush();
+
+        expect(TestBed.inject(TimetableStationStore).partialFailure()).toBe(
+            false,
+        );
     });
 
     it('日付が違う保存は戻さない', async () => {

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { timetableEditGuard } from 'src/app/core/guards/timetable-edit.guard';
+import { legacyRedirect } from 'src/app/core/routing/legacy-redirect';
 
 export const TIMETABLE_ROUTES: Routes = [
     {
@@ -17,29 +17,34 @@ export const TIMETABLE_ROUTES: Routes = [
             ),
     },
     {
-        // calendar_id / trip_direction / trip_block_id は matrix param で受ける
-        // （timetable-station 等アプリ全体の慣習に合わせる。path param にしない）。
-        path: 'add',
-        canActivate: [timetableEditGuard],
+        path: 'formation',
         loadChildren: () =>
-            import('./timetable-edit-form/timetable-edit-form.route').then(
-                (mod) => mod.TIMETABLE_EDIT_FORM_ADD_ROUTES,
+            import('./timetable-formation/timetable-formation.route').then(
+                (mod) => mod.TIMETABLE_FORMATION_ROUTES,
             ),
+    },
+    {
+        path: 'operation',
+        loadChildren: () =>
+            import('./timetable-operation/timetable-operation.route').then(
+                (mod) => mod.TIMETABLE_OPERATION_ROUTES,
+            ),
+    },
+    {
+        // calendar_id / trip_direction / trip_block_id は matrix param なので、そのまま引き継ぐ
+        path: 'add',
+        redirectTo: legacyRedirect((p) => ['/admin/timetable/add', p]),
     },
     {
         path: 'copy',
-        canActivate: [timetableEditGuard],
-        loadChildren: () =>
-            import('./timetable-edit-form/timetable-edit-form.route').then(
-                (mod) => mod.TIMETABLE_EDIT_FORM_COPY_ROUTES,
-            ),
+        redirectTo: legacyRedirect((p) => ['/admin/timetable/copy', p]),
     },
     {
         path: 'update',
-        canActivate: [timetableEditGuard],
-        loadChildren: () =>
-            import('./timetable-edit-form/timetable-edit-form.route').then(
-                (mod) => mod.TIMETABLE_EDIT_FORM_UPDATE_ROUTES,
-            ),
+        redirectTo: legacyRedirect((p) => ['/admin/timetable/update', p]),
+    },
+    {
+        path: 'special',
+        redirectTo: legacyRedirect((p) => ['/admin/special-timetable', p]),
     },
 ];

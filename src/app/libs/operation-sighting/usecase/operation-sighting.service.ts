@@ -7,6 +7,7 @@ import { OperationSightingQuery } from '../infrastructure/queries/operation-sigh
 import { InvalidateManyOperationSightingsResultDto } from './dtos/invalidate-many-operation-sightings-result.dto';
 import { InvalidateManyOperationSightingsDto } from './dtos/invalidate-many-operation-sightings.dto';
 import { InvalidateOperationSightingDto } from './dtos/invalidate-operation-sighting.dto';
+import { MyOperationSightingDto } from './dtos/my-operation-sighting.dto';
 import { OperationSightingAuthorDto } from './dtos/operation-sighting-author.dto';
 import { OperationSightingDetailsDto } from './dtos/operation-sighting-details.dto';
 import { OperationSightingListParamsDto } from './dtos/operation-sighting-list-params.dto';
@@ -31,6 +32,8 @@ export class OperationSightingService {
         to: string;
         includeInvalidated?: boolean;
         includeCarriedOver?: boolean;
+        formationNumber?: string;
+        operationNumber?: string;
         forceReload?: boolean;
     }): Observable<OperationSightingDetailsDto[]> {
         return this.#operationSightingQuery.findManyBySpecificPeriod(params);
@@ -57,7 +60,7 @@ export class OperationSightingService {
     findOneTimeCrossSectionByOperationNumber(params: {
         operationNumber: string;
         forceReload?: boolean;
-    }): Observable<OperationSightingTimeCrossSectionDto> {
+    }): Observable<OperationSightingTimeCrossSectionDto | null> {
         return this.#operationSightingQuery.findOneTimeCrossSectionByOperationNumber(
             params,
         );
@@ -65,8 +68,9 @@ export class OperationSightingService {
 
     findOneTimeCrossSectionByFormationNumber(params: {
         formationNumber: string;
+        searchTime?: string;
         forceReload?: boolean;
-    }): Observable<OperationSightingTimeCrossSectionDto> {
+    }): Observable<OperationSightingTimeCrossSectionDto | null> {
         return this.#operationSightingQuery.findOneTimeCrossSectionByFormationNumber(
             params,
         );
@@ -95,6 +99,12 @@ export class OperationSightingService {
         params?: OperationSightingListParamsDto,
     ): Observable<OperationSightingSummaryDto[]> {
         return this.#operationSightingQuery.findManyByUserId(userId, params);
+    }
+
+    findManyMine(
+        params?: OperationSightingListParamsDto,
+    ): Observable<MyOperationSightingDto[]> {
+        return this.#operationSightingQuery.findManyMine(params);
     }
 
     findManyRecent(

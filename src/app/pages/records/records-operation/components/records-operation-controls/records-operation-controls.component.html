@@ -1,0 +1,16 @@
+<div class="tw-flex tw-flex-col tw-gap-4" data-testid="records-controls">
+    <mat-form-field subscriptSizing="dynamic">
+        <mat-label>運用番号</mat-label>
+        <mat-select
+            data-testid="operation-select"
+            [value]="operationNumber()"
+            (selectionChange)="operationNumberChange.emit($event.value)"
+        >
+            @for (operation of operations(); track operation.operationNumber) {
+                <mat-option [value]="operation.operationNumber">{{
+                    operation.operationNumber
+                }}</mat-option>
+            }
+        </mat-select>
+    </mat-form-field>
+</div>

@@ -1,0 +1,86 @@
+<app-control-band
+    [summaryParts]="summary()"
+    [class.marker-weekday]="markerKind() === 'weekday'"
+    [class.marker-holiday]="markerKind() === 'holiday'"
+>
+    <div class="tw-flex tw-flex-col tw-gap-4">
+        @if (!calendarId()) {
+            <p
+                class="tw-m-0 tw-text-sm tw-text-ink"
+                data-testid="calendar-band-guidance"
+            >
+                ダイヤを選択すると、列車を入力できます。
+            </p>
+        }
+        <!-- 全線時刻表の帯と同じ並び（狭い画面は縦、sm 以上はダイヤの選択と向きの切り替えを 2 等分の 1 行） -->
+        <div
+            class="tw-grid tw-grid-cols-1 tw-items-center tw-gap-x-2 tw-gap-y-4 sm:tw-grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:tw-max-w-[48rem]"
+        >
+            <div class="tw-flex tw-flex-row tw-items-center tw-gap-2">
+                <mat-form-field
+                    class="tw-min-w-0 tw-flex-1"
+                    subscriptSizing="dynamic"
+                >
+                    <mat-label>ダイヤ</mat-label>
+                    <mat-select
+                        [value]="shownCalendarId()"
+                        [disabled]="calendarDisabled()"
+                        (valueChange)="onCalendarChange($event)"
+                    >
+                        <mat-optgroup label="定期ダイヤ">
+                            @for (
+                                calendar of regularCalendars();
+                                track calendar.calendarId
+                            ) {
+                                <mat-option [value]="calendar.calendarId">
+                                    {{
+                                        calendar.startDate
+                                            | dateFns
+                                                : {
+                                                      format: 'yyyy/M/d改正',
+                                                      parseFormat: 'yyyy-MM-dd',
+                                                  }
+                                    }}
+                                    {{ calendar.calendarName }}
+                                </mat-option>
+                            }
+                        </mat-optgroup>
+                        <mat-optgroup label="臨時ダイヤ">
+                            @for (
+                                calendar of specialCalendars();
+                                track calendar.calendarId
+                            ) {
+                                <mat-option [value]="calendar.calendarId">
+                                    {{ calendar.calendarName }}
+                                </mat-option>
+                            }
+                        </mat-optgroup>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+            <app-segment-toggle
+                ariaLabel="方向"
+                [options]="tripDirectionOptions"
+                [value]="shownToggleValue()"
+                [disabled]="tripDirectionDisabled()"
+                (valueChange)="onTripDirectionChange($event)"
+            ></app-segment-toggle>
+        </div>
+        @if (calendarId() && routeOptions().length) {
+            <!-- 全線時刻表の帯と同じ（路線チップは折返さず横スクロール 1 行） -->
+            <div>
+                <p class="tw-m-0 tw-mb-2 tw-text-xs tw-text-muted">
+                    路線で絞り込み
+                </p>
+                <app-filter-chips
+                    ariaLabel="路線で絞り込み"
+                    mode="multiple"
+                    [scrollMode]="true"
+                    [options]="routeOptions()"
+                    [selected]="selectedRouteIds()"
+                    (selectedChange)="selectedRouteIdsChange.emit($event)"
+                ></app-filter-chips>
+            </div>
+        }
+    </div>
+</app-control-band>

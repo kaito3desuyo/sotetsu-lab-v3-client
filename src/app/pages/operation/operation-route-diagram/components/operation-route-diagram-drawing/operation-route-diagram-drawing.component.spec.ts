@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
@@ -82,11 +82,11 @@ describe('OperationRouteDiagramDrawingComponent', () => {
     let component: OperationRouteDiagramDrawingComponent;
     let fixture: ComponentFixture<OperationRouteDiagramDrawingComponent>;
 
-    beforeEach(waitForAsync(() => {
-        TestBed.configureTestingModule({
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
             imports: [OperationRouteDiagramDrawingComponent],
         }).compileComponents();
-    }));
+    });
 
     beforeEach(() => {
         fixture = TestBed.createComponent(
@@ -155,7 +155,7 @@ describe('OperationRouteDiagramDrawingComponent', () => {
                         tripClass: {
                             tripClassId: 'tc-3',
                             tripClassName: '回送',
-                            tripClassColor: '#9e9e9e',
+                            tripClassColor: '#8a8a8a',
                         },
                     },
                 }),
@@ -224,8 +224,8 @@ describe('OperationRouteDiagramDrawingComponent', () => {
             expect(express.color).toBe('#001556');
             expect(express.chipFill).toBe('#001556');
             expect(rapid.color).toBe('#1d88e2');
-            expect(nonRevenue.color).toBe('#9e9e9e');
-            expect(nonRevenue.chipFill).toBe('#9e9e9e');
+            expect(nonRevenue.color).toBe('#8a8a8a');
+            expect(nonRevenue.chipFill).toBe('#8a8a8a');
         });
 
         it('回送の列番は「回」を除いた素の数字、チップは「回送」', () => {
@@ -241,7 +241,7 @@ describe('OperationRouteDiagramDrawingComponent', () => {
                 (l) => l.getAttribute('stroke') === '#001556',
             );
             const nonRevenue = lines.find(
-                (l) => l.getAttribute('stroke') === '#9e9e9e',
+                (l) => l.getAttribute('stroke') === '#8a8a8a',
             );
             expect(express?.getAttribute('stroke-dasharray')).toBeNull();
             expect(nonRevenue?.getAttribute('stroke-dasharray')).toBe('5 3');
@@ -646,5 +646,82 @@ describe('OperationRouteDiagramDrawingComponent', () => {
             expect(row.leftLabel).toBeUndefined();
             expect(columns[2].fill).toBe('#9e9e9e');
         });
+    });
+});
+
+describe('臨時ダイヤを選んでいるとき', () => {
+    let fixture: ComponentFixture<OperationRouteDiagramDrawingComponent>;
+    const special = { calendarId: 'sp-1', calendarName: '花博臨' };
+
+    const setup = (
+        calendarOverride: Partial<CalendarDetailsDto>,
+        specialInput: typeof special | null,
+        tripCalendarIds: (string | null)[],
+    ) => {
+        TestBed.configureTestingModule({
+            imports: [OperationRouteDiagramDrawingComponent],
+        });
+        fixture = TestBed.createComponent(
+            OperationRouteDiagramDrawingComponent,
+        );
+        fixture.componentRef.setInput('calendar', {
+            ...calendar,
+            ...calendarOverride,
+        });
+        fixture.componentRef.setInput('operation', operation);
+        fixture.componentRef.setInput('stations', stations);
+        fixture.componentRef.setInput(
+            'tripOperationLists',
+            tripCalendarIds.map((calendarId, index) => {
+                const base = tripOperationList();
+                return tripOperationList({
+                    tripOperationListId: `tol-${index}`,
+                    trip: {
+                        ...(base.trip as object),
+                        tripId: `trip-${index}`,
+                        calendarId,
+                    },
+                });
+            }),
+        );
+        fixture.componentRef.setInput('special', specialInput);
+        fixture.detectChanges();
+    };
+
+    const bandText = () =>
+        (fixture.nativeElement as HTMLElement)
+            .querySelector('app-calendar-band h2')
+            ?.textContent?.replace(/\s+/g, ' ')
+            .trim();
+    const marks = () =>
+        Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'svg [data-special-mark]',
+            ),
+        );
+
+    it('見出しはダイヤ名と臨時の名前を「・」でつなぐ', () => {
+        setup({}, special, [null]);
+        expect(bandText()).toContain('平日・花博臨 11運');
+    });
+
+    it('運用のダイヤが臨時そのものなら、臨時の名前を重ねない', () => {
+        setup({ calendarId: 'sp-1', calendarName: '花博臨' }, special, [null]);
+        expect(bandText()).toContain('花博臨 11運');
+        expect(bandText()).not.toContain('花博臨・花博臨');
+    });
+
+    it('臨時を選んでいないときは今のまま', () => {
+        setup({}, null, ['sp-1']);
+        expect(bandText()).toContain('平日 11運');
+        expect(bandText()).not.toContain('・');
+        expect(marks().length).toBe(0);
+    });
+
+    it('列車のダイヤがその臨時の帯にだけ ◆ を付ける', () => {
+        setup({}, special, ['sp-1', 'cal-1', null]);
+        expect(marks().length).toBe(1);
+        expect(marks()[0]).toHaveTextContent('◆');
+        expect(marks()[0]).toHaveAttribute('aria-label', '臨時の列車');
     });
 });

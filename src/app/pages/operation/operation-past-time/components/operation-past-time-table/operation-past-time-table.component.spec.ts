@@ -119,6 +119,49 @@ describe('OperationPastTimeTableComponent', () => {
         ).toBeNull();
     });
 
+    it('表の見出しの日付はゼロで埋めない（11/7）', () => {
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setReferenceDate('2026-11-07');
+        store.setDays(1);
+        store.setCalendars([
+            {
+                date: '2026-11-07',
+                calendar: { calendarName: '土休日' } as never,
+            },
+        ]);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const th = (fixture.nativeElement as HTMLElement).querySelectorAll(
+            'th',
+        )[1];
+        expect(th).toHaveTextContent('11/7');
+        expect(th).not.toHaveTextContent('11/07');
+    });
+
+    it('行見出しの編成番号は編成別時刻表へのリンク（行は 1 日の記録でないので日付は付けない）・高さはタグの 24px', () => {
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setReferenceDate('2026-11-07');
+        store.setDays(1);
+        store.setCalendars([
+            {
+                date: '2026-11-07',
+                calendar: { calendarName: '土休日' } as never,
+            },
+        ]);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const th = (fixture.nativeElement as HTMLElement).querySelector(
+            'tbody th',
+        ) as HTMLElement;
+        expect(th.querySelector('a')).toHaveAttribute(
+            'href',
+            '/timetable/formation;formation_number=8708',
+        );
+        expect(th.classList).toContain('tw-leading-[24px]');
+    });
+
     it('取り終えて 0 件なら空表示を出す', () => {
         TestBed.inject(OperationPastTimeStore).setFormations([]);
         TestBed.inject(OperationPastTimeStore).setReferenceDate('2026-07-01');
@@ -145,7 +188,9 @@ describe('OperationPastTimeTableComponent', () => {
     });
 
     it('onDefaultSearch: 直近 7 日間（6 日前を基準日に 7 日間）で検索する', () => {
-        jest.useFakeTimers().setSystemTime(new Date(2026, 8, 24, 12, 0));
+        jest.useFakeTimers().setSystemTime(
+            new Date('2026-09-24T12:00:00+09:00'),
+        );
         const navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
@@ -161,7 +206,9 @@ describe('OperationPastTimeTableComponent', () => {
     });
 
     it('onDefaultSearch: 4 時前は前日を「本日」として数える（運行日）', () => {
-        jest.useFakeTimers().setSystemTime(new Date(2026, 8, 24, 0, 37));
+        jest.useFakeTimers().setSystemTime(
+            new Date('2026-09-24T00:37:00+09:00'),
+        );
         const navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
@@ -238,6 +285,168 @@ describe('OperationPastTimeTableComponent', () => {
         expect(component.operationSightings()).toEqual({
             'f-1': { '2026-10-12': [sighting, earlyMorning] },
         });
+    });
+
+    it('1 マスで続けて同じ運用の写しは、目撃 1 件のタグにまとめる', () => {
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-31', operationNumber: '31K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+            },
+            {
+                operationSightingId: 's-1#2',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+                sightedAsOperation: {
+                    operationId: 'o-31',
+                    operationNumber: '31K',
+                },
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tags = fixture.debugElement.queryAll(
+            By.directive(OperationNumberTagComponent),
+        );
+        expect(tags.map((d) => d.componentInstance.inferred())).toEqual([
+            false,
+        ]);
+    });
+
+    it('写しのあとに同じ運用の目撃が来てまとめたら、残ったタグは目撃の側（title なし・メニューは目撃の id）', () => {
+        patchState(unprotected(TestBed.inject(UserState)), {
+            role: 'manager',
+        });
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-31', operationNumber: '31K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1#2',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+                sightedAsOperation: {
+                    operationId: 'o-31',
+                    operationNumber: '31K',
+                },
+            },
+            {
+                operationSightingId: 's-1',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tags = fixture.debugElement.queryAll(
+            By.directive(OperationNumberTagComponent),
+        );
+        expect(tags).toHaveLength(1);
+        expect(tags[0].componentInstance.inferred()).toBe(false);
+        expect(tags[0].nativeElement).not.toHaveAttribute('title');
+
+        const open = jest.spyOn(
+            TestBed.inject(OperationSightingInvalidationDialogService),
+            'open',
+        );
+        const menus = tags[0].componentInstance.contextMenus() as {
+            text: string;
+            disabled: boolean;
+            onClick: () => void;
+        }[];
+        const invalidate = menus.find((m) => m.text === '無効化')!;
+        expect(invalidate.disabled).toBe(false);
+        invalidate.onClick();
+        expect(open).toHaveBeenCalledWith({ operationSightingId: 's-1' });
+    });
+
+    it('写しだけのタグには、どの目撃から推定したかの title が付く', () => {
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-12', operationNumber: '12K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1#12K',
+                formationId: 'f-1',
+                operationId: 'o-12',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+                sightedAsOperation: {
+                    operationId: 'o-11',
+                    operationNumber: '11K',
+                },
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tag = fixture.debugElement.query(
+            By.directive(OperationNumberTagComponent),
+        );
+        expect(tag.nativeElement).toHaveAttribute(
+            'title',
+            '11Kの目撃から同日引き継ぎで推定した運用',
+        );
+    });
+
+    it('invalidation が無い（undefined）目撃は、無効化していない目撃として扱う', () => {
+        patchState(unprotected(TestBed.inject(UserState)), {
+            role: 'manager',
+        });
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-31', operationNumber: '31K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tag = fixture.debugElement.query(
+            By.directive(OperationNumberTagComponent),
+        ).componentInstance;
+        expect(tag.borderEnabled()).toBe(false);
+        expect(
+            tag
+                .contextMenus()
+                .map((m: { disabled: boolean }) => m.disabled)
+                .slice(0, 2),
+        ).toEqual([false, true]);
     });
 
     describe('引き継いだ目撃', () => {
@@ -343,7 +552,7 @@ describe('OperationPastTimeTableComponent', () => {
                 setRole('editor');
                 setupCell();
 
-                expect(authorMenu(1).disabled).toBe(true);
+                expect(authorMenu(1)?.disabled).toBe(true);
             });
 
             it('reporter・viewer のメニューには出さない', () => {
@@ -364,11 +573,11 @@ describe('OperationPastTimeTableComponent', () => {
                     .spyOn(TestBed.inject(Router), 'navigate')
                     .mockResolvedValue(true);
 
-                authorMenu(0).onClick();
+                authorMenu(0)?.onClick();
 
                 expect(findAuthor).toHaveBeenCalledWith('s-1');
                 expect(navigate).toHaveBeenCalledWith([
-                    '/moderation/users',
+                    '/admin/moderation/users',
                     'u-9',
                 ]);
             });
@@ -381,7 +590,7 @@ describe('OperationPastTimeTableComponent', () => {
                     .spyOn(TestBed.inject(Router), 'navigate')
                     .mockResolvedValue(true);
 
-                authorMenu(0).onClick();
+                authorMenu(0)?.onClick();
 
                 expect(notify).toHaveBeenCalledWith('ゲストの投稿です', 'OK');
                 expect(navigate).not.toHaveBeenCalled();
@@ -395,7 +604,7 @@ describe('OperationPastTimeTableComponent', () => {
                     .spyOn(TestBed.inject(Router), 'navigate')
                     .mockResolvedValue(true);
 
-                authorMenu(0).onClick();
+                authorMenu(0)?.onClick();
 
                 expect(notify).toHaveBeenCalledWith(
                     '投稿者を取得できませんでした',

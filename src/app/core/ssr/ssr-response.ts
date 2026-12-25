@@ -2,14 +2,16 @@ import { inject, Injectable, RESPONSE_INIT } from '@angular/core';
 import {
     CACHE_CONTROL,
     CACHE_TAG_HEADER,
+    cacheControlFor,
     MAX_CACHE_TAGS,
     type CachePolicy,
 } from './cache-control';
 
 const POLICY_RANK: Record<CachePolicy, number> = {
     long: 0,
-    short: 1,
-    'no-store': 2,
+    today: 1,
+    short: 2,
+    'no-store': 3,
 };
 
 /**
@@ -24,6 +26,12 @@ export class SsrResponse {
     #policy: CachePolicy | null = this.#routeDefaultPolicy();
     readonly #tags = new Set<string>();
 
+    /** 応答の状態コードを書く（見つからないページの 404 など）。ブラウザでは何もしない */
+    setStatus(status: number): void {
+        if (!this.#init) return;
+        this.#init.status = status;
+    }
+
     /** 置く長さを決める。短いほう（no-store が最も短い）を優先し、一度短くしたら長く戻さない */
     setCachePolicy(policy: CachePolicy): void {
         if (!this.#init) return;
@@ -31,7 +39,10 @@ export class SsrResponse {
             return;
         }
         this.#policy = policy;
-        this.#headers().set('Cache-Control', CACHE_CONTROL[policy]);
+        this.#headers().set(
+            'Cache-Control',
+            cacheControlFor(policy, new Date()),
+        );
     }
 
     /** 失効に使うタグを足す。上限を超えたら、タグでは消しきれないので外して短く置く */
@@ -51,7 +62,10 @@ export class SsrResponse {
     #routeDefaultPolicy(): CachePolicy | null {
         if (!this.#init?.headers) return null;
         const value = new Headers(this.#init.headers).get('Cache-Control');
-        const policies = Object.keys(CACHE_CONTROL) as CachePolicy[];
+        const policies = Object.keys(CACHE_CONTROL) as Exclude<
+            CachePolicy,
+            'today'
+        >[];
         return (
             policies.find((policy) => CACHE_CONTROL[policy] === value) ?? null
         );
