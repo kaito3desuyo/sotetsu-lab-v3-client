@@ -54,6 +54,8 @@ export class TimetableFormationHeaderComponent {
     readonly positionTripClasses = input<TripClassDetailsDto[]>([]);
     readonly positionLinks = input<OperationItineraryLinkDto[]>([]);
     readonly calendarId = input<string | undefined>(undefined);
+    /** その日の臨時のダイヤの id。現在位置の列車が臨時なら種別の左隣に ◆ を出す */
+    readonly specialCalendarIds = input<ReadonlySet<string>>(new Set());
     /** 明日の見込みの運用番号。今日で明日を選べるときだけ親が渡す */
     readonly tomorrowOperationNumber = input<string | null>(null);
     /** 明日の見込みの運用 ID（明日の暦の運用なので、今日の番号の対応とは別に受ける） */

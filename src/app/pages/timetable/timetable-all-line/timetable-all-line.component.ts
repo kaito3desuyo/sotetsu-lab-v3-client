@@ -1,3 +1,4 @@
+import { editTripCommands } from 'src/app/shared/trip-edit/trip-edit-commands';
 import {
     afterNextRender,
     ChangeDetectionStrategy,
@@ -12,6 +13,8 @@ import {
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -34,6 +37,7 @@ import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-fa
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
@@ -52,12 +56,23 @@ import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-f
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
 import { buildStationGroups } from 'src/app/shared/station-groups.util';
 import { formatTimetableAllLineSummaryLead } from './utils/timetable-all-line-summary.util';
+import {
+    buildSpecialTripMarks,
+    describeSpecialTrip,
+    SpecialTripMark,
+} from 'src/app/shared/special-trip-note/special-trip-note.util';
+import {
+    TimetableAllLineSpecialDaysDialogComponent,
+    TimetableAllLineSpecialDaysDialogData,
+} from './components/timetable-all-line-special-days-dialog/timetable-all-line-special-days-dialog.component';
 import { StickyDirectionToggleComponent } from 'src/app/shared/sticky-direction-toggle/sticky-direction-toggle.component';
 import { TodayCalendarButtonComponent } from 'src/app/shared/today-calendar-button/today-calendar-button.component';
 import { TimetableAllLineRouteFilterComponent } from './components/timetable-all-line-route-filter/timetable-all-line-route-filter.component';
 import { TimetableAllLineTableComponent } from './components/timetable-all-line-table/timetable-all-line-table.component';
 import { TimetableAllLineService } from './services/timetable-all-line.service';
 import { TimetableAllLineStore } from './stores/timetable-all-line.store';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 @Component({
     selector: 'app-timetable-all-line',
@@ -65,6 +80,7 @@ import { TimetableAllLineStore } from './stores/timetable-all-line.store';
     styleUrl: './timetable-all-line.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatFormFieldModule,
         MatProgressBarModule,
         MatSelectModule,
@@ -79,6 +95,7 @@ import { TimetableAllLineStore } from './stores/timetable-all-line.store';
     ],
 })
 export class TimetableAllLineComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #injector = inject(Injector);
     readonly #route = inject(ActivatedRoute);
@@ -87,12 +104,14 @@ export class TimetableAllLineComponent {
     readonly #error = inject(ErrorHandlerService);
     readonly #notification = inject(NotificationService);
     readonly #store = inject(TimetableAllLineStore);
+    readonly #dialog = inject(MatDialog);
     readonly #confirmDialogService = inject(ConfirmDialogService);
     readonly #calendarSelectDialogService = inject(CalendarSelectDialogService);
     readonly #timetableAllLineService = inject(TimetableAllLineService);
     readonly #calendarListState = inject(CalendarListState);
     readonly #agencyListState = inject(AgencyListState);
     readonly #routeStationListState = inject(RouteStationListState);
+    readonly #todaysCalendarListState = inject(TodaysCalendarListState);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
     readonly #ssrResponse = inject(SsrResponse);
     readonly #pageMeta = inject(PageMeta);
@@ -129,6 +148,17 @@ export class TimetableAllLineComponent {
             : undefined;
     });
 
+    /** 表に出ている列車の ◆・◇ */
+    readonly #specialTrips = computed(() =>
+        buildSpecialTripMarks(
+            this.#timetableAllLineService.specialTripContext(),
+            this.trips(),
+            this.calendarId(),
+        ),
+    );
+    readonly specialMarks = computed(() => this.#specialTrips().marks);
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用） */
+    readonly operationScope = this.#timetableAllLineService.operationScope;
     readonly calendars = this.#calendarListState.calendars;
     readonly #routeStations = this.#routeStationListState.routeStations;
     readonly #agencies = this.#agencyListState.agencies;
@@ -197,14 +227,24 @@ export class TimetableAllLineComponent {
                 }
 
                 // 値が無いものは今までどおり扱う
-                const calendarId =
+                const urlCalendarId =
                     calendarIdParam.kind === 'ok'
                         ? calendarIdParam.value
                         : null;
-                const tripDirection =
+                const urlTripDirection =
                     tripDirectionParam.kind === 'ok'
                         ? tripDirectionParam.value
                         : null;
+                // calendar_id が無いときは、URL を移さず今日のダイヤと（向きが無ければ）上りで描く。
+                // サーバーが描いた HTML と合わせるため、ブラウザも同じ条件で取る（骨組みに戻すと hydration が跳ねる）。
+                // サーバーでは todaysCalendarOnServerResolver が取ってある。今日のダイヤが無ければ骨組みのまま
+                const todaysCalendarId = !urlCalendarId
+                    ? (this.#todaysCalendarListState.todaysCalendarId() ?? null)
+                    : null;
+                const calendarId = urlCalendarId ?? todaysCalendarId;
+                const tripDirection =
+                    urlTripDirection ??
+                    (todaysCalendarId ? ETripDirection.INBOUND : null);
                 const tripBlockId =
                     tripBlockIdParam.kind === 'ok'
                         ? tripBlockIdParam.value
@@ -282,6 +322,11 @@ export class TimetableAllLineComponent {
             const results = await Promise.allSettled([
                 lastValueFrom(this.#timetableAllLineService.fetchStations()),
                 lastValueFrom(this.#timetableAllLineService.fetchTripBlocks()),
+                lastValueFrom(
+                    this.#timetableAllLineService.fetchSpecialTripContext(
+                        this.calendar(),
+                    ),
+                ),
             ]);
             const failure = results.find(
                 (result) => result.status === 'rejected',
@@ -455,14 +500,58 @@ export class TimetableAllLineComponent {
     }
 
     onClickedEditButton(trip: TripWithTimesDto): void {
-        this.#router.navigate([
-            'timetable',
-            'update',
-            {
-                calendar_id: trip.calendarId,
-                trip_block_id: trip.tripBlockId,
+        const commands = editTripCommands(trip);
+        if (!commands) return;
+        this.#router.navigate(commands);
+    }
+
+    /** 運転日の行の ◆・◇ が選ばれたとき、その列車の運転日（運休日）をダイアログで出す */
+    onSpecialMarkSelected(event: {
+        tripId: string;
+        tripNumber: string;
+        mark: SpecialTripMark;
+    }): void {
+        const trip = this.trips().find((t) => t.tripId === event.tripId);
+        if (!trip) return;
+        const detail = describeSpecialTrip(
+            this.#timetableAllLineService.specialTripContext(),
+            trip,
+            event.mark,
+            this.calendarId(),
+        );
+        if (!detail) return;
+        const endpoints = this.endpoints().get(trip.tripId);
+        const monthCount = new Set(
+            detail.entries.flatMap((entry) =>
+                entry.dateKeys.map((key) => key.slice(0, 7)),
+            ),
+        ).size;
+        // 暦の月の数（最大 3）に幅を合わせる。画面が狭ければ 1 か月ずつ出す
+        const width = ['340px', '340px', '520px', '720px'][
+            Math.min(3, monthCount)
+        ];
+        this.#dialog.open<
+            TimetableAllLineSpecialDaysDialogComponent,
+            TimetableAllLineSpecialDaysDialogData
+        >(TimetableAllLineSpecialDaysDialogComponent, {
+            width,
+            maxWidth: 'calc(100vw - 32px)',
+            autoFocus: 'dialog',
+            data: {
+                tripNumber: event.tripNumber,
+                tripClass: trip.tripClass,
+                origin: {
+                    stationName: endpoints?.originName ?? '',
+                    time: endpoints?.originClock ?? '',
+                },
+                destination: {
+                    stationName: endpoints?.terminusName ?? '',
+                    time: endpoints?.terminusClock ?? '',
+                },
+                detail,
+                today: railwayDateKey(),
             },
-        ]);
+        });
     }
 
     onClickedCopyButton(trip: TripWithTimesDto): void {
@@ -471,7 +560,7 @@ export class TimetableAllLineComponent {
         dialogRef.afterClosed().subscribe((calendarId) => {
             if (!calendarId) return;
             this.#router.navigate([
-                'timetable',
+                '/admin/timetable',
                 'copy',
                 { calendar_id: calendarId, trip_block_id: trip.tripBlockId },
             ]);

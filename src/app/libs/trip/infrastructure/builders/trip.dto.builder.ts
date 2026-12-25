@@ -19,7 +19,6 @@ export const TripDtoBuilder = {
             depotIn: model.depotIn,
             depotOut: model.depotOut,
             calendarId: model.calendarId,
-            extraCalendarId: model.extraCalendarId,
             createdAt: model.createdAt,
             updatedAt: model.updatedAt,
             times: model.times && TimeDtoBuilder.buildFromModels(model.times),

@@ -19,7 +19,7 @@
          ダイヤの選択中表示「2026/3/14改正 土休日ダイヤ」は約 270px 要り、390px で
          横に並べると改正日の途中で省略される（2026-09-23 実測）。
          並びはダイヤ → 駅（ユーザー指示 2026-10-23。運用表・運用行路図と同じく左がダイヤ） -->
-    <app-control-band [summary]="bandSummary()">
+    <app-control-band [summaryParts]="bandSummary()">
         <header
             class="tw-grid tw-grid-cols-1 tw-gap-x-2 tw-gap-y-4 sm:tw-grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:tw-max-w-[48rem]"
         >
@@ -144,8 +144,12 @@
             </div>
         }
     </app-control-band>
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.timetableStation"
+    ></app-ad-placeholder>
 
-    <!-- 一部の取得に失敗したときの知らせ（docs/design.md「一部取れなかったとき」）。操作帯の真下・上り/下りの上。
+    <!-- 一部の取得に失敗したときの知らせ（docs/design.md「一部取れなかったとき」）。広告枠の下・上り/下りの上。
          左右は main の p-4 のまま（上り/下りの切り替えと同じ 16px） -->
     @if (partialFailure()) {
         <app-partial-failure-notice></app-partial-failure-notice>
@@ -205,7 +209,12 @@
         } @else if (calendar()) {
             <app-timetable-station-table
                 [showCurrentFormation]="showCurrentFormation()"
+                [specialMarks]="specialMarks()"
             ></app-timetable-station-table>
+            <app-special-trip-note
+                class="tw-mt-4"
+                [notes]="specialNotes()"
+            ></app-special-trip-note>
         }
     </div>
 </main>

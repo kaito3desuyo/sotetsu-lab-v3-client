@@ -22,6 +22,10 @@ import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
 import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import {
+    CalendarOperationScope,
+    pickCalendarModeOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 
 type StoreProps = {
     calendarId: CalendarDetailsDto['calendarId'] | null;
@@ -32,6 +36,8 @@ type StoreProps = {
     tripBlocks: TripBlockWithTripsDto[];
     tripClasses: TripClassDetailsDto[];
     operations: OperationDetailsDto[];
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと、結んだ臨時ダイヤの運用）。取れていないときは null。保存には入れない */
+    operationScope: CalendarOperationScope | null;
     /**
      * G1（充当編成「不明」バグ修正）: operation-real-time と同じキー付け方に統一する。
      * 配列で保持し expectedSighting.operation.operationNumber に一致するものを
@@ -72,6 +78,7 @@ const initialState: StoreProps = {
     tripBlocks: [],
     tripClasses: [],
     operations: [],
+    operationScope: null,
     operationSightingTimeCrossSections: {},
     hasFetchedTimetable: false,
     partialFailure: false,
@@ -137,14 +144,19 @@ function sortTrips(
         });
 }
 
-function extractOperationIds(trips: TripWithTimesDto[]): string[] {
+function extractOperationIds(
+    trips: TripWithTimesDto[],
+    scope: CalendarOperationScope | null,
+): string[] {
     return Array.from(
         new Set(
             trips
                 .filter((trip) => trip.tripOperationLists?.length)
                 .flatMap((trip) => {
-                    const operationId =
-                        trip.tripOperationLists?.[0]?.operationId;
+                    const operationId = pickCalendarModeOperationList(
+                        trip,
+                        scope,
+                    )?.operationId;
                     return operationId === undefined ? [] : [operationId];
                 }),
         ),
@@ -200,18 +212,22 @@ function generateTableData(
 export const TimetableStationStore = signalStore(
     { providedIn: 'root' },
     withState<StoreProps>(initialState),
-    withComputed(({ trips, tripBlocks, stationId, loadingQueue }) => ({
-        /** 全駅（マスターデータ。RouteStationListState から読む） */
-        stations: inject(RouteStationListState).stations,
-        isLoading: computed(() => loadingQueue().length > 0),
-        operationIds: computed(() => extractOperationIds(trips())),
-        timetableData: computed(() =>
-            generateTableData(
-                sortTrips(trips(), tripBlocks(), stationId()),
-                stationId(),
+    withComputed(
+        ({ trips, tripBlocks, stationId, loadingQueue, operationScope }) => ({
+            /** 全駅（マスターデータ。RouteStationListState から読む） */
+            stations: inject(RouteStationListState).stations,
+            isLoading: computed(() => loadingQueue().length > 0),
+            operationIds: computed(() =>
+                extractOperationIds(trips(), operationScope()),
             ),
-        ),
-    })),
+            timetableData: computed(() =>
+                generateTableData(
+                    sortTrips(trips(), tripBlocks(), stationId()),
+                    stationId(),
+                ),
+            ),
+        }),
+    ),
     withMethods((store) => {
         // 取得の世代番号。ページを離れてすぐ戻ったとき、前のインスタンスの取得が
         // 後から終わって新しい骨組みを消さないよう、コンポーネントでなくストアで数える
@@ -252,6 +268,11 @@ export const TimetableStationStore = signalStore(
             },
             setTripClasses(tripClasses: TripClassDetailsDto[]): void {
                 patchState(store, { tripClasses });
+            },
+            setOperationScope(
+                operationScope: CalendarOperationScope | null,
+            ): void {
+                patchState(store, { operationScope });
             },
             setOperations(operations: OperationDetailsDto[]): void {
                 patchState(store, { operations });

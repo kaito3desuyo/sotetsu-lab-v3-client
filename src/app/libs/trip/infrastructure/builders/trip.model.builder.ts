@@ -13,7 +13,6 @@ const buildTripFields = (dto: CreateTripDto | ReplaceTripDto) => ({
     depotIn: dto.depotIn,
     depotOut: dto.depotOut,
     calendarId: dto.calendarId,
-    extraCalendarId: dto.extraCalendarId,
 });
 
 export const TripModelBuilder = {

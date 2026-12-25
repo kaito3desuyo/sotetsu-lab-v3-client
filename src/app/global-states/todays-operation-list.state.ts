@@ -13,11 +13,11 @@ import {
 } from '@ngrx/signals/entities';
 import { Observable } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
-import { generateOperationSortNumber } from '../core/utils/generate-operation-sort-number';
 import { withAppDevtools } from '../core/store-features/with-app-devtools';
+import { generateOperationSortNumber } from '../core/utils/generate-operation-sort-number';
+import { railwayDateKey } from '../core/utils/railway-day';
 import { OperationDetailsDto } from '../libs/operation/usecase/dtos/operation-details.dto';
 import { OperationService } from '../libs/operation/usecase/operation.service';
-import { TodaysCalendarListState } from './todays-calendar-list.state';
 
 const operationConfig = entityConfig({
     entity: type<OperationDetailsDto>(),
@@ -39,14 +39,11 @@ export const TodaysOperationListState = signalStore(
     })),
     withMethods((store) => {
         const operationService = inject(OperationService);
-        const todaysCalendarListState = inject(TodaysCalendarListState);
 
         return {
             fetch(): Observable<void> {
                 return operationService
-                    .findManyByCalendarId({
-                        calendarId: todaysCalendarListState.todaysCalendarId(),
-                    })
+                    .findManyActive({ date: railwayDateKey() })
                     .pipe(
                         map((data) =>
                             data.filter((o) => o.operationNumber !== '100'),

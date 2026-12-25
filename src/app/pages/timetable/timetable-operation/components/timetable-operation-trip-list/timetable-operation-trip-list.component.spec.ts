@@ -174,7 +174,7 @@ describe('TimetableOperationTripListComponent', () => {
     it('狭い画面は行を押すと行の中に各駅の時刻を開く', () => {
         const f = create([trip('t1')]);
         el(f)
-            .querySelector<HTMLButtonElement>('button[aria-expanded]')!
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')!
             .click();
         f.detectChanges();
         expect(
@@ -183,17 +183,115 @@ describe('TimetableOperationTripListComponent', () => {
         expect(el(f).querySelector('[data-testid="trip-detail"]')).toBeNull();
     });
 
+    it('駅名と時刻を押しても開かない（開くのは右の矢羽根だけ）', () => {
+        const f = create([trip('t1')]);
+        el(f)
+            .querySelector<HTMLElement>('[data-testid="trip-stations"]')!
+            .click();
+        f.detectChanges();
+        expect(el(f).querySelector('[data-testid="trip-times"]')).toBeNull();
+        expect(
+            el(f).querySelector('[data-testid="trip-stations"]')!.tagName,
+        ).not.toBe('BUTTON');
+    });
+
+    it('矢羽根のボタンは Material の mat-icon-button', () => {
+        const f = create([trip('t1')]);
+        expect(
+            el(f).querySelector('[data-testid="trip-toggle"]')?.classList,
+        ).toContain('mat-mdc-icon-button');
+    });
+
+    it('矢羽根のボタンに「列車 番号 の各駅の時刻」の名前を付ける', () => {
+        const f = create([trip('t1')]);
+        expect(
+            el(f).querySelector('[data-testid="trip-toggle"]'),
+        ).toHaveAttribute('aria-label', '列車 7711 の各駅の時刻');
+    });
+
     it('広い画面は押した列車の各駅の時刻を右のカードに出す', () => {
         const f = create([trip('t1')], true);
         const detail = () =>
             el(f).querySelector('[data-testid="trip-detail"]')!;
         expect(detail()).toHaveTextContent(/列車を選択すると/);
         el(f)
-            .querySelector<HTMLButtonElement>('button[aria-expanded]')!
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')!
             .click();
         f.detectChanges();
         expect(
             detail().querySelector('[data-testid="trip-times"]'),
         ).not.toBeNull();
+    });
+});
+
+describe('TimetableOperationTripListComponent（臨時の列車の ◆）', () => {
+    const withCalendar = (calendarId: string | null) => {
+        const base = trip('t1') as Extract<OperationDayRow, { kind: 'trip' }>;
+        return {
+            ...base,
+            trip: {
+                ...base.trip,
+                trip: { ...base.trip.trip, calendarId },
+            },
+        } as OperationDayRow;
+    };
+    const marks = (f: ComponentFixture<unknown>) =>
+        (f.nativeElement as HTMLElement).querySelectorAll(
+            '[data-testid="trip-list"] app-special-trip-mark',
+        );
+
+    it('臨時のダイヤの列車の行にだけ、種別の左隣に ◆ を出す', () => {
+        const f = create([withCalendar('sp-1'), withCalendar('reg')]);
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+
+        expect(marks(f)).toHaveLength(1);
+        expect(marks(f)[0].textContent?.trim()).toBe('◆');
+        expect(marks(f)[0].nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+        const rows = (f.nativeElement as HTMLElement).querySelectorAll(
+            '[data-testid="trip-list"] > li',
+        );
+        expect(rows[0].querySelector('app-special-trip-mark')).not.toBeNull();
+        expect(rows[1].querySelector('app-special-trip-mark')).toBeNull();
+    });
+
+    it('広い画面の右カードの見出しにも、臨時の列車なら種別の左隣に ◆ を出す', () => {
+        const f = create([withCalendar('sp-1')], true);
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+        const detail = () =>
+            (f.nativeElement as HTMLElement).querySelector(
+                '[data-testid="trip-detail"]',
+            );
+        (f.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')
+            ?.click();
+        f.detectChanges();
+
+        const mark = detail()?.querySelector('app-special-trip-mark');
+        expect(mark?.textContent?.trim()).toBe('◆');
+        expect(mark?.nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+    });
+
+    it('広い画面の右カードの見出しは、定期の列車なら ◆ を出さない', () => {
+        const f = create([withCalendar('reg')], true);
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+        (f.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')
+            ?.click();
+        f.detectChanges();
+
+        expect(
+            (f.nativeElement as HTMLElement).querySelector(
+                '[data-testid="trip-detail"] app-special-trip-mark',
+            ),
+        ).toBeNull();
+    });
+
+    it('臨時の id が渡されなければ ◆ を出さない', () => {
+        const f = create([withCalendar('sp-1')]);
+
+        expect(marks(f)).toHaveLength(0);
     });
 });

@@ -17,14 +17,7 @@
 <div
     class="tw-grid tw-min-w-0 tw-grid-cols-[2.75rem_minmax(0,1fr)] tw-gap-x-2 tw-p-1.5"
 >
-    @let operationNumber =
-        trip().tripOperationLists?.[0]?.operationId
-            | findById
-                : {
-                      array: operations(),
-                      propertyName: 'operationId',
-                      outputPropertyName: 'operationNumber',
-                  };
+    @let operationNumber = tripOperationNumber();
     <!--
         G1（充当編成「不明」バグ修正）: operation-real-time と同じ紐付けロジックに統一。
         crossSection はリクエストに使った operationNumber をキーにした Record（ストア参照）
@@ -75,14 +68,18 @@
         </div>
 
         @if ((trip().tripOperationLists?.length ?? 0) !== 0) {
-            <app-operation-number-tag
-                [operationNumber]="operationNumber"
-                [link]="
-                    operationTimetableLink(operationNumber, {
-                        calendarId: calendarId(),
-                    })
-                "
-            ></app-operation-number-tag>
+            @if (operationNumber) {
+                <app-operation-number-tag
+                    [operationNumber]="operationNumber"
+                    [link]="
+                        operationTimetableLink(operationNumber, {
+                            calendarId: operationLinkCalendar(),
+                        })
+                    "
+                ></app-operation-number-tag>
+            } @else {
+                <span class="tw-text-xs tw-text-muted">不明</span>
+            }
 
             @if (showCurrentFormation()) {
                 <span
@@ -112,6 +109,13 @@
         <div
             class="tw-flex tw-h-6 tw-flex-row tw-items-center tw-gap-x-1.5 tw-whitespace-nowrap"
         >
+            <!-- ◆ は種別の左隣。臨時の運転日と運休日は表の下の注記に書く -->
+            @if (specialMark(); as mark) {
+                <app-special-trip-mark
+                    class="-tw-mr-1 tw-text-xs"
+                    [mark]="mark"
+                ></app-special-trip-mark>
+            }
             <!-- 種別 列車番号（共通部品）。列車番号が全線時刻表へのリンク（ユーザー指示 2026-10-05） -->
             <app-trip-label
                 class="tw-text-xs tw-leading-tight tw-text-muted"
@@ -127,6 +131,7 @@
                 "
                 [tripClassColor]="tripClassColor"
                 [tripNumber]="trip().tripNumber"
+                [edit]="pageTripEdit(trip(), calendarId())"
                 [link]="[
                     '/timetable/all-line',
                     {
@@ -210,6 +215,7 @@
                                           }
                             "
                             [tripNumber]="otherTrip.tripNumber"
+                            [edit]="pageTripEdit(otherTrip, calendarId())"
                             [link]="[
                                 '/timetable/all-line',
                                 {

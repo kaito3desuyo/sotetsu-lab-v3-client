@@ -14,7 +14,8 @@ import {
 } from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import {
-    formatRouteFilterSummary,
+    ControlBandSummaryPart,
+    formatRouteFilterPart,
     isRouteFilterActive,
     joinSummaryParts,
 } from 'src/app/shared/control-band/control-band-summary.util';
@@ -52,7 +53,7 @@ export class OperationRouteDiagramRouteFilterComponent {
     /** 運用番号が無くてもチップが無くても帯を出す（帯に選択欄を差し込むページ用） */
     readonly alwaysVisible = input(false);
     /** 要約の頭（運用番号とダイヤ）。路線の要約の前に付ける */
-    readonly summaryLead = input('');
+    readonly summaryLead = input<readonly ControlBandSummaryPart[]>([]);
 
     readonly routeOptions = computed<FilterChipOption[]>(() => {
         const agencyNameById = new Map(
@@ -99,17 +100,13 @@ export class OperationRouteDiagramRouteFilterComponent {
     readonly filterActive = computed(() =>
         isRouteFilterActive(this.routeOptions(), this.selectedRouteIds()),
     );
-    readonly bandSummary = computed(() => {
-        const routes = formatRouteFilterSummary(
-            this.routeOptions(),
-            this.selectedRouteIds(),
-        );
-        return routes === '全路線' ? routes : `路線：${routes}`;
-    });
+    readonly bandSummary = computed(() =>
+        formatRouteFilterPart(this.routeOptions(), this.selectedRouteIds()),
+    );
     /** 路線のチップが無いとき（運用を開いていない）は、路線の要約を付けない */
     readonly summary = computed(() =>
         joinSummaryParts([
-            this.summaryLead(),
+            ...this.summaryLead(),
             this.isAwaitingOperationTrips() || this.routeOptions().length === 0
                 ? null
                 : this.bandSummary(),

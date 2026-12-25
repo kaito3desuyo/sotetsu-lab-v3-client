@@ -21,9 +21,16 @@
             <app-dashboard-status-card></app-dashboard-status-card>
             <app-dashboard-quick-tiles></app-dashboard-quick-tiles>
         </div>
-        <app-dashboard-latest-sightings
-            class="tw-flex tw-flex-col [&>section]:tw-flex-grow"
-        ></app-dashboard-latest-sightings>
+        <div class="tw-flex tw-flex-col tw-gap-4">
+            <app-dashboard-latest-sightings
+                class="tw-flex tw-flex-grow tw-flex-col [&>section]:tw-flex-grow"
+            ></app-dashboard-latest-sightings>
+            <app-ad-placeholder
+                class="tw-block tw-w-full tw-shrink-0 lg:[&>div]:tw-h-[178px]"
+                [adSlot]="adSlots.top"
+            ></app-ad-placeholder>
+        </div>
     </div>
     <app-dashboard-collapsible-cards></app-dashboard-collapsible-cards>
+    <app-dashboard-support-card></app-dashboard-support-card>
 </main>

@@ -1,4 +1,4 @@
-import { canonicalPath } from './canonical-url';
+import { canonicalPath, urlHasParam } from './canonical-url';
 
 describe('canonicalPath', () => {
     it('条件の無い URL はそのまま', () => {
@@ -30,5 +30,47 @@ describe('canonicalPath', () => {
                 '/train-location;route_id=r1?utm_source=x&utm_medium=y&gclid=z&fbclid=w#top',
             ),
         ).toBe('/train-location;route_id=r1');
+    });
+});
+
+describe('urlHasParam', () => {
+    it('行列の引数に鍵があれば true', () => {
+        expect(
+            urlHasParam('/timetable/all-line;calendar_id=a;trip_block_id=b', [
+                'trip_block_id',
+            ]),
+        ).toBe(true);
+    });
+
+    it('鍵が無ければ false', () => {
+        expect(
+            urlHasParam('/timetable/all-line;calendar_id=a', ['trip_block_id']),
+        ).toBe(false);
+    });
+
+    it('query に鍵があれば true', () => {
+        expect(
+            urlHasParam('/timetable/all-line?trip_block_id=b', [
+                'trip_block_id',
+            ]),
+        ).toBe(true);
+    });
+
+    it('最後でない区間の行列の引数でも true', () => {
+        expect(urlHasParam('/a;trip_block_id=x/b', ['trip_block_id'])).toBe(
+            true,
+        );
+    });
+
+    it('補助アウトレットの子の区間でも true', () => {
+        expect(
+            urlHasParam('/a(side:b;trip_block_id=x)', ['trip_block_id']),
+        ).toBe(true);
+    });
+
+    it('鍵の指定が空なら常に false', () => {
+        expect(urlHasParam('/timetable/all-line;trip_block_id=b', [])).toBe(
+            false,
+        );
     });
 });

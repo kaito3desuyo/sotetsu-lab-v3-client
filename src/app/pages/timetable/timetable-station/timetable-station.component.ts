@@ -53,6 +53,8 @@ import {
     findNeighborStations,
 } from 'src/app/shared/station-groups.util';
 import { findInboundDirection } from 'src/app/shared/inbound-direction.util';
+import { SpecialTripNoteComponent } from 'src/app/shared/special-trip-note/special-trip-note.component';
+import { buildSpecialTripMarks } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { StepNavComponent } from 'src/app/shared/step-nav/step-nav.component';
 import { StepTarget } from 'src/app/shared/step-nav/step-target.type';
 import { StickyDirectionToggleComponent } from 'src/app/shared/sticky-direction-toggle/sticky-direction-toggle.component';
@@ -61,6 +63,8 @@ import { TimetableStationTableComponent } from './components/timetable-station-t
 import { TimetableStationService } from './services/timetable-station.service';
 import { TimetableStationStore } from './stores/timetable-station.store';
 import { formatTimetableStationSummary } from './utils/timetable-station-summary.util';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 
 /** 駅の選択欄の先頭の「全線（駅を選ばない）」の値。選ぶと全線時刻表へ移る（2026-10-22） */
 export const ALL_LINE_OPTION = '__all-line__';
@@ -70,6 +74,7 @@ export const ALL_LINE_OPTION = '__all-line__';
     templateUrl: './timetable-station.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatDividerModule,
         MatFormFieldModule,
         MatProgressBarModule,
@@ -80,6 +85,7 @@ export const ALL_LINE_OPTION = '__all-line__';
         LazyOptionsDirective,
         NotFoundContentComponent,
         SkeletonBarComponent,
+        SpecialTripNoteComponent,
         PartialFailureNoticeComponent,
         StepNavComponent,
         StickyDirectionToggleComponent,
@@ -88,6 +94,7 @@ export const ALL_LINE_OPTION = '__all-line__';
     ],
 })
 export class TimetableStationComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #injector = inject(Injector);
     readonly #route = inject(ActivatedRoute);
@@ -202,6 +209,17 @@ export class TimetableStationComponent {
             ],
         );
     });
+
+    /** 表に出ている列車の ◆ と、表の下の注記（臨時の運転日・運休日） */
+    readonly #specialTrips = computed(() =>
+        buildSpecialTripMarks(
+            this.#timetableStationService.specialTripContext(),
+            this.#store.trips(),
+            this.calendarId(),
+        ),
+    );
+    readonly specialMarks = computed(() => this.#specialTrips().marks);
+    readonly specialNotes = computed(() => this.#specialTrips().notes);
 
     readonly isEmpty = computed(
         () => !!this.calendar() && this.timetableData().length === 0,
@@ -371,6 +389,11 @@ export class TimetableStationComponent {
                 lastValueFrom(this.#timetableStationService.fetchTrips()),
                 lastValueFrom(this.#timetableStationService.fetchTripClasses()),
                 lastValueFrom(this.#timetableStationService.fetchOperations()),
+                lastValueFrom(
+                    this.#timetableStationService.fetchSpecialTripContext(
+                        this.selectedCalendar(),
+                    ),
+                ),
             ]);
             const failure = results.find(
                 (result) => result.status === 'rejected',

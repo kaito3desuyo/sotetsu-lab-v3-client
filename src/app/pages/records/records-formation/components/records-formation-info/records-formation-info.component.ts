@@ -69,9 +69,7 @@ export class RecordsFormationInfoComponent {
         if (!number) return null;
         const formationId = this.current()?.formationId;
         return [
-            '/records',
-            'formation',
-            'edit',
+            '/admin/formation-modifications',
             formationId
                 ? { formation_number: number, formation_id: formationId }
                 : { formation_number: number },

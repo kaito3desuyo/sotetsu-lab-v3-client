@@ -91,6 +91,55 @@ describe('OperationTableCardComponent', () => {
     const tripRows = () =>
         component.rows().filter((row): row is TripRow => row.kind === 'trip');
 
+    describe('列車番号から編集を開く', () => {
+        it('行ごとに、列車のダイヤと trip block を編集の引数として渡す', () => {
+            fixture.componentRef.setInput('operationTrip', {
+                ...operationTrip,
+                trips: (
+                    operationTrip as unknown as {
+                        trips: { trip: { calendarId?: string } }[];
+                    }
+                ).trips.map((t, i) => ({
+                    ...t,
+                    trip: { ...t.trip, calendarId: i === 0 ? 'cal-1' : 'sp-1' },
+                })),
+            });
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+            const [first, second] = tripRows();
+            expect(component.editOf(first)).toEqual({
+                trip: { calendarId: 'cal-1', tripBlockId: 'block-1' },
+                selected: { calendarId: 'cal-1', isSpecial: false },
+            });
+            expect(component.editOf(second)).toEqual({
+                trip: { calendarId: 'sp-1', tripBlockId: 'block-2' },
+                selected: { calendarId: 'sp-1', isSpecial: true },
+            });
+        });
+
+        it('列車のダイヤが取れていない行は渡さない（calendar_id=null の URL にしない）', () => {
+            fixture.componentRef.setInput('operationTrip', {
+                ...operationTrip,
+                trips: (
+                    operationTrip as unknown as {
+                        trips: { trip: { calendarId?: string } }[];
+                    }
+                ).trips.map((t) => ({
+                    ...t,
+                    trip: { ...t.trip, calendarId: undefined },
+                })),
+            });
+            fixture.detectChanges();
+            expect(component.editOf(tripRows()[0])).toBeNull();
+        });
+
+        it('ダイヤが選ばれていなければ渡さない', () => {
+            fixture.componentRef.setInput('calendarId', null);
+            fixture.detectChanges();
+            expect(component.editOf(tripRows()[0])).toBeNull();
+        });
+    });
+
     it('見出しの運用番号のリンクは「運用 {番号}」の名前を持つ', () => {
         fixture.detectChanges();
 
@@ -433,6 +482,94 @@ describe('OperationTableCardComponent', () => {
             expect(
                 el.querySelector('.link-mid-trip-to')?.textContent.trim(),
             ).toBe('海老名から 18K へ');
+        });
+    });
+
+    describe('行路図へのリンク', () => {
+        const hrefs = (): string[] =>
+            Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    'a[href*="route-diagram"]',
+                ),
+            ).map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
+
+        it('臨時を選んでいないときは、運用だけを付ける', () => {
+            expect(hrefs().length).toBe(2);
+            for (const href of hrefs()) {
+                expect(href).toContain('operation_id=op-1');
+                expect(href).not.toContain('special_id');
+            }
+        });
+
+        it('臨時を選んでいるときは、calendar_id と special_id も付ける', () => {
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+
+            expect(hrefs().length).toBe(2);
+            for (const href of hrefs()) {
+                expect(href).toContain('operation_id=op-1');
+                expect(href).toContain('calendar_id=cal-1');
+                expect(href).toContain('special_id=sp-1');
+            }
+        });
+    });
+
+    describe('臨時列車の ◆', () => {
+        const marks = (): HTMLElement[] =>
+            Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    'app-special-trip-mark',
+                ),
+            );
+
+        const withCalendars = (first: string | null, second: string | null) =>
+            fixture.componentRef.setInput('operationTrip', {
+                ...operationTrip,
+                trips: [
+                    {
+                        ...operationTrip.trips[0],
+                        trip: {
+                            ...operationTrip.trips[0].trip,
+                            calendarId: first,
+                        },
+                    },
+                    {
+                        ...operationTrip.trips[1],
+                        trip: {
+                            ...operationTrip.trips[1].trip,
+                            calendarId: second,
+                        },
+                    },
+                ],
+            });
+
+        it('臨時を選んでいて、列車のダイヤがその臨時の行にだけ付ける', () => {
+            withCalendars('sp-1', 'cal-1');
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+
+            expect(marks().length).toBe(1);
+            expect(marks()[0]).toHaveTextContent('◆');
+            expect(marks()[0].querySelector('[role="img"]')).toHaveAttribute(
+                'aria-label',
+                '運転日の限られた列車',
+            );
+            expect(marks()[0].closest('li')?.textContent).toContain('2002');
+        });
+
+        it('specialId が null のときは付けない', () => {
+            withCalendars('sp-1', 'sp-1');
+            fixture.detectChanges();
+
+            expect(marks().length).toBe(0);
+        });
+
+        it('臨時を選んでいても、列車のダイヤがその臨時でなければ付けない', () => {
+            withCalendars('cal-1', null);
+            fixture.componentRef.setInput('specialId', 'sp-1');
+            fixture.detectChanges();
+
+            expect(marks().length).toBe(0);
         });
     });
 });

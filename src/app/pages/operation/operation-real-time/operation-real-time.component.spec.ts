@@ -1,3 +1,4 @@
+import { summaryPartsText } from 'src/app/shared/control-band/control-band-summary.util';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA, PLATFORM_ID, signal } from '@angular/core';
@@ -20,6 +21,7 @@ import { SocketService } from 'src/app/core/services/socket.service';
 import { UserState } from 'src/app/global-states/user.state';
 import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { OperationRealTimeService } from './services/operation-real-time.service';
 import { OperationRealTimeComponent } from './operation-real-time.component';
 import {
@@ -85,6 +87,22 @@ describe('OperationRealTimeComponent', () => {
         ) as HTMLButtonElement;
         fab.click();
         expect(open).toHaveBeenCalledWith('realtime_fab');
+    });
+
+    // 子を差し替えた構成なので、枠の中の ins は描かれない。枠の位置と渡した枠 ID を見る
+    it('凡例のすぐ下に、取り直さない広告枠を置く', () => {
+        fixture.detectChanges();
+        const ad = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-ad-placeholder',
+        ) as
+            | (HTMLElement & { adSlot?: number; refreshOnNavigation?: boolean })
+            | null;
+        expect(ad).not.toBeNull();
+        expect(ad?.previousElementSibling?.tagName).toBe(
+            'APP-OPERATION-REAL-TIME-LEGEND',
+        );
+        expect(ad?.adSlot).toBe(AD_SLOTS.realTime);
+        expect(ad?.refreshOnNavigation).toBe(false);
     });
 
     it('投稿カードを出さない', () => {
@@ -1043,7 +1061,9 @@ describe('OperationRealTimeComponent の操作帯の要約（ストアの並べ�
         ] as never);
         store.setSelectedGroupNames(['1群']);
 
-        expect(fixture.componentInstance.bandSummary()).toContain('1/2 運用');
+        expect(
+            summaryPartsText(fixture.componentInstance.bandSummary()),
+        ).toContain('1/2 運用');
     });
 
     it('2026-10-06 より前に保存した群名は、今の名前にして要約に出す', () => {
@@ -1053,10 +1073,9 @@ describe('OperationRealTimeComponent の操作帯の要約（ストアの並べ�
         store.setSelectedGroupNames(['3G群']);
 
         expect(fixture.componentInstance.filterActive()).toBe(true);
-        expect(fixture.componentInstance.bandSummary()).toContain(
-            'G群（目黒線）',
-        );
-        expect(fixture.componentInstance.bandSummary()).not.toContain('3G群');
+        const text = summaryPartsText(fixture.componentInstance.bandSummary());
+        expect(text).toContain('G群（目黒線）');
+        expect(text).not.toContain('3G群');
     });
 });
 

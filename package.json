@@ -1,6 +1,6 @@
 {
   "name": "sotetsu-lab-v3-client",
-  "version": "2.32.0",
+  "version": "2.49.0",
   "scripts": {
     "ng": "ng",
     "dev": "ng serve --host 0.0.0.0",
@@ -45,7 +45,6 @@
     "file-saver": "^2.0.5",
     "js-md5": "^0.8.3",
     "localforage": "^1.10.0",
-    "ng2-adsense": "^14.0.0",
     "ngx-logger": "^5.0.12",
     "rxjs": "^7.8.1",
     "ts-custom-error": "^3.3.1",
@@ -89,7 +88,7 @@
     "jest-preset-angular": "^16.2.0",
     "jsdom": "^26.1.0",
     "material-ui-colors": "^1.0.0",
-    "osls": "^3.78.0",
+    "osls": "^4.5.0",
     "postcss": "^8.4.47",
     "prettier": "^3.3.3",
     "prettier-plugin-tailwindcss": "^0.6.6",

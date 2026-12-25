@@ -129,6 +129,17 @@ describe('findSightingBlockers', () => {
         ).toEqual([]);
     });
 
+    it('臨時ダイヤの 91K が今日の一覧にあれば止めない', () => {
+        expect(
+            findSightingBlockers({
+                operationNumber: '91K',
+                sightingTimeIso: now.toISOString(),
+                now,
+                todaysOperationNumbers: ['10', '91K'],
+            }),
+        ).toEqual([]);
+    });
+
     it('100 は今日の一覧に無くても止めない', () => {
         expect(
             findSightingBlockers({

@@ -34,12 +34,16 @@ type StoreProps = {
     /** その日の編成の formationId → 編成番号（目撃の一覧は編成を付けて返さない） */
     formationNumberById: Record<string, string>;
     calendar: CalendarDetailsDto | null;
+    /** その日に有効な臨時ダイヤの id（列車の ◆ の判定に使う） */
+    specialCalendarIds: string[];
     /** その営業日の全編成の目撃 */
     sightings: OperationSightingDetailsDto[];
     tripsByOperationId: Record<string, OperationTripsDto>;
     links: OperationItineraryLinkDto[];
     /** 目撃が無いときの最初の運用（今日は time-cross-section、明日は明日 12:00 の問い合わせ） */
     firstOperationId: string | null;
+    /** firstOperationId を引いた検索の時刻（鉄道日の 0 時からの秒）。途中入出庫の区切りを選ぶ */
+    firstOperationAtSeconds: number | null;
     /** 明日の問い合わせで返った運用。null なら明日は選べない */
     tomorrowOperationId: string | null;
     /** 明日の見込みの運用番号（上の段の「56?」に出す） */
@@ -62,10 +66,12 @@ const initialState: StoreProps = {
     formation: null,
     formationNumberById: {},
     calendar: null,
+    specialCalendarIds: [],
     sightings: [],
     tripsByOperationId: {},
     links: [],
     firstOperationId: null,
+    firstOperationAtSeconds: null,
     tomorrowOperationId: null,
     tomorrowOperationNumber: null,
     currentPosition: null,
@@ -93,6 +99,7 @@ export const TimetableFormationStore = signalStore(
             tripsByOperationId,
             links,
             firstOperationId,
+            firstOperationAtSeconds,
             tomorrowOperationId,
             calendar,
             loaded,
@@ -108,6 +115,7 @@ export const TimetableFormationStore = signalStore(
                     baseDate: d,
                     sightings: sightings(),
                     firstOperationId: firstOperationId(),
+                    firstOperationAtSeconds: firstOperationAtSeconds(),
                     tripsByOperationId: tripsByOperationId(),
                     links: links(),
                     formationNumberById: formationNumberById(),
@@ -190,10 +198,12 @@ export const TimetableFormationStore = signalStore(
                     ...params,
                     formation: null,
                     calendar: null,
+                    specialCalendarIds: [],
                     sightings: [],
                     tripsByOperationId: {},
                     links: [],
                     firstOperationId: null,
+                    firstOperationAtSeconds: null,
                     tomorrowOperationId: null,
                     tomorrowOperationNumber: null,
                     currentPosition: null,
@@ -218,6 +228,9 @@ export const TimetableFormationStore = signalStore(
             setCalendar(calendar: CalendarDetailsDto | null): void {
                 patchState(store, { calendar });
             },
+            setSpecialCalendarIds(specialCalendarIds: string[]): void {
+                patchState(store, { specialCalendarIds });
+            },
             setSightings(sightings: OperationSightingDetailsDto[]): void {
                 patchState(store, { sightings });
             },
@@ -229,8 +242,14 @@ export const TimetableFormationStore = signalStore(
             setLinks(links: OperationItineraryLinkDto[]): void {
                 patchState(store, { links });
             },
-            setFirstOperationId(firstOperationId: string | null): void {
-                patchState(store, { firstOperationId });
+            setFirstOperationId(
+                firstOperationId: string | null,
+                firstOperationAtSeconds: number | null = null,
+            ): void {
+                patchState(store, {
+                    firstOperationId,
+                    firstOperationAtSeconds,
+                });
             },
             setTomorrowOperationId(tomorrowOperationId: string | null): void {
                 patchState(store, { tomorrowOperationId });

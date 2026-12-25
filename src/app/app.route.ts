@@ -7,6 +7,7 @@ import {
     LOAD_ERROR_PATH,
     loadErrorTitleResolver,
 } from './core/errors/initial-load-error';
+import { legacyRedirect } from './core/routing/legacy-redirect';
 import { initialDataResolver } from './core/resolvers/initial-data.resolver';
 import { LoadErrorComponent } from './pages/load-error/load-error.component';
 
@@ -78,17 +79,34 @@ export const APP_ROUTES: Routes = [
         runGuardsAndResolvers: 'always',
     },
     {
-        // M18 投稿管理。editor / manager だけ（守りは moderation.route.ts）。SSR では描かない
-        path: 'moderation',
+        // M18 投稿管理。editor / manager だけ（守りは pages/admin/admin.route.ts）。SSR では描かない
+        path: 'admin',
         loadChildren: () =>
-            import('./pages/moderation/moderation.route').then(
-                (mod) => mod.MODERATION_ROUTES,
-            ),
+            import('./pages/admin/admin.route').then((mod) => mod.ADMIN_ROUTES),
         canActivate: [maintenanceGuard],
         resolve: {
             from: initialDataResolver,
         },
         runGuardsAndResolvers: 'always',
+    },
+    {
+        // 古い /moderation を /admin/moderation へ送る（マトリックス・クエリ・フラグメントごと）
+        path: 'moderation',
+        children: [
+            {
+                path: 'users/:userId',
+                redirectTo: legacyRedirect(({ userId, ...rest }) => [
+                    '/admin/moderation/users',
+                    userId,
+                    rest,
+                ]),
+            },
+            {
+                path: '',
+                pathMatch: 'full',
+                redirectTo: legacyRedirect((p) => ['/admin/moderation', p]),
+            },
+        ],
     },
     {
         // M13 マイページ。ログイン中で viewer でない人だけ（守りは my-page.route.ts）。SSR では描かない

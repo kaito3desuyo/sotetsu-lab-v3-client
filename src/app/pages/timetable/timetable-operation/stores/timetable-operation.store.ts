@@ -24,6 +24,8 @@ type StoreProps = {
     date: string | null;
     viewKind: OperationViewKind;
     calendar: CalendarDetailsDto | null;
+    /** その日に有効な臨時ダイヤの id（日付の形だけ。列車の ◆ の判定に使う）。ダイヤの形では空 */
+    specialCalendarIds: string[];
     /** そのダイヤの運用（運用番号を選ぶ欄の候補） */
     operations: OperationDetailsDto[];
     /** その運用の列車（各駅の時刻付き）。運用が無ければ null */
@@ -35,6 +37,8 @@ type StoreProps = {
     formationNumberById: Record<string, string>;
     /** 今日で、この運用に今日の目撃が無いときの time-cross-section の編成番号 */
     inferredFormationNumber: string | null;
+    /** inferredFormationNumber を取った検索の時刻（鉄道日の 0 時からの秒）。途中入出庫の区切りを選ぶ */
+    inferredAtSeconds: number | null;
     currentPosition: OperationCurrentPositionDto | null;
     loaded: boolean;
     loadError: boolean;
@@ -46,12 +50,14 @@ const initialState: StoreProps = {
     date: null,
     viewKind: 'today',
     calendar: null,
+    specialCalendarIds: [],
     operations: [],
     trips: null,
     links: [],
     sightings: [],
     formationNumberById: {},
     inferredFormationNumber: null,
+    inferredAtSeconds: null,
     currentPosition: null,
     loaded: false,
     loadError: false,
@@ -73,6 +79,7 @@ export const TimetableOperationStore = signalStore(
             sightings,
             formationNumberById,
             inferredFormationNumber,
+            inferredAtSeconds,
             loaded,
             loadError,
             loadingQueue,
@@ -100,6 +107,7 @@ export const TimetableOperationStore = signalStore(
                         sightings: sightings(),
                         formationNumberById: formationNumberById(),
                         inferredFormationNumber: inferredFormationNumber(),
+                        inferredAtSeconds: inferredAtSeconds(),
                         links: links(),
                     });
                 }),
@@ -150,12 +158,14 @@ export const TimetableOperationStore = signalStore(
                 patchState(store, {
                     ...params,
                     calendar: null,
+                    specialCalendarIds: [],
                     operations: [],
                     trips: null,
                     links: [],
                     sightings: [],
                     formationNumberById: {},
                     inferredFormationNumber: null,
+                    inferredAtSeconds: null,
                     currentPosition: null,
                     loaded: false,
                     loadError: false,
@@ -163,6 +173,9 @@ export const TimetableOperationStore = signalStore(
             },
             setCalendar(calendar: CalendarDetailsDto | null): void {
                 patchState(store, { calendar });
+            },
+            setSpecialCalendarIds(specialCalendarIds: string[]): void {
+                patchState(store, { specialCalendarIds });
             },
             setOperations(operations: OperationDetailsDto[]): void {
                 patchState(store, { operations });
@@ -188,8 +201,14 @@ export const TimetableOperationStore = signalStore(
                     ),
                 });
             },
-            setInferredFormationNumber(n: string | null): void {
-                patchState(store, { inferredFormationNumber: n });
+            setInferredFormationNumber(
+                n: string | null,
+                atSeconds: number | null = null,
+            ): void {
+                patchState(store, {
+                    inferredFormationNumber: n,
+                    inferredAtSeconds: atSeconds,
+                });
             },
             setCurrentPosition(
                 currentPosition: OperationCurrentPositionDto | null,

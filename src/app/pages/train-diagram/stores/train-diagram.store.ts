@@ -12,6 +12,7 @@ import { RouteStationListState } from 'src/app/global-states/route-station-list.
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { RouteDetailsDto } from 'src/app/libs/route/usecase/dtos/route-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
@@ -38,7 +39,12 @@ import {
 export type DiagramDirectionFilter = 'up' | 'down' | 'both';
 
 type StoreProps = {
+    /** ダイヤで開いたときのダイヤ。日付モードでは null */
     calendarId: string | null;
+    /** 日付モードで開いた日（yyyy-MM-dd）。ダイヤで開いたときは null */
+    date: string | null;
+    /** 日付モードのその日に有効な全ダイヤ（定期・運休日つき・臨時）。臨時の線を破線にするために使う。ダイヤで開いたときは空 */
+    activeCalendars: ActiveCalendarDto[];
     /** 選択中の路線 ID 集合（複数選択）。空 = 全路線扱い（網羅駅軸をそのまま表示。絞り込みは全ページで「空＝全部」）。 */
     selectedRouteIds: string[];
     /** 横（時間軸）の縮尺（px/分）。chart 本体の縮尺の一次情報。 */
@@ -67,6 +73,8 @@ type StoreProps = {
     partialFailure: boolean;
     /** 車両の前後の運用（運番が変わるつながり）。入出庫の端が運番変更なら □ で描く。取れなければ空 */
     itineraryLinks: OperationItineraryLinkDto[];
+    /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行を選ぶ範囲。取れなければ空。保存しない */
+    operationIds: string[];
 };
 
 /**
@@ -79,7 +87,10 @@ export type TrainDiagramSnapshot = Pick<
     | 'tripClasses'
     | 'tripBlocksByDirection'
     | 'itineraryLinks'
->;
+> & {
+    /** 日付モードのその日のダイヤ。ダイヤで開いたときは入れない */
+    activeCalendars?: ActiveCalendarDto[];
+};
 
 /** 圏外のために端末に保存する目撃（運用番号ごと。列車の保存とは別に、日付つきで保存する） */
 export type TrainDiagramSightingsSnapshot =
@@ -87,6 +98,8 @@ export type TrainDiagramSightingsSnapshot =
 
 const initialState: StoreProps = {
     calendarId: null,
+    date: null,
+    activeCalendars: [],
     selectedRouteIds: [],
     pxPerMinute: DEFAULT_PX_PER_MINUTE,
     axisPxPerMinute: null,
@@ -97,6 +110,7 @@ const initialState: StoreProps = {
     selectedTripId: null,
     operationSightingTimeCrossSections: {},
     itineraryLinks: [],
+    operationIds: [],
     loadingQueue: [],
     hasFetchedTrainDiagram: false,
     partialFailure: false,
@@ -251,6 +265,12 @@ export const TrainDiagramStore = signalStore(
             setCalendarId(calendarId: string | null): void {
                 patchState(store, { calendarId });
             },
+            setDate(date: string | null): void {
+                patchState(store, { date });
+            },
+            setActiveCalendars(activeCalendars: ActiveCalendarDto[]): void {
+                patchState(store, { activeCalendars });
+            },
             setSelectedRouteIds(routeIds: string[]): void {
                 patchState(store, { selectedRouteIds: routeIds });
             },
@@ -295,6 +315,9 @@ export const TrainDiagramStore = signalStore(
             ): void {
                 patchState(store, { itineraryLinks });
             },
+            setOperationIds(operationIds: string[]): void {
+                patchState(store, { operationIds });
+            },
             setSelectedTripId(tripId: string | null): void {
                 patchState(store, { selectedTripId: tripId });
             },
@@ -337,6 +360,9 @@ export const TrainDiagramStore = signalStore(
                     tripClasses: store.tripClasses(),
                     tripBlocksByDirection: store.tripBlocksByDirection(),
                     itineraryLinks: store.itineraryLinks(),
+                    ...(store.activeCalendars().length > 0
+                        ? { activeCalendars: store.activeCalendars() }
+                        : {}),
                 };
             },
             /** 保存した中身を戻す（条件の calendarId・selectedRouteIds と画面の設定は今のまま） */
@@ -346,6 +372,8 @@ export const TrainDiagramStore = signalStore(
                     tripClasses: data.tripClasses,
                     tripBlocksByDirection: data.tripBlocksByDirection,
                     itineraryLinks: data.itineraryLinks,
+                    // 古い保存には無い
+                    activeCalendars: data.activeCalendars ?? [],
                 });
             },
             /** 圏外のために保存する目撃を取り出す */

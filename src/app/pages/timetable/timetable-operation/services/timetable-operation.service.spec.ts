@@ -34,17 +34,21 @@ describe('Service: TimetableOperation', () => {
     let service: TimetableOperationService;
     let store: InstanceType<typeof TimetableOperationStore>;
     const calendarService = {
-        findOneBySpecificDate: jest.fn(),
+        findManyActive: jest.fn(),
         findOne: jest.fn(),
     };
     const formationService = { findManyBySpecificDate: jest.fn() };
     const operationService = {
         findManyByCalendarId: jest.fn(),
+        findManyActive: jest.fn(),
         findOneWithTrips: jest.fn(),
         findOneWithCurrentPosition: jest.fn(),
         findManyItineraryLinks: jest.fn(),
     };
-    const tripBlockService = { findManyByCalendarId: jest.fn() };
+    const tripBlockService = {
+        findManyByCalendarId: jest.fn(),
+        findManyByCalendarIds: jest.fn(),
+    };
     const sightingService = {
         findManyBySpecificPeriod: jest.fn(),
         findOneTimeCrossSectionByOperationNumber: jest.fn(),
@@ -52,8 +56,8 @@ describe('Service: TimetableOperation', () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
-        calendarService.findOneBySpecificDate.mockReturnValue(
-            of({ calendarId: 'c1' }),
+        calendarService.findManyActive.mockReturnValue(
+            of([{ calendarId: 'c1', kind: 'regular' }]),
         );
         calendarService.findOne.mockReturnValue(of({ calendarId: 'c2' }));
         formationService.findManyBySpecificDate.mockReturnValue(
@@ -63,6 +67,23 @@ describe('Service: TimetableOperation', () => {
             ]),
         );
         operationService.findManyByCalendarId.mockReturnValue(of([op63, op64]));
+        operationService.findManyActive.mockReturnValue(of([op63, op64]));
+        tripBlockService.findManyByCalendarIds.mockReturnValue(
+            of([
+                {
+                    tripBlockId: 'b1',
+                    trips: [
+                        {
+                            tripId: 'trip-a',
+                            times: [
+                                { timeId: 't2', stopSequence: 2 },
+                                { timeId: 't1', stopSequence: 1 },
+                            ],
+                        },
+                    ],
+                },
+            ]),
+        );
         operationService.findOneWithTrips.mockReturnValue(of(trips63));
         operationService.findManyItineraryLinks.mockReturnValue(of([]));
         tripBlockService.findManyByCalendarId.mockReturnValue(
@@ -105,6 +126,8 @@ describe('Service: TimetableOperation', () => {
         store = TestBed.inject(TimetableOperationStore);
     });
 
+    afterEach(() => jest.restoreAllMocks());
+
     const byDate = (
         viewKind: 'past' | 'today',
         operationNumber = '63',
@@ -124,11 +147,11 @@ describe('Service: TimetableOperation', () => {
             of([sighting('f1')]),
         );
         await byDate('past');
-        expect(calendarService.findOneBySpecificDate).toHaveBeenCalledWith(
+        expect(calendarService.findManyActive).toHaveBeenCalledWith(
             expect.objectContaining({ date: '2026-11-16' }),
         );
-        expect(operationService.findManyByCalendarId).toHaveBeenCalledWith(
-            expect.objectContaining({ calendarId: 'c1' }),
+        expect(operationService.findManyActive).toHaveBeenCalledWith(
+            expect.objectContaining({ date: '2026-11-16' }),
         );
         expect(operationService.findOneWithTrips).toHaveBeenCalledWith(
             expect.objectContaining({ operationId: 'op63' }),
@@ -156,6 +179,38 @@ describe('Service: TimetableOperation', () => {
         expect(store.loaded()).toBe(true);
     });
 
+    it('日付の形: 運用の列車をその日の date で取り、その日の臨時のダイヤの id をストアに入れる', async () => {
+        calendarService.findManyActive.mockReturnValue(
+            of([
+                { calendarId: 'c1', kind: 'regular' },
+                { calendarId: 'sp1', kind: 'special' },
+            ]),
+        );
+        await byDate('past');
+        expect(operationService.findOneWithTrips).toHaveBeenCalledWith(
+            expect.objectContaining({
+                operationId: 'op63',
+                date: '2026-11-16',
+            }),
+        );
+        expect(store.specialCalendarIds()).toEqual(['sp1']);
+    });
+
+    it('ダイヤの形: date を渡さず、臨時のダイヤの id は空', async () => {
+        await lastValueFrom(
+            service.fetch({
+                operationNumber: '63',
+                date: null,
+                calendarId: 'c2',
+                viewKind: 'calendar',
+            }),
+        );
+        const args = operationService.findOneWithTrips.mock
+            .calls[0][0] as Record<string, unknown>;
+        expect(args).not.toHaveProperty('date');
+        expect(store.specialCalendarIds()).toEqual([]);
+    });
+
     it('今日で目撃が無ければ time-cross-section の編成番号を inferredFormationNumber に入れる', async () => {
         await byDate('today');
         expect(
@@ -170,6 +225,15 @@ describe('Service: TimetableOperation', () => {
                 inferred: true,
             }),
         );
+    });
+
+    it('time-cross-section を取った時刻を、鉄道日の 0 時からの秒で inferredAtSeconds に入れる', async () => {
+        // 2026-11-16 10:30 JST
+        jest.spyOn(Date, 'now').mockReturnValue(
+            Date.parse('2026-11-16T10:30:00+09:00'),
+        );
+        await byDate('today');
+        expect(store.inferredAtSeconds()).toBe(10.5 * 3600);
     });
 
     it('今日でもこの運用に目撃があれば time-cross-section を呼ばない', async () => {
@@ -198,6 +262,38 @@ describe('Service: TimetableOperation', () => {
             sightingService.findOneTimeCrossSectionByOperationNumber,
         ).not.toHaveBeenCalled();
         expect(store.inferredFormationNumber()).toBeNull();
+        expect(store.inferredAtSeconds()).toBeNull();
+    });
+
+    it('日付の形: その日の組にだけある運用（91K）も見つかり、時刻は組で取る', async () => {
+        const op91k = {
+            operationId: 'op91k',
+            operationNumber: '91K',
+            calendarId: 'sp1',
+        };
+        calendarService.findManyActive.mockReturnValue(
+            of([
+                { calendarId: 'c1', kind: 'regular' },
+                { calendarId: 'sp1', kind: 'special' },
+            ]),
+        );
+        operationService.findManyActive.mockReturnValue(
+            of([op63, op64, op91k]),
+        );
+        operationService.findOneWithTrips.mockReturnValue(
+            of({ operation: op91k, trips: [] }),
+        );
+        await byDate('past', '91K');
+        expect(store.notFound()).toBe(false);
+        expect(store.operation()?.operationId).toBe('op91k');
+        expect(tripBlockService.findManyByCalendarIds).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarIds: ['c1', 'sp1'] }),
+        );
+        expect(tripBlockService.findManyByCalendarId).not.toHaveBeenCalled();
+        const linkArgs = operationService.findManyItineraryLinks.mock
+            .calls[0][0] as Record<string, unknown>;
+        expect(linkArgs).not.toHaveProperty('calendarId');
+        expect(store.calendar()?.calendarId).toBe('c1');
     });
 
     it('ダイヤの形: calendarId のダイヤで引き、目撃を取らない', async () => {
@@ -212,7 +308,15 @@ describe('Service: TimetableOperation', () => {
         expect(calendarService.findOne).toHaveBeenCalledWith(
             expect.objectContaining({ calendarId: 'c2' }),
         );
-        expect(calendarService.findOneBySpecificDate).not.toHaveBeenCalled();
+        expect(calendarService.findManyActive).not.toHaveBeenCalled();
+        expect(operationService.findManyActive).not.toHaveBeenCalled();
+        expect(tripBlockService.findManyByCalendarIds).not.toHaveBeenCalled();
+        expect(tripBlockService.findManyByCalendarId).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarId: 'c2' }),
+        );
+        expect(operationService.findManyItineraryLinks).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarId: 'c2' }),
+        );
         expect(sightingService.findManyBySpecificPeriod).not.toHaveBeenCalled();
         expect(
             sightingService.findOneTimeCrossSectionByOperationNumber,
@@ -246,7 +350,7 @@ describe('Service: TimetableOperation', () => {
         );
         await byDate('past');
         expect(operationService.findManyItineraryLinks).toHaveBeenCalledWith(
-            expect.objectContaining({ calendarId: 'c1' }),
+            expect.objectContaining({ date: '2026-11-16' }),
         );
         expect(store.rows().at(-1)).toEqual({
             kind: 'transfer',
@@ -275,7 +379,7 @@ describe('Service: TimetableOperation', () => {
     });
 
     it('ダイヤが無い日は noCalendar', async () => {
-        calendarService.findOneBySpecificDate.mockReturnValue(of(null));
+        calendarService.findManyActive.mockReturnValue(of([]));
         await byDate('past');
         expect(store.noCalendar()).toBe(true);
         expect(store.notFound()).toBe(false);
@@ -317,7 +421,7 @@ describe('Service: TimetableOperation', () => {
 
     it('古い取得の結果は捨てる（世代番号）', async () => {
         const slow = new Subject<unknown>();
-        calendarService.findOneBySpecificDate.mockReturnValueOnce(slow);
+        calendarService.findManyActive.mockReturnValueOnce(slow);
         const first = lastValueFrom(
             service.fetch({
                 operationNumber: '63',

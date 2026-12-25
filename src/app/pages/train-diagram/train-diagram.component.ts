@@ -5,8 +5,10 @@ import {
     computed,
     effect,
     inject,
+    makeStateKey,
     PLATFORM_ID,
     signal,
+    TransferState,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isPlatformServer, Location } from '@angular/common';
@@ -18,16 +20,21 @@ import { calendarCacheTag } from 'src/app/core/ssr/cache-control';
 import { afterFirstRender } from 'src/app/core/ssr/first-render';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { PageMeta } from 'src/app/core/ssr/page-meta';
-import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
+import {
+    formatCalendarSummaryLabel,
+    formatCalendarSummaryPart,
+} from 'src/app/core/utils/format-calendar-summary-label.util';
 import { formatPageTitle } from 'src/app/core/utils/format-page-title.util';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
+import { transferredToday } from 'src/app/core/ssr/transferred-today';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { runIntervalInBrowser } from 'src/app/core/utils/run-interval-in-browser';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
-import { formatRouteFilterSummary } from 'src/app/shared/control-band/control-band-summary.util';
+import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
+import { formatRouteFilterPart } from 'src/app/shared/control-band/control-band-summary.util';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
 import { PartialFailureNoticeComponent } from 'src/app/shared/partial-failure-notice/partial-failure-notice.component';
@@ -67,8 +74,19 @@ import {
     formatTrainDiagramParams,
     parseTrainDiagramParams,
 } from './utils/train-diagram-url.util';
-import { formatTrainDiagramSummary } from './utils/train-diagram-summary.util';
+import {
+    formatDiagramDateLabel,
+    formatTrainDiagramSummary,
+} from './utils/train-diagram-summary.util';
 import { buildRouteOptions } from './utils/build-route-options.util';
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
+
+/**
+ * サーバーが「今日」（引数なしで開いたときの日付モードの日）に使った営業日。
+ * ブラウザの最初の描画で同じ日を使い、年や日の境目で HTML とずれないようにする
+ */
+const TODAY_KEY = makeStateKey<string>('train-diagram-today');
 
 /** highlightedTripIds の既定値（何も選んでいないとき）。参照を使い回して余計な再計算を避ける。 */
 const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
@@ -79,6 +97,7 @@ const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
     styleUrl: './train-diagram.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AdPlaceholderComponent,
         MatProgressBarModule,
         ControlBandComponent,
         EmptyStateComponent,
@@ -92,11 +111,13 @@ const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
     ],
 })
 export class TrainDiagramComponent {
+    protected readonly adSlots = AD_SLOTS;
     readonly #destroyRef = inject(DestroyRef);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
     readonly #location = inject(Location);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
+    readonly #transferState = inject(TransferState);
     readonly #ssrResponse = inject(SsrResponse);
     readonly #pageMeta = inject(PageMeta);
     readonly #pageNotFound = inject(PageNotFound);
@@ -118,6 +139,13 @@ export class TrainDiagramComponent {
     /** 骨組みの駅の行の数（画面 1 枚分を埋める数。あふれた分はカードが隠す） */
     readonly skeletonStationRows = Array.from({ length: 16 }, (_, i) => i);
     readonly calendarId = this.#store.calendarId;
+    /** 日付モードで開いた日（yyyy-MM-dd）。ダイヤで開いたときは null */
+    readonly date = this.#store.date;
+    /** 日付モードの要約・題名に出す日付（例「2027/3/19（金）」）。ダイヤで開いたときは null */
+    readonly dateLabel = computed(() => {
+        const date = this.date();
+        return !this.calendarId() && date ? formatDiagramDateLabel(date) : null;
+    });
     readonly selectedRouteIds = this.#store.selectedRouteIds;
     readonly pxPerMinute = this.#store.pxPerMinute;
     /**
@@ -141,6 +169,9 @@ export class TrainDiagramComponent {
 
     /** 1 秒ごとの時計（今日のダイヤのときの現在時刻の線と「今」ボタン用） */
     readonly #now = signal(new Date());
+    /** 最初の描画の間だけ持つ、サーバーが決めた今日（最初の 1 秒の更新で手放す） */
+    readonly #hydratedToday = signal<string | null>(null);
+    #hydratedTodayCaptured = false;
 
     readonly directionFilter = this.#store.directionFilter;
     readonly stationAxis = this.#store.stationAxis;
@@ -191,11 +222,41 @@ export class TrainDiagramComponent {
             (c) => c.calendarId === this.calendarId(),
         );
         return formatPageTitle('ダイヤグラム', [
-            calendar ? formatCalendarSummaryLabel(calendar) : null,
+            this.dateLabel() ??
+                (calendar ? formatCalendarSummaryLabel(calendar) : null),
         ]);
     });
-    readonly isTodaySelected = computed(() =>
-        this.todaysCalendarIds().includes(this.calendarId() ?? ''),
+    /** 今日を見ているか。ダイヤで開いたときは今日のダイヤか、日付モードでは今日の日付か */
+    readonly isTodaySelected = computed(() => {
+        const date = this.date();
+        if (!this.calendarId() && date) {
+            // 最初の描画は、サーバーが決めた今日と比べる（日の境目でハイドレーションがずれないように）
+            return (
+                date === (this.#hydratedToday() ?? railwayDateKey(this.#now()))
+            );
+        }
+        return this.todaysCalendarIds().includes(this.calendarId() ?? '');
+    });
+    /** 情報カードの運用表リンクに使うダイヤ。日付モードは選んだ列車のダイヤ */
+    readonly infoCalendarId = computed(
+        () =>
+            this.calendarId() ??
+            this.#linkCalendarIdOf(
+                this.#allTrips().find(
+                    (t) => t.tripId === this.selectedTripId(),
+                ),
+            ) ??
+            null,
+    );
+    /** 日付モードのその日の臨時ダイヤ。この calendarId の列車を破線で描く */
+    readonly #specialCalendarIds = computed<ReadonlySet<string>>(
+        () =>
+            new Set(
+                this.#store
+                    .activeCalendars()
+                    .filter((calendar) => calendar.kind === 'special')
+                    .map((calendar) => calendar.calendarId),
+            ),
     );
     /**
      * 「今」の表示（今へボタン・現在時刻の線と凡例）を出すか。@if で要素が増える表示だけがこれを使う。
@@ -208,16 +269,20 @@ export class TrainDiagramComponent {
         buildRouteOptions(this.#routeStations(), this.#agencies()),
     );
 
-    /** 畳んだ 1 行の要約。例「本線 平日 下り」。 */
+    /** 畳んだ 1 行の要約。例「平日」「下り」「路線：本線」。 */
     readonly bandSummary = computed(() =>
         formatTrainDiagramSummary({
-            routes: formatRouteFilterSummary(
+            routes: formatRouteFilterPart(
                 this.#routeOptions(),
                 this.selectedRouteIds(),
             ),
-            calendarName: this.#calendars().find(
-                (c) => c.calendarId === this.calendarId(),
-            )?.calendarName,
+            calendar:
+                this.dateLabel() ??
+                formatCalendarSummaryPart({
+                    calendarName: this.#calendars().find(
+                        (c) => c.calendarId === this.calendarId(),
+                    )?.calendarName,
+                }),
             direction: this.directionFilter(),
         }),
     );
@@ -255,12 +320,17 @@ export class TrainDiagramComponent {
     }
 
     readonly #itineraryLinks = this.#store.itineraryLinks;
+    /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行はこの中から選ぶ */
+    readonly #allowedOperationIds = computed<ReadonlySet<string>>(
+        () => new Set(this.#store.operationIds()),
+    );
 
     /** 土台（全列車・方向前のつながりの端・標準の運転時間）。列車データと運用のつながりだけで決まる。 */
     readonly #diagramBase = computed(() =>
         buildDiagramBase({
             tripBlocksByDirection: this.tripBlocksByDirection(),
             itineraryLinks: this.#itineraryLinks(),
+            allowedOperationIds: this.#allowedOperationIds(),
         }),
     );
 
@@ -275,6 +345,7 @@ export class TrainDiagramComponent {
             stationAxis: this.stationAxis(),
             directionFilter: this.directionFilter(),
             itineraryLinks: this.#itineraryLinks(),
+            allowedOperationIds: this.#allowedOperationIds(),
             observationCacheFor: (axisKey) =>
                 this.#observationCacheFor(tripBlocksByDirection, axisKey),
         });
@@ -288,6 +359,8 @@ export class TrainDiagramComponent {
             axisPxPerMinute: this.axisPxPerMinute(),
             stationNameById: this.#stationNameById(),
             itineraryLinks: this.#itineraryLinks(),
+            specialCalendarIds: this.#specialCalendarIds(),
+            allowedOperationIds: this.#allowedOperationIds(),
             now: new Date(),
         }),
     );
@@ -307,6 +380,8 @@ export class TrainDiagramComponent {
     readonly turnbackLinks = computed(() => this.#layout().turnbackLinks);
     /** 凡例の回送見本の表示条件。 */
     readonly hasDeadhead = computed(() => this.#layout().hasDeadhead);
+    /** 描いている線に臨時ダイヤの列車が 1 本でもあるか。凡例の「臨時」の表示条件。 */
+    readonly hasSpecial = computed(() => this.#layout().hasSpecial);
     /** 描いている線に出庫（◯）の印を持つものが 1 本でもあるか。凡例の見本の表示条件。 */
     readonly hasDepotOut = computed(() => this.#layout().hasDepotOut);
     /** 描いている線に入庫（△）の印を持つものが 1 本でもあるか。凡例の見本の表示条件。 */
@@ -335,6 +410,7 @@ export class TrainDiagramComponent {
                         this.operationSightingTimeCrossSections(),
                     isTodaySelected: this.isTodaySelected(),
                     calendarId: this.calendarId(),
+                    allowedOperationIds: this.#allowedOperationIds(),
                 },
             ),
     );
@@ -367,7 +443,10 @@ export class TrainDiagramComponent {
             this.#pageMeta.setTitle(this.pageTitle());
         });
 
-        runIntervalInBrowser(1000, () => this.#now.set(new Date()));
+        runIntervalInBrowser(1000, () => {
+            this.#now.set(new Date());
+            this.#hydratedToday.set(null);
+        });
 
         // 自分が運用目撃情報を投稿したとき、この画面に出ている充当編成を取り直す
         this.#operationPostCardService.submitEvent$
@@ -401,9 +480,7 @@ export class TrainDiagramComponent {
                 const { params, needsReplace } = parseTrainDiagramParams(
                     paramMap,
                     {
-                        calendarId:
-                            this.#todaysCalendarListState.todaysCalendarId() ??
-                            null,
+                        today: this.#today(),
                         routeIds: this.#defaultRouteIds(),
                         knownRouteIds: new Set(
                             this.#routeStations().map((route) => route.routeId),
@@ -424,19 +501,23 @@ export class TrainDiagramComponent {
 
                 const {
                     calendarId,
+                    date,
                     routeIds: resolvedRouteIds,
                     direction: directionFilter,
                     startMinute,
                 } = params;
 
-                if (params.hasMissing) {
+                // 引数なし（今日の日付モード）は、補う値が決まっていて取得を進める
+                const needsFill = params.hasMissing && !params.implicitToday;
+                if (needsFill) {
                     // 取得を始めない遷移でも世代を進め、前の URL の遅れた取得の結果を捨てる
                     this.#store.nextFetchSeq();
                     this.#lastParamsKey = null;
                 }
 
-                // サーバーでは今日のダイヤ・今の時刻で補わない。骨組みのまま返し、ブラウザで補う（spec 13.2）
-                if (this.#isServer && params.hasMissing) return;
+                // サーバーでは今日のダイヤ・今の時刻で補わない。骨組みのまま返し、ブラウザで補う（spec 13.2）。
+                // ただし引数なし（今日の日付モード）は、サーバーも今日の日付で描く
+                if (this.#isServer && needsFill) return;
 
                 if (needsReplace) {
                     // window= の古いリンクを time= へ正規化する際、direction 等の他パラメータを落とさない
@@ -447,13 +528,20 @@ export class TrainDiagramComponent {
                     return;
                 }
 
-                const paramsKey = `${calendarId}|${resolvedRouteIds.join(',')}|${directionFilter}`;
+                const paramsKey = this.#paramsKey(
+                    calendarId,
+                    date,
+                    resolvedRouteIds,
+                    directionFilter,
+                );
                 if (this.#lastParamsKey === paramsKey) {
                     return;
                 }
                 this.#lastParamsKey = paramsKey;
 
-                const calendarChanged = this.#store.calendarId() !== calendarId;
+                const calendarChanged =
+                    this.#store.calendarId() !== calendarId ||
+                    this.#store.date() !== date;
 
                 if (calendarId) {
                     this.#ssrResponse.addCacheTags([
@@ -461,6 +549,11 @@ export class TrainDiagramComponent {
                     ]);
                 }
                 this.#store.setCalendarId(calendarId ?? null);
+                this.#store.setDate(date);
+                if (calendarId && this.#store.activeCalendars().length > 0) {
+                    // 日付モードで取ったダイヤの組を、ダイヤで開いたときに残さない
+                    this.#store.setActiveCalendars([]);
+                }
                 this.#store.setSelectedRouteIds(resolvedRouteIds);
                 this.#store.setDirectionFilter(directionFilter);
                 this.#store.setSelectedTripId(null);
@@ -479,6 +572,47 @@ export class TrainDiagramComponent {
                     !this.#store.hasFetchedTrainDiagram();
                 this.fetchData({ refetchTripBlocks });
             });
+    }
+
+    /**
+     * 日付モードで列車から運用表・全線時刻表を開くダイヤ。運休日つきの列車は運用を持たず、
+     * 全線時刻表にも数本しか出ないので、結んだ定期ダイヤを指す
+     */
+    #linkCalendarIdOf(
+        trip: { calendarId?: string | null } | undefined,
+    ): string | undefined {
+        const calendarId = trip?.calendarId ?? undefined;
+        const calendar = this.#store
+            .activeCalendars()
+            .find((c) => c.calendarId === calendarId);
+        return calendar?.kind === 'cancellable'
+            ? (calendar.parentCalendarIds[0] ?? calendarId)
+            : calendarId;
+    }
+
+    /** 引数なしで開いたときの「今日」。サーバーで決めた日をブラウザの最初の 1 回が使う（core/ssr/transferred-today.ts） */
+    #today(): string {
+        const today = transferredToday(
+            this.#transferState,
+            this.#isServer,
+            TODAY_KEY,
+        );
+        if (!this.#hydratedTodayCaptured) {
+            this.#hydratedTodayCaptured = true;
+            this.#hydratedToday.set(today);
+        }
+        return today;
+    }
+
+    /** 表示に効く値の鍵。ダイヤで開いたときは今までどおり calendar_id から始める */
+    #paramsKey(
+        calendarId: string | null,
+        date: string | null,
+        routeIds: readonly string[],
+        directionFilter: DiagramDirectionFilter,
+    ): string {
+        const head = calendarId ? calendarId : `date:${date}`;
+        return `${head}|${routeIds.join(',')}|${directionFilter}`;
     }
 
     #markNotFound(): void {
@@ -525,7 +659,36 @@ export class TrainDiagramComponent {
     }
 
     onCalendarIdChange(calendarId: string): void {
-        this.#navigate({ calendar_id: calendarId });
+        this.#navigate({ calendar_id: calendarId }, ['date']);
+    }
+
+    /**
+     * 「ダイヤ」「日付」の切り替え。日付へは今日の日付モード（引数なしと同じ）、ダイヤへはその日の定期ダイヤ
+     * （無ければ今日のダイヤ）で開く
+     */
+    onModeChange(mode: 'calendar' | 'date'): void {
+        if (mode === 'date') {
+            this.onTodayClick();
+            return;
+        }
+        const calendarId =
+            this.#store
+                .activeCalendars()
+                .find((calendar) => calendar.kind === 'regular')?.calendarId ??
+            this.#todaysCalendarListState.todaysCalendarId() ??
+            this.#calendars()[0]?.calendarId;
+        if (calendarId) {
+            this.#navigate({ calendar_id: calendarId }, ['date']);
+        }
+    }
+
+    onDateChange(date: string): void {
+        this.#navigate({ date }, ['calendar_id']);
+    }
+
+    /** 今日の日付モードで開く（calendar_id も date も付けない。日がまたがると次の日になる） */
+    onTodayClick(): void {
+        this.#navigate({}, ['calendar_id', 'date']);
     }
 
     onRouteIdsChange(routeIds: string[]): void {
@@ -588,8 +751,10 @@ export class TrainDiagramComponent {
         }
 
         const trip = this.#allTrips().find((t) => t.tripId === tripId);
-        const operationNumber =
-            trip?.tripOperationLists?.[0]?.operation?.operationNumber;
+        const operationNumber = pickTripOperationList(
+            trip,
+            this.#allowedOperationIds(),
+        )?.operation?.operationNumber;
 
         if (
             operationNumber &&
@@ -680,7 +845,8 @@ export class TrainDiagramComponent {
             '/timetable',
             'all-line',
             {
-                calendar_id: this.calendarId() ?? '',
+                calendar_id:
+                    this.calendarId() ?? this.#linkCalendarIdOf(trip) ?? '',
                 trip_direction: String(trip.tripDirection ?? ''),
                 trip_block_id: trip.tripBlockId ?? '',
             },
@@ -702,8 +868,16 @@ export class TrainDiagramComponent {
      * （カレンダーの変更）では #leftMinute があればそれで time を上書きし、最新の
      * スクロール位置を保つ。Router を通さず書き換えた路線・方向も載せる。
      */
-    #navigate(overrides: Record<string, string>): void {
+    #navigate(
+        overrides: Record<string, string>,
+        removedKeys: readonly string[] = [],
+    ): void {
         const params = { ...this.#currentParams(), ...overrides };
+        for (const key of removedKeys) {
+            if (!(key in overrides)) {
+                delete params[key];
+            }
+        }
         this.#viewParamOverrides = {};
         this.#router.navigate(['/train-diagram', params]);
     }
@@ -758,7 +932,12 @@ export class TrainDiagramComponent {
         }
         this.#store.setDirectionFilter(directionFilter);
         this.#store.setSelectedTripId(null);
-        this.#lastParamsKey = `${this.#store.calendarId()}|${routeIds.join(',')}|${directionFilter}`;
+        this.#lastParamsKey = this.#paramsKey(
+            this.#store.calendarId(),
+            this.#store.date(),
+            routeIds,
+            directionFilter,
+        );
         this.#replaceUrl(params);
     }
 }

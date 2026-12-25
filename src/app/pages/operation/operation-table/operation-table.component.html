@@ -19,7 +19,7 @@
          改正日・ダイヤ名は select の選択値として表示を維持する。
          操作部はページ上端の全幅の白帯に載せる（列車ダイヤグラムと同じ・2026-10-05） -->
     <app-control-band
-        [summary]="bandSummary()"
+        [summaryParts]="bandSummary()"
         [filterActive]="filterActive()"
         [clearable]="true"
         (clear)="onClearFilter()"
@@ -27,10 +27,17 @@
         <app-operation-table-filter
             [operationTrips]="operationTrips()"
             [calendars]="calendars()"
+            [specials]="specials()"
             [calendarId]="calendarId()"
+            [specialId]="specialId()"
             (calendarChange)="onCalendarChange($event)"
+            (selectToday)="onSelectToday()"
         ></app-operation-table-filter>
     </app-control-band>
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.operationTable"
+    ></app-ad-placeholder>
 
     @if (notFound()) {
         <app-not-found-content></app-not-found-content>
@@ -120,6 +127,7 @@
                                 [links]="itineraryLinks()"
                                 [tripClasses]="tripClasses()"
                                 [calendarId]="calendarId()"
+                                [specialId]="specialId()"
                                 [groupName]="
                                     groupNameFor(
                                         operationTrip.operation.operationNumber
@@ -160,6 +168,7 @@
                                     [links]="itineraryLinks()"
                                     [tripClasses]="tripClasses()"
                                     [calendarId]="calendarId()"
+                                    [specialId]="specialId()"
                                     [groupName]="
                                         groupNameFor(
                                             operationTrip.operation

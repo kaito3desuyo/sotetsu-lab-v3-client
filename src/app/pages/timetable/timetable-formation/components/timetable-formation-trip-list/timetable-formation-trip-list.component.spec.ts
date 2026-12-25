@@ -45,6 +45,7 @@ const trip = (over: Partial<Extract<FormationDayRow, { kind: 'trip' }>> = {}) =>
         operationId: 'op',
         operationNumber: '55',
         estimated: false,
+        inferred: false,
         carriedOver: false,
         sightingTimes: [],
         ...over,
@@ -88,7 +89,9 @@ describe('TimetableFormationTripListComponent', () => {
         const el = (f: ComponentFixture<unknown>) =>
             f.nativeElement as HTMLElement;
         const click = (f: ComponentFixture<unknown>) => {
-            el(f).querySelector<HTMLButtonElement>('li button')?.click();
+            el(f)
+                .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')
+                ?.click();
             f.detectChanges();
         };
 
@@ -130,7 +133,9 @@ describe('TimetableFormationTripListComponent', () => {
     it('取り直しで行がずれても、開いた列車は開いたまま', () => {
         const fixture = create([trip()], ['future']);
         const el = fixture.nativeElement as HTMLElement;
-        el.querySelector<HTMLButtonElement>('li button')?.click();
+        el.querySelector<HTMLButtonElement>(
+            '[data-testid="trip-toggle"]',
+        )?.click();
         fixture.detectChanges();
         // 前に別の列車が増える
         const other = trip();
@@ -145,7 +150,7 @@ describe('TimetableFormationTripListComponent', () => {
         fixture.componentRef.setInput('states', ['future', 'future']);
         fixture.detectChanges();
         const buttons = el.querySelectorAll<HTMLButtonElement>(
-            'li button[aria-expanded]',
+            '[data-testid="trip-toggle"]',
         );
         expect(buttons[0]).toHaveAttribute('aria-expanded', 'false');
         expect(buttons[1]).toHaveAttribute('aria-expanded', 'true');
@@ -161,7 +166,7 @@ describe('TimetableFormationTripListComponent', () => {
         expect(rows[0].classList).not.toContain('tw-opacity-50');
         expect(rows[1].classList).not.toContain('tw-text-muted');
         expect(
-            rows[0].querySelector('button[aria-expanded]')?.classList,
+            rows[0].querySelector('[data-testid="trip-stations"]')?.classList,
         ).not.toContain('tw-text-ink');
     });
 
@@ -178,11 +183,47 @@ describe('TimetableFormationTripListComponent', () => {
         expect(text(fixture)).toContain('目撃 07:10');
     });
 
+    it('駅名と時刻を押しても開かない（開くのは右の矢羽根だけ）', () => {
+        const fixture = create([trip()], ['future']);
+        const el = fixture.nativeElement as HTMLElement;
+        el.querySelector<HTMLElement>('[data-testid="trip-stations"]')?.click();
+        fixture.detectChanges();
+        expect(el.querySelector('[data-testid="trip-times"]')).toBeNull();
+        expect(
+            el.querySelector('[data-testid="trip-stations"]')?.tagName,
+        ).not.toBe('BUTTON');
+    });
+
+    it('矢羽根のボタンは Material の mat-icon-button', () => {
+        const fixture = create([trip()], ['future']);
+        const el = fixture.nativeElement as HTMLElement;
+        expect(
+            el.querySelector('[data-testid="trip-toggle"]')?.classList,
+        ).toContain('mat-mdc-icon-button');
+    });
+
+    it('矢羽根のボタンに「列車 番号 の各駅の時刻」の名前を付け、開くと aria-expanded が true になる', () => {
+        const fixture = create([trip()], ['future']);
+        const el = fixture.nativeElement as HTMLElement;
+        const toggle = () =>
+            el.querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')!;
+        expect(toggle()).toHaveAttribute(
+            'aria-label',
+            '列車 2515 の各駅の時刻',
+        );
+        expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+        toggle().click();
+        fixture.detectChanges();
+        expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    });
+
     it('行を押すと各駅の時刻が開き、通過は「通過」と出る', () => {
         const fixture = create([trip()], ['future']);
         const el = fixture.nativeElement as HTMLElement;
         expect(el.querySelector('[data-testid="trip-times"]')).toBeNull();
-        el.querySelector<HTMLButtonElement>('li button')?.click();
+        el.querySelector<HTMLButtonElement>(
+            '[data-testid="trip-toggle"]',
+        )?.click();
         fixture.detectChanges();
         const times = el.querySelector('[data-testid="trip-times"]');
         expect(times?.textContent).toContain('07:07');
@@ -190,8 +231,29 @@ describe('TimetableFormationTripListComponent', () => {
     });
 
     it('同日引き継ぎの列車は運用番号に「?」を付けて出す', () => {
-        const fixture = create([trip({ carriedOver: true })], ['future']);
+        const fixture = create(
+            [trip({ carriedOver: true, inferred: true })],
+            ['future'],
+        );
         expect(text(fixture)).toContain('55?');
+    });
+
+    it('目撃に裏付けられない列車（inferred）も運用番号に「?」を付けて出す', () => {
+        const fixture = create([trip({ inferred: true })], ['future']);
+        expect(text(fixture)).toContain('55?');
+    });
+
+    it('過ぎた扱い（estimated）だけで inferred でなければ「?」を付けない', () => {
+        const fixture = create([trip({ estimated: true })], ['future']);
+        expect(text(fixture)).not.toContain('55?');
+    });
+
+    it('推定でない列車は運用番号を「?」なしで出す', () => {
+        const fixture = create([trip()], ['future']);
+        const tag = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-operation-number-tag',
+        );
+        expect(tag?.textContent?.trim()).toBe('55');
     });
 
     it('unknown の行の文言と投稿への導線', () => {
@@ -232,6 +294,7 @@ describe('TimetableFormationTripListComponent', () => {
                 kind: 'swap',
                 sightingTime: '2026-11-17T18:00:00+09:00',
                 toOperationNumber: '69',
+                fromFormationNumber: null,
             },
         ]);
         const emitted: string[] = [];
@@ -252,6 +315,7 @@ describe('TimetableFormationTripListComponent', () => {
                 kind: 'swap',
                 sightingTime: '2026-11-11T15:40:00+09:00',
                 toOperationNumber: '59',
+                fromFormationNumber: null,
             },
         ]);
         fixture.componentRef.setInput('operationLinkAt', {
@@ -310,6 +374,82 @@ describe('TimetableFormationTripListComponent', () => {
         );
     });
 
+    it('運用が決まっていない差し替えは「HH:mm の目撃により X から差し替え」と出し、X は編成別時刻表へのリンク', () => {
+        const fixture = create([
+            {
+                kind: 'swap',
+                sightingTime: '2026-11-11T07:45:00+09:00',
+                toOperationNumber: null,
+                fromFormationNumber: '4114',
+            },
+        ]);
+        fixture.componentRef.setInput('date', '2026-11-11');
+        fixture.detectChanges();
+        expect(text(fixture).replace(/\s+/g, '')).toContain(
+            '07:45の目撃により4114から差し替え',
+        );
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'a[href*="/timetable/formation"]',
+            ),
+        ).toHaveAttribute(
+            'href',
+            '/timetable/formation;formation_number=4114;date=2026-11-11',
+        );
+    });
+
+    it('同じ運用の差し替えで前の編成が分からなければ「HH:mm の目撃により差し替え」と出す', () => {
+        const fixture = create([
+            {
+                kind: 'swap',
+                sightingTime: '2026-11-11T07:45:00+09:00',
+                toOperationNumber: null,
+                fromFormationNumber: null,
+            },
+        ]);
+        const t = text(fixture).replace(/\s+/g, '');
+        expect(t).toContain('07:45の目撃により差し替え');
+        expect(t).not.toContain('から差し替え');
+    });
+
+    it('別の運用へ移る差し替えに前の編成があれば「51K に変更（4114 と差し替え）」と出す', () => {
+        const fixture = create([
+            {
+                kind: 'swap',
+                sightingTime: '2026-11-11T07:45:00+09:00',
+                toOperationNumber: '51K',
+                fromFormationNumber: '4114',
+            },
+        ]);
+        const t = text(fixture).replace(/\s+/g, '');
+        expect(t).toContain('07:45の目撃により51Kに変更（4114と差し替え）');
+        expect(t).not.toContain('4114から');
+        // 「（」と編成番号の間に flex の隙間を作らないよう、1 つの inline の要素にまとめる
+        const link = (fixture.nativeElement as HTMLElement).querySelector(
+            'a[href*="/timetable/formation"]',
+        ) as HTMLElement;
+        const wrap = link.closest('span') as HTMLElement;
+        expect(wrap.textContent?.replace(/\s+/g, '')).toBe(
+            'に変更（4114と差し替え）',
+        );
+        expect(wrap.querySelector('a')).toBe(link);
+    });
+
+    it('別の運用へ移る差し替えに前の編成が無ければ「51K に変更」だけ出す', () => {
+        const fixture = create([
+            {
+                kind: 'swap',
+                sightingTime: '2026-11-11T07:45:00+09:00',
+                toOperationNumber: '51K',
+                fromFormationNumber: null,
+            },
+        ]);
+        const t = text(fixture).replace(/\s+/g, '');
+        expect(t).toContain('07:45の目撃により51Kに変更');
+        expect(t).not.toContain('差し替え');
+        expect(t).not.toContain('（');
+    });
+
     it('入出庫・運番変更・車両交換の帯を出す', () => {
         const fixture = create([
             { kind: 'depot', label: 'out', stationId: 'a', time: '07:07' },
@@ -318,6 +458,7 @@ describe('TimetableFormationTripListComponent', () => {
                 kind: 'swap',
                 sightingTime: '2026-11-11T15:40:00+09:00',
                 toOperationNumber: '59',
+                fromFormationNumber: null,
             },
             { kind: 'depot', label: 'in', stationId: 'b', time: '21:17' },
         ]);
@@ -326,5 +467,80 @@ describe('TimetableFormationTripListComponent', () => {
         expect(t).toContain('湘南台 で運番変更');
         expect(t.replace(/\s+/g, '')).toContain('15:40の目撃により59に変更');
         expect(t).toContain('△ 湘南台 21:17 入庫');
+    });
+});
+
+describe('TimetableFormationTripListComponent（臨時の列車の ◆）', () => {
+    const withCalendar = (calendarId: string | null) => {
+        const base = trip() as Extract<FormationDayRow, { kind: 'trip' }>;
+        return {
+            ...base,
+            trip: {
+                ...base.trip,
+                trip: { ...base.trip.trip, calendarId },
+            },
+        } as FormationDayRow;
+    };
+    const marks = (f: ComponentFixture<unknown>) =>
+        (f.nativeElement as HTMLElement).querySelectorAll(
+            '[data-testid="trip-list"] app-special-trip-mark',
+        );
+
+    it('臨時のダイヤの列車の行にだけ、種別の左隣に ◆ を出す', () => {
+        const f = create(
+            [withCalendar('sp-1'), withCalendar('reg')],
+            ['future', 'future'],
+        );
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+
+        expect(marks(f)).toHaveLength(1);
+        expect(marks(f)[0].textContent?.trim()).toBe('◆');
+        expect(marks(f)[0].nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+        const rows = (f.nativeElement as HTMLElement).querySelectorAll(
+            '[data-testid="trip-list"] > li',
+        );
+        expect(rows[0].querySelector('app-special-trip-mark')).not.toBeNull();
+        expect(rows[1].querySelector('app-special-trip-mark')).toBeNull();
+    });
+
+    it('広い画面の右カードの見出しにも、臨時の列車なら種別の左隣に ◆ を出す', () => {
+        const f = create([withCalendar('sp-1')], ['future'], true);
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+        const detail = () =>
+            (f.nativeElement as HTMLElement).querySelector(
+                '[data-testid="trip-detail"]',
+            );
+        (f.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')
+            ?.click();
+        f.detectChanges();
+
+        const mark = detail()?.querySelector('app-special-trip-mark');
+        expect(mark?.textContent?.trim()).toBe('◆');
+        expect(mark?.nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+    });
+
+    it('広い画面の右カードの見出しは、定期の列車なら ◆ を出さない', () => {
+        const f = create([withCalendar('reg')], ['future'], true);
+        f.componentRef.setInput('specialCalendarIds', new Set(['sp-1']));
+        f.detectChanges();
+        (f.nativeElement as HTMLElement)
+            .querySelector<HTMLButtonElement>('[data-testid="trip-toggle"]')
+            ?.click();
+        f.detectChanges();
+
+        expect(
+            (f.nativeElement as HTMLElement).querySelector(
+                '[data-testid="trip-detail"] app-special-trip-mark',
+            ),
+        ).toBeNull();
+    });
+
+    it('臨時の id が渡されなければ ◆ を出さない', () => {
+        const f = create([withCalendar('sp-1')], ['future']);
+
+        expect(marks(f)).toHaveLength(0);
     });
 });

@@ -1,10 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
+import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.service';
+import { SUPPORT_URL } from 'src/app/core/support/support-link';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { UserState } from 'src/app/global-states/user.state';
-import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { of } from 'rxjs';
 
@@ -17,7 +19,13 @@ describe('SidenavComponent', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [SidenavComponent],
-            providers: [provideRouter([])],
+            providers: [
+                provideRouter([{ path: '**', children: [] }]),
+                {
+                    provide: GoogleAnalyticsService,
+                    useValue: { sendEvent: jest.fn() },
+                },
+            ],
         }).compileComponents();
 
         fixture = TestBed.createComponent(SidenavComponent);
@@ -83,39 +91,122 @@ describe('SidenavComponent', () => {
         expect(link?.textContent).toContain('編成の記録');
     });
 
-    describe('投稿管理のリンク', () => {
-        function linkTexts(): string {
-            fixture.detectChanges();
-            return (fixture.nativeElement as HTMLElement).textContent ?? '';
-        }
+    it('ナビに「運用の記録」があり /records/operation へ飛ぶ', () => {
+        fixture.detectChanges();
+        const link = (fixture.nativeElement as HTMLElement).querySelector(
+            'a[href="/records/operation"]',
+        );
+        expect(link?.textContent).toContain('運用の記録');
+    });
 
-        function setRole(role: string | null): void {
+    describe('管理のリンク', () => {
+        function render(role: string | null): HTMLElement {
             patchState(unprotected(TestBed.inject(UserState)), {
                 userId: role ? 'u1' : null,
                 role,
             });
+            fixture.detectChanges();
+            return fixture.nativeElement as HTMLElement;
         }
 
-        it('ゲストには出さない', () => {
-            setRole(null);
-            expect(linkTexts()).not.toContain('投稿管理');
-        });
-
-        it('reporter・viewer には出さない', () => {
-            setRole('reporter');
-            expect(linkTexts()).not.toContain('投稿管理');
-            setRole('viewer');
-            expect(linkTexts()).not.toContain('投稿管理');
-        });
-
-        it.each(['editor', 'manager'])('%s には出す', (role) => {
-            setRole(role);
-            expect(linkTexts()).toContain('投稿管理');
-            expect(
-                (fixture.nativeElement as HTMLElement).querySelector(
-                    'a[href="/moderation"]',
+        /** 「管理」の見出しより後ろにある、管理の行（見出し「このサイトについて」の前まで） */
+        function adminRows(element: HTMLElement): [string, string][] {
+            const links = Array.from(
+                element.querySelectorAll<HTMLAnchorElement>(
+                    'a[href^="/admin"]',
                 ),
-            ).not.toBeNull();
+            );
+            return links.map((a) => [
+                a.textContent?.trim() ?? '',
+                a.getAttribute('href') ?? '',
+            ]);
+        }
+
+        function headings(element: HTMLElement): (string | undefined)[] {
+            return Array.from(element.querySelectorAll('h2'), (h) =>
+                h.textContent?.trim(),
+            );
+        }
+
+        it.each([null, 'reporter', 'viewer'])(
+            '%s には「管理」の見出しも行も出さない',
+            (role) => {
+                const element = render(role);
+                expect(headings(element)).not.toContain('管理');
+                expect(adminRows(element)).toEqual([]);
+            },
+        );
+
+        it('editor には「管理」の下に投稿管理・列車・定期ダイヤ・臨時ダイヤの 4 行を出す', () => {
+            const element = render('editor');
+            expect(headings(element)).toContain('管理');
+            expect(adminRows(element)).toEqual([
+                ['投稿管理', '/admin/moderation'],
+                ['列車', '/admin/trips'],
+                ['定期ダイヤ', '/admin/regular-timetable'],
+                ['臨時ダイヤ', '/admin/special-timetable'],
+            ]);
+            expect(element).not.toHaveTextContent('列車の追加');
+        });
+
+        it.each([
+            '/admin/trips',
+            '/admin/trips;calendar_id=c1;trip_direction=0',
+            '/admin/timetable/add;calendar_id=c1;trip_direction=0',
+            '/admin/timetable/copy;calendar_id=c1;trip_block_id=b1',
+            '/admin/timetable/update;calendar_id=c1;trip_block_id=b1',
+        ])('%s を開くと「列車」が現在地（is-active）になる', async (url) => {
+            const element = render('editor');
+            await TestBed.inject(Router).navigateByUrl(url);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const link = element.querySelector('a[href="/admin/trips"]');
+            expect(link).toHaveClass('is-active');
+            expect(
+                element.querySelector('a[href="/admin/moderation"]'),
+            ).not.toHaveClass('is-active');
+        });
+
+        it('/admin/special-timetable では「列車」を現在地にしない', async () => {
+            const element = render('editor');
+            await TestBed.inject(Router).navigateByUrl(
+                '/admin/special-timetable',
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(
+                element.querySelector('a[href="/admin/trips"]'),
+            ).not.toHaveClass('is-active');
+        });
+
+        it('manager には定期ダイヤ・祝日・改造の記録を足した 6 行をこの順に出す', () => {
+            const element = render('manager');
+            expect(adminRows(element)).toEqual([
+                ['投稿管理', '/admin/moderation'],
+                ['列車', '/admin/trips'],
+                ['定期ダイヤ', '/admin/regular-timetable'],
+                ['臨時ダイヤ', '/admin/special-timetable'],
+                ['祝日', '/admin/holidays'],
+                ['改造の記録', '/admin/formation-modifications'],
+            ]);
+        });
+
+        it('/admin/regular-timetable/<id> でも「定期ダイヤ」を現在地にする', async () => {
+            const element = render('editor');
+            await TestBed.inject(Router).navigateByUrl(
+                '/admin/regular-timetable/c1',
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(
+                element.querySelector('a[href="/admin/regular-timetable"]'),
+            ).toHaveClass('is-active');
         });
     });
 
@@ -195,10 +286,12 @@ describe('SidenavComponent', () => {
         });
 
         it('ダイヤがあるときは運用表・全線時刻表の href に calendar_id を出す', () => {
-            TestBed.inject(CalendarService).findOneBySpecificDate = jest
+            TestBed.inject(CalendarService).findManyActive = jest
                 .fn()
                 .mockReturnValue(
-                    of({ calendarId: CALENDAR_ID } as CalendarDetailsDto),
+                    of([
+                        { calendarId: CALENDAR_ID, kind: 'regular' },
+                    ] as ActiveCalendarDto[]),
                 );
             TestBed.inject(TodaysCalendarListState).fetch().subscribe();
             const all = hrefs();
@@ -218,6 +311,73 @@ describe('SidenavComponent', () => {
         expect(
             element.querySelector('a[href="/glossary"]')?.textContent?.trim(),
         ).toBe('用語集');
+    });
+
+    describe('支援のリンク', () => {
+        let sendEvent: jest.Mock;
+
+        function supportLink(): HTMLAnchorElement {
+            fixture.detectChanges();
+            const links = Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll('a'),
+            );
+            return links.find((a) =>
+                a.textContent?.includes('pixivFANBOX で支援する'),
+            ) as HTMLAnchorElement;
+        }
+
+        beforeEach(() => {
+            sendEvent = TestBed.inject(GoogleAnalyticsService)
+                .sendEvent as jest.Mock;
+            sendEvent.mockClear();
+        });
+
+        it('「免責事項」の次にあり、新しいタブで SUPPORT_URL を開く', () => {
+            const link = supportLink();
+            expect(link).toHaveAttribute('href', SUPPORT_URL);
+            expect(link).toHaveAttribute('target', '_blank');
+            expect(link).toHaveAttribute(
+                'rel',
+                expect.stringContaining('noopener'),
+            );
+            expect(link).toHaveAttribute(
+                'aria-label',
+                'pixivFANBOX で支援する（新しいタブで開きます）',
+            );
+            expect(link.previousElementSibling?.textContent?.trim()).toBe(
+                '免責事項',
+            );
+        });
+
+        it('外へ出る印のアイコンは読み上げず、題の中に置く', () => {
+            const icon = supportLink().querySelector('mat-icon');
+            expect(icon).toHaveAttribute('aria-hidden', 'true');
+            expect(icon?.closest('[matListItemTitle]')).not.toBeNull();
+        });
+
+        it('どのページにいても現在地（is-active）にならない', async () => {
+            const link = supportLink();
+            await TestBed.inject(Router).navigateByUrl('/disclaimer');
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            // 比較の土台: 同じ画面で「免責事項」は現在地になっている
+            expect(
+                (fixture.nativeElement as HTMLElement).querySelector(
+                    'a[href="/disclaimer"]',
+                ),
+            ).toHaveClass('is-active');
+            expect(link).not.toHaveClass('is-active');
+        });
+
+        it('押すと support_link を placement: nav で送る', () => {
+            const link = supportLink();
+            link.addEventListener('click', (e) => e.preventDefault());
+            link.click();
+            expect(sendEvent).toHaveBeenCalledWith('support_link', {
+                placement: 'nav',
+            });
+        });
     });
 
     it('「このサイトについて」からプライバシーポリシーと免責事項へつなぐ', () => {

@@ -13,7 +13,7 @@
 <main
     class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
 >
-    <app-control-band [summary]="bandSummary()">
+    <app-control-band [summaryParts]="bandSummary()">
         <app-timetable-operation-controls
             [operationNumber]="operationNumber()"
             [operationNumbers]="operationNumbers()"
@@ -29,6 +29,10 @@
             (viewByCalendar)="onViewByCalendar()"
         ></app-timetable-operation-controls>
     </app-control-band>
+    <app-ad-placeholder
+        class="tw-block tw-w-full tw-shrink-0 lg:tw-mx-auto lg:tw-max-w-[728px]"
+        [adSlot]="adSlots.timetableOperation"
+    ></app-ad-placeholder>
 
     @if (notFound()) {
         <app-not-found-content></app-not-found-content>
@@ -47,6 +51,7 @@
                 [positionStations]="stations()"
                 [positionTripClasses]="tripClasses()"
                 [calendarId]="calendarId()"
+                [specialCalendarIds]="specialCalendarIds()"
             ></app-timetable-operation-header>
         }
 
@@ -102,6 +107,7 @@
                     [states]="progress().states"
                     [stationNames]="stationNames()"
                     [calendarId]="calendarId()"
+                    [specialCalendarIds]="specialCalendarIds()"
                     [date]="date()"
                 ></app-timetable-operation-trip-list>
             }

@@ -1,3 +1,5 @@
+import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
+import { By } from '@angular/platform-browser';
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -10,6 +12,7 @@ import {
 } from '@angular/router';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
+import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -247,6 +250,27 @@ describe('TimetableFormationComponent', () => {
     });
 
     describe('操作帯', () => {
+        it('操作帯のすぐ下に、このページの広告ユニットの枠を置く', async () => {
+            const { fixture } = setup({
+                params: { formation_number: '8713', date: '2026-11-11' },
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const root = fixture.nativeElement as HTMLElement;
+            const ads = root.querySelectorAll('app-ad-placeholder');
+            expect(ads).toHaveLength(1);
+            expect(ads[0].previousElementSibling?.tagName).toBe(
+                'APP-CONTROL-BAND',
+            );
+            // jsdom では枠の高さが 0 なので ins は描かれない。枠に渡した ID を見る
+            expect(
+                fixture.debugElement
+                    .query(By.directive(AdPlaceholderComponent))
+                    .componentInstance.adSlot(),
+            ).toBe(AD_SLOTS.timetableFormation);
+        });
+
         it('操作部は操作帯に載せ、要約の行に編成と日付を出す', () => {
             const { fixture } = setup({
                 params: { formation_number: '8713', date: '2026-11-11' },
@@ -258,7 +282,9 @@ describe('TimetableFormationComponent', () => {
                 band?.querySelector('[data-testid="formation-number-input"]'),
             ).not.toBeNull();
             expect(
-                q(fixture, '[data-testid="control-band-summary"]')?.textContent,
+                q(fixture, '[data-testid="control-band-summary"]')
+                    ?.textContent?.replace(/\s+/g, ' ')
+                    .trim(),
             ).toBe('8713 11/11（今日） 絞り込み：なし');
         });
 

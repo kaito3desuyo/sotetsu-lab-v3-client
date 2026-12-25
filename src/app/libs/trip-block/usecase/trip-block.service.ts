@@ -13,6 +13,7 @@ import {
     TripBlockDetailsDto,
     TripBlockWithTripsDto,
 } from './dtos/trip-block-details.dto';
+import { TripSummaryDto } from './dtos/trip-summary.dto';
 
 @Injectable({ providedIn: 'root' })
 export class TripBlockService {
@@ -25,6 +26,7 @@ export class TripBlockService {
         calendarId: string;
         tripDirection: number;
         fields?: TripBlockFields;
+        includeSpecials?: boolean;
         forceReload?: boolean;
         context?: HttpContext;
     }): Observable<TripBlockWithTripsDto[]> {
@@ -38,9 +40,21 @@ export class TripBlockService {
     findManyByCalendarId(params: {
         calendarId: string;
         fields?: TripBlockFields;
+        includeSpecials?: boolean;
         forceReload?: boolean;
     }): Observable<Record<number, TripBlockWithTripsDto[]>> {
         return this.#tripBlockQuery.findManyByCalendarId(params);
+    }
+
+    /**
+     * 指定した複数ダイヤの列車を上下まとめて取得する。空配列なら HTTP を呼ばず [] を返す。
+     */
+    findManyByCalendarIds(params: {
+        calendarIds: string[];
+        fields?: TripBlockFields;
+        forceReload?: boolean;
+    }): Observable<TripBlockDetailsDto[]> {
+        return this.#tripBlockQuery.findManyByCalendarIds(params);
     }
 
     findOneById(params: {
@@ -48,6 +62,26 @@ export class TripBlockService {
         forceReload?: boolean;
     }): Observable<TripBlockWithTripsDto | null> {
         return this.#tripBlockQuery.findOneById(params);
+    }
+
+    findTripSummaries(params: {
+        calendarId: string;
+        /** 省くと上り・下りの両方 */
+        tripDirection?: number;
+        stationId?: string;
+        forceReload?: boolean;
+    }): Observable<TripSummaryDto[]> {
+        return this.#tripBlockQuery.findTripSummaries(params);
+    }
+
+    findTripSummariesByTripBlockId(
+        tripBlockId: string,
+        opts?: { forceReload?: boolean },
+    ): Observable<TripSummaryDto[]> {
+        return this.#tripBlockQuery.findTripSummariesByTripBlockId(
+            tripBlockId,
+            opts,
+        );
     }
 
     createMany(

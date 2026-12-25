@@ -14,31 +14,72 @@
     <div
         class="tw-flex tw-min-h-14 tw-flex-wrap tw-items-center tw-gap-x-4 tw-gap-y-2 tw-py-2"
     >
-        <mat-form-field
-            subscriptSizing="dynamic"
-            class="tw-min-w-0 tw-basis-full sm:tw-w-80 sm:tw-flex-none sm:tw-basis-auto"
-        >
-            <mat-label>ダイヤ</mat-label>
-            <mat-select
-                [value]="calendarId()"
-                (selectionChange)="onCalendarChange($event.value)"
-                appLazyOptions
-                #lazyCalendar="appLazyOptions"
+        <!-- ダイヤで開くか、日付で開くか。日付で開くと、その日に有効な臨時も含めて描く -->
+        <app-segment-toggle
+            class="!tw-w-40"
+            ariaLabel="ダイヤと日付の切り替え"
+            [options]="modeOptions"
+            [value]="mode()"
+            (valueChange)="onModeChange($event)"
+        ></app-segment-toggle>
+
+        @if (mode() === 'date') {
+            <mat-form-field subscriptSizing="dynamic" class="tw-w-44">
+                <mat-label>日付</mat-label>
+                <input
+                    matInput
+                    [matDatepicker]="datePicker"
+                    [value]="dateValue()"
+                    (dateChange)="onDateInput($event)"
+                />
+                <mat-datepicker-toggle
+                    matSuffix
+                    [for]="datePicker"
+                ></mat-datepicker-toggle>
+                <mat-datepicker #datePicker></mat-datepicker>
+            </mat-form-field>
+
+            <button
+                mat-stroked-button
+                type="button"
+                data-today-button
+                class="app-button app-button-secondary tw-whitespace-nowrap"
+                (click)="todayClick.emit()"
             >
-                <mat-select-trigger>{{ calendarLabel() }}</mat-select-trigger>
-                @if (lazyCalendar.ready()) {
-                    @for (calendar of calendars(); track calendar.calendarId) {
-                        <mat-option [value]="calendar.calendarId">{{
-                            calendarSummaryLabel(calendar)
+                今日
+            </button>
+        } @else {
+            <mat-form-field
+                subscriptSizing="dynamic"
+                class="tw-min-w-0 tw-basis-full sm:tw-w-80 sm:tw-flex-none sm:tw-basis-auto"
+            >
+                <mat-label>ダイヤ</mat-label>
+                <mat-select
+                    [value]="calendarId()"
+                    (selectionChange)="onCalendarChange($event.value)"
+                    appLazyOptions
+                    #lazyCalendar="appLazyOptions"
+                >
+                    <mat-select-trigger>{{
+                        calendarLabel()
+                    }}</mat-select-trigger>
+                    @if (lazyCalendar.ready()) {
+                        @for (
+                            calendar of calendars();
+                            track calendar.calendarId
+                        ) {
+                            <mat-option [value]="calendar.calendarId">{{
+                                calendarSummaryLabel(calendar)
+                            }}</mat-option>
+                        }
+                    } @else if (selectedCalendar(); as selected) {
+                        <mat-option [value]="selected.calendarId">{{
+                            calendarSummaryLabel(selected)
                         }}</mat-option>
                     }
-                } @else if (selectedCalendar(); as selected) {
-                    <mat-option [value]="selected.calendarId">{{
-                        calendarSummaryLabel(selected)
-                    }}</mat-option>
-                }
-            </mat-select>
-        </mat-form-field>
+                </mat-select>
+            </mat-form-field>
+        }
 
         <mat-form-field subscriptSizing="dynamic" class="tw-w-36">
             <mat-label>時刻へ跳ぶ</mat-label>

@@ -86,6 +86,27 @@ describe('NgswBypassInterceptor', () => {
         ).toBe(false);
     });
 
+    it('キャッシュを使わない取得（cache: no-store）にも付ける', () => {
+        const { http, controller } = setup();
+
+        http.get(apiUrl, { cache: 'no-store' }).subscribe();
+
+        const req = controller.expectOne(apiUrl);
+        expect(req.request.cache).toBe('no-store');
+        expect(req.request.headers.get('ngsw-bypass')).toBe('true');
+    });
+
+    it('データの API（/v3/）以外は cache: no-store でも付けない', () => {
+        const { http, controller } = setup();
+        const url = `${environment.backendUrl}/auth/token`;
+
+        http.get(url, { cache: 'no-store' }).subscribe();
+
+        expect(
+            controller.expectOne(url).request.headers.has('ngsw-bypass'),
+        ).toBe(false);
+    });
+
     it('データの API（/v3/）以外は cache: reload でも付けない', () => {
         const { http, controller } = setup();
         const url = `${environment.backendUrl}/auth/token`;

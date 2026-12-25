@@ -287,6 +287,168 @@ describe('OperationPastTimeTableComponent', () => {
         });
     });
 
+    it('1 マスで続けて同じ運用の写しは、目撃 1 件のタグにまとめる', () => {
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-31', operationNumber: '31K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+            },
+            {
+                operationSightingId: 's-1#2',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+                sightedAsOperation: {
+                    operationId: 'o-31',
+                    operationNumber: '31K',
+                },
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tags = fixture.debugElement.queryAll(
+            By.directive(OperationNumberTagComponent),
+        );
+        expect(tags.map((d) => d.componentInstance.inferred())).toEqual([
+            false,
+        ]);
+    });
+
+    it('写しのあとに同じ運用の目撃が来てまとめたら、残ったタグは目撃の側（title なし・メニューは目撃の id）', () => {
+        patchState(unprotected(TestBed.inject(UserState)), {
+            role: 'manager',
+        });
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-31', operationNumber: '31K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1#2',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+                sightedAsOperation: {
+                    operationId: 'o-31',
+                    operationNumber: '31K',
+                },
+            },
+            {
+                operationSightingId: 's-1',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tags = fixture.debugElement.queryAll(
+            By.directive(OperationNumberTagComponent),
+        );
+        expect(tags).toHaveLength(1);
+        expect(tags[0].componentInstance.inferred()).toBe(false);
+        expect(tags[0].nativeElement).not.toHaveAttribute('title');
+
+        const open = jest.spyOn(
+            TestBed.inject(OperationSightingInvalidationDialogService),
+            'open',
+        );
+        const menus = tags[0].componentInstance.contextMenus() as {
+            text: string;
+            disabled: boolean;
+            onClick: () => void;
+        }[];
+        const invalidate = menus.find((m) => m.text === '無効化')!;
+        expect(invalidate.disabled).toBe(false);
+        invalidate.onClick();
+        expect(open).toHaveBeenCalledWith({ operationSightingId: 's-1' });
+    });
+
+    it('写しだけのタグには、どの目撃から推定したかの title が付く', () => {
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-12', operationNumber: '12K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1#12K',
+                formationId: 'f-1',
+                operationId: 'o-12',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+                invalidation: null,
+                sightedAsOperation: {
+                    operationId: 'o-11',
+                    operationNumber: '11K',
+                },
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tag = fixture.debugElement.query(
+            By.directive(OperationNumberTagComponent),
+        );
+        expect(tag.nativeElement).toHaveAttribute(
+            'title',
+            '11Kの目撃から同日引き継ぎで推定した運用',
+        );
+    });
+
+    it('invalidation が無い（undefined）目撃は、無効化していない目撃として扱う', () => {
+        patchState(unprotected(TestBed.inject(UserState)), {
+            role: 'manager',
+        });
+        const store = TestBed.inject(OperationPastTimeStore);
+        store.setCalendars([{ date: '2026-10-12', calendar: {} }] as never);
+        store.setReferenceDate('2026-10-12');
+        store.setDays(1);
+        store.setOperations([
+            { operationId: 'o-31', operationNumber: '31K' },
+        ] as never);
+        store.setOperationSightings([
+            {
+                operationSightingId: 's-1',
+                formationId: 'f-1',
+                operationId: 'o-31',
+                sightingTime: '2026-10-12T03:00:00.000Z',
+            },
+        ] as never);
+        store.setHasFetchedPastTime(true);
+        fixture.detectChanges();
+
+        const tag = fixture.debugElement.query(
+            By.directive(OperationNumberTagComponent),
+        ).componentInstance;
+        expect(tag.borderEnabled()).toBe(false);
+        expect(
+            tag
+                .contextMenus()
+                .map((m: { disabled: boolean }) => m.disabled)
+                .slice(0, 2),
+        ).toEqual([false, true]);
+    });
+
     describe('引き継いだ目撃', () => {
         const setupCell = () => {
             TestBed.inject(OperationPastTimeStore).setCalendars([
@@ -415,7 +577,7 @@ describe('OperationPastTimeTableComponent', () => {
 
                 expect(findAuthor).toHaveBeenCalledWith('s-1');
                 expect(navigate).toHaveBeenCalledWith([
-                    '/moderation/users',
+                    '/admin/moderation/users',
                     'u-9',
                 ]);
             });

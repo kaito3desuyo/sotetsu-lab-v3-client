@@ -48,6 +48,14 @@
                     [routerLink]="latest.monthLink"
                     >この月の記録</a
                 >
+            } @else {
+                <!-- 月を移すとリンクが出たり消えたりして、390px では行の折り返しが変わり下のカレンダーが動く。見えない同じ文字で場所を取っておく -->
+                <span
+                    class="app-hit-area tw-invisible"
+                    aria-hidden="true"
+                    data-testid="month-link-placeholder"
+                    >この月の記録</span
+                >
             }
         </p>
     } @else {

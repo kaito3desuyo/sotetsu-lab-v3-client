@@ -70,6 +70,8 @@ export class OperationRealTimeOperationCardComponent {
     readonly calendarId = input<string | undefined>(undefined);
     /** 運用のつながり。位置表示で運番変更の端を見分ける */
     readonly links = input<OperationItineraryLinkDto[]>([]);
+    /** 今日の臨時のダイヤの id。現在位置の列車が臨時なら種別の左隣に ◆ を出す */
+    readonly specialCalendarIds = input<ReadonlySet<string>>(new Set());
     readonly isVisibleSightingHistories = input<boolean>(false);
     readonly isVisibleCurrentPosition = input<boolean>(false);
     /**

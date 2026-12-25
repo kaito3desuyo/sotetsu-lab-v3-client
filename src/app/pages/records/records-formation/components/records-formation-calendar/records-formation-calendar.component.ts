@@ -10,9 +10,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
-import { buildMonthWeeks, shiftMonth } from '../../utils/records-month.util';
+import { collapseRepeated } from '../../../shared/collapse-repeated.util';
+import {
+    buildMonthWeeks,
+    shiftMonth,
+    WeekdayTone,
+    weekdayTone,
+} from '../../../shared/records-month.util';
 
-const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 interface CalendarEntry {
     id: string;
@@ -26,8 +32,8 @@ interface CalendarCell {
     date: string;
     day: number;
     isToday: boolean;
-    /** 土曜・日曜・祝日 */
-    isRed: boolean;
+    /** 日曜・祝日は sunday、土曜は saturday */
+    tone: WeekdayTone;
     /** 祝日名。祝日でなければ null */
     holidayName: string | null;
     entries: CalendarEntry[];
@@ -36,8 +42,9 @@ interface CalendarCell {
 }
 
 /**
- * 編成 1 本の月のカレンダー。各日に、その日に充当された運番を受け持った順に並べる。
- * 並べ方は過去の運用の 1 マスと同じ（2 個目から前に「›」）。
+ * 編成 1 本の月のカレンダー。各日に、その日に充当された運番を受け持った順に並べる（2 個目から前に「›」）。
+ * 途中入出庫の写しなどで同じ運番が続くときは、`collapseRepeated` で 1 つにまとめる。
+ * 運用が付いていない目撃は「不明」とし、続けばやはり 1 つにまとめる。
  */
 @Component({
     selector: 'app-records-formation-calendar',
@@ -70,7 +77,7 @@ export class RecordsFormationCalendarComponent {
 
     protected readonly weekdays = WEEKDAYS.map((label, index) => ({
         label,
-        isRed: index >= 5,
+        tone: weekdayTone(index, false),
     }));
 
     protected readonly monthLabels = computed(() => {
@@ -88,17 +95,20 @@ export class RecordsFormationCalendarComponent {
         return buildMonthWeeks(this.month()).map((week) =>
             week.map((date, column) => {
                 if (!date) return null;
-                const entries = (byDate[date] ?? []).map((s) => ({
-                    id: s.operationSightingId,
-                    // 運用が付いていない目撃は、番号を出さず「不明」と書く
-                    operationNumber: s.operation?.operationNumber ?? null,
-                    inferred: !!s.sightedAsOperation,
-                }));
+                const entries = collapseRepeated(
+                    (byDate[date] ?? []).map((s) => ({
+                        id: s.operationSightingId,
+                        // 運用が付いていない目撃は、番号を出さず「不明」と書く
+                        operationNumber: s.operation?.operationNumber ?? null,
+                        inferred: !!s.sightedAsOperation,
+                    })),
+                    // 途中入出庫の写しで同じ運番が続くときは 1 つにまとめる
+                    (entry) => entry.operationNumber,
+                );
                 const holidayName = this.holidays()[date] ?? null;
                 return {
                     date,
-                    // 月曜始まりなので、右の 2 列が土曜・日曜
-                    isRed: column >= 5 || holidayName !== null,
+                    tone: weekdayTone(column, holidayName !== null),
                     holidayName,
                     day: Number(date.slice(8)),
                     isToday: date === this.today(),

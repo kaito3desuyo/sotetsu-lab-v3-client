@@ -130,6 +130,13 @@
         >
             <span matListItemTitle>編成の記録</span>
         </a>
+        <a
+            mat-list-item
+            routerLink="/records/operation"
+            routerLinkActive="is-active"
+        >
+            <span matListItemTitle>運用の記録</span>
+        </a>
 
         <h2 matSubheader>ライブラリ</h2>
         <a
@@ -147,14 +154,55 @@
             </a>
         }
 
-        @if (canModerate()) {
+        @if (canOpenAdmin()) {
             <h2 matSubheader>管理</h2>
+        }
+        @if (canModerate()) {
             <a
                 mat-list-item
-                routerLink="/moderation"
+                routerLink="/admin/moderation"
                 routerLinkActive="is-active"
             >
                 <span matListItemTitle>投稿管理</span>
+            </a>
+        }
+        @if (canEditTimetable()) {
+            <a
+                mat-list-item
+                routerLink="/admin/trips"
+                [class.is-active]="isTripsSectionUrl()"
+            >
+                <span matListItemTitle>列車</span>
+            </a>
+            <a
+                mat-list-item
+                routerLink="/admin/regular-timetable"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>定期ダイヤ</span>
+            </a>
+            <a
+                mat-list-item
+                routerLink="/admin/special-timetable"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>臨時ダイヤ</span>
+            </a>
+        }
+        @if (isManager()) {
+            <a
+                mat-list-item
+                routerLink="/admin/holidays"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>祝日</span>
+            </a>
+            <a
+                mat-list-item
+                routerLink="/admin/formation-modifications"
+                routerLinkActive="is-active"
+            >
+                <span matListItemTitle>改造の記録</span>
             </a>
         }
 
@@ -174,6 +222,25 @@
         </a>
         <a mat-list-item routerLink="/disclaimer" routerLinkActive="is-active">
             <span matListItemTitle>免責事項</span>
+        </a>
+        <!-- 外部リンク。新しいタブで開き、現在地（is-active）は付けない -->
+        <a
+            mat-list-item
+            [href]="supportUrl"
+            target="_blank"
+            rel="noopener"
+            aria-label="pixivFANBOX で支援する（新しいタブで開きます）"
+            (click)="onSupportLinkClick()"
+        >
+            <!-- 幅が狭いので end スロット（matListItemMeta）には置かず、
+                 題の末尾に文字と同じ大きさで並べる（置くと題が途中で切れる） -->
+            <span matListItemTitle>
+                pixivFANBOX で支援する<mat-icon
+                    aria-hidden="true"
+                    class="tw-ml-1 !tw-h-4 !tw-w-4 tw-align-[-3px] !tw-text-base"
+                    >open_in_new</mat-icon
+                >
+            </span>
         </a>
     </mat-nav-list>
 </div>

@@ -42,6 +42,7 @@ function row(id: string, times: TimeDetailsDto[]): FormationDayRow {
         operationId: 'op',
         operationNumber: '1',
         estimated: false,
+        inferred: false,
         carriedOver: false,
         sightingTimes: [],
     };
@@ -191,6 +192,7 @@ describe('filterByStation', () => {
             {
                 kind: 'swap',
                 sightingTime: '',
+                fromFormationNumber: null,
                 toOperationNumber: '2',
             },
             stopAtFutamata('b', '09:00:00'),

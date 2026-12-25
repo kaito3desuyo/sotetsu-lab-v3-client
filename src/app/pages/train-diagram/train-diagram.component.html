@@ -19,13 +19,21 @@
         </div>
     }
 
-    <app-control-band collapse="box" [flush]="true" [summary]="bandSummary()">
+    <app-control-band
+        collapse="box"
+        [flush]="true"
+        [summaryParts]="bandSummary()"
+    >
         <app-train-diagram-controller
             [calendarId]="calendarId()"
+            [date]="date()"
             [selectedRouteIds]="selectedRouteIds()"
             [directionFilter]="directionFilter()"
             [showNowButton]="showTodayParts()"
             (calendarIdChange)="onCalendarIdChange($event)"
+            (modeChange)="onModeChange($event)"
+            (dateChange)="onDateChange($event)"
+            (todayClick)="onTodayClick()"
             (routeIdsChange)="onRouteIdsChange($event)"
             (directionFilterChange)="onDirectionFilterChange($event)"
             (jumpToHour)="onJumpToHour($event)"
@@ -39,6 +47,7 @@
     } @else {
         <app-train-diagram-legend
             [hasDeadhead]="hasDeadhead()"
+            [hasSpecial]="hasSpecial()"
             [showCurrentTimeCursor]="showTodayParts()"
             [hasDepotOut]="hasDepotOut()"
             [hasDepotIn]="hasDepotIn()"
@@ -46,7 +55,13 @@
             [loading]="!hasFetchedTrainDiagram()"
         ></app-train-diagram-legend>
 
-        <!-- 一部の取得に失敗したときの知らせ（docs/design.md「一部取れなかったとき」）。凡例の真下・左右は図のカードと同じ 12px -->
+        <!-- 広告枠は凡例の下・図のカードの上。左右は図のカードの包み（tw-p-3）と同じ 12px にそろえる -->
+        <app-ad-placeholder
+            class="tw-box-border tw-block tw-w-full tw-shrink-0 tw-px-3 tw-pt-3 lg:tw-mx-auto lg:tw-max-w-[728px] lg:tw-px-0"
+            [adSlot]="adSlots.trainDiagram"
+        ></app-ad-placeholder>
+
+        <!-- 一部の取得に失敗したときの知らせ（docs/design.md「一部取れなかったとき」）。広告枠の下・左右は図のカードと同じ 12px -->
         @if (partialFailure()) {
             <app-partial-failure-notice
                 class="tw-block tw-shrink-0 tw-px-3 tw-pb-1 tw-pt-4"
@@ -112,7 +127,7 @@
         @if (selectedTripInfo(); as info) {
             <app-train-diagram-info-panel
                 [info]="info"
-                [calendarId]="calendarId()"
+                [calendarId]="infoCalendarId()"
                 [canPost]="showTodayParts()"
                 (closed)="onInfoPanelClosed()"
                 (heightChange)="onInfoPanelHeightChange($event)"

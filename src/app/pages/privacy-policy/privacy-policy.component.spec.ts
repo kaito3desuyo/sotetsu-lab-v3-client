@@ -34,4 +34,19 @@ describe('PrivacyPolicyComponent', () => {
             }),
         );
     });
+
+    it('広告の配信の条があり、2 つの URL へのリンクを持つ', () => {
+        const el: HTMLElement = fixture.nativeElement;
+        const heading = Array.from(el.querySelectorAll('h3')).find((h) =>
+            h.textContent?.includes('広告の配信'),
+        );
+        expect(heading).toBeTruthy();
+        const hrefs = Array.from(el.querySelectorAll('a')).map((a) =>
+            a.getAttribute('href'),
+        );
+        expect(hrefs).toContain(
+            'https://policies.google.com/technologies/ads?hl=ja',
+        );
+        expect(hrefs).toContain('https://adssettings.google.com/');
+    });
 });

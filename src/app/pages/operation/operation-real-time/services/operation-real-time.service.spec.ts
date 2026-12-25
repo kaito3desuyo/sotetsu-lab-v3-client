@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -21,6 +22,7 @@ describe('OperationRealTimeService（まとめて取る口）', () => {
     const operationService = {
         findManyWithCurrentPosition: jest.fn(),
         findManyItineraryLinks: jest.fn(),
+        findManyActive: jest.fn(),
     };
     const serviceService = { findOneWithStations: jest.fn() };
     const operationSightingService = {
@@ -152,6 +154,28 @@ describe('OperationRealTimeService（まとめて取る口）', () => {
 
         expect(serviceService.findOneWithStations).toHaveBeenCalledTimes(1);
         expect(store.stations()).toBe(stations);
+    });
+
+    it('運用はその日に有効なダイヤの運用を日付で取る', async () => {
+        const ops = [{ operationId: 'op-91', operationNumber: '91K' }];
+        operationService.findManyActive.mockReturnValue(of(ops));
+
+        await firstValueFrom(service.fetchOperations());
+
+        expect(operationService.findManyActive).toHaveBeenCalledWith({
+            date: railwayDateKey(),
+        });
+        expect(store.operations()).toBe(ops);
+    });
+
+    it('前後の運用は日付で取る（定期のダイヤが無くても取る）', async () => {
+        operationService.findManyItineraryLinks.mockReturnValue(of([]));
+
+        await firstValueFrom(service.fetchItineraryLinks());
+
+        expect(operationService.findManyItineraryLinks).toHaveBeenCalledWith({
+            date: railwayDateKey(),
+        });
     });
 
     it('前後の運用は、取れたら failed: false を返してストアへ入れる', async () => {

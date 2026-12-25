@@ -176,6 +176,23 @@ describe('RecordsFormationSummaryComponent', () => {
         ).toBeNull();
     });
 
+    it('「この月の記録」を出さない月も、同じ文字の見えない場所を取っておく（月を移しても高さを変えない）', () => {
+        const same = create({
+            formationNumber: '10701',
+            summary: summary('2026-11-10T01:00:00Z'),
+            today: '2026-11-19',
+            month: '2026-11',
+        });
+        const placeholder: HTMLElement | null =
+            same.nativeElement.querySelector(
+                '[data-testid="month-link-placeholder"]',
+            );
+        expect(placeholder).toHaveTextContent('この月の記録');
+        expect(placeholder).toHaveClass('tw-invisible');
+        expect(placeholder).toHaveAttribute('aria-hidden', 'true');
+        expect(placeholder!.tagName).toBe('SPAN');
+    });
+
     it('その月の記録へのリンクを出す（引退した編成の 2019 年の目撃なら 2019-03）', () => {
         const fixture = create({
             formationNumber: '8701',
@@ -188,6 +205,11 @@ describe('RecordsFormationSummaryComponent', () => {
             'href',
             '/records/formation;formation_number=8701;month=2019-03',
         );
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-testid="month-link-placeholder"]',
+            ),
+        ).toBeNull();
     });
 
     it('日本時間 4 時前の目撃は前の日の月のリンクになる（4/1 の 2 時は 3 月）', () => {

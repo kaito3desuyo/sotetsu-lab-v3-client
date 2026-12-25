@@ -6,6 +6,7 @@ import {
     input,
 } from '@angular/core';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
+import { SpecialTripMark } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { TimetableStationTripCellComponent } from '../timetable-station-trip-cell/timetable-station-trip-cell.component';
 import { TimetableStationStore } from '../../stores/timetable-station.store';
 import { estimateStationRowHeight } from '../../utils/station-row-height.util';
@@ -25,6 +26,11 @@ export class TimetableStationTableComponent {
      */
     readonly showCurrentFormation = input.required<boolean>();
 
+    /** 列車ごとの 印（臨時の列車の ◆ と、臨時の日に運休する列車の ◇）。キーは列車の id */
+    readonly specialMarks = input<ReadonlyMap<string, SpecialTripMark>>(
+        new Map(),
+    );
+
     readonly #store = inject(TimetableStationStore);
 
     readonly calendar = this.#store.calendar;
@@ -32,6 +38,7 @@ export class TimetableStationTableComponent {
     readonly stations = this.#store.stations;
     readonly timetableData = this.#store.timetableData;
     readonly operations = this.#store.operations;
+    readonly operationScope = this.#store.operationScope;
     readonly operationSightingTimeCrossSections =
         this.#store.operationSightingTimeCrossSections;
     readonly stationId = this.#store.stationId;

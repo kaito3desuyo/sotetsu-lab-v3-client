@@ -12,4 +12,21 @@ describe('APP_ROUTES', () => {
         expect(records?.resolve).toEqual(timetable?.resolve);
         expect(records?.runGuardsAndResolvers).toBe('always');
     });
+
+    it('admin は moderation と同じく、メンテナンスの確認と初期データの取得を付ける', () => {
+        const admin = find('admin');
+        const timetable = find('timetable');
+        expect(admin?.canActivate).toEqual(timetable?.canActivate);
+        expect(admin?.resolve).toEqual(timetable?.resolve);
+        expect(admin?.runGuardsAndResolvers).toBe('always');
+    });
+
+    it('moderation は古い URL の転送だけで、画面を持たない', () => {
+        const moderation = find('moderation');
+        expect(moderation?.loadChildren).toBeUndefined();
+        expect(moderation?.children?.map((c) => c.path)).toEqual([
+            'users/:userId',
+            '',
+        ]);
+    });
 });

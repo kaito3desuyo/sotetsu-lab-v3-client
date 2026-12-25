@@ -416,4 +416,48 @@ describe('TrainDiagramStore', () => {
             });
         });
     });
+
+    describe('日付モード', () => {
+        it('date と、その日に有効なダイヤを持つ', () => {
+            const store = TestBed.inject(TrainDiagramStore);
+            const calendars = [
+                { calendarId: 'cal-1', kind: 'special' },
+            ] as never;
+
+            store.setDate('2027-03-19');
+            store.setActiveCalendars(calendars);
+
+            expect(store.date()).toBe('2027-03-19');
+            expect(store.activeCalendars()).toEqual(calendars);
+        });
+
+        it('圏外の保存には、日付モードのダイヤだけを入れる（ダイヤで開いたときは今までの形）', () => {
+            const store = TestBed.inject(TrainDiagramStore);
+            expect('activeCalendars' in store.snapshot()).toBe(false);
+
+            const calendars = [
+                { calendarId: 'cal-1', kind: 'special' },
+            ] as never;
+            store.setActiveCalendars(calendars);
+            const saved = store.snapshot();
+            store.setActiveCalendars([]);
+            store.restoreSnapshot(saved);
+
+            expect(store.activeCalendars()).toEqual(calendars);
+        });
+
+        it('古い保存（activeCalendars が無い）を戻しても空にする', () => {
+            const store = TestBed.inject(TrainDiagramStore);
+            store.setActiveCalendars([{ calendarId: 'x' }] as never);
+
+            store.restoreSnapshot({
+                networkStations: [],
+                tripClasses: [],
+                tripBlocksByDirection: {},
+                itineraryLinks: [],
+            });
+
+            expect(store.activeCalendars()).toEqual([]);
+        });
+    });
 });

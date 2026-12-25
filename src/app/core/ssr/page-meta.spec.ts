@@ -42,11 +42,23 @@ describe('PageMeta', () => {
             `${environment.siteUrl}/operation/table;calendar_id=x`,
         );
         expect(meta('property="og:image"')).toBe(
-            `${environment.siteUrl}/assets/icons/android-chrome-512x512.png`,
+            `${environment.siteUrl}/assets/icons/maskable-icon-512x512.png`,
         );
         expect(meta('property="og:type"')).toBe('website');
         expect(meta('property="og:site_name"')).toBe('Sotetsu Lab. v3');
         expect(meta('name="twitter:card"')).toBe('summary');
+    });
+
+    it('noindex を渡すと robots を入れ、渡さなければ外す', () => {
+        pageMeta.set({ url: '/a', noindex: true });
+        expect(meta('name="robots"')).toBe('noindex');
+
+        pageMeta.set({ url: '/a' });
+        expect(meta('name="robots"')).toBeNull();
+
+        pageMeta.set({ url: '/a', noindex: true });
+        pageMeta.set({ url: '/a', noindex: false });
+        expect(meta('name="robots"')).toBeNull();
     });
 
     it('題名が空ならサイト名だけ・説明が無ければサイトの説明', () => {

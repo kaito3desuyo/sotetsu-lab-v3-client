@@ -1,5 +1,5 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import { NO_ERRORS_SCHEMA, PLATFORM_ID, Provider } from '@angular/core';
+import { NO_ERRORS_SCHEMA, PLATFORM_ID, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     ActivatedRoute,
@@ -48,6 +48,8 @@ describe('TimetableStationComponent', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: () => of(undefined),
                         fetchTrips: () => of(undefined),
                         usedTransferredTrips: () => false,
@@ -128,6 +130,8 @@ describe('TimetableStationComponent の URL の値', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar,
                         fetchTrips,
                         usedTransferredTrips: () => false,
@@ -472,6 +476,8 @@ describe('TimetableStationComponent の読み込み中', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: () => calendar$,
                         fetchTrips: ok,
                         usedTransferredTrips: () => false,
@@ -619,6 +625,8 @@ describe('TimetableStationComponent の帯の操作', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: () => of(undefined),
                         fetchTrips: () => of(undefined),
                         usedTransferredTrips: () => false,
@@ -693,6 +701,8 @@ describe('TimetableStationComponent のサーバー', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar,
                         fetchTrips: () => of(undefined),
                         usedTransferredTrips: () => false,
@@ -841,6 +851,8 @@ describe('TimetableStationComponent の圏外の保存', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: ok,
                         fetchTrips: () => trips$,
                         usedTransferredTrips: () => false,
@@ -1042,6 +1054,8 @@ describe('TimetableStationComponent の投稿後の取り直し', () => {
                 {
                     provide: TimetableStationService,
                     useValue: {
+                        fetchSpecialTripContext: () => of(undefined),
+                        specialTripContext: signal(null),
                         fetchCalendar: ok,
                         fetchTrips,
                         usedTransferredTrips: () => false,

@@ -11,7 +11,6 @@ export interface CreateTripDto {
     depotIn: boolean;
     depotOut: boolean;
     calendarId: string | null;
-    extraCalendarId: string | null;
     times: CreateTimeDto[];
     tripOperationLists: CreateTripOperationListDto[];
 }

@@ -5,15 +5,24 @@ import {
     inject,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
 import {
     IsActiveMatchOptions,
+    NavigationEnd,
+    Router,
     RouterLink,
     RouterLinkActive,
 } from '@angular/router';
+import { GoogleAnalyticsService } from 'src/app/core/services/google-analytics.service';
+import {
+    SUPPORT_URL,
+    sendSupportLinkEvent,
+} from 'src/app/core/support/support-link';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
@@ -23,6 +32,9 @@ import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-det
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
 import { buildStationGroups } from 'src/app/shared/station-groups.util';
+
+/** 列車の一覧と、追加・コピー・編集の画面（行列パラメータ・クエリ付きも含む） */
+const TRIPS_SECTION_URL = /^\/admin\/(?:trips|timetable)(?:[/;?#]|$)/;
 
 @Component({
     selector: 'app-sidenav',
@@ -34,6 +46,7 @@ import { buildStationGroups } from 'src/app/shared/station-groups.util';
         RouterLinkActive,
         ReactiveFormsModule,
         MatListModule,
+        MatIconModule,
         MatFormFieldModule,
         MatSelectModule,
         LazyOptionsDirective,
@@ -45,6 +58,28 @@ export class SidenavComponent {
     readonly #routeStationListState = inject(RouteStationListState);
     readonly #agencyListState = inject(AgencyListState);
     readonly #userState = inject(UserState);
+    readonly #ga = inject(GoogleAnalyticsService);
+    readonly #router = inject(Router);
+
+    /**
+     * 列車の一覧（/admin/trips）と、追加・コピー・編集（/admin/timetable/**）のどれを開いていても「列車」を現在地にする。
+     * リンク先は /admin/trips だけなので、routerLinkActive の部分一致では /admin/timetable/** に付かない
+     */
+    readonly isTripsSectionUrl = toSignal(
+        this.#router.events.pipe(
+            filter((event) => event instanceof NavigationEnd),
+            map((event) => TRIPS_SECTION_URL.test(event.urlAfterRedirects)),
+        ),
+        {
+            initialValue: TRIPS_SECTION_URL.test(this.#router.url),
+        },
+    );
+
+    readonly supportUrl = SUPPORT_URL;
+
+    onSupportLinkClick(): void {
+        sendSupportLinkEvent(this.#ga, 'nav');
+    }
 
     readonly stationId = this.#fb.control<string>('');
 
@@ -66,6 +101,17 @@ export class SidenavComponent {
 
     /** 投稿管理は editor / manager にだけ出す */
     readonly canModerate = this.#userState.canModerate;
+
+    /** 列車の追加・臨時ダイヤ（時刻表の編集）は editor / manager にだけ出す */
+    readonly canEditTimetable = this.#userState.canEditTimetable;
+
+    /** 改造の記録は manager にだけ出す */
+    readonly isManager = this.#userState.isManager;
+
+    /** 「管理」の見出しは、開ける画面が 1 つでもある人にだけ出す */
+    readonly canOpenAdmin = computed(
+        () => this.canModerate() || this.canEditTimetable() || this.isManager(),
+    );
 
     /** マイページ（自分の目撃投稿）は、ログイン中で viewer でない人にだけ出す */
     readonly canShowMyPage = computed(
