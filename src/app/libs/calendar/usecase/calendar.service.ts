@@ -145,13 +145,17 @@ export class CalendarService {
         return this.#calendarQuery.findHolidays(params);
     }
 
-    /** そのダイヤの日付を一覧どおりに置き換える（memo を省くか null にすると空になる） */
+    /**
+     * そのダイヤの日付を一覧どおりに置き換える（memo を省くか null にすると空になる）。
+     * expectedDates（読んだときの一覧）を渡すと、読んだあとに変えられていれば api が 409 を返す
+     */
     putDates(
         calendarId: string,
         dates: PutCalendarDateDto[],
+        expectedDates?: PutCalendarDateDto[],
     ): Observable<void> {
         return this.#calendarQuery
-            .putDates(calendarId, dates)
+            .putDates(calendarId, dates, expectedDates)
             .pipe(tap(() => this.#invalidate()));
     }
 

@@ -105,6 +105,26 @@ describe('RecordsFormationCalendarComponent', () => {
         expect(tags).toEqual(['31K']);
     });
 
+    it('推定のあとに同じ運番の目撃が来たら、まとめて「?」を外す', () => {
+        const fixture = create({
+            '2026-11-05': [
+                sighting('a', '31K', {
+                    sightedAsOperation: {
+                        operationId: 'o',
+                        operationNumber: '31K',
+                    },
+                }),
+                sighting('b', '31K'),
+            ],
+        });
+        const tags = [
+            ...cell(fixture, '2026-11-05').querySelectorAll(
+                'app-operation-number-tag',
+            ),
+        ].map((e) => e.textContent?.replace(/\s+/g, ''));
+        expect(tags).toEqual(['31K']);
+    });
+
     it('推定の目撃（sightedAsOperation 付き）の運番には「?」が付き、直接の目撃には付かない', () => {
         const fixture = create({
             '2026-11-05': [

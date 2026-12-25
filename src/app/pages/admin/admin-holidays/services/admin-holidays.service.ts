@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, forkJoin, from, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, forkJoin, from, of, throwError } from 'rxjs';
 import {
     catchError,
     concatMap,
@@ -26,6 +27,7 @@ import {
     planHolidayAlign,
     planHolidayRemoval,
     removeDates,
+    toPut,
 } from '../utils/plan-holiday-writes.util';
 
 export type FetchResult = 'loaded' | 'failed' | 'stale';
@@ -235,19 +237,32 @@ export class AdminHolidaysService {
         );
     }
 
-    /** そのダイヤの今の日付を、キャッシュを使わずに全部読んでから、反映した一覧で置き換える */
+    /**
+     * そのダイヤの今の日付を、キャッシュを使わずに全部読んでから、反映した一覧で置き換える。
+     * 読んだ一覧も送り、読んだあとに別の人が書いていれば api は 409 で断る（ADR-0033）。
+     * 409 なら 1 回だけ読み直して送り直す（足す・消すは読んだ一覧に当て直せば済む）
+     */
     #writeStep(step: WriteStep): Observable<void> {
-        return this.#calendarDateService
-            .findAllByCalendarId(step.calendarId)
-            .pipe(
-                switchMap((rows: CalendarDateDetailsDto[]) =>
-                    this.#calendarService.putDates(
-                        step.calendarId,
-                        step.remove
-                            ? removeDates(rows, step.remove)
-                            : mergeDates(rows, step.add ?? []),
+        const once = (): Observable<void> =>
+            this.#calendarDateService
+                .findAllByCalendarId(step.calendarId)
+                .pipe(
+                    switchMap((rows: CalendarDateDetailsDto[]) =>
+                        this.#calendarService.putDates(
+                            step.calendarId,
+                            step.remove
+                                ? removeDates(rows, step.remove)
+                                : mergeDates(rows, step.add ?? []),
+                            toPut(rows),
+                        ),
                     ),
-                ),
-            );
+                );
+        return once().pipe(
+            catchError((error: unknown) =>
+                error instanceof HttpErrorResponse && error.status === 409
+                    ? once()
+                    : throwError(() => error),
+            ),
+        );
     }
 }

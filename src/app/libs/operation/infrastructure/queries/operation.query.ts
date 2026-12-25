@@ -32,6 +32,24 @@ import { OperationCurrentPositionModel } from '../models/operation-current-posit
 import { OperationTripsModel } from '../models/operation-trips.model';
 import { OperationModel } from '../models/operation.model';
 
+/**
+ * api が date 付きの取得で、運用のダイヤがその日に走らないときに返す 422 の reason。
+ * reason を返さない古い api（v4.22.1 まで）のために message でも見分ける
+ */
+const OPERATION_NOT_ON_DATE_REASON = 'operation_not_on_date';
+const OPERATION_NOT_ON_DATE_MESSAGE = '運用がその日の運用ではありません';
+
+const isOperationNotOnDate = (body: unknown): boolean => {
+    const { reason, message } = (body ?? {}) as {
+        reason?: unknown;
+        message?: unknown;
+    };
+    return (
+        reason === OPERATION_NOT_ON_DATE_REASON ||
+        message === OPERATION_NOT_ON_DATE_MESSAGE
+    );
+};
+
 /** 列車情報が書かれたら捨てる取得（時刻表系。cache: 'reload' の対象） */
 const TIMETABLE_METHODS = [
     'findManyByCalendarId',
@@ -314,8 +332,9 @@ export class OperationQuery {
 
     /**
      * api は無い ID に 404 でなく 200 と空の本文を返すので、そのときは null。
-     * date を付けたとき、運用のダイヤがその日に走らないと api は 422 を返す。それも「その日の列車が無い」として null
-     * （asSpecial との併用などほかの 422 や、date の無い取得の失敗はエラーのまま）
+     * date を付けたとき、運用のダイヤがその日に走らないと api は 422（reason が operation_not_on_date）を返す。
+     * それだけを「その日の列車が無い」として null にする
+     * （date の形の誤りや asSpecial との併用などほかの 422 や、date の無い取得の失敗はエラーのまま）
      */
     findOneWithTrips(
         params: {
@@ -351,7 +370,8 @@ export class OperationQuery {
                             catchError((error: unknown) =>
                                 date !== undefined &&
                                 error instanceof HttpErrorResponse &&
-                                error.status === 422
+                                error.status === 422 &&
+                                isOperationNotOnDate(error.error)
                                     ? of(
                                           new HttpResponse<OperationTripsModel>(
                                               {

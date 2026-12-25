@@ -329,15 +329,55 @@ describe('OperationQuery', () => {
                 next: (value) => (result = value),
                 error: () => (failed = true),
             });
-        controller
-            .expectOne(`${url}/op-x/trips?date=2026-04-04`)
-            .flush(
-                { message: 'x' },
-                { status: 422, statusText: 'Unprocessable' },
-            );
+        controller.expectOne(`${url}/op-x/trips?date=2026-04-04`).flush(
+            {
+                message: '運用がその日の運用ではありません',
+                statusCode: 422,
+            },
+            { status: 422, statusText: 'Unprocessable' },
+        );
 
         expect(failed).toBe(false);
         expect(result).toBeNull();
+        controller.verify();
+    });
+
+    it('運用の行路: 422 の reason が operation_not_on_date なら、文言が変わっても null にする', () => {
+        const { query, controller } = setup();
+        let result: unknown = 'unset';
+
+        query
+            .findOneWithTrips({ operationId: 'op-x', date: '2026-04-04' })
+            .subscribe({ next: (value) => (result = value) });
+        controller.expectOne(`${url}/op-x/trips?date=2026-04-04`).flush(
+            {
+                message: '別の言い方',
+                statusCode: 422,
+                reason: 'operation_not_on_date',
+            },
+            { status: 422, statusText: 'Unprocessable' },
+        );
+
+        expect(result).toBeNull();
+        controller.verify();
+    });
+
+    it('運用の行路: date を付けた 422 でも、理由が「その日の運用ではない」以外ならエラーにする', () => {
+        const { query, controller } = setup();
+        let failed = false;
+
+        query
+            .findOneWithTrips({ operationId: 'op-x', date: 'bad' })
+            .subscribe({ error: () => (failed = true) });
+        controller.expectOne(`${url}/op-x/trips?date=bad`).flush(
+            {
+                message: ['date must be a valid ISO 8601 date string'],
+                statusCode: 422,
+            },
+            { status: 422, statusText: 'Unprocessable' },
+        );
+
+        expect(failed).toBe(true);
         controller.verify();
     });
 
