@@ -7,6 +7,7 @@ import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
+import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { DashboardStore } from '../stores/dashboard.store';
 import { DashboardService } from './dashboard.service';
@@ -112,5 +113,99 @@ describe('Service: Dashboard', () => {
         await expect(
             firstValueFrom(service.fetchRunningTripCount()),
         ).resolves.toBeUndefined();
+    });
+});
+
+describe('Service: Dashboard（お気に入り）', () => {
+    const byFormation = jest.fn();
+    const byOperation = jest.fn();
+    let service: DashboardService;
+    let store: InstanceType<typeof DashboardStore>;
+
+    const formationCs = {
+        latestSighting: null,
+        expectedSighting: { operation: { operationNumber: '54K' } },
+        sightedAsOperation: null,
+    };
+
+    beforeEach(() => {
+        byFormation.mockReset();
+        byOperation.mockReset();
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(withXhr()),
+                {
+                    provide: DeviceStorage,
+                    useValue: {
+                        getItem: () => Promise.resolve(null),
+                        setItem: () => Promise.resolve(),
+                        removeItem: () => Promise.resolve(),
+                    },
+                },
+                DashboardService,
+                {
+                    provide: OperationSightingService,
+                    useValue: {
+                        findManyTimeCrossSectionsByFormationNumbers:
+                            byFormation,
+                        findManyTimeCrossSectionsByOperationNumbers:
+                            byOperation,
+                    },
+                },
+            ],
+        });
+        service = TestBed.inject(DashboardService);
+        store = TestBed.inject(DashboardStore);
+    });
+
+    it('お気に入りの番号だけを渡し、要らない側の API は呼ばない', async () => {
+        byFormation.mockReturnValue(of({ '10707': formationCs }));
+
+        await firstValueFrom(
+            service.fetchFavorites([{ kind: 'formation', number: '10707' }]),
+        );
+
+        expect(byFormation).toHaveBeenCalledWith({
+            formationNumbers: ['10707'],
+        });
+        expect(byOperation).not.toHaveBeenCalled();
+        expect(store.favoriteRows().map((r) => r.counterpart)).toEqual(['54K']);
+        expect(store.favoritesFailed()).toBe(false);
+    });
+
+    it('空なら何も呼ばず、行を空にする', async () => {
+        byFormation.mockReturnValue(of({ '10707': formationCs }));
+        await firstValueFrom(
+            service.fetchFavorites([{ kind: 'formation', number: '10707' }]),
+        );
+
+        await firstValueFrom(service.fetchFavorites([]), {
+            defaultValue: undefined,
+        });
+
+        expect(byFormation).toHaveBeenCalledTimes(1);
+        expect(store.favoriteRows()).toEqual([]);
+    });
+
+    it('失敗しても Observable はエラーにせず、前の行を残して favoritesFailed を立てる', async () => {
+        byFormation.mockReturnValue(of({ '10707': formationCs }));
+        await firstValueFrom(
+            service.fetchFavorites([{ kind: 'formation', number: '10707' }]),
+        );
+        byFormation.mockReturnValue(throwError(() => new Error('x')));
+        byOperation.mockReturnValue(of({}));
+
+        await expect(
+            firstValueFrom(
+                service.fetchFavorites([
+                    { kind: 'formation', number: '10707' },
+                    { kind: 'operation', number: '16K' },
+                ]),
+                { defaultValue: undefined },
+            ),
+        ).resolves.toBeUndefined();
+
+        expect(store.favoritesFailed()).toBe(true);
+        expect(store.favoriteRows().map((r) => r.number)).toEqual(['10707']);
     });
 });

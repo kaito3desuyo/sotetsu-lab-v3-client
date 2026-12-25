@@ -13,7 +13,9 @@ function routeStationList(
     return overrides as RouteStationListDetailsDto;
 }
 
-function route(routeStationLists: RouteStationListDetailsDto[]): RouteDetailsDto {
+function route(
+    routeStationLists: RouteStationListDetailsDto[],
+): RouteDetailsDto {
     return { routeId: 'r', routeStationLists } as RouteDetailsDto;
 }
 

@@ -15,6 +15,7 @@ import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/use
 import { OperationCurrentPositionDto } from 'src/app/libs/operation/usecase/dtos/operation-current-position.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
+import { FavoriteRow } from '../utils/build-favorite-rows.util';
 
 type StoreProps = {
     todaysCalendar: CalendarDetailsDto | null;
@@ -31,6 +32,10 @@ type StoreProps = {
     /** 「サイト説明」パネルを初回訪問時のみ自動展開するための既訪問フラグ */
     hasVisitedBefore: boolean;
     loadingQueue: boolean[];
+    /** お気に入りの今日の割り当て。端末ごとの中身なので圏外用の保存（DashboardSnapshot）には入れない */
+    favoriteRows: FavoriteRow[];
+    /** お気に入りの割り当てを取れなかったか */
+    favoritesFailed: boolean;
 };
 
 /**
@@ -59,6 +64,8 @@ const initialState: StoreProps = {
     tripClasses: [],
     hasVisitedBefore: false,
     loadingQueue: [],
+    favoriteRows: [],
+    favoritesFailed: false,
 };
 
 export const DashboardStore = signalStore(
@@ -68,6 +75,12 @@ export const DashboardStore = signalStore(
         isLoading: computed(() => loadingQueue().length > 0),
     })),
     withMethods((store) => ({
+        setFavoriteRows(rows: FavoriteRow[]): void {
+            patchState(store, { favoriteRows: rows, favoritesFailed: false });
+        },
+        setFavoritesFailed(): void {
+            patchState(store, { favoritesFailed: true });
+        },
         setTodaysCalendar(calendar: CalendarDetailsDto | null): void {
             patchState(store, { todaysCalendar: calendar });
         },
