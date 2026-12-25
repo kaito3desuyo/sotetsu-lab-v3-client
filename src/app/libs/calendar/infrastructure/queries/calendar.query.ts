@@ -399,10 +399,13 @@ export class CalendarQuery {
     putOperations(
         calendarId: string,
         operationNumbers: string[],
+        expectedOperationNumbers?: string[],
     ): Observable<void> {
         return this.#http.put<void>(
             `${this.#v3ApiUrl}/${calendarId}/operations`,
-            { operationNumbers },
+            expectedOperationNumbers
+                ? { operationNumbers, expectedOperationNumbers }
+                : { operationNumbers },
         );
     }
 }
