@@ -109,4 +109,20 @@ describe('TimetableOperationHeaderComponent', () => {
             ),
         ).toBeNull();
     });
+
+    it('運用番号の右に、その運番のお気に入りの星を置く', () => {
+        TestBed.configureTestingModule({
+            imports: [TimetableOperationHeaderComponent],
+            providers: [provideRouter([])],
+        });
+        const fixture = TestBed.createComponent(
+            TimetableOperationHeaderComponent,
+        );
+        fixture.componentRef.setInput('operationNumber', '16K');
+        fixture.detectChanges();
+        const star = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-favorite-toggle button',
+        );
+        expect(star).toHaveAttribute('aria-label', 'お気に入りに入れる');
+    });
 });

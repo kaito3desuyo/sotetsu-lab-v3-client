@@ -8,6 +8,11 @@
         <span class="tw-text-xl tw-font-bold tw-tabular-nums">{{
             formationNumber()
         }}</span>
+        <app-favorite-toggle
+            class="tw-self-center"
+            kind="formation"
+            [number]="formationNumber()"
+        ></app-favorite-toggle>
         <span class="tw-text-sm tw-text-muted">{{ annotation() }}</span>
         @if (recordsLink(); as link) {
             <a

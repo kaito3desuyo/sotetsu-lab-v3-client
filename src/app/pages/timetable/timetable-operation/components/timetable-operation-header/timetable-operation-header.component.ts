@@ -23,11 +23,13 @@ export interface OperationHeaderSighting {
  * 運用別時刻表の操作帯の下のカード。運用番号・ダイヤの名前・いまの編成・いまの位置・その日の目撃・運用行路図へのリンク。
  * 日付の形の今日だけ、いまの編成と位置を出す。ダイヤの形では編成と目撃を出さない。値は親から受ける
  */
+import { FavoriteToggleComponent } from 'src/app/shared/favorite-toggle/favorite-toggle.component';
 @Component({
     selector: 'app-timetable-operation-header',
     templateUrl: './timetable-operation-header.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        FavoriteToggleComponent,
         FormationNumberLinkComponent,
         OperationNumberTagComponent,
         RouterLink,

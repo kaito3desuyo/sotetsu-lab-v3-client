@@ -30,11 +30,17 @@ export interface FormationHeaderSighting {
  * 編成別時刻表の操作帯の下のカード。編成番号・形式・会社・その日の目撃・いまの運用と根拠・いまの位置・明日の見込み。
  * 操作の欄は操作帯（timetable-formation-controls）にある。値は親から受ける（時刻で変わる計算は親が持つ）。
  */
+import { FavoriteToggleComponent } from 'src/app/shared/favorite-toggle/favorite-toggle.component';
 @Component({
     selector: 'app-timetable-formation-header',
     templateUrl: './timetable-formation-header.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [OperationNumberTagComponent, RouterLink, TripPositionComponent],
+    imports: [
+        FavoriteToggleComponent,
+        OperationNumberTagComponent,
+        RouterLink,
+        TripPositionComponent,
+    ],
     host: { class: 'tw-block' },
 })
 export class TimetableFormationHeaderComponent {
