@@ -17,7 +17,6 @@ import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.ser
 import { estimatePositions } from 'src/app/shared/train-position.util';
 import { buildNetworkStationAxis } from '../utils/build-network-station-axis.util';
 import { pickDayName } from '../utils/pick-day-name.util';
-import { buildFavoriteRows } from '../utils/build-favorite-rows.util';
 import { DashboardStore } from '../stores/dashboard.store';
 
 @Injectable()
@@ -194,10 +193,7 @@ export class DashboardService {
         const operationNumbers = items
             .filter((i) => i.kind === 'operation')
             .map((i) => i.number);
-        if (items.length === 0) {
-            this.#store.setFavoriteRows([]);
-            return of(undefined);
-        }
+        if (items.length === 0) return of(undefined);
         return forkJoin([
             formationNumbers.length > 0
                 ? this.#operationSightingService.findManyTimeCrossSectionsByFormationNumbers(
@@ -211,8 +207,10 @@ export class DashboardService {
                 : of({}),
         ]).pipe(
             tap(([byFormation, byOperation]) => {
-                this.#store.setFavoriteRows(
-                    buildFavoriteRows(items, byFormation, byOperation),
+                this.#store.setFavoriteCrossSections(
+                    items,
+                    byFormation,
+                    byOperation,
                 );
             }),
             map(() => undefined),

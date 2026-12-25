@@ -5,17 +5,31 @@ import { provideRouter } from '@angular/router';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
 import { FavoritesState } from 'src/app/global-states/favorites.state';
 import { DashboardStore } from '../../stores/dashboard.store';
-import { FavoriteRow } from '../../utils/build-favorite-rows.util';
+import { formatJst } from 'src/app/core/utils/railway-day';
+import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
 import { DashboardFavoritesComponent } from './dashboard-favorites.component';
 
-const row = (p: Partial<FavoriteRow>): FavoriteRow => ({
-    kind: 'formation',
-    number: '10707',
-    counterpart: '54K',
-    inferred: false,
-    sightedAt: null,
-    link: ['/timetable', 'formation', { formation_number: '10707' }],
-    ...p,
+/** 運番か編成番号の見込みを持つ時刻断面 */
+const cs = (p: {
+    operationNumber?: string;
+    formationNumber?: string;
+    sightingTime?: string;
+}): OperationSightingTimeCrossSectionDto => ({
+    latestSighting: p.sightingTime
+        ? ({ sightingTime: p.sightingTime } as never)
+        : null,
+    expectedSighting:
+        p.operationNumber || p.formationNumber
+            ? {
+                  operation: p.operationNumber
+                      ? { operationNumber: p.operationNumber }
+                      : null,
+                  formation: p.formationNumber
+                      ? { formationNumber: p.formationNumber }
+                      : null,
+              }
+            : null,
+    sightedAsOperation: null,
 });
 
 describe('DashboardFavoritesComponent', () => {
@@ -74,13 +88,23 @@ describe('DashboardFavoritesComponent', () => {
     });
 
     it('編成の行: 番号・今日の運番・目撃の時刻を出し、編成別時刻表へのリンクにする', async () => {
+        const now = new Date();
         await ready([{ kind: 'formation', number: '10707' }]);
-        store.setFavoriteRows([row({ sightedAt: '07:12' })]);
+        store.setFavoriteCrossSections(
+            favorites.items(),
+            {
+                '10707': cs({
+                    operationNumber: '54K',
+                    sightingTime: now.toISOString(),
+                }),
+            },
+            {},
+        );
         fixture.detectChanges();
 
         expect(text()).toContain('10707 編成');
         expect(text()).toContain('本日 54K');
-        expect(text()).toContain('07:12 に目撃');
+        expect(text()).toContain(`${formatJst(now, 'HH:mm')} に目撃`);
         expect(
             el().querySelector(
                 'a[href="/timetable/formation;formation_number=10707"]',
@@ -90,7 +114,12 @@ describe('DashboardFavoritesComponent', () => {
 
     it('推定の行には「?」を付ける', async () => {
         await ready([{ kind: 'formation', number: '10707' }]);
-        store.setFavoriteRows([row({ inferred: true })]);
+        // 目撃が無く見込みだけ
+        store.setFavoriteCrossSections(
+            favorites.items(),
+            { '10707': cs({ operationNumber: '54K' }) },
+            {},
+        );
         fixture.detectChanges();
 
         expect(text()).toMatch(/54K\s*\?/);
@@ -98,15 +127,13 @@ describe('DashboardFavoritesComponent', () => {
 
     it('運番の行: 今日の編成番号を出す', async () => {
         await ready([{ kind: 'operation', number: '16K' }]);
-        store.setFavoriteRows([
-            row({
-                kind: 'operation',
-                number: '16K',
-                counterpart: '11002',
-                inferred: true,
-                link: ['/timetable', 'operation', { operation_number: '16K' }],
-            }),
-        ]);
+        store.setFavoriteCrossSections(
+            favorites.items(),
+            {},
+            {
+                '16K': cs({ formationNumber: '11002' }),
+            },
+        );
         fixture.detectChanges();
 
         expect(text()).toContain('運番 16K');
@@ -115,7 +142,7 @@ describe('DashboardFavoritesComponent', () => {
 
     it('割り当てが分からなければ「今日はまだ目撃なし」', async () => {
         await ready([{ kind: 'formation', number: '12101' }]);
-        store.setFavoriteRows([row({ number: '12101', counterpart: null })]);
+        store.setFavoriteCrossSections(favorites.items(), {}, {});
         fixture.detectChanges();
 
         expect(text()).toContain('本日の目撃情報はまだありません');
@@ -123,15 +150,60 @@ describe('DashboardFavoritesComponent', () => {
 
     it('外すボタンでお気に入りから外す', async () => {
         await ready([{ kind: 'formation', number: '10707' }]);
-        store.setFavoriteRows([row({})]);
+        store.setFavoriteCrossSections(
+            favorites.items(),
+            { '10707': cs({ operationNumber: '54K' }) },
+            {},
+        );
         fixture.detectChanges();
 
         const remove = el().querySelector<HTMLButtonElement>(
             'button[aria-label="10707 編成をお気に入りから削除"]',
         );
         remove?.click();
+        fixture.detectChanges();
 
         expect(favorites.has('formation', '10707')).toBe(false);
+        // 取り直しを待たずに、その場で行が消える
+        expect(text()).not.toContain('10707 編成');
+    });
+
+    it('まだ取れていない行も名前とリンクは出し、取得中と示す', async () => {
+        await ready([
+            { kind: 'formation', number: '10707' },
+            { kind: 'operation', number: '16K' },
+        ]);
+        fixture.detectChanges();
+
+        expect(text()).toContain('10707 編成');
+        expect(text()).toContain('運番 16K');
+        expect(
+            el().querySelectorAll('[data-testid="favorite-pending"]').length,
+        ).toBe(2);
+        expect(text()).not.toContain('本日の目撃情報はまだありません');
+    });
+
+    it('取得に失敗したあとでも、外すとその場で行が消える', async () => {
+        await ready([
+            { kind: 'formation', number: '10707' },
+            { kind: 'operation', number: '16K' },
+        ]);
+        store.setFavoritesFailed();
+        fixture.detectChanges();
+
+        el()
+            .querySelector<HTMLButtonElement>(
+                'button[aria-label="10707 編成をお気に入りから削除"]',
+            )
+            ?.click();
+        fixture.detectChanges();
+
+        expect(text()).not.toContain('10707 編成');
+        expect(text()).toContain('運番 16K');
+        // 失敗のあとは「取得中」と言わない
+        expect(
+            el().querySelector('[data-testid="favorite-pending"]'),
+        ).toBeNull();
     });
 
     it('取れなかったら、その旨を 1 行出す', async () => {

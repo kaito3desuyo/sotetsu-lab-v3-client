@@ -59,17 +59,29 @@ export class DashboardComponent {
     }
 
     /**
-     * お気に入りの今日の割り当ては、保存を読み込んでから、入れ外しのたびに取り直す。
+     * お気に入りの今日の割り当ては、保存を読み込んでからトップを開くたびに 1 度取り、
+     * そのあとは足したときだけ取り直す（外したものは取ってある分から行を消すだけ）。
      * fetchData と圏外用の保存には混ぜない（端末ごとの中身で、失敗してもほかのカードに響かせない）
      */
     #watchFavorites(): void {
         let subscription: Subscription | undefined;
+        let fetchedOnce = false;
         inject(DestroyRef).onDestroy(() => subscription?.unsubscribe());
         effect(() => {
             if (!this.#favorites.settingsReady()) return;
             const items = this.#favorites.items();
             untracked(() => {
-                // 前の取得が遅れて届いても、新しいお気に入りの行を上書きしない
+                const fetched =
+                    this.#store.favoriteCrossSections()?.items ?? [];
+                const added = items.some(
+                    (i) =>
+                        !fetched.some(
+                            (f) => f.kind === i.kind && f.number === i.number,
+                        ),
+                );
+                if (fetchedOnce && !added) return;
+                fetchedOnce = true;
+                // 前の取得が遅れて届いても、新しいお気に入りの分を上書きしない
                 subscription?.unsubscribe();
                 subscription = this.#dashboardService
                     .fetchFavorites(items)

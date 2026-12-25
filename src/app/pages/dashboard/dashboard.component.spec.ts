@@ -425,9 +425,10 @@ describe('DashboardComponent の圏外の保存', () => {
 });
 
 describe('DashboardComponent（お気に入り）', () => {
-    it('保存を読み込んだら、お気に入りの今日の割り当てを取り、入れ外しのたびに取り直す', async () => {
-        const fetchFavorites = jest.fn(() => of(undefined));
+    let fetchFavorites: jest.Mock;
+    const setUp = async () => {
         const ok = () => of(undefined);
+        fetchFavorites = jest.fn(() => of(undefined));
         await TestBed.configureTestingModule({
             imports: [DashboardComponent],
             providers: [
@@ -478,6 +479,10 @@ describe('DashboardComponent（お気に入り）', () => {
                 set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
             })
             .compileComponents();
+    };
+
+    it('保存を読み込んだら、お気に入りの今日の割り当てを取り、足したら取り直す', async () => {
+        await setUp();
 
         const fixture = TestBed.createComponent(DashboardComponent);
         fixture.detectChanges();
@@ -498,5 +503,28 @@ describe('DashboardComponent（お気に入り）', () => {
             { kind: 'formation', number: '10707' },
             { kind: 'operation', number: '16K' },
         ]);
+    });
+
+    it('外したときは取り直さない（取ってある分から行を組む）', async () => {
+        await setUp();
+        const fixture = TestBed.createComponent(DashboardComponent);
+        fixture.detectChanges();
+        await new Promise((r) => setTimeout(r, 0));
+        fixture.detectChanges();
+        // 取れたことにする
+        TestBed.inject(DashboardStore).setFavoriteCrossSections(
+            TestBed.inject(FavoritesState).items(),
+            {},
+            {},
+        );
+        expect(fetchFavorites).toHaveBeenCalledTimes(1);
+
+        TestBed.inject(FavoritesState).remove({
+            kind: 'formation',
+            number: '10707',
+        });
+        fixture.detectChanges();
+
+        expect(fetchFavorites).toHaveBeenCalledTimes(1);
     });
 });

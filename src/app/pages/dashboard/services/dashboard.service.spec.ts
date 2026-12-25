@@ -169,11 +169,15 @@ describe('Service: Dashboard（お気に入り）', () => {
             formationNumbers: ['10707'],
         });
         expect(byOperation).not.toHaveBeenCalled();
-        expect(store.favoriteRows().map((r) => r.counterpart)).toEqual(['54K']);
+        expect(store.favoriteCrossSections()).toEqual({
+            items: [{ kind: 'formation', number: '10707' }],
+            byFormation: { '10707': formationCs },
+            byOperation: {},
+        });
         expect(store.favoritesFailed()).toBe(false);
     });
 
-    it('空なら何も呼ばず、行を空にする', async () => {
+    it('空なら何も呼ばない', async () => {
         byFormation.mockReturnValue(of({ '10707': formationCs }));
         await firstValueFrom(
             service.fetchFavorites([{ kind: 'formation', number: '10707' }]),
@@ -184,10 +188,9 @@ describe('Service: Dashboard（お気に入り）', () => {
         });
 
         expect(byFormation).toHaveBeenCalledTimes(1);
-        expect(store.favoriteRows()).toEqual([]);
     });
 
-    it('失敗しても Observable はエラーにせず、前の行を残して favoritesFailed を立てる', async () => {
+    it('失敗しても Observable はエラーにせず、前に取れた分を残して favoritesFailed を立てる', async () => {
         byFormation.mockReturnValue(of({ '10707': formationCs }));
         await firstValueFrom(
             service.fetchFavorites([{ kind: 'formation', number: '10707' }]),
@@ -206,6 +209,8 @@ describe('Service: Dashboard（お気に入り）', () => {
         ).resolves.toBeUndefined();
 
         expect(store.favoritesFailed()).toBe(true);
-        expect(store.favoriteRows().map((r) => r.number)).toEqual(['10707']);
+        expect(store.favoriteCrossSections()?.items).toEqual([
+            { kind: 'formation', number: '10707' },
+        ]);
     });
 });

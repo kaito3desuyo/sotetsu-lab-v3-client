@@ -40,7 +40,15 @@
                             <span
                                 class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-text-sm"
                             >
-                                @if (row.counterpart === null) {
+                                @if (row.pending) {
+                                    @if (!failed()) {
+                                        <span
+                                            class="tw-text-muted"
+                                            data-testid="favorite-pending"
+                                            >本日の充当状況を取得しています</span
+                                        >
+                                    }
+                                } @else if (row.counterpart === null) {
                                     <span class="tw-text-muted"
                                         >本日の目撃情報はまだありません</span
                                     >

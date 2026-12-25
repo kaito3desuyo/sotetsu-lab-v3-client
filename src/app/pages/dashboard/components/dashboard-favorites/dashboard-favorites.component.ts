@@ -12,7 +12,10 @@ import { RouterLink } from '@angular/router';
 import { FavoritesState } from 'src/app/global-states/favorites.state';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { DashboardStore } from '../../stores/dashboard.store';
-import { FavoriteRow } from '../../utils/build-favorite-rows.util';
+import {
+    buildFavoriteRows,
+    FavoriteRow,
+} from '../../utils/build-favorite-rows.util';
 
 /** トップのお気に入り。入れた編成・運番の今日の割り当てを出す（docs/superpowers/specs/2026-12-25-favorites-design.md） */
 @Component({
@@ -37,7 +40,10 @@ export class DashboardFavoritesComponent {
         () => !this.#isServer && this.#favorites.settingsReady(),
     );
     protected readonly items = this.#favorites.items;
-    protected readonly rows = this.#store.favoriteRows;
+    /** 行は items から組む。外したものはその場で消え、まだ取れていないものは名前だけ出す */
+    protected readonly rows = computed(() =>
+        buildFavoriteRows(this.items(), this.#store.favoriteCrossSections()),
+    );
     protected readonly failed = this.#store.favoritesFailed;
 
     protected name(row: FavoriteRow): string {
