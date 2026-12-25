@@ -223,7 +223,7 @@ describe('AdminSpecialTimetableComponent', () => {
         );
     };
 
-    it('editor には作成・編集・置き換える列車・削除を出さず、列車・運用を出す', async () => {
+    it('editor には作成・編集・削除を出さず、置き換える列車・列車・運用を出す', async () => {
         patchState(unprotected(TestBed.inject(UserState)), {
             role: 'editor',
         });
@@ -233,7 +233,11 @@ describe('AdminSpecialTimetableComponent', () => {
                 '[data-testid="special-create"]',
             ),
         ).toBeNull();
-        expect(menuItems()).toEqual(['special-trips', 'special-operations']);
+        expect(menuItems()).toEqual([
+            'special-replaced',
+            'special-trips',
+            'special-operations',
+        ]);
     });
 
     it('manager には全部を出す', () => {
@@ -360,15 +364,15 @@ describe('AdminSpecialTimetableComponent', () => {
             expect(dividers()).toBe(3);
         });
 
-        it('editor は列車・運用だけで線は引かない', async () => {
+        it('editor は置き換える列車と、列車・運用の間に線を 1 本引く', async () => {
             patchState(unprotected(TestBed.inject(UserState)), {
                 role: 'editor',
             });
             await tick();
-            expect(dividers()).toBe(0);
+            expect(dividers()).toBe(1);
         });
 
-        it('editor で運用なしでも、列車・運用だけで線は引かない', async () => {
+        it('editor で運用なしでも、置き換える列車と、列車・運用の間に線を 1 本引く', async () => {
             patchState(unprotected(TestBed.inject(UserState)), {
                 role: 'editor',
             });
@@ -378,7 +382,7 @@ describe('AdminSpecialTimetableComponent', () => {
             fixture = TestBed.createComponent(AdminSpecialTimetableComponent);
             fixture.detectChanges();
             await tick();
-            expect(dividers()).toBe(0);
+            expect(dividers()).toBe(1);
         });
 
         it('列車の追加の項目は出さない', () => {
