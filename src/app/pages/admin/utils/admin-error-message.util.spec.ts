@@ -22,6 +22,21 @@ describe('adminErrorMessage', () => {
         );
     });
 
+    it('409 は API の message をそのまま返す（読んだあとに変えられた）', () => {
+        const error = new HttpErrorResponse({
+            status: 409,
+            error: { message: '読み込み直してください', statusCode: 409 },
+        });
+        expect(adminErrorMessage(error, options)).toBe(
+            '読み込み直してください',
+        );
+    });
+
+    it('409 で message が無ければ fallback', () => {
+        const error = new HttpErrorResponse({ status: 409, error: null });
+        expect(adminErrorMessage(error, options)).toBe('保存できませんでした');
+    });
+
     it('403 は渡した文', () => {
         const error = new HttpErrorResponse({ status: 403 });
         expect(adminErrorMessage(error, options)).toBe('権限がありません');

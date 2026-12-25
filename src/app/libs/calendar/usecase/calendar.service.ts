@@ -159,13 +159,21 @@ export class CalendarService {
             .pipe(tap(() => this.#invalidate()));
     }
 
-    /** そのダイヤの運用を一覧どおりに置き換える */
+    /**
+     * そのダイヤの運用を一覧どおりに置き換える。読んだときの番号を渡せば、
+     * 今の番号と違うとき api が 409 で断る
+     */
     putOperations(
         calendarId: string,
         operationNumbers: string[],
+        expectedOperationNumbers?: string[],
     ): Observable<void> {
         return this.#calendarQuery
-            .putOperations(calendarId, operationNumbers)
+            .putOperations(
+                calendarId,
+                operationNumbers,
+                expectedOperationNumbers,
+            )
             .pipe(tap(() => this.#invalidate()));
     }
 

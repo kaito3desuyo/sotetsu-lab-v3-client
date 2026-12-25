@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { defer, forkJoin, Observable, of, throwError } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -93,7 +94,8 @@ export class AdminRegularTimetableDetailService {
 
     /**
      * 選んだ運用をまとめて消す。API は一覧の置き換えなので、直前に運用をキャッシュを使わずに
-     * 読み直し、その一覧から選んだ分を除いて送る。読み直しに失敗したら書かない。
+     * 読み直し、その一覧から選んだ分を除いて送る。読み直した一覧も送り、そのあとに別の人が
+     * 変えていれば api が 409 で断るので、1 回だけ読み直して送り直す。読み直しに失敗したら書かない。
      * 成功したら運用を読み直して選択を空にする。失敗したら選択はそのまま
      */
     removeOperations(ids: string[]): Observable<void> {
@@ -101,18 +103,28 @@ export class AdminRegularTimetableDetailService {
         if (!calendarId) return of(undefined);
         if (this.#store.writeLocked()) return throwError(() => LOCKED_ERROR);
         const removing = new Set(ids);
-        return this.#write(
-            calendarId,
+        const once = (): Observable<void> =>
             defer(() =>
                 this.#operationService.findManyByCalendarIdFresh(calendarId),
             ).pipe(
-                switchMap((fresh) =>
-                    this.#calendarService.putOperations(
+                switchMap((fresh) => {
+                    const numbers = fresh.map((o) => o.operationNumber);
+                    return this.#calendarService.putOperations(
                         calendarId,
                         fresh
                             .filter((o) => !removing.has(o.operationId))
                             .map((o) => o.operationNumber),
-                    ),
+                        numbers,
+                    );
+                }),
+            );
+        return this.#write(
+            calendarId,
+            once().pipe(
+                catchError((error: unknown) =>
+                    error instanceof HttpErrorResponse && error.status === 409
+                        ? once()
+                        : throwError(() => error),
                 ),
             ),
         );
