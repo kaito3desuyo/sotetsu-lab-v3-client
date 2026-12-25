@@ -1,3 +1,4 @@
+import { MatDialog } from '@angular/material/dialog';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { DateFnsPipe } from 'src/app/core/pipes/dateFns.pipe';
@@ -369,6 +370,7 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                                         calendarId: 'sp-1',
                                         calendarName: '花博臨',
                                         dates: '3/19',
+                                        replacedTripIds: ['t'],
                                     },
                                 ],
                                 cancelDates: '9/19',
@@ -397,35 +399,27 @@ describe('TimetableAllLineComponent の URL の向き', () => {
             return navigate;
         };
 
-        it('運休日つきの列車は、列車のダイヤのまま開き、運用は開いた定期のものにする', async () => {
+        it('運休日つきの列車は、列車のダイヤのまま開き、operation_calendar_id を付けない', async () => {
             const navigate = await open('cancel-1');
 
             expect(navigate).toHaveBeenCalledWith([
                 '/admin/timetable',
                 'update',
-                {
-                    calendar_id: 'cancel-1',
-                    trip_block_id: 'b-t',
-                    operation_calendar_id: CAL,
-                },
+                { calendar_id: 'cancel-1', trip_block_id: 'b-t' },
             ]);
         });
 
-        it('臨時の運転日の文脈がまだ無い・古いときも、運休日つきの列車には operation_calendar_id を付ける', async () => {
+        it('臨時の運転日の文脈がまだ無い・古いときも、operation_calendar_id を付けない', async () => {
             const navigate = await open('cancel-1', 'previous-calendar');
 
             expect(navigate).toHaveBeenCalledWith([
                 '/admin/timetable',
                 'update',
-                {
-                    calendar_id: 'cancel-1',
-                    trip_block_id: 'b-t',
-                    operation_calendar_id: CAL,
-                },
+                { calendar_id: 'cancel-1', trip_block_id: 'b-t' },
             ]);
         });
 
-        it('臨時の列車と定期の列車には operation_calendar_id を付けない', async () => {
+        it('臨時の列車と定期の列車にも operation_calendar_id を付けない', async () => {
             for (const calendarId of ['sp-1', CAL]) {
                 TestBed.resetTestingModule();
                 const navigate = await open(calendarId);
@@ -435,6 +429,132 @@ describe('TimetableAllLineComponent の URL の向き', () => {
                     { calendar_id: calendarId, trip_block_id: 'b-t' },
                 ]);
             }
+        });
+    });
+
+    describe('運転日の行の印', () => {
+        const openDialog = async (
+            calendarId: string,
+            mark: 'special' | 'cancellable',
+            contextCalendarId = 'cal-1',
+            endpoints?: Record<string, string>,
+        ) => {
+            const CAL = 'cal-1';
+            await setUp({ calendar_id: CAL, trip_direction: '0' }, [
+                {
+                    provide: TimetableAllLineService,
+                    useValue: {
+                        operationScope: signal(null),
+                        specialTripContext: signal({
+                            openCalendarId: contextCalendarId,
+                            specials: [
+                                {
+                                    calendarId: 'sp-1',
+                                    calendarName: '花博臨',
+                                    dates: '3/19',
+                                    operatingDates: ['2027-03-19'],
+                                    replacedTripIds: ['t'],
+                                },
+                            ],
+                            cancelDates: '3/19',
+                        }),
+                        fetchStations: () => of(undefined),
+                        fetchTripBlocks: () => of(undefined),
+                        fetchSpecialTripContext: () => of(undefined),
+                        usedTransferredTrips: () => false,
+                        publishFirstPage: jest.fn(),
+                    },
+                },
+            ]);
+            const store = TestBed.inject(TimetableAllLineStore);
+            store.setCalendarId(CAL);
+            store.setTripBlocks([
+                {
+                    tripBlockId: 'b-t',
+                    trips: [
+                        {
+                            tripId: 't',
+                            tripBlockId: 'b-t',
+                            calendarId,
+                            tripNumber: '3824',
+                            times: [],
+                        },
+                    ],
+                },
+            ] as never);
+            const dialog = TestBed.inject(MatDialog);
+            const open = jest
+                .spyOn(dialog, 'open')
+                .mockReturnValue(undefined as never);
+            const fixture = TestBed.createComponent(TimetableAllLineComponent);
+            if (endpoints) {
+                Object.defineProperty(fixture.componentInstance, 'endpoints', {
+                    value: () => new Map([['t', endpoints]]),
+                });
+            }
+            fixture.componentInstance.onSpecialMarkSelected({
+                tripId: 't',
+                tripNumber: '3824',
+                mark,
+            });
+            return open;
+        };
+
+        it('◇ の枠を選ぶと、運休させる臨時の名前と日付を渡してダイアログを開く', async () => {
+            const open = await openDialog('cancel-1', 'cancellable');
+
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(open.mock.calls[0][1]?.data).toEqual({
+                tripNumber: '3824',
+                detail: {
+                    mark: 'cancellable',
+                    entries: [
+                        {
+                            calendarName: '花博臨',
+                            dates: '3/19',
+                            dateKeys: ['2027-03-19'],
+                        },
+                    ],
+                },
+                today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+                tripClass: undefined,
+                origin: { stationName: '', time: '' },
+                destination: { stationName: '', time: '' },
+            });
+        });
+
+        it('始発・終着の時刻は、管理の列車の一覧と同じ「HH:mm」で渡す', async () => {
+            const open = await openDialog('cancel-1', 'cancellable', 'cal-1', {
+                originName: 'かしわ台',
+                originTime: '-439',
+                originClock: '04:39',
+                terminusName: '横浜',
+                terminusTime: '-515',
+                terminusClock: '05:15',
+            });
+
+            const data = open.mock.calls[0][1]?.data as {
+                origin: unknown;
+                destination: unknown;
+            };
+            expect(data?.origin).toEqual({
+                stationName: 'かしわ台',
+                time: '04:39',
+            });
+            expect(data?.destination).toEqual({
+                stationName: '横浜',
+                time: '05:15',
+            });
+        });
+
+        it('ダイヤを切り替えた直後の古い文脈では、ダイアログを開かない', async () => {
+            const open = await openDialog(
+                'cancel-1',
+                'cancellable',
+                'previous-calendar',
+            );
+
+            expect(open).not.toHaveBeenCalled();
         });
     });
 
@@ -1656,7 +1776,7 @@ describe('TimetableAllLineComponent がストアから読む名前', () => {
     });
 });
 
-describe('TimetableAllLineComponent の運用の割り当て', () => {
+describe('TimetableAllLineComponent の古い operation_calendar_id', () => {
     const CAL = '00000000-0000-4000-8000-000000000001';
     const SPECIAL = '00000000-0000-4000-8000-000000000002';
     const trip = (tripId: string, calendarId: string) =>
@@ -1759,68 +1879,27 @@ describe('TimetableAllLineComponent の運用の割り当て', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
-    it('割り当て中は臨時ダイヤの名前つきの案内を出す', async () => {
+    it('operation_calendar_id 付きで開いても、割り当て中の案内は出さない', async () => {
         const { fixture } = await setUp({
             calendar_id: CAL,
             trip_direction: '0',
             operation_calendar_id: SPECIAL,
         });
-        expect(notice(fixture)?.textContent?.replace(/\s+/g, ' ')).toContain(
-            '臨時ダイヤ「花博臨」の運用を割り当て中です。列車の編集画面では、この臨時ダイヤの運用の割り当てと解除を行えます。',
-        );
-    });
-
-    it('名前が引けなければ、名前なしの案内を出す', async () => {
-        const { fixture } = await setUp(
-            {
-                calendar_id: CAL,
-                trip_direction: '0',
-                operation_calendar_id: SPECIAL,
-            },
-            [],
-        );
-        const text = notice(fixture)?.textContent?.replace(/\s+/g, ' ');
-        expect(text).toContain('臨時ダイヤの運用を割り当て中です。');
-        expect(text).not.toContain('「');
-    });
-
-    it('operation_calendar_id が無ければ案内を出さない', async () => {
-        const { fixture } = await setUp({
-            calendar_id: CAL,
-            trip_direction: '0',
-        });
         expect(notice(fixture)).toBeNull();
+        expect(fixture.componentInstance.notFound()).toBe(false);
     });
 
-    it('operation_calendar_id が不正なら見つからない表示にする', async () => {
+    it('operation_calendar_id が不正でも、見つからない表示にしない（無視する）', async () => {
         const { fixture } = await setUp({
             calendar_id: CAL,
             trip_direction: '0',
             operation_calendar_id: 'abc',
         });
-        expect(fixture.componentInstance.notFound()).toBe(true);
+        expect(fixture.componentInstance.notFound()).toBe(false);
         expect(notice(fixture)).toBeNull();
     });
 
-    it('「やめる」は他のパラメータを残して operation_calendar_id だけ外す', async () => {
-        const { fixture, navigate } = await setUp({
-            calendar_id: CAL,
-            trip_direction: '1',
-            operation_calendar_id: SPECIAL,
-        });
-        (
-            (fixture.nativeElement as HTMLElement).querySelector(
-                '[data-testid="all-line-assign-stop"]',
-            ) as HTMLElement
-        ).click();
-        expect(navigate).toHaveBeenCalledWith([
-            'timetable',
-            'all-line',
-            { calendar_id: CAL, trip_direction: '1' },
-        ]);
-    });
-
-    it('編集は、臨時自身の列車以外を operation_calendar_id つきで開く', async () => {
+    it('編集は、operation_calendar_id 付きで開いても付けずに列車のダイヤで開く', async () => {
         const { fixture, navigate } = await setUp({
             calendar_id: CAL,
             trip_direction: '0',
@@ -1830,43 +1909,7 @@ describe('TimetableAllLineComponent の運用の割り当て', () => {
         expect(navigate).toHaveBeenCalledWith([
             '/admin/timetable',
             'update',
-            {
-                calendar_id: CAL,
-                trip_block_id: 'b-t',
-                operation_calendar_id: SPECIAL,
-            },
-        ]);
-    });
-
-    it('編集は、臨時自身の列車には operation_calendar_id を付けない', async () => {
-        const { fixture, navigate } = await setUp({
-            calendar_id: CAL,
-            trip_direction: '0',
-            operation_calendar_id: SPECIAL,
-        });
-        fixture.componentInstance.onClickedEditButton(trip('t', SPECIAL));
-        expect(navigate).toHaveBeenCalledWith([
-            '/admin/timetable',
-            'update',
-            { calendar_id: SPECIAL, trip_block_id: 'b-t' },
-        ]);
-    });
-
-    it('上り下りの切り替えは operation_calendar_id を残す', async () => {
-        const { fixture, navigate } = await setUp({
-            calendar_id: CAL,
-            trip_direction: '0',
-            operation_calendar_id: SPECIAL,
-        });
-        fixture.componentInstance.onToggleDirection();
-        expect(navigate).toHaveBeenCalledWith([
-            'timetable',
-            'all-line',
-            {
-                calendar_id: CAL,
-                trip_direction: 1,
-                operation_calendar_id: SPECIAL,
-            },
+            { calendar_id: CAL, trip_block_id: 'b-t' },
         ]);
     });
 });

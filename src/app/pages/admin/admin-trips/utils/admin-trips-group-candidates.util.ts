@@ -1,12 +1,13 @@
 import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
 
-/** つなぐ候補。gapMinutes は 0〜5 */
+/** 追加の候補。gapMinutes は 0〜MAX_GAP_MINUTES */
 export interface GroupCandidate {
     trip: TripSummaryDto;
     gapMinutes: number;
 }
 
-const MAX_GAP_MINUTES = 5;
+/** 候補に拾う間の幅（分）。見出しの「15 分以内」と使い方の文もこの値 */
+const MAX_GAP_MINUTES = 15;
 
 /** 分は (days - 1) * 1440 + HH*60 + mm。days は 1 始まり */
 function minutesOf(days: number | null, time: string | null): number | null {
@@ -27,8 +28,8 @@ function byGapThenNumber(a: GroupCandidate, b: GroupCandidate): number {
 
 /**
  * 同じ向きの列車から、前後につなげる候補を探す。前は「相手の終着駅＝自分の始発駅」で
- * 相手の終着から自分の始発まで 0〜5 分、後ろは「相手の始発駅＝自分の終着駅」で自分の終着から
- * 相手の始発まで 0〜5 分。自分・同じグループの列車・時刻が null の列車は除く。
+ * 相手の終着から自分の始発まで 0〜15 分、後ろは「相手の始発駅＝自分の終着駅」で自分の終着から
+ * 相手の始発まで 0〜15 分。自分・同じグループの列車・時刻が null の列車は除く。
  */
 export function findGroupCandidates(
     self: TripSummaryDto,

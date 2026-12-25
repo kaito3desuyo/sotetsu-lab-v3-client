@@ -66,6 +66,7 @@
                 [tomorrowOperationId]="tomorrowOperationId()"
                 [operationIdByNumber]="operationIdByNumber()"
                 [dateKind]="dateKind()"
+                [specialCalendarIds]="specialCalendarIds()"
             ></app-timetable-formation-header>
         }
 
@@ -116,6 +117,7 @@
                     [states]="progress().states"
                     [stationNames]="stationNames()"
                     [calendarId]="calendarId()"
+                    [specialCalendarIds]="specialCalendarIds()"
                     [operationIdByNumber]="operationIdByNumber()"
                     [date]="date()"
                     (postRequested)="onPostRequested($event)"

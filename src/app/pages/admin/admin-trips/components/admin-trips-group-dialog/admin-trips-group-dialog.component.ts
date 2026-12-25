@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -20,11 +21,13 @@ import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summar
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
 import { LoadingService } from 'src/app/shared/loading/loading.service';
+import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { adminErrorMessage } from '../../../utils/admin-error-message.util';
 import {
     EMPTY_ADMIN_TRIPS_FILTER,
     filterAdminTrips,
+    operationNumbersOf,
 } from '../../utils/admin-trips-filter.util';
 import {
     GroupCandidate,
@@ -39,6 +42,8 @@ export interface AdminTripsGroupDialogData {
     trip: TripSummaryDto;
     /** ページの一覧（同じダイヤ・向きの列車） */
     candidates: TripSummaryDto[];
+    /** 運用 id → 運用番号（ページのストアの値）。無ければ運用の札は出さない */
+    operationNumbers?: Record<string, string>;
 }
 
 /** 閉じるとき、グループを変えていれば changed が true */
@@ -57,6 +62,8 @@ export interface AdminTripsGroupDialogResult {
         MatFormFieldModule,
         MatIconModule,
         MatInputModule,
+        NgTemplateOutlet,
+        OperationNumberTagComponent,
         TripClassChipComponent,
     ],
 })
@@ -84,7 +91,7 @@ export class AdminTripsGroupDialogComponent implements OnInit {
     readonly #added = signal<ReadonlySet<string>>(new Set());
     protected readonly query = signal('');
     protected readonly selectedTripId = signal<string | null>(null);
-    /** つなぐ候補の元。同じダイヤ・向きの、停車駅で絞っていない一覧。取れなければ null */
+    /** 追加の候補の元。同じダイヤ・向きの、停車駅で絞っていない一覧。取れなければ null */
     readonly #connectSource = signal<TripSummaryDto[] | null>(null);
     #changed = false;
 
@@ -151,7 +158,7 @@ export class AdminTripsGroupDialogComponent implements OnInit {
             : (this.#stationNames().get(stationId) ?? EMPTY_TIME);
     }
 
-    /** つなぐ候補の元を取る。失敗しても窓の他の操作は止めず、候補の欄だけ出さない */
+    /** 追加の候補の元を取る。失敗しても窓の他の操作は止めず、候補の欄だけ出さない */
     async #loadConnectSource(forceReload: boolean): Promise<void> {
         const { calendarId, tripDirection } = this.data.trip;
         if (calendarId === null) return;
@@ -193,6 +200,28 @@ export class AdminTripsGroupDialogComponent implements OnInit {
             }
             return false;
         }
+    }
+
+    /** 駅名。駅が無ければ「—」 */
+    protected stationName(stationId: string | null): string {
+        return this.#stationName(stationId);
+    }
+
+    /** 時刻だけ（"HH:mm"）。駅が無ければ空 */
+    protected stationTimeOnly(
+        stationId: string | null,
+        time: string | null,
+    ): string {
+        if (stationId === null) return '';
+        return time === null ? EMPTY_TIME : time.slice(0, 5);
+    }
+
+    /** 行の運用番号。operationIds の順で、引けない id は飛ばす */
+    protected operationsOf(trip: TripSummaryDto): string[] {
+        return operationNumbersOf(
+            trip,
+            new Map(Object.entries(this.data.operationNumbers ?? {})),
+        );
     }
 
     protected stationTime(
@@ -268,7 +297,7 @@ export class AdminTripsGroupDialogComponent implements OnInit {
         });
     }
 
-    /** つなぐ候補のボタン。「グループに追加」と同じ確認と書き込みを使う */
+    /** 候補のボタン。「グループに追加」と同じ確認と書き込みを使う */
     protected connectTo(target: TripSummaryDto): void {
         this.#confirmAdd(target);
     }

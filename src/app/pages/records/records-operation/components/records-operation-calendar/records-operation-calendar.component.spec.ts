@@ -37,12 +37,12 @@ const cell = (fixture: { nativeElement: HTMLElement }, date: string) =>
 const squash = (s: string | null | undefined) => s?.replace(/\s+/g, '');
 
 describe('RecordsOperationCalendarComponent', () => {
-    it('曜日を月から日の順に出す', () => {
+    it('曜日を日から土の順に出す', () => {
         const fixture = create({});
         const headers = [
             ...fixture.nativeElement.querySelectorAll('[role="columnheader"]'),
         ].map((e) => (e as HTMLElement).textContent?.trim());
-        expect(headers).toEqual(['月', '火', '水', '木', '金', '土', '日']);
+        expect(headers).toEqual(['日', '月', '火', '水', '木', '金', '土']);
     });
 
     it('目撃のある日のマスはその日の運用別時刻表へのリンクになり、無い日はリンクにならない', () => {
@@ -88,6 +88,23 @@ describe('RecordsOperationCalendarComponent', () => {
     it('マスの中に別のリンクを入れない', () => {
         const fixture = create({ '2026-11-02': [sighting('a', '12101')] });
         expect(cell(fixture, '2026-11-02').querySelector('a')).toBeNull();
+    });
+
+    it('途中入出庫の写しで同じ編成が続くときは 1 つにまとめ、目撃があれば「?」を付けない', () => {
+        const copy = { sightedAsOperation: { operationId: 'o' } };
+        const fixture = create({
+            '2026-11-02': [
+                sighting('a', '5188'),
+                sighting('b', '5188', copy),
+                sighting('c', '5188', copy),
+            ],
+        });
+        const items = [
+            ...cell(fixture, '2026-11-02').querySelectorAll(
+                '[data-testid="formation-entry"]',
+            ),
+        ].map((e) => squash(e.textContent));
+        expect(items).toEqual(['5188']);
     });
 
     it('推定の目撃（sightedAsOperation 付き）の編成番号には「?」が付き、直接の目撃には付かない', () => {
@@ -165,16 +182,45 @@ describe('RecordsOperationCalendarComponent', () => {
         ).toBe(30);
     });
 
-    it('土曜・日曜・祝日の数字に赤の印を付け、祝日名を添える', () => {
+    it('日曜と祝日は赤、土曜は青の印を付け、祝日名を添える', () => {
         const fixture = create({}, { holidays: { '2026-11-03': '文化の日' } });
-        const red = (date: string) =>
-            cell(fixture, date)
-                .querySelector('[data-testid="day-number"]')!
-                .getAttribute('data-red');
-        expect(red('2026-11-03')).toBe('true');
-        expect(red('2026-11-07')).toBe('true');
-        expect(red('2026-11-04')).toBeNull();
+        const number = (date: string) =>
+            cell(fixture, date).querySelector(
+                '[data-testid="day-number"]',
+            ) as HTMLElement;
+        expect(number('2026-11-03')).toHaveAttribute('data-tone', 'sunday');
+        expect(number('2026-11-07')).toHaveAttribute('data-tone', 'saturday');
+        expect(number('2026-11-08')).toHaveAttribute('data-tone', 'sunday');
+        expect(number('2026-11-04')).toHaveAttribute('data-tone', 'weekday');
+        expect(number('2026-11-07').className).toContain('tw-text-saturday');
+        expect(number('2026-11-08').className).toContain('tw-text-sunday');
         expect(cell(fixture, '2026-11-03')).toHaveTextContent('文化の日');
+        expect(
+            cell(fixture, '2026-11-03').querySelector(
+                '[data-testid="holiday-name"]',
+            )!.className,
+        ).toContain('tw-text-sunday');
+    });
+
+    it('見出しは日曜が赤、土曜が青、平日は灰', () => {
+        const fixture = create({});
+        const headers = [
+            ...fixture.nativeElement.querySelectorAll('[role="columnheader"]'),
+        ] as HTMLElement[];
+        expect(headers[0].className).toContain('tw-text-sunday');
+        expect(headers[6].className).toContain('tw-text-saturday');
+        expect(headers[1].className).toContain('tw-text-muted');
+    });
+
+    it('1 日（日曜）は 1 列目に置く', () => {
+        const fixture = create({});
+        const firstRow = fixture.nativeElement.querySelectorAll(
+            '[role="row"]',
+        )[1] as HTMLElement;
+        const cells = firstRow.querySelectorAll('[role="cell"]');
+        expect(
+            cells[0].querySelector('[data-date="2026-11-01"]'),
+        ).not.toBeNull();
     });
 
     it('今日のマスに今日の印を付ける', () => {

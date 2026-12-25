@@ -1,7 +1,5 @@
+import { compareOperationNumbers } from 'src/app/core/utils/generate-operation-sort-number';
 import { RegularTimetableDto } from 'src/app/libs/calendar/usecase/dtos/regular-timetable.dto';
-
-const compare = (a: string, b: string): number =>
-    a.localeCompare(b, 'ja', { numeric: true });
 
 /** 同じ名前で、startDate が target より前のうちいちばん新しい行（other は選ばない） */
 export function findPreviousCalendar(
@@ -28,8 +26,12 @@ export function diffOperationNumbers(
     const cur = new Set(current);
     const prev = new Set(previous);
     return {
-        added: current.filter((n) => !prev.has(n)).sort(compare),
-        removed: previous.filter((n) => !cur.has(n)).sort(compare),
+        added: current
+            .filter((n) => !prev.has(n))
+            .sort(compareOperationNumbers),
+        removed: previous
+            .filter((n) => !cur.has(n))
+            .sort(compareOperationNumbers),
     };
 }
 
@@ -37,6 +39,6 @@ export function sortOperations<T extends { operationNumber: string }>(
     operations: readonly T[],
 ): T[] {
     return [...operations].sort((a, b) =>
-        compare(a.operationNumber, b.operationNumber),
+        compareOperationNumbers(a.operationNumber, b.operationNumber),
     );
 }

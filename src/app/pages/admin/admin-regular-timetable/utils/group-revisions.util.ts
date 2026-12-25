@@ -3,6 +3,8 @@ import {
     RegularTimetableDto,
 } from 'src/app/libs/calendar/usecase/dtos/regular-timetable.dto';
 
+export type RevisionStatus = 'planned' | 'running' | 'ended';
+
 export interface RevisionGroup {
     startDate: string;
     /** weekday → other → holiday の順 */
@@ -13,6 +15,8 @@ export interface RevisionGroup {
     canOperate: boolean;
     /** canOperate && weekday・holiday の 2 行が tripCount === 0 && childCalendarIds が空 */
     canCancel: boolean;
+    /** startDate > today なら planned、行の endDate がすべて today より前なら ended、ほかは running */
+    status: RevisionStatus;
 }
 
 const PATTERN_ORDER: Record<DayPattern, number> = {
@@ -52,6 +56,20 @@ export function groupRevisions(
                 (r) =>
                     !!r && r.tripCount === 0 && r.childCalendarIds.length === 0,
             );
-        return { startDate, rows: sorted, isLatest, canOperate, canCancel };
+        const status: RevisionStatus =
+            startDate > today
+                ? 'planned'
+                : sorted.length > 0 &&
+                    sorted.every((r) => !!r.endDate && r.endDate < today)
+                  ? 'ended'
+                  : 'running';
+        return {
+            startDate,
+            rows: sorted,
+            isLatest,
+            canOperate,
+            canCancel,
+            status,
+        };
     });
 }

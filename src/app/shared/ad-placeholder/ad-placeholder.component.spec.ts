@@ -150,6 +150,47 @@ describe('AdPlaceholderComponent', () => {
             expect(host).toHaveStyle({ display: 'none' });
         });
 
+        async function setStatus(status: string): Promise<void> {
+            fixture.nativeElement
+                .querySelector('ins')
+                .setAttribute('data-ad-status', status);
+            await new Promise((r) => setTimeout(r));
+            fixture.detectChanges();
+        }
+
+        function frame(): HTMLElement {
+            return fixture.nativeElement.querySelector('[data-ad-frame]');
+        }
+
+        it('広告が届いたら斜線・縁・札を消して無地にする', async () => {
+            await render();
+            await setStatus('filled');
+
+            expect(frame().className).not.toContain('ad-placeholder-stripes');
+            expect(frame().className).toContain('ad-placeholder-filled');
+            // 縁の 2px を高さに含めたまま（届いても枠の高さを変えない）
+            expect(frame().className).toContain('tw-box-border');
+            expect(fixture.nativeElement).not.toHaveTextContent('広告');
+        });
+
+        it('届かなかったとき（unfilled）は斜線と札のまま', async () => {
+            await render();
+            await setStatus('unfilled');
+
+            expect(frame().className).toContain('ad-placeholder-stripes');
+            expect(fixture.nativeElement).toHaveTextContent('広告');
+        });
+
+        it('URL が変わって取り直すときは斜線と札に戻す', async () => {
+            await render();
+            await setStatus('filled');
+
+            navigate(1, '/a;x=2');
+
+            expect(frame().className).toContain('ad-placeholder-stripes');
+            expect(fixture.nativeElement).toHaveTextContent('広告');
+        });
+
         it('size=tall で lg の高さのクラスを付ける', async () => {
             fixture.componentRef.setInput('size', 'tall');
             await render();

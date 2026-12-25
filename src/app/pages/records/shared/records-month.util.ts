@@ -47,14 +47,14 @@ export function shiftMonth(month: string, delta: -1 | 1): string {
 }
 
 /**
- * 月の週ごとの日付（'YYYY-MM-DD'）を月曜始まりで返す。
+ * 月の週ごとの日付（'YYYY-MM-DD'）を日曜始まりで返す。
  * 月の外の日は null。各週は必ず 7 要素。
  */
 export function buildMonthWeeks(month: string): (string | null)[][] {
     const start = monthStart(month);
     const days = getDaysInMonth(start);
-    // date-fns の getDay は日曜が 0。月曜始まりで月曜を 0 にする
-    const leading = (getDay(start) + 6) % 7;
+    // date-fns の getDay は日曜が 0。日曜始まりなのでそのまま先頭の空きの数になる
+    const leading = getDay(start);
     const cells: (string | null)[] = [
         ...Array.from({ length: leading }, (): null => null),
         ...Array.from(
@@ -70,4 +70,15 @@ export function buildMonthWeeks(month: string): (string | null)[][] {
         weeks.push(cells.slice(i, i + 7));
     }
     return weeks;
+}
+
+export type WeekdayTone = 'sunday' | 'saturday' | 'weekday';
+
+/**
+ * 暦の日の色の種類。column は日曜 0〜土曜 6。
+ * 祝日は土曜でも日曜と同じ（祝日を先に見る）。
+ */
+export function weekdayTone(column: number, isHoliday: boolean): WeekdayTone {
+    if (isHoliday || column === 0) return 'sunday';
+    return column === 6 ? 'saturday' : 'weekday';
 }

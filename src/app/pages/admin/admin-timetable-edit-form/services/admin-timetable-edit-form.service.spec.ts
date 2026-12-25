@@ -52,7 +52,10 @@ describe('AdminTimetableEditFormService', () => {
                 { provide: ServiceService, useValue: {} },
                 {
                     provide: CalendarService,
-                    useValue: { findOne: jest.fn(() => of(null)) },
+                    useValue: {
+                        findOne: jest.fn(() => of(null)),
+                        findManySpecial: jest.fn(() => of([])),
+                    },
                 },
                 { provide: OperationService, useValue: operationService },
                 { provide: TripClassService, useValue: tripClassService },
@@ -405,94 +408,218 @@ describe('AdminTimetableEditFormService', () => {
 
             expect(store.specialCalendar()).toBeNull();
         });
+    });
 
-        it.each([
-            ['append', ['special-1', 'parent-weekday', 'parent-holiday']],
-            ['none', ['special-1', 'parent-weekday', 'parent-holiday']],
-            ['replace', ['special-1']],
-        ])(
-            '運用の選択肢は、持ち方が %s なら %j のダイヤの運用',
-            async (operationMode, calendarIds) => {
-                calendarService.findOne.mockReturnValue(
-                    of({ ...special, operationMode }),
-                );
-                operationService.findManyByCalendarId.mockImplementation(
-                    ({ calendarId }: { calendarId: string }) =>
-                        of([
-                            {
-                                operationId: `op-${calendarId}`,
-                                operationNumber: '1',
-                            },
-                        ]),
-                );
+    describe('運用の選択肢のまとまり（fetchOperations）', () => {
+        let calendarService: { findOne: jest.Mock; findManySpecial: jest.Mock };
 
-                await lastValueFrom(service.fetchOperations());
-
-                expect(
-                    operationService.findManyByCalendarId.mock.calls.map(
-                        ([arg]) => arg.calendarId,
-                    ),
-                ).toEqual(calendarIds);
-                expect(store.operations().map((o) => o.operationId)).toEqual(
-                    calendarIds.map((id) => `op-${id}`),
-                );
+        const calendars: Record<string, Record<string, unknown>> = {
+            'regular-1': {
+                calendarId: 'regular-1',
+                calendarName: '平日ダイヤ',
+                kind: 'regular',
             },
-        );
+            'regular-2': {
+                calendarId: 'regular-2',
+                calendarName: '土休日ダイヤ',
+                kind: 'regular',
+            },
+            'cancellable-1': {
+                calendarId: 'cancellable-1',
+                calendarName: '運休日つき',
+                kind: 'cancellable',
+                parentCalendarIds: ['regular-1', 'regular-2'],
+            },
+            'special-1': {
+                calendarId: 'special-1',
+                calendarName: '臨時A',
+                kind: 'special',
+                parentCalendarIds: ['regular-1'],
+                operationMode: 'append',
+                operatingDates: ['2026-12-30', '2026-12-25'],
+            },
+        };
+        const specialsOf: Record<string, unknown[]> = {
+            'regular-1': [
+                {
+                    calendarId: 'special-late',
+                    calendarName: '臨時遅',
+                    parentCalendarIds: ['regular-1'],
+                    operationMode: 'append',
+                    operatingDates: ['2027-02-02', '2027-02-01'],
+                },
+                {
+                    calendarId: 'special-1',
+                    calendarName: '臨時A',
+                    parentCalendarIds: ['regular-1'],
+                    operationMode: 'append',
+                    operatingDates: ['2026-12-30', '2026-12-25'],
+                },
+                {
+                    calendarId: 'special-none',
+                    calendarName: '臨時なし',
+                    parentCalendarIds: ['regular-1'],
+                    operationMode: 'none',
+                    operatingDates: ['2026-12-26'],
+                },
+                {
+                    calendarId: 'special-empty',
+                    calendarName: '臨時空',
+                    parentCalendarIds: ['regular-1'],
+                    operationMode: 'replace',
+                    operatingDates: ['2026-12-27'],
+                },
+            ],
+            'regular-2': [],
+        };
+        const operationsOf: Record<string, string[]> = {
+            'regular-1': ['1', '100', '54'],
+            'regular-2': ['2'],
+            'special-1': ['16K(変)'],
+            'special-late': ['12K(変)'],
+            'special-none': ['9'],
+            'special-empty': [],
+            'cancellable-1': [],
+        };
 
-        it('operation_calendar_id があれば、その臨時の運用だけにする', async () => {
-            store.setCalendarId('parent-weekday');
-            store.setOperationCalendarId('special-1');
+        function groupSummary() {
+            return store.operationGroups().map((g) => ({
+                id: g.calendarId,
+                label: g.label,
+                kind: g.kind,
+                ops: g.operations.map((o) => o.operationNumber),
+            }));
+        }
 
-            await lastValueFrom(service.fetchOperations());
-
-            expect(
-                operationService.findManyByCalendarId.mock.calls.map(
-                    ([arg]) => arg.calendarId,
-                ),
-            ).toEqual(['special-1']);
-            expect(calendarService.findOne).not.toHaveBeenCalled();
+        beforeEach(() => {
+            calendarService = TestBed.inject(CalendarService) as never;
+            calendarService.findOne = jest.fn(({ calendarId }) =>
+                of(calendars[calendarId] ?? null),
+            );
+            calendarService.findManySpecial = jest.fn(({ parentCalendarId }) =>
+                of(specialsOf[parentCalendarId] ?? []),
+            );
+            operationService.findManyByCalendarId.mockImplementation(
+                ({ calendarId }: { calendarId: string }) =>
+                    of(
+                        (operationsOf[calendarId] ?? []).map((n) => ({
+                            operationId: `op-${calendarId}-${n}`,
+                            calendarId,
+                            operationNumber: n,
+                        })),
+                    ),
+            );
         });
 
-        it('運休日つきの列車は、運用の選択肢と編集できる運用を開いた定期のものにし、ダイヤは運休日つきのままにする', async () => {
-            store.setCalendarId('cancellable-1');
-            store.setOperationCalendarId('regular-1');
-            operationService.findManyByCalendarId.mockReturnValue(
-                of([{ operationId: 'op-1', operationNumber: '1' }]),
-            );
-
-            await lastValueFrom(service.fetchOperations());
-
-            expect(
-                operationService.findManyByCalendarId.mock.calls.map(
-                    ([arg]) => arg.calendarId,
-                ),
-            ).toEqual(['regular-1']);
-            expect(store.editableOperationIds()).toEqual(['op-1']);
-            // 保存する列車のダイヤは URL の calendar_id（運休日つき）のまま
-            expect(store.calendarId()).toBe('cancellable-1');
-        });
-
-        it('定期のダイヤなら、そのダイヤの運用だけで、100 番も扱える運用に含める', async () => {
-            calendarService.findOne.mockReturnValue(
-                of({ calendarId: 'regular-1', kind: 'regular' }),
-            );
+        it('定期: 先頭にその定期、続けて臨時を最初の運転日の順に。100・運用なし・持ち方 none は出さない', async () => {
             store.setCalendarId('regular-1');
-            operationService.findManyByCalendarId.mockReturnValue(
-                of([
-                    { operationId: 'op-1', operationNumber: '1' },
-                    { operationId: 'op-100', operationNumber: '100' },
-                ]),
-            );
 
             await lastValueFrom(service.fetchOperations());
 
-            expect(operationService.findManyByCalendarId).toHaveBeenCalledTimes(
-                1,
-            );
-            expect(store.operations().map((o) => o.operationId)).toEqual([
-                'op-1',
+            expect(groupSummary()).toEqual([
+                {
+                    id: 'regular-1',
+                    label: '平日ダイヤ',
+                    kind: 'regular',
+                    ops: ['1', '54'],
+                },
+                {
+                    id: 'special-1',
+                    label: '臨時Aの日',
+                    kind: 'special',
+                    ops: ['16K(変)'],
+                },
+                {
+                    id: 'special-late',
+                    label: '臨時遅の日',
+                    kind: 'special',
+                    ops: ['12K(変)'],
+                },
             ]);
-            expect(store.editableOperationIds()).toEqual(['op-1', 'op-100']);
+            expect(
+                store
+                    .operationGroups()
+                    .find((g) => g.calendarId === 'special-1')?.operatingDates,
+            ).toEqual(['2026-12-25', '2026-12-30']);
+            expect(calendarService.findManySpecial).toHaveBeenCalledWith({
+                parentCalendarId: 'regular-1',
+            });
+        });
+
+        it('全まとまりの運用を平らにして operations と editableOperationIds に入れる', async () => {
+            store.setCalendarId('regular-1');
+
+            await lastValueFrom(service.fetchOperations());
+
+            const ids = store
+                .operationGroups()
+                .flatMap((g) => g.operations.map((o) => o.operationId));
+            expect(store.operations().map((o) => o.operationId)).toEqual(ids);
+            expect(store.editableOperationIds()).toEqual(ids);
+            expect(ids).not.toContain('op-regular-1-100');
+        });
+
+        it('運休日つき: 親ごとに定期のまとまりとその親の臨時。自身のまとまりは作らない', async () => {
+            store.setCalendarId('cancellable-1');
+
+            await lastValueFrom(service.fetchOperations());
+
+            expect(groupSummary().map((g) => g.id)).toEqual([
+                'regular-1',
+                'special-1',
+                'special-late',
+                'regular-2',
+            ]);
+        });
+
+        it('臨時（append）: 臨時自身、続けて親の定期。親の臨時のまとまりは作らない', async () => {
+            store.setCalendarId('special-1');
+
+            await lastValueFrom(service.fetchOperations());
+
+            expect(groupSummary().map((g) => g.id)).toEqual([
+                'special-1',
+                'regular-1',
+            ]);
+            expect(calendarService.findManySpecial).not.toHaveBeenCalled();
+        });
+
+        it('臨時（replace）: 臨時自身だけ', async () => {
+            calendarService.findOne.mockReturnValue(
+                of({ ...calendars['special-1'], operationMode: 'replace' }),
+            );
+            store.setCalendarId('special-1');
+
+            await lastValueFrom(service.fetchOperations());
+
+            expect(groupSummary().map((g) => g.id)).toEqual(['special-1']);
+        });
+
+        it('同じ運用が 2 つのまとまりに出ない（先に出たほうに残す）', async () => {
+            operationsOf['special-1'] = ['16K(変)'];
+            operationService.findManyByCalendarId.mockImplementation(
+                ({ calendarId }: { calendarId: string }) =>
+                    of(
+                        calendarId === 'special-1' || calendarId === 'regular-1'
+                            ? [
+                                  {
+                                      operationId: 'shared',
+                                      calendarId,
+                                      operationNumber: '5',
+                                  },
+                              ]
+                            : [],
+                    ),
+            );
+            store.setCalendarId('special-1');
+
+            await lastValueFrom(service.fetchOperations());
+
+            const all = store
+                .operationGroups()
+                .flatMap((g) => g.operations.map((o) => o.operationId));
+            expect(all).toEqual(['shared']);
+            expect(store.operationGroups()[0].calendarId).toBe('special-1');
         });
     });
 });

@@ -27,13 +27,30 @@ import {
 } from './components/admin-regular-timetable-revision-form/admin-regular-timetable-revision-form.component';
 import { AdminRegularTimetableService } from './services/admin-regular-timetable.service';
 import { AdminRegularTimetableStore } from './stores/admin-regular-timetable.store';
-import { groupRevisions, RevisionGroup } from './utils/group-revisions.util';
+import {
+    groupRevisions,
+    RevisionGroup,
+    RevisionStatus,
+} from './utils/group-revisions.util';
+import { buildWeekdayStrip } from './utils/weekday-strip.util';
 
 const DIALOG_CONFIG = {
     width: '480px',
     maxWidth: '100vw',
     autoFocus: 'dialog',
 } as const;
+
+const STATUS_LABEL: Record<RevisionStatus, string> = {
+    planned: '予定',
+    running: '運転中',
+    ended: '終了',
+};
+
+const STATUS_CLASS: Record<RevisionStatus, string> = {
+    planned: 'tw-border-blue-700 tw-text-blue-700',
+    running: 'tw-border-orange-800 tw-text-orange-800',
+    ended: 'tw-border-muted tw-text-muted',
+};
 
 /** 定期ダイヤの管理（編集者・管理者向け）。改正ごとに並べた一覧 */
 @Component({
@@ -85,6 +102,22 @@ export class AdminRegularTimetableComponent {
     }
 
     protected formatSlashDate = formatSlashDate;
+
+    protected readonly strip = buildWeekdayStrip;
+
+    protected statusLabel(status: RevisionStatus): string {
+        return STATUS_LABEL[status];
+    }
+
+    protected statusClass(status: RevisionStatus): string {
+        return STATUS_CLASS[status];
+    }
+
+    protected cellClass(on: boolean): string {
+        return on
+            ? 'tw-bg-structure tw-text-white tw-border-structure'
+            : 'tw-border-rule tw-bg-white tw-text-muted tw-opacity-50';
+    }
 
     protected period(row: RegularTimetableDto): string {
         const start = formatSlashDate(row.startDate);

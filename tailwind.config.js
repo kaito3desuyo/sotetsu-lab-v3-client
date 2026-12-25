@@ -41,6 +41,8 @@ module.exports = {
             'recency-today': 'var(--color-recency-today)',
             'recency-yesterday': 'var(--color-recency-yesterday)',
             corroborated: 'var(--color-corroborated)',
+            sunday: 'var(--color-sunday)',
+            saturday: 'var(--color-saturday)',
             accent: {
                 50: '#fdefe7',
                 100: '#fad7c2',

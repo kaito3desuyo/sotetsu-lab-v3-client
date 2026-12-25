@@ -38,10 +38,19 @@ export type TripEndpoints = {
     originName: string;
     /** 始発駅の発時刻（無ければ着）。全線時刻表の書式（「-500」） */
     originTime: string;
+    /** `originTime` の元の時刻を「HH:mm」で（「04:39」。日をまたぐ列車は「24:10」のまま）。管理の列車の一覧と同じ書き方 */
+    originClock: string;
     terminusName: string;
     /** 終着駅の着時刻（無ければ発）。全線時刻表の書式 */
     terminusTime: string;
+    /** `terminusTime` の元の時刻を「HH:mm」で */
+    terminusClock: string;
 };
+
+/** "HH:mm:ss" の先頭 5 文字。管理の列車の一覧（admin-trips の formatTime）と同じ */
+export function clockOf(time: string | null | undefined): string {
+    return time ? time.slice(0, 5) : '';
+}
 
 /**
  * 列車の始発駅・終着駅とその時刻（停車順で最初・最後の停車）。表の上端「始発駅」「始発時刻」、
@@ -57,8 +66,12 @@ export function tripEndpoints(
     return {
         originName: (origin && stationNames.get(origin.stationId)) ?? '',
         originTime: formatDiaTime(origin?.departureTime ?? origin?.arrivalTime),
+        originClock: clockOf(origin?.departureTime ?? origin?.arrivalTime),
         terminusName: (terminus && stationNames.get(terminus.stationId)) ?? '',
         terminusTime: formatDiaTime(
+            terminus?.arrivalTime ?? terminus?.departureTime,
+        ),
+        terminusClock: clockOf(
             terminus?.arrivalTime ?? terminus?.departureTime,
         ),
     };

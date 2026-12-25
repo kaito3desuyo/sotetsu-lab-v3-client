@@ -9,6 +9,18 @@ export function specialTripMarkSymbol(mark: SpecialTripMark): string {
     return mark === 'special' ? '◆' : '◇';
 }
 
+/**
+ * 列車が臨時ダイヤの列車か。列車のダイヤ（calendarId）が、その日の臨時のダイヤの id の集合にあるかで決める。
+ * 現在位置・時刻表の ◆ はすべてこれで判定する（各画面に判定を散らさない）。
+ */
+export function isSpecialCalendarTrip(
+    trip: { calendarId?: string | null } | null | undefined,
+    specialCalendarIds: ReadonlySet<string>,
+): boolean {
+    const calendarId = trip?.calendarId;
+    return !!calendarId && specialCalendarIds.has(calendarId);
+}
+
 /** 注記の 1 行。`text` に印は含めない（描く側が `mark` から付ける） */
 export interface SpecialTripNote {
     key: string;
@@ -22,14 +34,22 @@ export interface SpecialTripNote {
  */
 export interface SpecialTripContext {
     openCalendarId: string;
-    specials: { calendarId: string; calendarName: string; dates: string }[];
-    /** 運休日（置き換える臨時の運転日の和）。無ければ null */
+    specials: {
+        calendarId: string;
+        calendarName: string;
+        dates: string;
+        /** `dates` に出した日（開いた定期ダイヤが走る日だけ・昇順・重複なし）'YYYY-MM-DD' */
+        operatingDates: readonly string[];
+        /** この臨時の日に運休させる、定期の列車の id */
+        replacedTripIds: readonly string[];
+    }[];
+    /** 運休日（列車を運休させる臨時の運転日の和）。無ければ null */
     cancelDates: string | null;
 }
 
 /**
  * 臨時の一覧から、注記に出す日付の文言を作る。
- * 運休日は、開いた定期ダイヤを親に持つ replace の臨時で、列車を置き換えているものの運転日の和（ADR-0026 決定 7）。
+ * 運休日は、運用の持ち方（operationMode）に関係なく、運休させる列車（replacedTripIds）を持つ臨時の運転日の和（ADR-0026）。
  */
 export function buildSpecialTripContext(params: {
     openCalendarId: string;
@@ -38,16 +58,14 @@ export function buildSpecialTripContext(params: {
     today: string;
 }): SpecialTripContext {
     const { openCalendarId, specials, runsOn, today } = params;
+    const runningDates = (dates: readonly string[]) =>
+        [...new Set(dates)].filter(runsOn).sort();
     const format = (dates: readonly string[]) =>
         formatDateRanges(dates, { runsOn, today });
 
     const cancelDates = format(
         specials
-            .filter(
-                (special) =>
-                    special.operationMode === 'replace' &&
-                    special.replacedTripIds.length > 0,
-            )
+            .filter((special) => special.replacedTripIds.length > 0)
             .flatMap((special) => special.operatingDates),
     );
 
@@ -57,6 +75,8 @@ export function buildSpecialTripContext(params: {
             calendarId: special.calendarId,
             calendarName: special.calendarName,
             dates: format(special.operatingDates),
+            operatingDates: runningDates(special.operatingDates),
+            replacedTripIds: special.replacedTripIds,
         })),
         cancelDates: cancelDates === '' ? null : cancelDates,
     };
@@ -109,4 +129,62 @@ export function buildSpecialTripMarks(
         });
     }
     return { marks, notes };
+}
+
+export interface SpecialTripDetailEntry {
+    calendarName: string;
+    /** 続く日をまとめた文字列。運転日が無ければ空 */
+    dates: string;
+    /** `dates` の元の日。'YYYY-MM-DD'・昇順 */
+    dateKeys: readonly string[];
+}
+
+export interface SpecialTripDetail {
+    mark: SpecialTripMark;
+    entries: SpecialTripDetailEntry[];
+}
+
+/**
+ * 印を押した列車 1 本の、運転日（◆）または運休日（◇）の中身を作る。
+ * ◇ は、その列車を運休させる臨時を並べる。元の臨時が引けないときは、運休させる列車を持つ臨時を全部並べる。
+ * context が無い、または開いたダイヤの文脈でないときは null。
+ */
+export function describeSpecialTrip(
+    context: SpecialTripContext | null,
+    trip: { tripId: string; calendarId?: string | null },
+    mark: SpecialTripMark,
+    openCalendarId: string | null,
+): SpecialTripDetail | null {
+    if (!context || context.openCalendarId !== openCalendarId) return null;
+
+    let picked: SpecialTripContext['specials'];
+    if (mark === 'special') {
+        picked = context.specials.filter(
+            (special) => special.calendarId === trip.calendarId,
+        );
+    } else {
+        const owners = context.specials.filter((special) =>
+            special.replacedTripIds.includes(trip.tripId),
+        );
+        picked =
+            owners.length > 0
+                ? owners
+                : context.specials.filter(
+                      (special) => special.replacedTripIds.length > 0,
+                  );
+    }
+    // 最初の日付の早い順に並べる（日付の無い臨時は最後）
+    const firstDate = (special: (typeof picked)[number]) =>
+        special.operatingDates[0] ?? '9999-99-99';
+    const byFirstDate = [...picked].sort((a, b) =>
+        firstDate(a).localeCompare(firstDate(b)),
+    );
+    return {
+        mark,
+        entries: byFirstDate.map((special) => ({
+            calendarName: special.calendarName,
+            dates: special.dates,
+            dateKeys: special.operatingDates,
+        })),
+    };
 }

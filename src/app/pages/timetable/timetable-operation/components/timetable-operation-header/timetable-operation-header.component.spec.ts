@@ -62,4 +62,51 @@ describe('TimetableOperationHeaderComponent', () => {
             ),
         ).toBeNull();
     });
+    it('現在位置の列車が臨時のダイヤなら、種別の左隣に ◆ を出す', () => {
+        TestBed.configureTestingModule({
+            imports: [TimetableOperationHeaderComponent],
+            providers: [provideRouter([])],
+        });
+        const fixture = TestBed.createComponent(
+            TimetableOperationHeaderComponent,
+        );
+        const set = (k: string, v: unknown) =>
+            fixture.componentRef.setInput(k, v);
+        set('operationNumber', '54');
+        set('position', {
+            current: {
+                tripOperationListId: 'tol-1',
+                trip: {
+                    tripNumber: '6004',
+                    tripClassId: 'tc-1',
+                    tripDirection: 0,
+                    tripBlockId: 'tb-1',
+                    calendarId: 'sp-1',
+                },
+                startTime: { stationId: 's-1', departureTime: '05:55:00' },
+                endTime: { stationId: 's-2', arrivalTime: '06:30:00' },
+            },
+        });
+        set('positionTripClasses', [
+            {
+                tripClassId: 'tc-1',
+                tripClassName: '各停',
+                tripClassColor: '#00f',
+            },
+        ]);
+        set('specialCalendarIds', new Set(['sp-1']));
+        fixture.detectChanges();
+        const mark = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="current-position"] app-special-trip-mark',
+        );
+        expect(mark?.textContent?.trim()).toBe('◆');
+
+        set('specialCalendarIds', new Set(['other']));
+        fixture.detectChanges();
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-testid="current-position"] app-special-trip-mark',
+            ),
+        ).toBeNull();
+    });
 });

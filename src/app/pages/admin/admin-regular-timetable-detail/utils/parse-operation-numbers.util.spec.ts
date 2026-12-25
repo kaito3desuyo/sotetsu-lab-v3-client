@@ -4,6 +4,16 @@ import {
 } from './parse-operation-numbers.util';
 
 describe('parseOperationNumbers', () => {
+    it('番号は記号なし → G → K の順（サイトの標準）に並べる', () => {
+        expect(parseOperationNumbers('01K 12 31G 11K 11', []).toAdd).toEqual([
+            '11',
+            '12',
+            '31G',
+            '01K',
+            '11K',
+        ]);
+    });
+
     it('全角を半角に、英字を大文字にそろえる', () => {
         expect(parseOperationNumbers('０１Ｋ 02k', []).toAdd).toEqual([
             '01K',
@@ -30,7 +40,7 @@ describe('parseOperationNumbers', () => {
 
     it('01K と 1K はそろえない', () => {
         const r = parseOperationNumbers('01K 1K', []);
-        expect(r.toAdd).toEqual(['01K', '1K']);
+        expect(r.toAdd).toEqual(['1K', '01K']);
     });
 
     it('10 文字を超える番号があれば送れない', () => {

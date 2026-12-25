@@ -20,6 +20,8 @@ import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto'
 import { pageTripEdit } from 'src/app/shared/trip-edit/page-trip-edit';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
+import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
+import { isSpecialCalendarTrip } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { TripLabelComponent } from 'src/app/shared/trip-label/trip-label.component';
 import { toAccessibleNumber } from 'src/app/shared/accessible-number.util';
 import {
@@ -50,6 +52,7 @@ const WIDE_QUERY = '(min-width: 1280px)';
         MatIconModule,
         NgTemplateOutlet,
         OperationNumberTagComponent,
+        SpecialTripMarkComponent,
         TripLabelComponent,
     ],
     host: {
@@ -63,6 +66,8 @@ export class TimetableOperationTripListComponent {
     readonly states = input<FormationRowProgress[]>([]);
     readonly stationNames = input<Record<string, string>>({});
     readonly calendarId = input<string | undefined>(undefined);
+    /** その日の臨時のダイヤの id。列車がこの中のダイヤなら、種別の左隣に ◆ を出す */
+    readonly specialCalendarIds = input<ReadonlySet<string>>(new Set());
     /** 見ている日 'yyyy-MM-dd'。編成番号をその日の編成別時刻表へのリンクにする。ダイヤの形では null */
     readonly date = input<string | null>(null);
 
@@ -92,6 +97,11 @@ export class TimetableOperationTripListComponent {
             ) ?? null
         );
     });
+
+    /** 臨時ダイヤの列車か（◆ を付ける） */
+    protected isSpecial(row: TripRow): boolean {
+        return isSpecialCalendarTrip(row.trip.trip, this.specialCalendarIds());
+    }
 
     protected isExpanded(row: TripRow): boolean {
         return this.expanded().has(row.trip.tripOperationListId);

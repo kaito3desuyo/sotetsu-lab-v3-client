@@ -31,7 +31,6 @@ import {
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { map } from 'rxjs/operators';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
-import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
@@ -56,7 +55,9 @@ import { toTripDtos } from '../../utils/admin-timetable-edit-form-to-trip-dtos.u
 import {
     buildTripFormGroup,
     isEditableSegment,
+    nextByOperationIdOf,
 } from '../../utils/admin-timetable-edit-form-trip-form.util';
+import { OperationOptionGroup } from '../../utils/operation-option-groups.util';
 import { AdminTimetableEditFormGridComponent } from '../admin-timetable-edit-form-grid/admin-timetable-edit-form-grid.component';
 
 @Component({
@@ -107,7 +108,7 @@ export class AdminTimetableEditFormTripsComponent {
     readonly tripDirection = input<ETripDirection | null>(null);
     readonly stations = input.required<StationDetailsDto[]>();
     readonly visibleStationIds = input<string[]>([]);
-    readonly operations = input.required<OperationDetailsDto[]>();
+    readonly operationGroups = input.required<OperationOptionGroup[]>();
     readonly tripClasses = input.required<TripClassDetailsDto[]>();
     readonly trips = input<TripDetailsDto[]>([]);
     readonly copySourceCandidates = input<TripBlockDetailsDto[]>([]);
@@ -116,7 +117,6 @@ export class AdminTimetableEditFormTripsComponent {
     readonly copySourceCalendarId = input<string | null>(null);
     /** 運番の欄で扱える運用の id。無ければ、どの割り当ても扱う */
     readonly editableOperationIds = input<string[] | null>(null);
-    readonly operationCalendarId = input<string | null>(null);
     readonly selectedTripBlockId = input<string | null>(null);
     readonly lastSubmittedAt = input<number | null>(null);
     readonly restoreTrips = input<IAdminTimetableEditFormTripValue[] | null>(
@@ -339,12 +339,23 @@ export class AdminTimetableEditFormTripsComponent {
 
     /**
      * 古い下書きは元の区間を持たない。そのまま保存すると区間が作り直され、つながりが消えるので、
-     * 読み込んだ同じ tripId の列車から戻す。区間が 2 つ以上なら運番は変えられない
+     * 読み込んだ同じ tripId の列車から戻す。運番は配列で持つ（古い下書きの operationId 1 つも読む）
      */
     #restoreSegments(
         tripForm: IAdminTimetableEditFormTrip,
         draft: IAdminTimetableEditFormTripValue,
     ): void {
+        const legacy = draft as IAdminTimetableEditFormTripValue & {
+            operationId?: string;
+            nextTripOperationListId?: string | null;
+        };
+        if (!draft.operationIds && legacy.operationId) {
+            tripForm.controls.operationIds.setValue([legacy.operationId]);
+            tripForm.controls.nextByOperationId.setValue({
+                [legacy.operationId]: legacy.nextTripOperationListId ?? null,
+            });
+        }
+
         // 下書きの印は信じない。今開いているダイヤの運用で、扱える割り当てを付け直す
         const editableIds = this.#editableOperationIdSet();
         if (editableIds) {
@@ -360,16 +371,20 @@ export class AdminTimetableEditFormTripsComponent {
             tripForm.controls.tripOperationLists.setValue(segments);
             const editable = segments.filter(isEditableSegment);
             const editableKeys = editable.map((o) => o.id ?? o.operationId);
+            // 選択肢にある運番だけを残す
+            tripForm.controls.operationIds.setValue(
+                tripForm.controls.operationIds.value.filter((id) =>
+                    editableIds.has(id),
+                ),
+            );
             // 扱える区間の組が下書きと変わったときだけ「次の運用」を付け直す。
             // 変わっていなければ、利用者が選び直した下書きの値を残す
             const sameSegments =
                 draftEditableKeys.length === editableKeys.length &&
                 editableKeys.every((key) => draftEditableKeys.includes(key));
             if (!sameSegments) {
-                tripForm.controls.nextTripOperationListId.setValue(
-                    editable.length === 1
-                        ? (editable[0].nextTripOperationListId ?? null)
-                        : null,
+                tripForm.controls.nextByOperationId.setValue(
+                    nextByOperationIdOf(editable),
                 );
             }
         }
@@ -385,17 +400,10 @@ export class AdminTimetableEditFormTripsComponent {
                 tripForm.patchValue({
                     tripOperationLists:
                         original.controls.tripOperationLists.value,
-                    nextTripOperationListId:
-                        original.controls.nextTripOperationListId.value,
+                    nextByOperationId:
+                        original.controls.nextByOperationId.value,
                 });
             }
-        }
-
-        if (
-            tripForm.controls.tripOperationLists.value.filter(isEditableSegment)
-                .length > 1
-        ) {
-            tripForm.controls.operationId.disable();
         }
     }
 

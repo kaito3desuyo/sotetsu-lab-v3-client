@@ -33,6 +33,9 @@ import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
 import { buildStationGroups } from 'src/app/shared/station-groups.util';
 
+/** 列車の一覧と、追加・コピー・編集の画面（行列パラメータ・クエリ付きも含む） */
+const TRIPS_SECTION_URL = /^\/admin\/(?:trips|timetable)(?:[/;?#]|$)/;
+
 @Component({
     selector: 'app-sidenav',
     templateUrl: './sidenav.component.html',
@@ -59,20 +62,16 @@ export class SidenavComponent {
     readonly #router = inject(Router);
 
     /**
-     * 列車の追加・コピー・編集（/admin/timetable/**）のどれを開いていても「列車の追加」を現在地にする。
-     * リンク先は add だけなので、routerLinkActive の部分一致では copy・update に付かない
+     * 列車の一覧（/admin/trips）と、追加・コピー・編集（/admin/timetable/**）のどれを開いていても「列車」を現在地にする。
+     * リンク先は /admin/trips だけなので、routerLinkActive の部分一致では /admin/timetable/** に付かない
      */
-    readonly isTimetableEditUrl = toSignal(
+    readonly isTripsSectionUrl = toSignal(
         this.#router.events.pipe(
             filter((event) => event instanceof NavigationEnd),
-            map((event) =>
-                /^\/admin\/timetable(?:[/;?#]|$)/.test(event.urlAfterRedirects),
-            ),
+            map((event) => TRIPS_SECTION_URL.test(event.urlAfterRedirects)),
         ),
         {
-            initialValue: /^\/admin\/timetable(?:[/;?#]|$)/.test(
-                this.#router.url,
-            ),
+            initialValue: TRIPS_SECTION_URL.test(this.#router.url),
         },
     );
 

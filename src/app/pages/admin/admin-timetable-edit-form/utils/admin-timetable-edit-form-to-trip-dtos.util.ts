@@ -109,15 +109,20 @@ export function toTripDtos(
 }
 
 /**
- * 区間の送り返し。開いたダイヤの運用の区間が 2 つ以上なら元のまま、1 つなら id とつながりを残して
- * 運番・駅を今の値にする。ほかのダイヤの運用の区間は、id とつながりごと変えずに送り返す。
- * id を落とすと API は区間を作り直し、つながり（次の運用）が消える
+ * 運番の選択から区間を組み直す。
+ * - 選んだままの運番の区間は、id・次の運用を変えずに送り返す（途中で交代する区間も、同じ運番の重なりも行の数を変えない）。
+ *   始発から終着までの区間だけ、駅を今の始発・終着にする
+ * - 区間が 1 つの運番は、「次の運用」を nextByOperationId の値にする
+ * - 新しく選んだ運番は、始発から終着までの区間を id なしで付ける
+ * - 選択を外した運番の区間は送らない
+ * - 開いたダイヤの運用でない区間（editable: false）は、id とつながりごと変えずに送り返す。
+ *   id を落とすと API は区間を作り直し、つながり（次の運用）が消える
  */
 function buildTripOperationLists(
     trip: {
-        operationId?: string;
+        operationIds?: string[];
+        nextByOperationId?: Record<string, string | null>;
         tripOperationLists?: IAdminTimetableEditFormOriginalSegment[];
-        nextTripOperationListId?: string | null;
     },
     times: { stationId?: string }[],
 ) {
@@ -126,20 +131,48 @@ function buildTripOperationLists(
     const passThrough = all
         .filter((o) => !isEditableSegment(o))
         .map(toPassThrough);
-    if (original.length > 1) {
-        return [...original.map(toPassThrough), ...passThrough];
-    }
-    if (!trip.operationId) return passThrough;
-    return [
-        {
-            id: original[0]?.id,
-            operationId: trip.operationId,
-            startStationId: times[0]?.stationId ?? null,
-            endStationId: times[times.length - 1]?.stationId ?? null,
-            nextTripOperationListId: trip.nextTripOperationListId ?? null,
-        },
-        ...passThrough,
-    ];
+    const selected = trip.operationIds ?? [];
+    const nextByOperationId = trip.nextByOperationId ?? {};
+    const firstStationId = times[0]?.stationId ?? null;
+    const lastStationId = times[times.length - 1]?.stationId ?? null;
+
+    const kept = original
+        .filter((segment) => selected.includes(segment.operationId))
+        .map((segment) => {
+            const sameOperation = original.filter(
+                (o) => o.operationId === segment.operationId,
+            );
+            const spansTrip = segment.spansTrip ?? original.length === 1;
+            const next =
+                sameOperation.length === 1 &&
+                Object.hasOwn(nextByOperationId, segment.operationId)
+                    ? (nextByOperationId[segment.operationId] ?? null)
+                    : (segment.nextTripOperationListId ?? null);
+            return {
+                ...toPassThrough(segment),
+                ...(spansTrip
+                    ? {
+                          startStationId: firstStationId,
+                          endStationId: lastStationId,
+                      }
+                    : {}),
+                nextTripOperationListId: next,
+            };
+        });
+    const added = selected
+        .filter(
+            (operationId) =>
+                !original.some((o) => o.operationId === operationId),
+        )
+        .map((operationId) => ({
+            id: undefined,
+            operationId,
+            startStationId: firstStationId,
+            endStationId: lastStationId,
+            nextTripOperationListId: nextByOperationId[operationId] ?? null,
+        }));
+
+    return [...kept, ...added, ...passThrough];
 }
 
 function toPassThrough(o: IAdminTimetableEditFormOriginalSegment) {

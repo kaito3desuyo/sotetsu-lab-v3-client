@@ -124,7 +124,7 @@
                                      （4 案を実物で比較してユーザーが選択 2026-09-24） -->
                                 <td class="tw-align-top">
                                     @if (
-                                        operationSightings()?.[
+                                        cellSightings()?.[
                                             formation.formationId
                                         ]?.[calendar.date]
                                     ) {
@@ -132,7 +132,7 @@
                                             class="tw-flex tw-w-[8rem] tw-flex-row tw-flex-wrap tw-items-center tw-gap-y-1"
                                         >
                                             @for (
-                                                sighting of operationSightings()[
+                                                sighting of cellSightings()[
                                                     formation.formationId
                                                 ][calendar.date];
                                                 track sighting.operationSightingId;
@@ -149,8 +149,7 @@
                                                                       'operationNumber',
                                                               };
                                                 @let borderEnabled =
-                                                    sighting.invalidation !==
-                                                    null;
+                                                    !!sighting.invalidation;
                                                 <!-- 段の高さはタグと同じ 24px。以前はタグの実寸 21.5px のままだと
                                                      行の高さが端数になり、sticky な編成の列で下罫が
                                                      ところどころ消えたので 22px に丸めていた（390px で実測）。タグは 2026-11-13 に 24px ちょうどにした -->
@@ -191,8 +190,7 @@
                                                                         disabled:
                                                                             contextMenuDisabled() ||
                                                                             !!sighting.sightedAsOperation ||
-                                                                            sighting.invalidation !==
-                                                                                null,
+                                                                            !!sighting.invalidation,
                                                                         onClick:
                                                                             generateOnClickInvalidateCallback(
                                                                                 sighting
@@ -204,8 +202,7 @@
                                                                         disabled:
                                                                             contextMenuDisabled() ||
                                                                             !!sighting.sightedAsOperation ||
-                                                                            sighting.invalidation ===
-                                                                                null,
+                                                                            !sighting.invalidation,
                                                                         onClick:
                                                                             generateOnClickRestoreCallback(
                                                                                 sighting

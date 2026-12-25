@@ -552,7 +552,7 @@ describe('OperationTableCardComponent', () => {
             expect(marks()[0]).toHaveTextContent('◆');
             expect(marks()[0].querySelector('[role="img"]')).toHaveAttribute(
                 'aria-label',
-                '臨時の列車',
+                '運転日の限られた列車',
             );
             expect(marks()[0].closest('li')?.textContent).toContain('2002');
         });

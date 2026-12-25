@@ -22,6 +22,7 @@ import { AdsenseUnitComponent } from './adsense-unit.component';
  * localhost 等で AdSense が読み込めない（403）場合、広告枠が高さ 0 に潰れたり
  * 逆に巨大な空白を確保したりして UI が崩れる。斜線パターン + 「広告」ラベルの
  * プレースホルダで高さを固定し、実広告が読み込めたときは札より上に重ねて表示する（配信されない ins は透けて札が見える）。
+ * 広告が届いたら斜線・点線の縁・札を消し、枠を無地にする。
  */
 @Component({
     selector: 'app-ad-placeholder',
@@ -53,6 +54,11 @@ export class AdPlaceholderComponent {
     protected readonly rendered = signal(false);
     /** 増えると app-adsense-unit が作り直され、広告を取り直す。 */
     protected readonly renderKey = signal(0);
+    /**
+     * 広告が届いた（data-ad-status="filled"）か。届いたら斜線・点線の縁・札を消して無地にする。
+     * 枠より小さい広告や地が透明な広告の後ろに、斜線が見えないようにする。高さは変えない（CLS を出さない）。
+     */
+    protected readonly filled = signal(false);
     /** 縞の箱の高さ（px）。描いた時点の値で、画面幅を変えても追従しない。 */
     protected readonly boxHeight = signal(0);
     protected readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
@@ -84,6 +90,7 @@ export class AdPlaceholderComponent {
                 }
                 lastUrl = e.urlAfterRedirects;
                 if (this.refreshOnNavigation()) {
+                    this.filled.set(false);
                     this.renderKey.update((k) => k + 1);
                 }
             });
