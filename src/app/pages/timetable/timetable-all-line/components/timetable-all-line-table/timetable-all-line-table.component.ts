@@ -1,3 +1,4 @@
+import { operationTimetableLink } from 'src/app/core/utils/operation-timetable-link';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     afterRenderEffect,
@@ -16,15 +17,22 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { isAfter, parse } from 'date-fns';
 import { isEqual } from 'es-toolkit';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { tripDirectionLabel } from 'src/app/libs/trip/usecase/constants/trip.constant';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
-import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
+import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
+import { SpecialTripMark } from 'src/app/shared/special-trip-note/special-trip-note.util';
+import {
+    CalendarOperationScope,
+    operationNumberOfList,
+    operationLinkCalendarId,
+    pickCalendarModeOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 import { TripClassShortNamePipe } from 'src/app/core/pipes/trip-class-short-name.pipe';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { ETimetableAllLineStationViewMode } from '../../enums/timetable-all-line.enum';
@@ -50,6 +58,7 @@ import { TripEndpoints } from '../../utils/trip-endpoints.util';
         MatIconModule,
         EmptyStateComponent,
         OperationNumberTagComponent,
+        SpecialTripMarkComponent,
         TimetableAllLineGetStationNumberingPipe,
         TimetableAllLineGetTimePipe,
         TripClassShortNamePipe,
@@ -57,6 +66,8 @@ import { TripEndpoints } from '../../utils/trip-endpoints.util';
     ],
 })
 export class TimetableAllLineTableComponent {
+    /** 運用番号のチップから、見ているダイヤの運用別時刻表へ */
+    protected readonly operationTimetableLink = operationTimetableLink;
     readonly staitonViewModeEnum = ETimetableAllLineStationViewMode;
     readonly tripDirectionEnum = ETripDirection;
     readonly tripDirectionLabel = tripDirectionLabel;
@@ -66,7 +77,7 @@ export class TimetableAllLineTableComponent {
     readonly calendar = input<CalendarDetailsDto>();
     readonly tripDirection = input.required<ETripDirection>();
     readonly stations = input.required<StationDetailsDto[]>();
-    readonly trips = input.required<TripDetailsDto[]>();
+    readonly trips = input.required<TripWithTimesDto[]>();
     readonly pageSettings = input.required<PageEvent>();
     readonly viewModes =
         input.required<ReadonlyMap<string, ETimetableAllLineStationViewMode>>();
@@ -74,26 +85,39 @@ export class TimetableAllLineTableComponent {
     /** 列車ごとの始発駅・終着駅とその時刻（表の上端・下端の行）。 */
     readonly endpoints = input<ReadonlyMap<string, TripEndpoints>>(new Map());
     /** 列車ごとの、列の並びで 1 つ前の列車（ページ分けの前の並びから引いたもの）。 */
-    readonly previousTrips = input<ReadonlyMap<string, TripDetailsDto>>(
+    readonly previousTrips = input<ReadonlyMap<string, TripWithTimesDto>>(
         new Map(),
     );
 
+    /** 列車ごとの 印（臨時の列車の ◆ と、臨時の日に運休する列車の ◇）。キーは列車の id */
+    readonly specialMarks = input<ReadonlyMap<string, SpecialTripMark>>(
+        new Map(),
+    );
+    /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。無いときは先頭の行 */
+    readonly operationScope = input<CalendarOperationScope | null>(null);
+
+    /** 運転日の行の ◆・◇ の枠が押された */
+    readonly specialMarkSelect = output<{
+        tripId: string;
+        tripNumber: string;
+        mark: SpecialTripMark;
+    }>();
     readonly page = output<PageEvent>();
-    readonly clickEditButton = output<TripDetailsDto>();
-    readonly clickCopyButton = output<TripDetailsDto>();
-    readonly clickDeleteButton = output<TripDetailsDto>();
+    readonly clickEditButton = output<TripWithTimesDto>();
+    readonly clickCopyButton = output<TripWithTimesDto>();
+    readonly clickDeleteButton = output<TripWithTimesDto>();
     readonly clickAddTripInGroup = output<{
-        base: TripDetailsDto;
-        target: TripDetailsDto;
+        base: TripWithTimesDto;
+        target: TripWithTimesDto;
     }>();
     readonly clickDeleteTripInGroup = output<{
-        base: TripDetailsDto;
-        target: TripDetailsDto;
+        base: TripWithTimesDto;
+        target: TripWithTimesDto;
     }>();
     /** G12: 0件時の空状態から、反対方向への切り替えを親（ページ）へ委譲する。 */
     readonly toggleDirection = output<void>();
 
-    readonly groupingBaseTrip = signal<TripDetailsDto | undefined>(undefined);
+    readonly groupingBaseTrip = signal<TripWithTimesDto | undefined>(undefined);
 
     // signal query は ES private（#）にできない Angular 制約があるため protected
     protected readonly originNameRow =
@@ -121,6 +145,25 @@ export class TimetableAllLineTableComponent {
         return `${this.tripDirectionLabel.get(opposite)}時刻表を表示する`;
     });
 
+    /** 列車の運用番号。列車のダイヤに合う運用の行から引く。引けなければ undefined */
+    protected operationNumberOf(trip: TripWithTimesDto): string | undefined {
+        return operationNumberOfList(
+            pickCalendarModeOperationList(trip, this.operationScope()),
+            this.operationScope(),
+        );
+    }
+
+    /** 運用番号のリンクが指すダイヤ（臨時の列車はその臨時） */
+    protected operationLinkCalendarIdOf(
+        trip: TripWithTimesDto,
+    ): string | undefined {
+        return operationLinkCalendarId(
+            trip,
+            this.operationScope(),
+            this.calendar()?.calendarId,
+        );
+    }
+
     constructor() {
         afterRenderEffect(() => {
             // 列車（ページ）や注釈が変わったら測り直す
@@ -141,11 +184,4 @@ export class TimetableAllLineTableComponent {
             }
         });
     }
-
-    readonly isFeatureDate = computed(() => {
-        const date = this.calendar()?.startDate;
-        return (
-            !!date && isAfter(new Date(), parse(date, 'yyyy-MM-dd', new Date()))
-        );
-    });
 }

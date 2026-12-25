@@ -1,7 +1,11 @@
+import { signal } from '@angular/core';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { TestBed, inject } from '@angular/core/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
-import { RouteStationListStateQuery } from 'src/app/global-states/route-station-list.state';
+import { DeviceStorage } from 'src/app/core/storage/device-storage';
+import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { DashboardStore } from '../stores/dashboard.store';
@@ -9,12 +13,25 @@ import { DashboardService } from './dashboard.service';
 
 describe('Service: Dashboard', () => {
     const findManyItineraryLinks = jest.fn();
+    const findManyByCalendarIds = jest.fn();
+    const activeCalendarIds = signal<string[]>(['cal-1', 'sp-1']);
 
     beforeEach(() => {
         findManyItineraryLinks.mockReset();
+        findManyByCalendarIds.mockReset();
+        activeCalendarIds.set(['cal-1', 'sp-1']);
+        findManyByCalendarIds.mockReturnValue(of([]));
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(withXhr()),
+                {
+                    provide: DeviceStorage,
+                    useValue: {
+                        getItem: () => Promise.resolve(null),
+                        setItem: () => Promise.resolve(),
+                        removeItem: () => Promise.resolve(),
+                    },
+                },
                 DashboardService,
                 {
                     provide: OperationService,
@@ -23,19 +40,26 @@ describe('Service: Dashboard', () => {
                 {
                     provide: TripBlockService,
                     useValue: {
-                        findManyByCalendarId: () => of({ 0: [], 1: [] }),
+                        findManyByCalendarIds,
                     },
                 },
                 {
-                    provide: RouteStationListStateQuery,
-                    useValue: { routeStations$: of([]) },
+                    provide: TodaysCalendarListState,
+                    useValue: {
+                        activeCalendarIds,
+                    },
+                },
+                {
+                    provide: RouteStationListState,
+                    useValue: { routeStations: signal([]) },
                 },
             ],
         });
-        DashboardStore.setTodaysCalendar({
+        const store = TestBed.inject(DashboardStore);
+        store.setTodaysCalendar({
             calendarId: 'cal-1',
         } as never);
-        DashboardStore.setItineraryLinks([]);
+        store.setItineraryLinks([]);
     });
 
     it('should ...', inject([DashboardService], (service: DashboardService) => {
@@ -50,11 +74,35 @@ describe('Service: Dashboard', () => {
         await firstValueFrom(service.fetchRunningTripCount());
 
         expect(findManyItineraryLinks).toHaveBeenCalledWith({
-            calendarId: 'cal-1',
+            date: railwayDateKey(),
         });
-        await expect(
-            firstValueFrom(DashboardStore.itineraryLinks$),
-        ).resolves.toEqual(links);
+        expect(findManyByCalendarIds).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarIds: ['cal-1', 'sp-1'] }),
+        );
+        expect(TestBed.inject(DashboardStore).itineraryLinks()).toEqual(links);
+    });
+
+    it('定期のダイヤが無く臨時だけの日でも、組があれば本数を取る', async () => {
+        TestBed.inject(DashboardStore).setTodaysCalendar(null);
+        findManyItineraryLinks.mockReturnValue(of([]));
+        const service = TestBed.inject(DashboardService);
+
+        await firstValueFrom(service.fetchRunningTripCount());
+
+        expect(findManyByCalendarIds).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarIds: ['cal-1', 'sp-1'] }),
+        );
+        expect(findManyItineraryLinks).toHaveBeenCalled();
+    });
+
+    it('組が空なら取らずに本数を 0 にする', async () => {
+        activeCalendarIds.set([]);
+        const service = TestBed.inject(DashboardService);
+
+        await firstValueFrom(service.fetchRunningTripCount());
+
+        expect(findManyByCalendarIds).not.toHaveBeenCalled();
+        expect(TestBed.inject(DashboardStore).runningTripCount()).toBe(0);
     });
 
     it('つながりが取れなくても本数は出す', async () => {

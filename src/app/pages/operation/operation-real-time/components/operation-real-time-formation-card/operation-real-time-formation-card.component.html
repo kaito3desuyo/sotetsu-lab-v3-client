@@ -10,6 +10,8 @@
 @let showsHistories = isVisibleSightingHistories() && hasVisibleHistories();
 @let showsPosition =
     isVisibleCurrentPosition() && (!!prev || !!current || !!next);
+@let showsPositionPlaceholder =
+    isVisibleCurrentPosition() && isSightingLoading() && !showsPosition;
 
 <div
     class="tw-box-border tw-grid tw-h-full tw-grid-cols-[72px_1fr_auto_auto] tw-content-start tw-items-start tw-gap-x-3 tw-gap-y-0.5 tw-px-3 tw-py-2"
@@ -30,10 +32,18 @@
              常時太字にするとその意味と衝突する（ユーザー指摘 2026-08-22）。
              このカードで鮮度を表すのは右隣の運用番号チップの textStyle。 -->
         <span class="tw-text-base tw-tabular-nums tw-leading-tight">
-            {{ formation().formationNumber }}
+            <a
+                class="app-hit-area [color:inherit] [text-decoration:inherit]"
+                [routerLink]="[
+                    '/timetable/formation',
+                    { formation_number: formation().formationNumber },
+                ]"
+                [attr.aria-label]="formationName()"
+                >{{ formation().formationNumber }}</a
+            >
         </span>
         @if (formationAnnotation()) {
-            <span class="tw-text-xs tw-leading-tight tw-text-grey-600">
+            <span class="tw-text-xs tw-leading-tight tw-text-muted">
                 {{ formationAnnotation() }}
             </span>
         }
@@ -44,13 +54,9 @@
         class="tw-col-start-2 tw-row-start-1 tw-flex tw-min-h-9 tw-items-center tw-self-start"
     >
         @if (expectedSightingOperationVm) {
-            <app-operation-number-link
-                [text]="
-                    (expectedSightingOperationVm.operationNumber === '100'
-                        ? '休'
-                        : expectedSightingOperationVm.operationNumber) +
-                    (dayCount !== 0 || isInferred() ? '?' : '')
-                "
+            <app-operation-number-tag
+                [operationNumber]="expectedSightingOperationVm.operationNumber"
+                [inferred]="dayCount !== 0 || isInferred()"
                 [textStyle]="
                     dayCount === 0
                         ? 'bold'
@@ -58,23 +64,13 @@
                           ? 'underline'
                           : 'normal'
                 "
-                [bgColor]="
-                    expectedSightingOperationVm.operationNumber
-                        | operationNumberColor
-                "
                 [link]="
-                    expectedSightingOperationVm.operationNumber === '100'
-                        ? undefined
-                        : [
-                              '/operation',
-                              'route-diagram',
-                              {
-                                  operation_id:
-                                      expectedSightingOperationVm.operationId,
-                              },
-                          ]
+                    operationTimetableLink(
+                        expectedSightingOperationVm.operationNumber,
+                        'today'
+                    )
                 "
-            ></app-operation-number-link>
+            ></app-operation-number-tag>
         } @else if (isSightingLoading()) {
             <!-- 取得中は「不明」という確定値を出さない（audit M4） -->
             <span
@@ -87,12 +83,12 @@
                 ></span>
             </span>
         } @else {
-            <span class="tw-text-sm tw-text-grey-600">不明</span>
+            <span class="tw-text-sm tw-text-muted">不明</span>
         }
     </div>
 
     <!-- 下段: 履歴・現在位置 -->
-    @if (showsHistories || showsPosition) {
+    @if (showsHistories || showsPosition || showsPositionPlaceholder) {
         <div
             class="tw-col-span-3 tw-col-start-1 tw-row-start-2 tw-grid tw-min-w-0 tw-grid-cols-[2.5rem_1fr] tw-items-center tw-gap-x-2 tw-gap-y-1"
         >
@@ -132,7 +128,7 @@
                                     history.sightingTime
                                         | dateFns
                                             : {
-                                                  format: '目撃：yyyy/MM/dd HH:mm:ss',
+                                                  format: '目撃：yyyy/M/d HH:mm:ss',
                                                   parseISO: true,
                                               }
                                 "
@@ -142,7 +138,7 @@
                                 >
                                     arrow_back
                                 </mat-icon>
-                                <span class="tw-text-xs tw-text-grey-600">
+                                <span class="tw-text-xs tw-text-muted">
                                     {{
                                         historyOperationNumber !== '100'
                                             ? historyOperationNumber
@@ -163,7 +159,7 @@
                                         history.sightingTime
                                             | dateFns
                                                 : {
-                                                      format: 'MM/dd HH:mm',
+                                                      format: 'M/d HH:mm',
                                                       parseISO: true,
                                                   }
                                     }}
@@ -189,7 +185,24 @@
                     [tripClasses]="tripClasses()"
                     [calendarId]="calendarId()"
                     [links]="links()"
+                    [specialCalendarIds]="specialCalendarIds()"
                 ></app-trip-position>
+            } @else if (showsPositionPlaceholder) {
+                <!-- 取得中も 1 行ぶんの段を置く（運用順カードと同じ。CLS を抑える） -->
+                <span
+                    class="tw-whitespace-nowrap tw-text-[10px] tw-leading-tight tw-text-muted"
+                >
+                    現在位置
+                </span>
+                <span
+                    class="tw-flex tw-h-4 tw-items-center"
+                    aria-label="現在位置を取得中"
+                >
+                    <span
+                        class="tw-h-3 tw-w-full tw-max-w-40 tw-rounded tw-bg-paper-3"
+                        aria-hidden="true"
+                    ></span>
+                </span>
             }
         </div>
     }
@@ -219,7 +232,7 @@
                         sightingTime
                             | dateFns
                                 : {
-                                      format: 'MM/dd HH:mm',
+                                      format: 'M/d HH:mm',
                                       parseISO: true,
                                   }
                     }}
@@ -230,7 +243,7 @@
                     aria-label="目撃時刻を取得中"
                 ></span>
             } @else {
-                <span class="tw-text-xs tw-text-grey-600">不明</span>
+                <span class="tw-text-xs tw-text-muted">不明</span>
             }
         </div>
         <div
@@ -254,7 +267,7 @@
                         updatedAt
                             | dateFns
                                 : {
-                                      format: 'MM/dd HH:mm',
+                                      format: 'M/d HH:mm',
                                       parseISO: true,
                                   }
                     }}
@@ -265,7 +278,7 @@
                     aria-label="更新時刻を取得中"
                 ></span>
             } @else {
-                <span class="tw-text-xs tw-text-grey-600">不明</span>
+                <span class="tw-text-xs tw-text-muted">不明</span>
             }
         </div>
     </div>
@@ -280,7 +293,7 @@
             mat-icon-button
             type="button"
             data-testid="row-post"
-            class="tw--my-1.5 !tw-text-grey-600"
+            class="tw--my-1.5 !tw-text-muted"
             [attr.aria-label]="formation().formationNumber + '編成を投稿する'"
             (click)="openPost()"
         >

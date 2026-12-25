@@ -5,9 +5,8 @@ import {
     inject,
     input,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { AgencyListStateQuery } from 'src/app/global-states/agency-list.state';
-import { RouteStationListStateQuery } from 'src/app/global-states/route-station-list.state';
+import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { sortByThroughServiceAgency } from 'src/app/shared/agencies-in-through-service-order.util';
 import {
     FilterChipOption,
@@ -15,7 +14,8 @@ import {
 } from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import {
-    formatRouteFilterSummary,
+    ControlBandSummaryPart,
+    formatRouteFilterPart,
     isRouteFilterActive,
     joinSummaryParts,
 } from 'src/app/shared/control-band/control-band-summary.util';
@@ -42,25 +42,18 @@ import { OperationRouteDiagramStore } from '../../stores/operation-route-diagram
     host: { class: 'tw-contents' },
 })
 export class OperationRouteDiagramRouteFilterComponent {
-    readonly #routeStationListStateQuery = inject(RouteStationListStateQuery);
-    readonly #agencyListStateQuery = inject(AgencyListStateQuery);
+    readonly #routeStationListState = inject(RouteStationListState);
+    readonly #agencyListState = inject(AgencyListState);
+    readonly #store = inject(OperationRouteDiagramStore);
 
-    readonly #storeRouteOptions = toSignal(
-        OperationRouteDiagramStore.routeOptions$,
-        { initialValue: [] },
-    );
-    readonly #routes = toSignal(
-        this.#routeStationListStateQuery.routeStations$,
-        { initialValue: [] },
-    );
-    readonly #agencies = toSignal(this.#agencyListStateQuery.agencies$, {
-        initialValue: [],
-    });
+    readonly #storeRouteOptions = this.#store.routeOptions;
+    readonly #routes = this.#routeStationListState.routeStations;
+    readonly #agencies = this.#agencyListState.agencies;
 
     /** 運用番号が無くてもチップが無くても帯を出す（帯に選択欄を差し込むページ用） */
     readonly alwaysVisible = input(false);
     /** 要約の頭（運用番号とダイヤ）。路線の要約の前に付ける */
-    readonly summaryLead = input('');
+    readonly summaryLead = input<readonly ControlBandSummaryPart[]>([]);
 
     readonly routeOptions = computed<FilterChipOption[]>(() => {
         const agencyNameById = new Map(
@@ -93,35 +86,27 @@ export class OperationRouteDiagramRouteFilterComponent {
                 const agencyId = agencyIdByRoute.get(String(option.value));
                 return {
                     ...option,
-                    group: agencyId ? agencyNameById.get(agencyId) : undefined,
+                    group: agencyId
+                        ? (agencyNameById.get(agencyId) ?? undefined)
+                        : undefined,
                 };
             });
     });
-    readonly isAwaitingOperationTrips = toSignal(
-        OperationRouteDiagramStore.isAwaitingOperationTrips$,
-        { initialValue: false },
-    );
+    readonly isAwaitingOperationTrips = this.#store.isAwaitingOperationTrips;
     /** 路線のチップの骨組みの幅（本線・いずみ野線・厚木線・新横浜線の幅に近い値） */
     readonly routeSkeletonWidths = ['tw-w-16', 'tw-w-24', 'tw-w-20', 'tw-w-24'];
-    readonly selectedRouteIds = toSignal(
-        OperationRouteDiagramStore.selectedRouteIds$,
-        { initialValue: [] },
-    );
+    readonly selectedRouteIds = this.#store.selectedRouteIds;
 
     readonly filterActive = computed(() =>
         isRouteFilterActive(this.routeOptions(), this.selectedRouteIds()),
     );
-    readonly bandSummary = computed(() => {
-        const routes = formatRouteFilterSummary(
-            this.routeOptions(),
-            this.selectedRouteIds(),
-        );
-        return routes === '全路線' ? routes : `路線：${routes}`;
-    });
+    readonly bandSummary = computed(() =>
+        formatRouteFilterPart(this.routeOptions(), this.selectedRouteIds()),
+    );
     /** 路線のチップが無いとき（運用を開いていない）は、路線の要約を付けない */
     readonly summary = computed(() =>
         joinSummaryParts([
-            this.summaryLead(),
+            ...this.summaryLead(),
             this.isAwaitingOperationTrips() || this.routeOptions().length === 0
                 ? null
                 : this.bandSummary(),
@@ -129,6 +114,6 @@ export class OperationRouteDiagramRouteFilterComponent {
     );
 
     onChange(values: FilterChipValue[]): void {
-        OperationRouteDiagramStore.setSelectedRouteIds(values);
+        this.#store.setSelectedRouteIds(values);
     }
 }

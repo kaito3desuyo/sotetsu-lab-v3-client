@@ -1,3 +1,4 @@
+import { PLATFORM_ID, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     QueryInvalidator,
@@ -7,8 +8,8 @@ import {
 } from './query-invalidator';
 
 describe('QueryInvalidator', () => {
-    const setup = () => {
-        TestBed.configureTestingModule({});
+    const setup = (extraProviders: Provider[] = []) => {
+        TestBed.configureTestingModule({ providers: extraProviders });
         const invalidator = TestBed.inject(QueryInvalidator);
         const tags: QueryInvalidationTag[] = [];
         invalidator.invalidated$.subscribe((t) => tags.push(t));
@@ -42,6 +43,17 @@ describe('QueryInvalidator', () => {
         expect(invalidator.requestCache('timetable')).toBe('default');
     });
 
+    it('サーバーでは localStorage を読まない', () => {
+        localStorage.setItem(WRITTEN_AT_KEYS.timetable, String(Date.now()));
+        const getItem = jest.spyOn(Storage.prototype, 'getItem');
+        const { invalidator } = setup([
+            { provide: PLATFORM_ID, useValue: 'server' },
+        ]);
+
+        expect(invalidator.requestCache('timetable')).toBe('default');
+        expect(getItem).not.toHaveBeenCalled();
+    });
+
     it("'timetable' から 1 時間（API の max-age=3600）のあいだは reload、過ぎたら default", () => {
         const { invalidator } = setup();
 
@@ -53,6 +65,26 @@ describe('QueryInvalidator', () => {
 
         jest.advanceTimersByTime(1);
         expect(invalidator.requestCache('timetable')).toBe('default');
+    });
+
+    it("'formation' から 1 時間（API の CACHE_CONTROL.MASTER の max-age=3600）のあいだは reload、過ぎたら default", () => {
+        const { invalidator, tags } = setup();
+
+        expect(RELOAD_WINDOW_MS.formation).toBe(3_600_000);
+        expect(WRITTEN_AT_KEYS.formation).toBe(
+            'sotetsu-lab:formation-written-at',
+        );
+
+        invalidator.invalidate('formation');
+        expect(tags).toEqual(['formation']);
+        expect(invalidator.requestCache('formation')).toBe('reload');
+        expect(invalidator.requestCache('timetable')).toBe('default');
+
+        jest.advanceTimersByTime(3_600_000 - 1);
+        expect(invalidator.requestCache('formation')).toBe('reload');
+
+        jest.advanceTimersByTime(1);
+        expect(invalidator.requestCache('formation')).toBe('default');
     });
 
     it("'timetable' の時刻を localStorage に書き、読み込み直した後のサービスも引き継ぐ", () => {

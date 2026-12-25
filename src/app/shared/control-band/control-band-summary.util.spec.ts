@@ -1,9 +1,11 @@
 import { FilterChipOption } from '../filter-chips/filter-chip-option.type';
 import {
     formatFilterPart,
+    formatRouteFilterPart,
     formatRouteFilterSummary,
     isRouteFilterActive,
     joinSummaryParts,
+    summaryPartsText,
 } from './control-band-summary.util';
 
 const options: FilterChipOption[] = [
@@ -86,10 +88,60 @@ describe('isRouteFilterActive', () => {
     });
 });
 
-describe('joinSummaryParts', () => {
-    it('空の部分を飛ばして空白でつなぐ', () => {
-        expect(joinSummaryParts(['横浜', null, '', undefined, '下り'])).toBe(
-            '横浜 下り',
+describe('formatRouteFilterSummary の短い書き方', () => {
+    it('「会社の N 路線」の「の」を落とす', () => {
+        expect(
+            formatRouteFilterSummary(options, ['r1', 'r2', 'r3', 'r4'], true),
+        ).toBe('相鉄 4 路線');
+    });
+    it('路線名の並びはそのまま', () => {
+        expect(formatRouteFilterSummary(options, ['r1', 'r3'], true)).toBe(
+            '本線・厚木線',
         );
+    });
+});
+
+describe('formatRouteFilterPart', () => {
+    it('全路線は短い書き方なし', () => {
+        expect(formatRouteFilterPart(options, [])).toEqual({ text: '全路線' });
+    });
+    it('絞り込み中は「路線：」を付け、狭い幅では「の」を落とす', () => {
+        expect(
+            formatRouteFilterPart(options, ['r1', 'r2', 'r3', 'r4']),
+        ).toEqual({
+            text: '路線：相鉄の 4 路線',
+            short: '路線：相鉄 4 路線',
+        });
+    });
+});
+
+describe('joinSummaryParts', () => {
+    it('空の項目を飛ばして、項目の並びにする', () => {
+        expect(
+            joinSummaryParts([
+                '横浜',
+                null,
+                '',
+                undefined,
+                { text: '' },
+                { text: '2026/3/14改正 平日', short: '3/14改正 平日' },
+                '下り',
+            ]),
+        ).toEqual([
+            { text: '横浜' },
+            { text: '2026/3/14改正 平日', short: '3/14改正 平日' },
+            { text: '下り' },
+        ]);
+    });
+});
+
+describe('summaryPartsText', () => {
+    it('項目をつないだ文を返す（短い書き方は使わない）', () => {
+        expect(
+            summaryPartsText([
+                { text: '2026/3/14改正 平日', short: '3/14改正 平日' },
+                { text: '下り' },
+            ]),
+        ).toBe('2026/3/14改正 平日 下り');
     });
 });

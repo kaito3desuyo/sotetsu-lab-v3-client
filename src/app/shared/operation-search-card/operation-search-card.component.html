@@ -58,18 +58,37 @@
                 <mat-select
                     [value]="selectedCalendarId()"
                     (valueChange)="selectCalendar($event)"
+                    appLazyOptions
+                    #lazyCalendar="appLazyOptions"
                 >
-                    @for (calendar of calendars(); track calendar.calendarId) {
-                        <mat-option [value]="calendar.calendarId">
+                    @if (lazyCalendar.ready()) {
+                        @for (
+                            calendar of calendars();
+                            track calendar.calendarId
+                        ) {
+                            <mat-option [value]="calendar.calendarId">
+                                {{
+                                    calendar.startDate
+                                        | dateFns
+                                            : {
+                                                  format: 'yyyy/M/d改正',
+                                                  parseFormat: 'yyyy-MM-dd',
+                                              }
+                                }}
+                                {{ calendar.calendarName }}
+                            </mat-option>
+                        }
+                    } @else if (selectedCalendar(); as selected) {
+                        <mat-option [value]="selected.calendarId">
                             {{
-                                calendar.startDate
+                                selected.startDate
                                     | dateFns
                                         : {
                                               format: 'yyyy/M/d改正',
                                               parseFormat: 'yyyy-MM-dd',
                                           }
                             }}
-                            {{ calendar.calendarName }}
+                            {{ selected.calendarName }}
                         </mat-option>
                     }
                 </mat-select>
@@ -100,7 +119,11 @@
             [disabled]="!selectedCalendarId()"
             (buttonClick)="submit()"
         >
-            {{ selectedOperationId() ? '運用行路図に移る' : '運用表に移る' }}
+            {{
+                selectedOperationId()
+                    ? '運用行路図へ移動する'
+                    : '運用表へ移動する'
+            }}
         </app-button>
     </footer>
 </app-panel-card>

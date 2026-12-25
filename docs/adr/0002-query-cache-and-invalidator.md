@@ -78,3 +78,7 @@
 ## 追記（2026-10-14）: 期限 maxAgeMs
 
 `QueryCache.get` に `maxAgeMs` を足した。届いてからその長さを過ぎた値は使わず取り直す。省略すれば今までどおり期限なしで、既存の query の振る舞いは変わらない。今は token・profile・maintenance だけが使い、それも呼ぶ側が指定したとき（ガードと resolver が 5 秒）に限る。経緯は ADR-0007。
+
+## 追記（2026-12-21）: 定期ダイヤの一覧も `'timetable'` で捨てる
+
+`'timetable'` で捨てる対象に、ダイヤの一覧（`CalendarQuery.findMany`）も入った。ダイヤ改正のあとに一覧を取り直す。経緯は ADR-0029。

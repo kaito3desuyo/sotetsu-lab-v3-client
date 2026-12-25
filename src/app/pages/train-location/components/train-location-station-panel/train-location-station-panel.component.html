@@ -3,7 +3,7 @@
         class="tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-1 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-px-4 tw-py-3"
     >
         @if (stationId()) {
-            <h2 class="tw-m-0 tw-text-xl tw-font-bold tw-text-ink">
+            <h2 class="tw-m-0 tw-text-lg tw-font-bold tw-text-ink">
                 {{ stationName() }}
             </h2>
             @for (route of interchangeRoutes(); track route.routeId) {
@@ -17,11 +17,11 @@
                 >
             }
             <span class="tw-text-xs tw-text-muted"
-                >に次に来る列車（ダイヤ通り）</span
+                >に次に来る列車（ダイヤどおり）</span
             >
         } @else {
             <span class="tw-text-sm tw-text-muted"
-                >図の駅名を押して駅を選ぶ</span
+                >図の駅名を選択してください</span
             >
         }
         <span class="tw-flex-1"></span>
@@ -63,13 +63,18 @@
 
 <ng-template #directionBlock let-label="label" let-rows="rows">
     <h3
-        class="tw-m-0 tw-px-4 tw-pb-1 tw-pt-3 tw-text-xs tw-font-bold tw-text-ink-2"
+        class="tw-m-0 tw-px-4 tw-pb-1 tw-pt-3 tw-text-xs tw-font-bold tw-text-muted"
     >
         {{ label }}
     </h3>
     @for (row of rows; track row.tripId) {
         <div
-            class="tw-grid tw-grid-cols-[4.5rem_4rem_minmax(0,1fr)] tw-items-center tw-gap-x-2 tw-border-0 tw-border-t tw-border-solid tw-border-rule tw-px-4 tw-py-2 tw-text-sm sm:tw-grid-cols-[4.5rem_4rem_minmax(0,1fr)_auto]"
+            class="tw-grid tw-items-center tw-gap-x-2 tw-border-0 tw-border-t tw-border-solid tw-border-rule tw-px-4 tw-py-2 tw-text-sm"
+            [class]="
+                canPost()
+                    ? 'tw-grid-cols-[4.5rem_4rem_minmax(0,1fr)_auto] sm:tw-grid-cols-[4.5rem_4rem_minmax(0,1fr)_auto_auto]'
+                    : 'tw-grid-cols-[4.5rem_4rem_minmax(0,1fr)] sm:tw-grid-cols-[4.5rem_4rem_minmax(0,1fr)_auto]'
+            "
             [class.tw-bg-accent-50]="isImminent(row)"
         >
             <span
@@ -155,35 +160,20 @@
                         class="tw-inline-flex tw-flex-wrap tw-gap-x-1 tw-text-xs tw-text-muted"
                     >
                         @if (row.operationNumber) {
-                            <!-- 運用番号は運用群の色。運用 ID があれば運用行路図へのリンク -->
+                            <!-- 運用番号は共通のチップ（docs/design.md 運用番号のチップ）。
+                                 運用 ID があれば運用行路図へのリンク -->
                             <span class="tw-whitespace-nowrap"
                                 >・
-                                @if (row.operationId) {
-                                    <a
-                                        data-operation-number
-                                        class="tw-rounded tw-px-1 tw-font-bold tw-text-ink tw-no-underline"
-                                        [style.background-color]="
-                                            row.operationNumber
-                                                | operationNumberColor
-                                        "
-                                        [routerLink]="[
-                                            '/operation',
-                                            'route-diagram',
-                                            { operation_id: row.operationId },
-                                        ]"
-                                        >{{ row.operationNumber }}</a
-                                    >
-                                } @else {
-                                    <span
-                                        data-operation-number
-                                        class="tw-rounded tw-px-1 tw-font-bold tw-text-ink"
-                                        [style.background-color]="
-                                            row.operationNumber
-                                                | operationNumberColor
-                                        "
-                                        >{{ row.operationNumber }}</span
-                                    >
-                                }
+                                <app-operation-number-tag
+                                    data-operation-number
+                                    [operationNumber]="row.operationNumber"
+                                    [link]="
+                                        operationTimetableLink(
+                                            row.operationNumber,
+                                            operationLinkAt()
+                                        )
+                                    "
+                                ></app-operation-number-tag>
                             </span>
                         }
                         @if (row.formationNumber) {
@@ -192,14 +182,35 @@
                                     row.formationAgencyName
                                         ? row.formationAgencyName + ' '
                                         : ''
-                                }}<b class="tw-text-ink">{{
-                                    row.formationNumber
-                                }}</b></span
-                            >
+                                }}<b class="tw-text-ink"
+                                    ><app-formation-number-link
+                                        [formationNumber]="row.formationNumber"
+                                    ></app-formation-number-link></b
+                            ></span>
                         }
                     </span>
                 </div>
             </div>
+            @if (canPost()) {
+                <!-- 投稿ボタン（M30）。スマホは 1 行目の右端、sm 以上は行先の右の最後の列。
+                     運用番号の無い行も同じ幅の空きを置き、右端の列をそろえる -->
+                @if (row.operationNumber) {
+                    <button
+                        type="button"
+                        mat-icon-button
+                        class="!tw-text-muted sm:tw-order-last"
+                        aria-label="この列車の運用で投稿"
+                        (click)="openPost(row)"
+                    >
+                        <mat-icon>edit_note</mat-icon>
+                    </button>
+                } @else {
+                    <span
+                        class="tw-size-10 sm:tw-order-last"
+                        aria-hidden="true"
+                    ></span>
+                }
+            }
             <span
                 class="tw-col-span-3 tw-text-xs tw-text-muted sm:tw-col-span-1 sm:tw-text-right"
                 >{{ row.whereText }}</span

@@ -20,9 +20,9 @@ describe('OperationPastTimeSearchFormComponent', () => {
             })
             .compileComponents();
 
-        OperationPastTimeStore.setReferenceDate('2026-10-08');
-        OperationPastTimeStore.setDays(7);
-        OperationPastTimeStore.setIncludeInvalidated(false);
+        TestBed.inject(OperationPastTimeStore).setReferenceDate('2026-10-08');
+        TestBed.inject(OperationPastTimeStore).setDays(7);
+        TestBed.inject(OperationPastTimeStore).setIncludeInvalidated(false);
 
         fixture = TestBed.createComponent(OperationPastTimeSearchFormComponent);
         component = fixture.componentInstance;
@@ -36,9 +36,9 @@ describe('OperationPastTimeSearchFormComponent', () => {
             includeInvalidated: false,
         });
 
-        OperationPastTimeStore.setReferenceDate(null);
-        OperationPastTimeStore.setDays(null);
-        OperationPastTimeStore.setIncludeInvalidated(true);
+        TestBed.inject(OperationPastTimeStore).setReferenceDate(undefined);
+        TestBed.inject(OperationPastTimeStore).setDays(undefined);
+        TestBed.inject(OperationPastTimeStore).setIncludeInvalidated(true);
         fixture.detectChanges();
 
         expect(component.form.getRawValue()).toEqual({
@@ -76,6 +76,16 @@ describe('OperationPastTimeSearchFormComponent', () => {
 
     it('日数が範囲外なら移らない', () => {
         component.form.patchValue({ days: 31 });
+
+        component.onClickSearch();
+
+        expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('日数が 0 なら min のエラーになり移らない', () => {
+        component.form.patchValue({ days: 0 });
+
+        expect(component.form.controls.days.hasError('min')).toBe(true);
 
         component.onClickSearch();
 

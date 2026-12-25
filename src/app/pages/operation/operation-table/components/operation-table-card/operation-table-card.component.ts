@@ -13,6 +13,8 @@ import { OperationTripsDto } from 'src/app/libs/operation/usecase/dtos/operation
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
+import { toAccessibleNumber } from 'src/app/shared/accessible-number.util';
+import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
 import { TripLabelComponent } from 'src/app/shared/trip-label/trip-label.component';
 import { FitWidthDirective } from '../../directives/fit-width.directive';
 import {
@@ -28,7 +30,7 @@ export type RowEdge = {
     up: boolean;
     down: boolean;
     depot: 'out' | 'in' | null;
-    /** 入出庫の端が別の運用への・からの乗り移り（□で描く）か */
+    /** 入出庫の端が別の運用への・からの運番変更（□で描く）か */
     transfer?: boolean;
     /** 端の線の SVG path（viewBox 0 0 16 16）。線が無ければ空文字。 */
     path: string;
@@ -60,7 +62,7 @@ export type RowEnd = {
     stationName: string;
     /** 駅名を 3 文字幅に収める横の縮尺（4 文字以上の駅名だけ 1 未満）。 */
     stationScale: number;
-    time: string;
+    time: string | null;
 };
 
 export type TripRow = {
@@ -68,11 +70,15 @@ export type TripRow = {
     key: string;
     tripDirection: number;
     tripBlockId: string;
+    /** 列車のダイヤ（編集の URL に要る） */
+    tripCalendarId: string | null;
     tripId: string;
     tripNumber: string;
     tripClassName: string;
     tripClassColor: string;
     isDeadhead: boolean;
+    /** 選んでいる臨時ダイヤの列車（◆ を付ける） */
+    isSpecial: boolean;
     depotOut: boolean;
     depotIn: boolean;
     left: RowEnd;
@@ -100,7 +106,7 @@ const STATION_WIDTH = 3;
  * 下り（OUTBOUND）は右 → 左へ流す。地図と同じ向きで行ったり来たりが読める。
  * 行の端の線は、同じ駅で次の列車へ続く（折り返す）ことを表す。
  * 同じ向きへ続けて走るときは、つなぎの行を挟んで Z 字につなぐ。
- * 出庫は ◯、入庫は △ を、線の代わりに端へ置く。別の運用へ・からの乗り移りは □。
+ * 出庫は ◯、入庫は △ を、線の代わりに端へ置く。別の運用へ・からの運番変更は □。
  *
  * 線は本番の罫線文字（┏┗┓┛━）ではなく SVG で描く（字・種別チップ・リンクは HTML）。
  * 列車の行は、発時刻から着時刻へ伸びる種別色の矢印に種別・列番を載せ、余った幅は矢印線が吸う。
@@ -116,6 +122,7 @@ const STATION_WIDTH = 3;
         OperationNumberColorPipe,
         DateFnsPipe,
         TripLabelComponent,
+        SpecialTripMarkComponent,
         FitWidthDirective,
     ],
 })
@@ -124,10 +131,47 @@ export class OperationTableCardComponent {
     readonly stations = input.required<StationDetailsDto[]>();
     readonly tripClasses = input.required<TripClassDetailsDto[]>();
     readonly calendarId = input.required<string | null>();
+    /** 選んでいる臨時ダイヤ。あるときだけ行路図のリンクに引き継ぐ */
+    readonly specialId = input<string | null>(null);
     /** 運用番号が属する群名（実データそのまま）。モック 03: ヘッダの運用番号バッジ。未解決なら非表示。 */
     readonly groupName = input<string>();
     /** 車両の前後の運用（運番が変わるつながり）。取れなければ空 */
     readonly links = input<OperationItineraryLinkDto[]>([]);
+
+    /** 列車番号のメニューの「編集する」に渡す。臨時の列車は臨時ダイヤ、それ以外は開いているダイヤを選んだものとする */
+    editOf(row: TripRow): {
+        trip: { calendarId: string | null; tripBlockId: string };
+        selected: { calendarId: string; isSpecial: boolean };
+    } | null {
+        const calendarId = this.calendarId();
+        // 列車のダイヤが取れていないときは、calendar_id=null の URL を作らない
+        if (!calendarId || !row.tripCalendarId) return null;
+        const specialId = this.specialId();
+        return {
+            trip: {
+                calendarId: row.tripCalendarId,
+                tripBlockId: row.tripBlockId,
+            },
+            selected:
+                row.isSpecial && specialId
+                    ? { calendarId: specialId, isSpecial: true }
+                    : { calendarId, isSpecial: false },
+        };
+    }
+
+    /** 行路図へのリンクの引数。臨時を選んでいるときだけ、ダイヤの組も付ける */
+    readonly routeDiagramParams = computed(() => {
+        const operationId = this.operationTrip().operation.operationId;
+        const calendarId = this.calendarId();
+        const specialId = this.specialId();
+        return specialId && calendarId
+            ? {
+                  operation_id: operationId,
+                  calendar_id: calendarId,
+                  special_id: specialId,
+              }
+            : { operation_id: operationId };
+    });
 
     readonly #formatStationName = new OperationTableFormatStationNamePipe();
     readonly #formatTripClassName = new OperationTableFormatTripClassNamePipe();
@@ -169,7 +213,7 @@ export class OperationTableCardComponent {
         const tripClassById = this.#tripClassById();
         const trips = this.operationTrip().trips;
 
-        const end = (stationId: string, time: string): RowEnd => {
+        const end = (stationId: string, time: string | null): RowEnd => {
             const stationName = this.#formatStationName.transform(
                 stationNameById.get(stationId),
             );
@@ -183,7 +227,7 @@ export class OperationTableCardComponent {
         };
 
         // 前の列車の終点から次の列車が出る（入庫・出庫で切れていない）
-        // 乗り移り（決まり 2 のつながり）は入出庫の値に頼らず、つながりで見分ける
+        // 運番変更（決まり 2 のつながり）は入出庫の値に頼らず、つながりで見分ける
         const transferAt = (index: number, side: 'in' | 'out'): boolean => {
             const item = trips[index];
             return (
@@ -196,7 +240,7 @@ export class OperationTableCardComponent {
                 })
             );
         };
-        // 入出庫と乗り移りは、どちらもそこで線を切る
+        // 入出庫と運番変更は、どちらもそこで線を切る
         const cutsAfter = (index: number): boolean =>
             !!trips[index]?.trip.depotIn || transferAt(index, 'in');
         const cutsBefore = (index: number): boolean =>
@@ -207,6 +251,7 @@ export class OperationTableCardComponent {
             !cutsAfter(index) &&
             !cutsBefore(index + 1);
 
+        const specialId = this.specialId();
         const rows: CardRow[] = [];
         trips.forEach((tripOperationList, index) => {
             const trip = tripOperationList.trip;
@@ -245,11 +290,13 @@ export class OperationTableCardComponent {
                 key: tripOperationList.tripOperationListId,
                 tripDirection: trip.tripDirection,
                 tripBlockId: trip.tripBlockId,
+                tripCalendarId: trip.calendarId ?? null,
                 tripId: trip.tripId,
                 tripNumber: trip.tripNumber,
                 tripClassName,
-                tripClassColor: tripClass?.tripClassColor ?? '#9e9e9e',
+                tripClassColor: tripClass?.tripClassColor ?? '#8a8a8a',
                 isDeadhead: tripClassName.includes('回送'),
+                isSpecial: !!specialId && trip.calendarId === specialId,
                 depotOut: !!trip.depotOut,
                 depotIn: !!trip.depotIn,
                 left: isInbound ? start : finish,
@@ -296,4 +343,12 @@ export class OperationTableCardComponent {
     });
 
     readonly tripCount = computed(() => this.operationTrip().trips.length);
+
+    /** 見出しの運用番号リンクの読み上げ名 */
+    readonly operationName = computed(() =>
+        toAccessibleNumber(
+            '運用',
+            this.operationTrip().operation.operationNumber,
+        ),
+    );
 }

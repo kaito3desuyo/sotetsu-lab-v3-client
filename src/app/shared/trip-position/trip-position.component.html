@@ -10,6 +10,14 @@
     class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-0.5 tw-text-xs tw-leading-4"
 >
     @if (!!current) {
+        <!-- ◆ は種別の左隣（運用表・時刻表と同じ）。臨時ダイヤの列車だけ。
+             ここの種別チップは sm（14.5px）で、箱の中心は ◆ とそろう（実測で差 0。運用表の -1px の補正は要らない） -->
+        @if (isSpecial()) {
+            <app-special-trip-mark
+                class="-tw-mr-1 tw-text-xs"
+                mark="special"
+            ></app-special-trip-mark>
+        }
         <!-- 種別 列車番号（共通部品）。列車番号だけが全線時刻表へのリンク（ユーザー指示 2026-10-05） -->
         <app-trip-label
             class="tw-text-ink"
@@ -239,5 +247,5 @@
     </span>
 </div>
 
-<!-- 別の運用への・からの乗り移りの印。隣の「出庫前○」「入庫済△」が文字なので、ここも文字の □（ユーザー指示 2026-10-13。◎ は図で小さく ⊙ に見えるので □ にそろえた） -->
+<!-- 別の運用への・からの運番変更の印。隣の「出庫前○」「入庫済△」が文字なので、ここも文字の □（ユーザー指示 2026-10-13。◎ は図で小さく ⊙ に見えるので □ にそろえた） -->
 <ng-template #transferMark><span aria-hidden="true">□</span></ng-template>

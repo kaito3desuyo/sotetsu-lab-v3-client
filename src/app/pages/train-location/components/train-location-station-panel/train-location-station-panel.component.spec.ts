@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { StationArrival } from '../../interfaces/station-arrival.interface';
 import { TrainLocationStationPanelComponent } from './train-location-station-panel.component';
@@ -10,7 +11,7 @@ function arrival(o: Partial<StationArrival>): StationArrival {
     return {
         tripId: 't',
         direction: 'inbound',
-        time: new Date(2026, 8, 26, 10, 4),
+        time: new Date('2026-09-26T01:04:00Z'),
         minutesUntil: 4.1,
         isPassing: false,
         isTerminal: false,
@@ -30,13 +31,18 @@ function arrival(o: Partial<StationArrival>): StationArrival {
 
 describe('TrainLocationStationPanelComponent', () => {
     let fixture: ComponentFixture<TrainLocationStationPanelComponent>;
+    const open = jest.fn();
     const el = () => fixture.nativeElement as HTMLElement;
 
     beforeEach(() => {
         localStorage.clear();
+        open.mockClear();
         TestBed.configureTestingModule({
             imports: [TrainLocationStationPanelComponent],
-            providers: [provideRouter([])],
+            providers: [
+                provideRouter([]),
+                { provide: OperationPostDialogService, useValue: { open } },
+            ],
         });
         fixture = TestBed.createComponent(TrainLocationStationPanelComponent);
     });
@@ -45,7 +51,7 @@ describe('TrainLocationStationPanelComponent', () => {
         fixture.componentRef.setInput('stationId', null);
         fixture.detectChanges();
 
-        expect(el()).toHaveTextContent(/図の駅名を押して駅を選ぶ/);
+        expect(el()).toHaveTextContent(/図の駅名を選択してください/);
     });
 
     it('上り・下りの見出しと行（あと何分・時刻・行先・列番・運用・いまどこか）を出す', () => {
@@ -114,14 +120,14 @@ describe('TrainLocationStationPanelComponent', () => {
         fixture.detectChanges();
 
         const tag = el().querySelector(
-            '[data-operation-number]',
+            '[data-operation-number] a, [data-operation-number] span',
         ) as HTMLElement;
         expect(tag.textContent?.trim()).toBe('30K');
         expect(el()).not.toHaveTextContent(/運用/);
         expect(tag).toHaveStyle({ backgroundColor: 'rgba(183, 28, 28, 0.12)' });
     });
 
-    it('運用番号は運用行路図へのリンク（運用 ID が無ければリンクにしない）', () => {
+    it('運用番号は今日の運用別時刻表へのリンク（運用番号が無ければチップを出さない）', () => {
         fixture.componentRef.setInput('stationId', 'C');
         fixture.componentRef.setInput('stationName', '二俣川');
         fixture.componentRef.setInput('arrivals', {
@@ -130,21 +136,53 @@ describe('TrainLocationStationPanelComponent', () => {
                 arrival({
                     tripId: 'b',
                     direction: 'outbound',
-                    operationId: undefined,
+                    operationNumber: undefined,
                 }),
             ],
         });
         fixture.detectChanges();
 
-        const links = el().querySelectorAll('a[data-operation-number]');
+        const links = el().querySelectorAll('[data-operation-number] a');
         expect(links).toHaveLength(1);
         expect(links[0]).toHaveAttribute(
             'href',
-            '/operation/route-diagram;operation_id=op-30k',
+            '/timetable/operation;operation_number=30K',
         );
+    });
+
+    it('今日でないダイヤを見ているときは、運用番号をそのダイヤの形で開く', () => {
+        fixture.componentRef.setInput('stationId', 'C');
+        fixture.componentRef.setInput('stationName', '二俣川');
+        fixture.componentRef.setInput('operationLinkAt', {
+            calendarId: 'cal-x',
+        });
+        fixture.componentRef.setInput('arrivals', {
+            inbound: [arrival({ tripId: 'a' })],
+            outbound: [],
+        });
+        fixture.detectChanges();
+
+        expect(el().querySelector('[data-operation-number] a')).toHaveAttribute(
+            'href',
+            '/timetable/operation;operation_number=30K;calendar_id=cal-x',
+        );
+    });
+
+    it('編成番号は編成別時刻表へのリンク（今の見込みなので日付は付けない）', () => {
+        fixture.componentRef.setInput('stationId', 'C');
+        fixture.componentRef.setInput('stationName', '二俣川');
+        fixture.componentRef.setInput('arrivals', {
+            inbound: [arrival({})],
+            outbound: [],
+        });
+        fixture.detectChanges();
+
         expect(
-            el().querySelectorAll('span[data-operation-number]'),
-        ).toHaveLength(1);
+            el().querySelector('a[href*="/timetable/formation"]'),
+        ).toHaveAttribute(
+            'href',
+            '/timetable/formation;formation_number=20104',
+        );
     });
 
     it('種別が変わる駅を選んでいるときは 2 段: 上の段に変更前「各停 7416 →」、主の段に変更後', () => {
@@ -248,7 +286,9 @@ describe('TrainLocationStationPanelComponent', () => {
         fixture.componentRef.setInput('stationId', 'C');
         fixture.componentRef.setInput('stationName', '二俣川');
         fixture.componentRef.setInput('arrivals', {
-            inbound: [arrival({ departureTime: new Date(2026, 8, 26, 10, 6) })],
+            inbound: [
+                arrival({ departureTime: new Date('2026-09-26T01:06:00Z') }),
+            ],
             outbound: [arrival({ tripId: 'x', direction: 'outbound' })],
         });
         fixture.detectChanges();
@@ -385,5 +425,75 @@ describe('TrainLocationStationPanelComponent', () => {
         ) as HTMLElement;
         const container = operationSpan.parentElement as HTMLElement;
         expect(container.className).toContain('tw-flex-wrap');
+    });
+
+    describe('投稿ボタン', () => {
+        const buttons = () =>
+            el().querySelectorAll<HTMLButtonElement>(
+                'button[aria-label="この列車の運用で投稿"]',
+            );
+        const setup = (canPost: boolean) => {
+            fixture.componentRef.setInput('stationId', 'C');
+            fixture.componentRef.setInput('stationName', '二俣川');
+            fixture.componentRef.setInput('canPost', canPost);
+            fixture.componentRef.setInput('arrivals', {
+                inbound: [
+                    arrival({ tripId: 'a', operationNumber: '30K' }),
+                    arrival({ tripId: 'b', operationNumber: undefined }),
+                ],
+                outbound: [],
+            });
+            fixture.detectChanges();
+        };
+
+        it('canPost のとき運用番号のある行だけに出る', () => {
+            setup(true);
+            expect(buttons()).toHaveLength(1);
+        });
+
+        it('canPost が false では出ない', () => {
+            setup(false);
+            expect(buttons()).toHaveLength(0);
+        });
+
+        it('canPost が false では元の列のまま・空きの要素も置かない', () => {
+            setup(false);
+            const row = el().querySelector<HTMLElement>('div.tw-grid');
+            expect(row?.className).toContain(
+                'tw-grid-cols-[4.5rem_4rem_minmax(0,1fr)]',
+            );
+            expect(row?.className).toContain(
+                'sm:tw-grid-cols-[4.5rem_4rem_minmax(0,1fr)_auto]',
+            );
+            expect(row?.className).not.toContain('_auto_auto');
+            expect(el().querySelector('.tw-size-10')).toBeNull();
+        });
+
+        it('押すと運用番号だけ埋めた投稿ダイアログを開く', () => {
+            setup(true);
+            buttons()[0].click();
+            expect(open).toHaveBeenCalledWith('train_location', {
+                operationNumber: '30K',
+            });
+        });
+    });
+
+    it('時刻は端末の時差によらず日本時間で出す', () => {
+        fixture.componentRef.setInput('stationId', 'C');
+        fixture.componentRef.setInput('stationName', '二俣川');
+        fixture.componentRef.setInput('arrivals', {
+            inbound: [
+                arrival({
+                    time: new Date('2026-11-13T01:25:00Z'),
+                    departureTime: new Date('2026-11-13T01:27:00Z'),
+                }),
+            ],
+            outbound: [],
+        });
+        fixture.detectChanges();
+
+        const text = el().textContent ?? '';
+        expect(text).toContain('10:25');
+        expect(text).toContain('10:27');
     });
 });

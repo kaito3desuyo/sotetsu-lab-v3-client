@@ -81,7 +81,7 @@
                                         calendar.date
                                             | dateFns
                                                 : {
-                                                      format: 'MM/dd',
+                                                      format: 'M/d',
                                                       parseFormat: 'yyyy-MM-dd',
                                                   }
                                     }}
@@ -102,11 +102,15 @@
                     ) {
                         <tr>
                             <!-- 行が折り返しで高くなっても、編成番号は 1 段目のタグと並べる。
-                                 行の高さはタグの段（22px）に合わせる -->
+                                 行の高さはタグの段（24px）に合わせる -->
                             <th
-                                class="tw-sticky tw-left-0 tw-z-10 tw-whitespace-nowrap tw-align-top tw-tabular-nums tw-leading-[22px]"
+                                class="tw-sticky tw-left-0 tw-z-10 tw-whitespace-nowrap tw-align-top tw-tabular-nums tw-leading-[24px]"
                             >
-                                {{ formation.formationNumber }}
+                                <app-formation-number-link
+                                    [formationNumber]="
+                                        formation.formationNumber
+                                    "
+                                ></app-formation-number-link>
                             </th>
                             @for (
                                 calendar of calendars();
@@ -120,7 +124,7 @@
                                      （4 案を実物で比較してユーザーが選択 2026-09-24） -->
                                 <td class="tw-align-top">
                                     @if (
-                                        operationSightings()?.[
+                                        cellSightings()?.[
                                             formation.formationId
                                         ]?.[calendar.date]
                                     ) {
@@ -128,7 +132,7 @@
                                             class="tw-flex tw-w-[8rem] tw-flex-row tw-flex-wrap tw-items-center tw-gap-y-1"
                                         >
                                             @for (
-                                                sighting of operationSightings()[
+                                                sighting of cellSightings()[
                                                     formation.formationId
                                                 ][calendar.date];
                                                 track sighting.operationSightingId;
@@ -145,13 +149,12 @@
                                                                       'operationNumber',
                                                               };
                                                 @let borderEnabled =
-                                                    sighting.invalidation !==
-                                                    null;
-                                                <!-- 段の高さは 22px に丸める。タグの実寸 21.5px のままだと
+                                                    !!sighting.invalidation;
+                                                <!-- 段の高さはタグと同じ 24px。以前はタグの実寸 21.5px のままだと
                                                      行の高さが端数になり、sticky な編成の列で下罫が
-                                                     ところどころ消えた（390px で実測） -->
+                                                     ところどころ消えたので 22px に丸めていた（390px で実測）。タグは 2026-11-13 に 24px ちょうどにした -->
                                                 <span
-                                                    class="tw-inline-flex tw-h-[22px] tw-items-center"
+                                                    class="tw-inline-flex tw-h-6 tw-items-center"
                                                 >
                                                     @if (!first) {
                                                         <span
@@ -170,42 +173,45 @@
                                                         [borderColor]="
                                                             invalidatedBorderColor
                                                         "
-                                                        [link]="[
-                                                            '/operation',
-                                                            'route-diagram',
-                                                            {
-                                                                operation_id:
-                                                                    sighting.operationId,
-                                                            },
-                                                        ]"
-                                                        [contextMenus]="[
-                                                            {
-                                                                icon: 'block',
-                                                                text: '無効化',
-                                                                disabled:
-                                                                    contextMenuDisabled() ||
-                                                                    !!sighting.sightedAsOperation ||
-                                                                    sighting.invalidation !==
-                                                                        null,
-                                                                onClick:
-                                                                    generateOnClickInvalidateCallback(
-                                                                        sighting
-                                                                    ),
-                                                            },
-                                                            {
-                                                                icon: 'restore',
-                                                                text: '復元',
-                                                                disabled:
-                                                                    contextMenuDisabled() ||
-                                                                    !!sighting.sightedAsOperation ||
-                                                                    sighting.invalidation ===
-                                                                        null,
-                                                                onClick:
-                                                                    generateOnClickRestoreCallback(
-                                                                        sighting
-                                                                    ),
-                                                            },
-                                                        ]"
+                                                        [link]="
+                                                            operationTimetableLink(
+                                                                operationNumber,
+                                                                {
+                                                                    date: calendar.date,
+                                                                }
+                                                            )
+                                                        "
+                                                        [contextMenus]="
+                                                            withAuthorMenu(
+                                                                [
+                                                                    {
+                                                                        icon: 'block',
+                                                                        text: '無効化',
+                                                                        disabled:
+                                                                            contextMenuDisabled() ||
+                                                                            !!sighting.sightedAsOperation ||
+                                                                            !!sighting.invalidation,
+                                                                        onClick:
+                                                                            generateOnClickInvalidateCallback(
+                                                                                sighting
+                                                                            ),
+                                                                    },
+                                                                    {
+                                                                        icon: 'restore',
+                                                                        text: '復元',
+                                                                        disabled:
+                                                                            contextMenuDisabled() ||
+                                                                            !!sighting.sightedAsOperation ||
+                                                                            !sighting.invalidation,
+                                                                        onClick:
+                                                                            generateOnClickRestoreCallback(
+                                                                                sighting
+                                                                            ),
+                                                                    },
+                                                                ],
+                                                                sighting
+                                                            )
+                                                        "
                                                         [inferred]="
                                                             !!sighting.sightedAsOperation
                                                         "
@@ -214,7 +220,7 @@
                                                                 ? sighting
                                                                       .sightedAsOperation
                                                                       .operationNumber +
-                                                                  'の目撃から同日引き継ぎで推測した運用'
+                                                                  'の目撃から同日引き継ぎで推定した運用'
                                                                 : null
                                                         "
                                                     ></app-operation-number-tag>

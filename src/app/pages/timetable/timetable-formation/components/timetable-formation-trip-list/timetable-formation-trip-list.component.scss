@@ -1,0 +1,11 @@
+@use '@angular/material' as mat;
+
+:host {
+    // 右の矢羽根の mat-icon-button の押せる範囲は 40px。既定の 48px だと、隣の運用番号の札や上下の行に重なる。
+    // M2 テーマはトークンを html に置くので、:host で上書きすれば届く（全線時刻表と同じ）
+    @include mat.icon-button-overrides(
+        (
+            touch-target-size: 40px,
+        )
+    );
+}

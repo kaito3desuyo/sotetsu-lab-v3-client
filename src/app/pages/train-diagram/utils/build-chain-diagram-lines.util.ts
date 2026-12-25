@@ -1,9 +1,14 @@
+import { AllKeys } from 'src/app/core/utils/all-keys';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { isTransferEnd } from 'src/app/libs/operation/usecase/transfer-marker.util';
 import { StationAxis } from 'src/app/shared/diagram-scale';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { timedStops } from 'src/app/shared/train-position.util';
+import {
+    pickLastTripOperationList,
+    pickTripOperationList,
+} from 'src/app/shared/pick-trip-operation-list.util';
 import { StationAxisObservation } from './fit-station-axis.util';
 import { estimatePassingStops } from './estimate-passing-times.util';
 import {
@@ -31,6 +36,34 @@ type ChainStopOwner = {
 };
 
 /**
+ * 停車の浅いコピー。展開（...）はビルドで遅い補助関数になるため、項目を書き並べる
+ * （AllKeys で TimeDetailsDto に項目が増えたときの書き漏らしを防ぐ）。
+ */
+function copyTimeDetails(time: TimeDetailsDto): TimeDetailsDto {
+    const copy: AllKeys<TimeDetailsDto> = {
+        timeId: time.timeId,
+        tripId: time.tripId,
+        stationId: time.stationId,
+        stopId: time.stopId,
+        stopSequence: time.stopSequence,
+        pickupType: time.pickupType,
+        dropoffType: time.dropoffType,
+        arrivalDays: time.arrivalDays,
+        arrivalTime: time.arrivalTime,
+        departureDays: time.departureDays,
+        departureTime: time.departureTime,
+        createdAt: time.createdAt,
+        updatedAt: time.updatedAt,
+        trip: time.trip,
+        station: time.station,
+        stop: time.stop,
+        startTripOperationLists: time.startTripOperationLists,
+        endTripOperationLists: time.endTripOperationLists,
+    };
+    return copy;
+}
+
+/**
  * 続きの順に並んだ trips の times を 1 本の停車列につなげる。
  *
  * つなぎ目の駅 X（前の列車の最後の停車＝次の列車の最初の停車、findContinuations の
@@ -56,11 +89,9 @@ function buildMergedStops(trips: readonly TripDetailsDto[]): {
         sorted.forEach((stop, idxInTrip) => {
             if (tripIndex > 0 && idxInTrip === 0 && allStops.length > 0) {
                 const prev = allStops[allStops.length - 1];
-                const merged: TimeDetailsDto = {
-                    ...prev,
-                    departureTime: stop.departureTime,
-                    departureDays: stop.departureDays,
-                };
+                const merged = copyTimeDetails(prev);
+                merged.departureTime = stop.departureTime;
+                merged.departureDays = stop.departureDays;
                 allStops[allStops.length - 1] = merged;
                 const prevOwner = ownerByStop.get(prev);
                 ownerByStop.delete(prev);
@@ -70,7 +101,7 @@ function buildMergedStops(trips: readonly TripDetailsDto[]): {
                 });
                 return;
             }
-            const copy: TimeDetailsDto = { ...stop };
+            const copy = copyTimeDetails(stop);
             allStops.push(copy);
             ownerByStop.set(copy, {
                 arrTripIndex: tripIndex,
@@ -145,8 +176,12 @@ export function buildChainDiagramLines(params: {
      * 線が切れる区間（分断）の途中にある時刻の空の通過駅を推測で埋めて描き直す。
      */
     standardRunMinutes?: ReadonlyMap<string, number>;
-    /** 車両の前後の運用。入出庫の端が乗り移りなら印を □ にする。省略は空 */
+    /** 車両の前後の運用。入出庫の端が運番変更なら印を □ にする。省略は空 */
     itineraryLinks?: readonly OperationItineraryLinkDto[];
+    /** 臨時ダイヤの calendarId。列車の calendarId がここにあれば isSpecial を付ける。省略は付けない */
+    specialCalendarIds?: ReadonlySet<string>;
+    /** 見ているダイヤの運用の id。列車の運用の行をこの中から選ぶ。省略は先頭・末尾の行 */
+    allowedOperationIds?: ReadonlySet<string>;
 }): TripDiagramLine[] {
     const {
         trips,
@@ -156,6 +191,8 @@ export function buildChainDiagramLines(params: {
         stationNameById,
         standardRunMinutes,
         itineraryLinks = [],
+        specialCalendarIds,
+        allowedOperationIds,
     } = params;
     if (trips.length === 0) {
         return [];
@@ -468,13 +505,15 @@ export function buildChainDiagramLines(params: {
         // なので、trip 自身の最初/最後の時刻のある停車が軸上に無ければ印は置かない
         // （軸の外の入出庫を、軸の切れ目の駅に誤って表示しないため）。
         const depotMarks: TripDiagramDepotMark[] = [];
-        // 入出庫と乗り移り（つながりで見分ける）は、どちらも端に印を置く
+        // 入出庫と運番変更（つながりで見分ける）は、どちらも端に印を置く
         const transferOut =
             index === 0 &&
             isTransferEnd({
                 side: 'out',
-                tripOperationListId:
-                    trip.tripOperationLists?.[0]?.tripOperationListId,
+                tripOperationListId: pickTripOperationList(
+                    trip,
+                    allowedOperationIds,
+                )?.tripOperationListId,
                 tripId: trip.tripId,
                 links: itineraryLinks as OperationItineraryLinkDto[],
             });
@@ -482,8 +521,10 @@ export function buildChainDiagramLines(params: {
             index === trips.length - 1 &&
             isTransferEnd({
                 side: 'in',
-                tripOperationListId:
-                    trip.tripOperationLists?.at(-1)?.tripOperationListId,
+                tripOperationListId: pickLastTripOperationList(
+                    trip,
+                    allowedOperationIds,
+                )?.tripOperationListId,
                 tripId: trip.tripId,
                 links: itineraryLinks as OperationItineraryLinkDto[],
             });
@@ -494,14 +535,16 @@ export function buildChainDiagramLines(params: {
                 axisStationIds.has(ownFirstStop.stationId)
             ) {
                 const firstPoint = state.allPoints[0];
-                depotMarks.push({
+                // transfer は無いときは項目ごと作らない（undefined を入れない）
+                const mark: TripDiagramDepotMark = {
                     kind: 'out',
-                    ...(transferOut && !trip.depotOut
-                        ? { transfer: true }
-                        : {}),
                     minute: firstPoint.minute,
                     y: firstPoint.y,
-                });
+                };
+                if (transferOut && !trip.depotOut) {
+                    mark.transfer = true;
+                }
+                depotMarks.push(mark);
             }
         }
         if (index === trips.length - 1 && (trip.depotIn || transferIn)) {
@@ -512,23 +555,31 @@ export function buildChainDiagramLines(params: {
                 axisStationIds.has(ownLastStop.stationId)
             ) {
                 const lastPoint = state.allPoints[state.allPoints.length - 1];
-                depotMarks.push({
+                const mark: TripDiagramDepotMark = {
                     kind: 'in',
-                    ...(transferIn && !trip.depotIn ? { transfer: true } : {}),
                     minute: lastPoint.minute,
                     y: lastPoint.y,
-                });
+                };
+                if (transferIn && !trip.depotIn) {
+                    mark.transfer = true;
+                }
+                depotMarks.push(mark);
             }
         }
 
         const stopLabels: TripDiagramStopLabel[] = state.stopLabels.map(
-            (label, i) => ({
-                ...label,
-                side: computeStopLabelSide(
-                    state.allPoints,
-                    state.stopLabelPointIndices[i],
-                ),
-            }),
+            (label, i) => {
+                const withSide: AllKeys<TripDiagramStopLabel> = {
+                    minute: label.minute,
+                    y: label.y,
+                    text: label.text,
+                    side: computeStopLabelSide(
+                        state.allPoints,
+                        state.stopLabelPointIndices[i],
+                    ),
+                };
+                return withSide;
+            },
         );
 
         lines.push({
@@ -536,6 +587,10 @@ export function buildChainDiagramLines(params: {
             tripNumber: trip.tripNumber ?? '',
             tripClassColor: trip.tripClass?.tripClassColor ?? '#8a8a8a',
             isDeadhead: trip.tripClassId === undefined,
+            isSpecial:
+                !!trip.calendarId && specialCalendarIds?.has(trip.calendarId)
+                    ? true
+                    : undefined,
             segments: filteredSegments,
             throughLabels,
             stopLabels,

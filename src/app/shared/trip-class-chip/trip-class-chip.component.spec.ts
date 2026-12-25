@@ -57,7 +57,7 @@ describe('TripClassChipComponent', () => {
     it('色が無いときはグレーで塗る', () => {
         fixture.componentInstance.color.set(null);
         fixture.detectChanges();
-        expect(chip().className).toContain('tw-bg-grey-500');
+        expect(chip().className).toContain('tw-bg-[#8a8a8a]');
         expect(chip()).toHaveStyle({ backgroundColor: '' });
     });
 
@@ -70,5 +70,14 @@ describe('TripClassChipComponent', () => {
         fixture.componentInstance.size.set('sm');
         fixture.detectChanges();
         expect(chip().className).toContain('tw-text-[10px]');
+    });
+
+    // ユーザー決定 2026-12-22: md は全ページでちょうど 20px（19px だと縦中心が半ピクセルになる）
+    it('size=md は高さ 20px（tw-h-5 と行高 20px）で、上下の padding を持たない', () => {
+        const cls = chip().className.split(/\s+/);
+        expect(cls).toContain('tw-h-5');
+        expect(cls).toContain('tw-leading-5');
+        expect(cls).not.toContain('tw-leading-tight');
+        expect(cls).not.toContain('tw-py-0.5');
     });
 });

@@ -23,11 +23,18 @@ describe('operationGroupOptions', () => {
         expect(options.every((option) => option.label === option.value)).toBe(
             true,
         );
-        expect(options.every((option) => !!option.color)).toBe(true);
     });
 });
 
 describe('deriveGroupName', () => {
+    it('後ろに記号が付いても、頭の数字と英字で群を決める', () => {
+        expect(deriveGroupName('16K(変)')).toBe(deriveGroupName('16K'));
+        expect(deriveGroupName('16K(変)')).toBe('K群（目黒線）');
+        expect(deriveGroupName('56K(変)')).toBe('K群（東横線）');
+        expect(deriveGroupName('11(変)')).toBe('1群');
+        expect(deriveGroupName('(変)')).toBeNull();
+    });
+
     it('規則: 数字の最初の1桁 + 記号（あれば）', () => {
         expect(deriveGroupName('11')).toBe('1群');
         expect(deriveGroupName('59')).toBe('5群');

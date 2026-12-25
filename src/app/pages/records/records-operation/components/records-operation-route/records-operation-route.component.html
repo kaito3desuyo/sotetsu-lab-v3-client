@@ -1,0 +1,27 @@
+@if (lines().length > 0) {
+    <section
+        class="tw-flex tw-flex-col tw-gap-2 tw-rounded-card tw-bg-white tw-p-4 tw-text-sm"
+        data-testid="records-route"
+    >
+        <h2 class="tw-m-0 tw-text-lg tw-font-bold">行路</h2>
+        @for (row of lines(); track row.calendarId) {
+            <div
+                class="tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-1"
+                data-testid="route-row"
+            >
+                <span class="tw-text-muted" data-testid="route-calendar">{{
+                    row.calendarLabel
+                }}</span>
+                <span data-testid="route-line"
+                    >{{ row.start }} → {{ row.end }}</span
+                >
+                <a
+                    class="app-hit-area tw-ml-auto tw-text-accent-ink tw-underline"
+                    data-testid="route-link"
+                    [routerLink]="row.link"
+                    >運用別時刻表で見る</a
+                >
+            </div>
+        }
+    </section>
+}

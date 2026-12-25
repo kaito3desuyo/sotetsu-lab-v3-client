@@ -7,12 +7,13 @@
     alwaysVisible() || isAwaitingOperationTrips() || routeOptions().length > 0
 ) {
     <app-control-band
-        [summary]="summary()"
+        collapse="box"
+        [summaryParts]="summary()"
         [filterActive]="!isAwaitingOperationTrips() && filterActive()"
     >
         <ng-content select="[bandLead]"></ng-content>
         @if (isAwaitingOperationTrips() || routeOptions().length > 0) {
-            <p class="tw-m-0 tw-mb-2 tw-text-xs tw-text-grey-600">
+            <p class="tw-m-0 tw-mb-2 tw-text-xs tw-text-muted">
                 路線で絞り込み
             </p>
             @if (isAwaitingOperationTrips()) {
@@ -21,6 +22,7 @@
                 ></app-skeleton-chips>
             } @else {
                 <app-filter-chips
+                    ariaLabel="路線で絞り込み"
                     mode="multiple"
                     [scrollMode]="true"
                     [options]="routeOptions()"

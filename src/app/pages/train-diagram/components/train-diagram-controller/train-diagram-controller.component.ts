@@ -6,17 +6,24 @@ import {
     input,
     output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDateFnsModule } from '@angular/material-date-fns-adapter';
+import { DateAdapter, MAT_DATE_LOCALE } from '@angular/material/core';
+import {
+    MatDatepickerInputEvent,
+    MatDatepickerModule,
+} from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectChange, MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { format, parse } from 'date-fns';
+import { ja } from 'date-fns/locale';
 import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
-import { AgencyListStateQuery } from 'src/app/global-states/agency-list.state';
-import { CalendarListStateQuery } from 'src/app/global-states/calendar-list.state';
-import { RouteStationListStateQuery } from 'src/app/global-states/route-station-list.state';
+import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import type { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import {
     FilterChipOption,
@@ -30,6 +37,10 @@ import {
     DIAGRAM_START_HOUR,
     formatHourLabel,
 } from '../../utils/diagram-timeline.util';
+import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
+import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-toggle.component';
+import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggle-option.type';
+import { CustomDateFnsAdapter } from 'src/app/shared/custom-date-fns-adapter';
 
 /**
  * N1 ダイヤグラムの操作部（5.7）: 畳まない 2 行の表示設定（列車位置情報と同じ・
@@ -52,24 +63,39 @@ import {
     imports: [
         MatFormFieldModule,
         MatSelectModule,
-        MatButtonToggleModule,
+        MatInputModule,
+        MatDatepickerModule,
+        MatDateFnsModule,
+        SegmentToggleComponent,
         MatButtonModule,
         MatIconModule,
         MatTooltipModule,
         FilterChipsComponent,
+        LazyOptionsDirective,
+    ],
+    providers: [
+        { provide: MAT_DATE_LOCALE, useValue: ja },
+        { provide: DateAdapter, useClass: CustomDateFnsAdapter },
     ],
 })
 export class TrainDiagramControllerComponent {
-    readonly #calendarListStateQuery = inject(CalendarListStateQuery);
-    readonly #routeStationListStateQuery = inject(RouteStationListStateQuery);
-    readonly #agencyListStateQuery = inject(AgencyListStateQuery);
+    readonly #calendarListState = inject(CalendarListState);
+    readonly #routeStationListState = inject(RouteStationListState);
+    readonly #agencyListState = inject(AgencyListState);
 
     readonly calendarId = input<string | null>(null);
+    /** 日付モードで開いている日（yyyy-MM-dd）。ダイヤで開いているときは null */
+    readonly date = input<string | null>(null);
     readonly selectedRouteIds = input<string[]>([]);
     readonly directionFilter = input<DiagramDirectionFilter>('both');
     readonly showNowButton = input<boolean>(false);
 
     readonly calendarIdChange = output<string>();
+    readonly modeChange = output<'calendar' | 'date'>();
+    /** 選んだ日（yyyy-MM-dd） */
+    readonly dateChange = output<string>();
+    /** 今日の日付モードで開く */
+    readonly todayClick = output<void>();
     readonly routeIdsChange = output<string[]>();
     readonly directionFilterChange = output<DiagramDirectionFilter>();
     readonly jumpToHour = output<number>();
@@ -78,25 +104,54 @@ export class TrainDiagramControllerComponent {
 
     readonly jumpHours = DIAGRAM_JUMP_HOURS;
 
-    readonly calendars = toSignal(this.#calendarListStateQuery.calendars$, {
-        initialValue: [],
-    });
-    readonly routes = toSignal(
-        this.#routeStationListStateQuery.routeStations$,
-        { initialValue: [] },
+    readonly directionOptions: readonly SegmentToggleOption[] = [
+        { value: 'up', label: '上り' },
+        { value: 'down', label: '下り' },
+        { value: 'both', label: '両方' },
+    ];
+
+    /** ダイヤで開いていれば 'calendar'。calendar_id が無ければ日付モード */
+    readonly mode = computed<'calendar' | 'date'>(() =>
+        this.calendarId() || !this.date() ? 'calendar' : 'date',
     );
-    readonly agencies = toSignal(this.#agencyListStateQuery.agencies$, {
-        initialValue: [],
+    readonly modeOptions: readonly SegmentToggleOption[] = [
+        { value: 'calendar', label: 'ダイヤ' },
+        { value: 'date', label: '日付' },
+    ];
+    /** 日付入力の値 */
+    readonly dateValue = computed(() => {
+        const date = this.date();
+        return date ? parse(date, 'yyyy-MM-dd', new Date()) : null;
     });
+
+    onModeChange(value: FilterChipValue): void {
+        this.modeChange.emit(value as 'calendar' | 'date');
+    }
+
+    onDateInput(event: MatDatepickerInputEvent<Date>): void {
+        if (event.value) {
+            this.dateChange.emit(format(event.value, 'yyyy-MM-dd'));
+        }
+    }
+
+    onDirectionChange(value: FilterChipValue): void {
+        this.directionFilterChange.emit(value as DiagramDirectionFilter);
+    }
+
+    readonly calendars = this.#calendarListState.calendars;
+    readonly routes = this.#routeStationListState.routeStations;
+    readonly agencies = this.#agencyListState.agencies;
 
     readonly routeOptions = computed<FilterChipOption[]>(() =>
         buildRouteOptions(this.routes(), this.agencies()),
     );
 
+    /** 選んでいるダイヤ。選択肢を作る前（lazy-options）の select の表示にも使う。 */
+    readonly selectedCalendar = computed(() =>
+        this.calendars().find((c) => c.calendarId === this.calendarId()),
+    );
     readonly calendarLabel = computed(() => {
-        const calendar = this.calendars().find(
-            (c) => c.calendarId === this.calendarId(),
-        );
+        const calendar = this.selectedCalendar();
         return calendar ? formatCalendarSummaryLabel(calendar) : 'ダイヤ未選択';
     });
 

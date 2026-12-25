@@ -71,11 +71,16 @@ const ROW_BOTTOM_MARGIN = 32;
 const OUTPUT_COLUMN_WIDTH = 64;
 /** 「図外」の列の見出しの色（grey-500） */
 const OUTSIDE_HEADER_COLOR = '#9e9e9e';
+/** 臨時列車の ◆ の色（tokens.css の --color-accent-deep と同じ。画像にも出すので変数でなく実色） */
+const SPECIAL_MARK_COLOR = 'oklch(52% 0.2 48.5)';
+/** ◆ を上げる量（px）。実測で種別チップの中心より 1px 下に見えたため（2026-12-22） */
+const SPECIAL_MARK_DY = 1;
 
 @Component({
     selector: 'app-operation-route-diagram-drawing',
     templateUrl: './operation-route-diagram-drawing.component.html',
     styleUrl: './operation-route-diagram-drawing.component.scss',
+    host: { class: 'tw-flex tw-min-h-0 tw-flex-1 tw-flex-col' },
     imports: [
         NgTemplateOutlet,
         PaddingPipe,
@@ -95,6 +100,8 @@ export class OperationRouteDiagramDrawingComponent {
     readonly TRIP_NUMBER_FONT_SIZE = ROUTE_DIAGRAM_TRIP_NUMBER_FONT_SIZE;
     readonly NON_REVENUE_COLOR = ROUTE_DIAGRAM_NON_REVENUE_COLOR;
     readonly OUTSIDE_HEADER_COLOR = OUTSIDE_HEADER_COLOR;
+    readonly SPECIAL_MARK_COLOR = SPECIAL_MARK_COLOR;
+    readonly SPECIAL_MARK_DY = SPECIAL_MARK_DY;
     readonly LINK_LABEL_FONT_SIZE = ROUTE_DIAGRAM_LINK_LABEL_FONT_SIZE;
 
     readonly drawingSVGForOutput = signal(false);
@@ -107,8 +114,39 @@ export class OperationRouteDiagramDrawingComponent {
 
     /** 前後・途中の運用の文言。点の横に絵の中で描く */
     readonly linkLabels = input<ItineraryLinkLabels | null>(null);
-    /** 車両の前後の運用。入出庫の端が乗り移りなら □ で描く。取れなければ空 */
+    /** 車両の前後の運用。入出庫の端が運番変更なら □ で描く。取れなければ空 */
     readonly itineraryLinks = input<OperationItineraryLinkDto[]>([]);
+
+    /** 選んでいる臨時ダイヤ。あれば見出しに名前を足し、その列車に ◆ を付ける。定期なら null */
+    readonly special = input<Pick<
+        CalendarDetailsDto,
+        'calendarId' | 'calendarName'
+    > | null>(null);
+
+    /** 見出しに出すダイヤ名。運用のダイヤが臨時そのもののときは重ねない */
+    readonly calendarLabel = computed(() => {
+        const calendar = this.calendar();
+        const special = this.special();
+        return special && special.calendarId !== calendar.calendarId
+            ? `${calendar.calendarName}・${special.calendarName}`
+            : calendar.calendarName;
+    });
+    readonly bandCalendar = computed(() => ({
+        ...this.calendar(),
+        calendarName: this.calendarLabel(),
+    }));
+
+    /** ◆ を付ける帯（列車のダイヤが選んでいる臨時の行） */
+    readonly specialTripOperationListIds = computed(() => {
+        const specialId = this.special()?.calendarId;
+        return new Set(
+            specialId
+                ? this.tripOperationLists()
+                      .filter(({ trip }) => trip.calendarId === specialId)
+                      .map(({ tripOperationListId }) => tripOperationListId)
+                : [],
+        );
+    });
 
     readonly clickNavigateTimetable =
         output<OperationRouteDiagramNavigateTimetable>();
@@ -273,13 +311,13 @@ export class OperationRouteDiagramDrawingComponent {
             parse(this.calendar().startDate, 'yyyy-MM-dd', new Date()),
             'yyyy/M/d',
         );
-        const name = `${revisedOn}改正 ${this.calendar().calendarName} ${
+        const name = `${revisedOn}改正 ${this.calendarLabel()} ${
             this.operation().operationNumber
         }運 運用行路図`;
 
         // 画面の見出しと同じ 2 行にする（1 行だと Canvas の幅を超えて右が切れる）
         const nameLine1 = `${revisedOn}改正`;
-        const nameLine2 = `${this.calendar().calendarName} ${
+        const nameLine2 = `${this.calendarLabel()} ${
             this.operation().operationNumber
         }運`;
 
@@ -290,9 +328,9 @@ export class OperationRouteDiagramDrawingComponent {
             ? 'rgb(217, 83, 79)'
             : 'rgb(66, 139, 202)';
 
-        const getSvgUrl = (svgElementRef: ElementRef) => {
+        const getSvgUrl = (svgElementRef: ElementRef | undefined) => {
             const svgText = new XMLSerializer().serializeToString(
-                svgElementRef.nativeElement,
+                svgElementRef?.nativeElement,
             );
             const svgBlob = new Blob([svgText], { type: 'image/svg+xml' });
             const svgUrl = URL.createObjectURL(svgBlob);
@@ -317,6 +355,9 @@ export class OperationRouteDiagramDrawingComponent {
             canvas.width = image.width;
             canvas.height = image.height + HEADER_CANVAS_HEIGHT + 16;
             const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                throw new TypeError('2d context is not available.');
+            }
 
             // header
             ctx.fillStyle = color;

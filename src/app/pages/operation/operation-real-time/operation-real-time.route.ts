@@ -12,10 +12,12 @@ export const OPERATION_REAL_TIME_ROUTES: Route[] = [
             ),
         providers: [OperationRealTimeService],
         resolve: {
-            from: pageResolver(OperationRealTimeStore.persistInitialized$),
+            from: pageResolver(OperationRealTimeStore),
         },
         data: {
             title: 'リアルタイム運用情報',
+            description:
+                '相鉄線の運用ごとに、現在どの編成が走っているかを目撃情報から一覧にします。',
         },
         runGuardsAndResolvers: 'always',
     },

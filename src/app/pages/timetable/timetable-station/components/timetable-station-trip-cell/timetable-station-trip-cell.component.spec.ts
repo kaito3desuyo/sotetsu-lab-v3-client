@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { buildCalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
+import { OperationPostDialogService } from 'src/app/shared/operation-post-dialog/operation-post-dialog.service';
 import { TimetableStationTripCellComponent } from './timetable-station-trip-cell.component';
 
 /**
@@ -104,19 +106,31 @@ const trip6436 = {
 } as never;
 
 describe('TimetableStationTripCellComponent', () => {
+    const open = jest.fn();
+
+    beforeEach(() => {
+        open.mockClear();
+    });
+
     async function createFixture(overrides?: {
+        operations?: unknown[];
         operationSightingTimeCrossSections?: Record<string, unknown>;
         showCurrentFormation?: boolean;
+        specialMark?: 'special' | 'cancellable';
     }) {
         await TestBed.configureTestingModule({
             imports: [TimetableStationTripCellComponent],
-            providers: [provideRouter([])],
+            providers: [
+                provideRouter([]),
+                { provide: OperationPostDialogService, useValue: { open } },
+            ],
         }).compileComponents();
 
         const fixture = TestBed.createComponent(
             TimetableStationTripCellComponent,
         );
         fixture.componentRef.setInput('trip', trip6436);
+        fixture.componentRef.setInput('specialMark', overrides?.specialMark);
         fixture.componentRef.setInput('calendarId', 'cal-1');
         fixture.componentRef.setInput('stationId', 'yokohama');
         fixture.componentRef.setInput('tripClasses', [
@@ -136,9 +150,12 @@ describe('TimetableStationTripCellComponent', () => {
             { stationId: 'shonandai', stationName: '湘南台' },
             { stationId: 'kashiwadai', stationName: 'かしわ台' },
         ]);
-        fixture.componentRef.setInput('operations', [
-            { operationId: 'op-1', operationNumber: '51' },
-        ]);
+        fixture.componentRef.setInput(
+            'operations',
+            overrides?.operations ?? [
+                { operationId: 'op-1', operationNumber: '51' },
+            ],
+        );
         fixture.componentRef.setInput(
             'operationSightingTimeCrossSections',
             overrides?.operationSightingTimeCrossSections ?? {},
@@ -180,6 +197,15 @@ describe('TimetableStationTripCellComponent', () => {
 
         expect(text).toContain('10708');
         expect(text).not.toContain('不明');
+        // 今日の見込みなので日付は付けない
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'a[href*="/timetable/formation"]',
+            ),
+        ).toHaveAttribute(
+            'href',
+            '/timetable/formation;formation_number=10708',
+        );
     });
 
     // 目撃の無い編成は推測なので「?」を付ける。目撃が無いと日数は NaN になり、
@@ -201,6 +227,48 @@ describe('TimetableStationTripCellComponent', () => {
         expect(text).toContain('10708?');
     });
 
+    it('推測の編成は、リンクの名前に「（推測）」を入れ、リンクの外の「?」は読み上げない', async () => {
+        const fixture = await createFixture({
+            showCurrentFormation: true,
+            operationSightingTimeCrossSections: {
+                '51': {
+                    latestSighting: null,
+                    expectedSighting: {
+                        formation: { formationNumber: '10708' },
+                    },
+                },
+            },
+        });
+        const link = (fixture.nativeElement as HTMLElement).querySelector(
+            'a[href*="/timetable/formation"]',
+        );
+
+        expect(link?.getAttribute('aria-label')).toBe('編成 10708（推定）');
+        const mark = link?.parentElement?.nextElementSibling;
+        expect(mark?.textContent).toBe('?');
+        expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('今日の目撃の編成は名前に「（推測）」を入れず、「?」の span も出さない', async () => {
+        const fixture = await createFixture({
+            showCurrentFormation: true,
+            operationSightingTimeCrossSections: {
+                '51': {
+                    latestSighting: { sightingTime: new Date().toISOString() },
+                    expectedSighting: {
+                        formation: { formationNumber: '10708' },
+                    },
+                },
+            },
+        });
+        const link = (fixture.nativeElement as HTMLElement).querySelector(
+            'a[href*="/timetable/formation"]',
+        );
+
+        expect(link?.getAttribute('aria-label')).toBe('編成 10708');
+        expect(link?.parentElement?.nextElementSibling).toBeNull();
+    });
+
     // 全線時刻表へは列車番号から飛ぶ。分はリンクにしない（ユーザー指示 2026-10-05）
     it('全線時刻表へのリンクは列車番号（本体と脚注）だけで、分はリンクにしない', async () => {
         const fixture = await createFixture();
@@ -218,5 +286,154 @@ describe('TimetableStationTripCellComponent', () => {
         expect(links.every((a) => a.classList.contains('tw-underline'))).toBe(
             true,
         );
+    });
+
+    describe('投稿ボタン', () => {
+        const postButton = (fixture: { nativeElement: unknown }) =>
+            (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLButtonElement>(
+                'button[aria-label="この運用で投稿"]',
+            );
+
+        it('充当編成を出すセルで運用番号があれば出る', async () => {
+            const fixture = await createFixture({ showCurrentFormation: true });
+            expect(postButton(fixture)).not.toBeNull();
+        });
+
+        it('右の列の 1 行目（tw-h-6 の行）の中にあり、左の列には無い', async () => {
+            const fixture = await createFixture({ showCurrentFormation: true });
+            const button = postButton(fixture);
+            const grid = (fixture.nativeElement as HTMLElement)
+                .firstElementChild as HTMLElement;
+            const [left, right] = Array.from(grid.children) as HTMLElement[];
+            expect(left.contains(button)).toBe(false);
+            const firstLine = right.firstElementChild as HTMLElement;
+            expect(firstLine).toHaveClass('tw-h-6');
+            expect(firstLine.contains(button)).toBe(true);
+            expect(button).toHaveClass('tw-ml-auto');
+        });
+
+        it('充当編成を出さないセルでは出ない', async () => {
+            const fixture = await createFixture({
+                showCurrentFormation: false,
+            });
+            expect(postButton(fixture)).toBeNull();
+        });
+
+        it('運用番号を引けないセルでは出ない', async () => {
+            const fixture = await createFixture({
+                showCurrentFormation: true,
+                operations: [],
+            });
+            expect(postButton(fixture)).toBeNull();
+        });
+
+        it('押すと運用番号だけ埋めた投稿ダイアログを開く', async () => {
+            const fixture = await createFixture({ showCurrentFormation: true });
+            postButton(fixture)?.click();
+            expect(open).toHaveBeenCalledWith('timetable_station', {
+                operationNumber: '51',
+            });
+        });
+    });
+    it('臨時の列車には種別の隣に ◆ を出す', async () => {
+        const fixture = await createFixture({ specialMark: 'special' });
+        fixture.detectChanges();
+
+        const mark = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-special-trip-mark',
+        );
+        expect(mark?.textContent).toContain('◆');
+        expect(mark?.nextElementSibling?.tagName).toBe('APP-TRIP-LABEL');
+        expect(
+            mark?.querySelector('[role="img"]')?.getAttribute('aria-label'),
+        ).toBe('運転日の限られた列車');
+    });
+
+    it('運休日つきの列車にも ◆ を出し、定期の列車には出さない', async () => {
+        const cancellable = await createFixture({ specialMark: 'cancellable' });
+        cancellable.detectChanges();
+        expect(
+            cancellable.nativeElement
+                .querySelector('app-special-trip-mark [role="img"]')
+                ?.getAttribute('aria-label'),
+        ).toBe('運休日のある列車');
+
+        TestBed.resetTestingModule();
+        const regular = await createFixture();
+        regular.detectChanges();
+        expect(
+            (regular.nativeElement as HTMLElement).querySelector(
+                'app-special-trip-mark',
+            ),
+        ).toBeNull();
+    });
+    describe('運用の行の選び方', () => {
+        const scope = buildCalendarOperationScope(
+            'cal-1',
+            new Map([
+                ['cal-1', [{ operationId: 'op-1', operationNumber: '95G' }]],
+                [
+                    'special-1',
+                    [{ operationId: 'op-special', operationNumber: '91K' }],
+                ],
+            ]),
+        );
+        const withLists = (calendarId: string, ids: string[]) =>
+            ({
+                ...(trip6436 as object),
+                calendarId,
+                tripOperationLists: ids.map((operationId) => ({ operationId })),
+            }) as never;
+
+        async function render(trip: never) {
+            const fixture = await createFixture({
+                operations: [{ operationId: 'op-1', operationNumber: '95G' }],
+            });
+            fixture.componentRef.setInput('operationScope', scope);
+            fixture.componentRef.setInput('trip', trip);
+            fixture.detectChanges();
+            return (fixture.nativeElement as HTMLElement).textContent ?? '';
+        }
+
+        it('定期の列車は、臨時の写しが先頭でも定期の運用の番号を出す', async () => {
+            const text = await render(
+                withLists('cal-1', ['op-special', 'op-1']),
+            );
+            expect(text).toContain('95G');
+            expect(text).not.toContain('91K');
+            expect(text).not.toContain('undefined');
+        });
+
+        it('臨時ダイヤの列車は、臨時の運用の番号を出す', async () => {
+            const text = await render(withLists('special-1', ['op-special']));
+            expect(text).toContain('91K');
+            expect(text).not.toContain('undefined');
+        });
+
+        it('臨時ダイヤの列車の運用番号は、臨時のダイヤの運用表へ結ぶ', async () => {
+            const fixture = await createFixture({
+                operations: [{ operationId: 'op-1', operationNumber: '95G' }],
+            });
+            fixture.componentRef.setInput('operationScope', scope);
+            fixture.componentRef.setInput(
+                'trip',
+                withLists('special-1', ['op-special']),
+            );
+            fixture.detectChanges();
+
+            const href =
+                (fixture.nativeElement as HTMLElement)
+                    .querySelector('app-operation-number-tag a')
+                    ?.getAttribute('href') ?? '';
+            expect(href).toContain('special-1');
+        });
+
+        it('番号が引けないときは「undefined」と出さず「不明」にする', async () => {
+            const text = await render(withLists('cal-1', ['op-missing']));
+            expect(text).not.toContain('undefined');
+            expect(text).toContain('不明');
+        });
     });
 });

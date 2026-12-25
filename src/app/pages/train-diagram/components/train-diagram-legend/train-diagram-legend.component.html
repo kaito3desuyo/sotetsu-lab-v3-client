@@ -30,6 +30,24 @@
                 回送
             </span>
         }
+        @if (hasSpecial()) {
+            <span
+                class="tw-flex tw-items-center tw-gap-1.5 tw-whitespace-nowrap"
+            >
+                <svg width="24" height="4" aria-hidden="true">
+                    <line
+                        x1="0"
+                        y1="2"
+                        x2="24"
+                        y2="2"
+                        stroke="#8a8a8a"
+                        stroke-width="2"
+                        stroke-dasharray="2 2"
+                    ></line>
+                </svg>
+                臨時
+            </span>
+        }
         @if (hasDepotOut()) {
             <span
                 class="tw-flex tw-items-center tw-gap-1.5 tw-whitespace-nowrap"

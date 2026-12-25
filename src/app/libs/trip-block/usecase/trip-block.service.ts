@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
@@ -8,7 +9,11 @@ import { AddTripToTripBlockDto } from './dtos/add-trip-to-trip-block.dto';
 import { CreateTripBlockDto } from './dtos/create-trip-block.dto';
 import { DeleteTripFromTripBlockDto } from './dtos/delete-trip-from-trip-block.dto';
 import { ReplaceTripBlockDto } from './dtos/replace-trip-block.dto';
-import { TripBlockDetailsDto } from './dtos/trip-block-details.dto';
+import {
+    TripBlockDetailsDto,
+    TripBlockWithTripsDto,
+} from './dtos/trip-block-details.dto';
+import { TripSummaryDto } from './dtos/trip-summary.dto';
 
 @Injectable({ providedIn: 'root' })
 export class TripBlockService {
@@ -21,8 +26,10 @@ export class TripBlockService {
         calendarId: string;
         tripDirection: number;
         fields?: TripBlockFields;
+        includeSpecials?: boolean;
         forceReload?: boolean;
-    }): Observable<TripBlockDetailsDto[]> {
+        context?: HttpContext;
+    }): Observable<TripBlockWithTripsDto[]> {
         return this.#tripBlockQuery.findManyByFilter(params);
     }
 
@@ -33,19 +40,53 @@ export class TripBlockService {
     findManyByCalendarId(params: {
         calendarId: string;
         fields?: TripBlockFields;
+        includeSpecials?: boolean;
         forceReload?: boolean;
-    }): Observable<Record<number, TripBlockDetailsDto[]>> {
+    }): Observable<Record<number, TripBlockWithTripsDto[]>> {
         return this.#tripBlockQuery.findManyByCalendarId(params);
+    }
+
+    /**
+     * 指定した複数ダイヤの列車を上下まとめて取得する。空配列なら HTTP を呼ばず [] を返す。
+     */
+    findManyByCalendarIds(params: {
+        calendarIds: string[];
+        fields?: TripBlockFields;
+        forceReload?: boolean;
+    }): Observable<TripBlockDetailsDto[]> {
+        return this.#tripBlockQuery.findManyByCalendarIds(params);
     }
 
     findOneById(params: {
         id: string;
         forceReload?: boolean;
-    }): Observable<TripBlockDetailsDto> {
+    }): Observable<TripBlockWithTripsDto | null> {
         return this.#tripBlockQuery.findOneById(params);
     }
 
-    createMany(body: CreateTripBlockDto[]): Observable<TripBlockDetailsDto[]> {
+    findTripSummaries(params: {
+        calendarId: string;
+        /** 省くと上り・下りの両方 */
+        tripDirection?: number;
+        stationId?: string;
+        forceReload?: boolean;
+    }): Observable<TripSummaryDto[]> {
+        return this.#tripBlockQuery.findTripSummaries(params);
+    }
+
+    findTripSummariesByTripBlockId(
+        tripBlockId: string,
+        opts?: { forceReload?: boolean },
+    ): Observable<TripSummaryDto[]> {
+        return this.#tripBlockQuery.findTripSummariesByTripBlockId(
+            tripBlockId,
+            opts,
+        );
+    }
+
+    createMany(
+        body: CreateTripBlockDto[],
+    ): Observable<TripBlockDetailsDto[] | null> {
         return this.#tripBlockCommand
             .createMany(body)
             .pipe(tap(() => this.#queryInvalidator.invalidate('timetable')));
@@ -54,7 +95,7 @@ export class TripBlockService {
     replaceOne(
         tripBlockId: string,
         body: ReplaceTripBlockDto,
-    ): Observable<TripBlockDetailsDto> {
+    ): Observable<TripBlockDetailsDto | null> {
         return this.#tripBlockCommand
             .replaceOne(tripBlockId, body)
             .pipe(tap(() => this.#queryInvalidator.invalidate('timetable')));
@@ -63,7 +104,7 @@ export class TripBlockService {
     addTripToTripBlock(
         tripBlockId: string,
         body: AddTripToTripBlockDto,
-    ): Observable<TripBlockDetailsDto> {
+    ): Observable<TripBlockDetailsDto | null> {
         return this.#tripBlockCommand
             .addTripToTripBlock(tripBlockId, body)
             .pipe(tap(() => this.#queryInvalidator.invalidate('timetable')));
@@ -72,7 +113,7 @@ export class TripBlockService {
     deleteTripFromTripBlock(
         tripBlockId: string,
         body: DeleteTripFromTripBlockDto,
-    ): Observable<TripBlockDetailsDto> {
+    ): Observable<TripBlockDetailsDto | null> {
         return this.#tripBlockCommand
             .deleteTripFromTripBlock(tripBlockId, body)
             .pipe(tap(() => this.#queryInvalidator.invalidate('timetable')));
