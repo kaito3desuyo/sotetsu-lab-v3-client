@@ -140,6 +140,28 @@
                 class="tw-flex tw-flex-col tw-gap-2 tw-rounded-card tw-bg-white tw-p-4"
                 data-testid="comparison-card"
             >
+                @if (stale()) {
+                    <!-- 書き込みのあとの取り直しに失敗した間。ボタンは押せないので、取り直す手段をここに置く -->
+                    <div
+                        class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-1"
+                        data-testid="comparison-stale"
+                    >
+                        <p
+                            class="tw-m-0 tw-text-sm tw-font-bold tw-text-accent-deep"
+                        >
+                            一覧の更新に失敗しました。
+                        </p>
+                        <button
+                            mat-stroked-button
+                            class="app-button app-button-secondary"
+                            type="button"
+                            data-testid="comparison-stale-reload"
+                            (click)="reload()"
+                        >
+                            再読み込み
+                        </button>
+                    </div>
+                }
                 <!-- 書いたあと開く行が無くなったときの、フォーカスの置き場 -->
                 <p
                     #countsLine

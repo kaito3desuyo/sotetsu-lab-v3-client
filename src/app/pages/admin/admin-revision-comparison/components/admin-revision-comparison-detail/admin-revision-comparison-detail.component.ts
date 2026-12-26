@@ -25,6 +25,7 @@ import {
     copyTripCommands,
 } from '../../../admin-trips/utils/admin-trips-navigation.util';
 import {
+    EMPTY_TIME,
     formatClock,
     stationNameOf,
 } from '../../../utils/admin-time-label.util';
@@ -39,11 +40,12 @@ import {
     tripAttributeDiffs,
 } from '../../utils/time-diff.util';
 
-/** 1 駅の着・発・番線。時刻は "HH:mm"、無ければ null */
+/** 1 駅ぶんの見える内容。着・発は "HH:mm"（日がまたぐときは「翌日」付き）、無ければ null */
 interface TimeSide {
     arrival: string | null;
     departure: string | null;
-    platform: string | null;
+    /** 通過・乗車なし・降車なし・番線など、時刻のほかの扱い */
+    notes: string[];
 }
 
 interface SingleLine {
@@ -56,6 +58,8 @@ interface CompareLine {
     previous: TimeSide | null;
     current: TimeSide | null;
     differs: boolean;
+    /** 時刻などは同じで、停車順だけが違う */
+    orderChanged: boolean;
 }
 
 interface TrainView {
@@ -81,16 +85,133 @@ interface DetailView {
     incomplete: boolean;
 }
 
-function sideOf(time: TimeDetailsDto): TimeSide {
+/** 日は 1 始まり（当日 1・翌日の 0 時過ぎ 2）。当日は何も付けない */
+function dayWord(days: number | null, hasTime: boolean): string {
+    if (days === null) return hasTime ? '日なし' : '';
+    if (days === 1) return '';
+    return days === 2 ? '翌日' : `${days}日目`;
+}
+
+/** 同じ分で秒だけが違うとき、両側に秒を出す */
+function secondsDiffer(a: string | null, b: string | null): boolean {
+    return (
+        a !== null && b !== null && a !== b && formatClock(a) === formatClock(b)
+    );
+}
+
+function clockText(
+    time: string | null,
+    days: number | null,
+    withSeconds: boolean,
+): string | null {
+    if (time === null && days === null) return null;
+    const clock =
+        time === null
+            ? EMPTY_TIME
+            : withSeconds
+              ? time.slice(0, 8)
+              : formatClock(time);
+    const day = dayWord(days, time !== null);
+    return day === '' ? clock : `${day} ${clock}`;
+}
+
+/** 乗降の扱い。ふつうの停車（0・0）は何も出さず、乗降とも 1 は全線時刻表・編集画面と同じ「通過」 */
+function stopNotes(time: TimeDetailsDto): string[] {
+    if (time.pickupType === 1 && time.dropoffType === 1) return ['通過'];
+    const notes: string[] = [];
+    if (time.pickupType !== 0) {
+        notes.push(
+            time.pickupType === 1 ? '乗車なし' : `乗車 ${time.pickupType}`,
+        );
+    }
+    if (time.dropoffType !== 0) {
+        notes.push(
+            time.dropoffType === 1 ? '降車なし' : `降車 ${time.dropoffType}`,
+        );
+    }
+    return notes;
+}
+
+/** 番線の名前は API が付けないので、違うときは id の先頭で見分ける。2 つが見分けられる長さまで伸ばす */
+function stopLabels(
+    previous: string | null | undefined,
+    current: string | null | undefined,
+): [string | null, string | null] {
+    const a = previous ?? null;
+    const b = current ?? null;
+    if (a === b) return [null, null];
+    let length = 8;
+    while (
+        a !== null &&
+        b !== null &&
+        length < Math.max(a.length, b.length) &&
+        a.slice(0, length) === b.slice(0, length)
+    ) {
+        length++;
+    }
+    const label = (id: string | null): string =>
+        id === null ? '番線なし' : `番線ID ${id.slice(0, length)}`;
+    return [label(a), label(b)];
+}
+
+function sideOf(
+    time: TimeDetailsDto,
+    options: {
+        arrivalSeconds?: boolean;
+        departureSeconds?: boolean;
+        stopLabel?: string | null;
+    } = {},
+): TimeSide {
     return {
-        arrival:
-            time.arrivalTime === null ? null : formatClock(time.arrivalTime),
-        departure:
-            time.departureTime === null
-                ? null
-                : formatClock(time.departureTime),
-        platform: time.stop?.stopName ?? null,
+        arrival: clockText(
+            time.arrivalTime,
+            time.arrivalDays,
+            options.arrivalSeconds ?? false,
+        ),
+        departure: clockText(
+            time.departureTime,
+            time.departureDays,
+            options.departureSeconds ?? false,
+        ),
+        notes: [
+            ...stopNotes(time),
+            ...(options.stopLabel ? [options.stopLabel] : []),
+        ],
     };
+}
+
+/** 前と新の同じ駅を並べるときの、両側の見える内容 */
+function compareSides(
+    previous: TimeDetailsDto | null,
+    current: TimeDetailsDto | null,
+): [TimeSide | null, TimeSide | null] {
+    if (previous === null || current === null) {
+        return [previous && sideOf(previous), current && sideOf(current)];
+    }
+    const arrivalSeconds = secondsDiffer(
+        previous.arrivalTime,
+        current.arrivalTime,
+    );
+    const departureSeconds = secondsDiffer(
+        previous.departureTime,
+        current.departureTime,
+    );
+    const [previousStop, currentStop] = stopLabels(
+        previous.stopId,
+        current.stopId,
+    );
+    return [
+        sideOf(previous, {
+            arrivalSeconds,
+            departureSeconds,
+            stopLabel: previousStop,
+        }),
+        sideOf(current, {
+            arrivalSeconds,
+            departureSeconds,
+            stopLabel: currentStop,
+        }),
+    ];
 }
 
 function bySequence(times: TimeDetailsDto[]): TimeDetailsDto[] {
@@ -158,11 +279,13 @@ export class AdminRevisionComparisonDetailComponent {
         const detail = this.detail();
         if (detail === null || detail.key !== row.key) return null;
         const names = this.#stationNames();
-        const previousTrips = new Map<string, TripWithTimesDto>(
-            (detail.previous?.trips ?? []).map((t) => [t.tripId, t]),
-        );
-        const currentTrips = new Map<string, TripWithTimesDto>(
-            detail.current.flatMap((g) => g.trips).map((t) => [t.tripId, t]),
+        // 相手の列車が前のグループと同じ運行ブロックにあると、サービスはそのブロックを 1 回しか取らない。
+        // どちらのグループにあっても tripId で引けるように、2 つを 1 つの表にする
+        const tripsById = new Map<string, TripWithTimesDto>(
+            [
+                ...(detail.previous?.trips ?? []),
+                ...detail.current.flatMap((g) => g.trips),
+            ].map((t) => [t.tripId, t]),
         );
         const singleLines = (times: TimeDetailsDto[]): SingleLine[] =>
             bySequence(times).map((t) => ({
@@ -172,7 +295,7 @@ export class AdminRevisionComparisonDetailComponent {
 
         if (row.status === 'added') {
             const added = row.trip;
-            const found = currentTrips.get(added.tripId);
+            const found = tripsById.get(added.tripId);
             return {
                 incomplete: found === undefined,
                 trains: [
@@ -198,7 +321,7 @@ export class AdminRevisionComparisonDetailComponent {
         const entered = row.status === 'same' || row.status === 'changed';
         let incomplete = false;
         const trains = row.group.trips.map((pair): TrainView => {
-            const previous = previousTrips.get(pair.previous.tripId);
+            const previous = tripsById.get(pair.previous.tripId);
             const isUnresolved = pair.current === null && !pair.dismissed;
             const isEntered = pair.current !== null;
             // 時刻を出すのは、人が確かめる列車（残り・入力済みの行・対象外の行の対象外）
@@ -240,19 +363,26 @@ export class AdminRevisionComparisonDetailComponent {
                     numbers.length === 0 ? null : numbers.join('・');
             }
             if (row.status === 'changed' && pair.current !== null) {
-                const current = currentTrips.get(pair.current.tripId);
+                const current = tripsById.get(pair.current.tripId);
                 if (previous === undefined || current === undefined) {
                     incomplete = true;
                 } else {
                     base.compareLines = buildTimeDiffRows(
                         previous.times,
                         current.times,
-                    ).map((r) => ({
-                        stationName: stationNameOf(names, r.stationId),
-                        previous: r.previous ? sideOf(r.previous) : null,
-                        current: r.current ? sideOf(r.current) : null,
-                        differs: r.differs,
-                    }));
+                    ).map((r) => {
+                        const [previousSide, currentSide] = compareSides(
+                            r.previous,
+                            r.current,
+                        );
+                        return {
+                            stationName: stationNameOf(names, r.stationId),
+                            previous: previousSide,
+                            current: currentSide,
+                            differs: r.differs,
+                            orderChanged: r.orderChanged,
+                        };
+                    });
                     base.attributeDiffs = tripAttributeDiffs(previous, current);
                 }
             } else if (previous === undefined) {

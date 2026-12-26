@@ -172,6 +172,8 @@ export class AdminRevisionComparisonComponent {
         this.#store.previousOperationNumbers;
     /** 保存中か、見えている一覧が古い間は、書き込みにつながる操作を止める */
     protected readonly writeLocked = this.#store.writeLocked;
+    /** 書き込みのあとの取り直しに失敗し、見えている一覧が古い */
+    protected readonly stale = this.#store.stale;
 
     protected readonly notFound = signal(false);
     /** 照合が取れていて、一覧を出せる */
@@ -319,6 +321,8 @@ export class AdminRevisionComparisonComponent {
         this.#route.paramMap
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((paramMap) => {
+                // 待っている書き込みがあっても、別のダイヤや向きの一覧にはフォーカスを移さない
+                this.#writtenKey = null;
                 const calendarParam = readUrlParam(
                     paramMap.get('calendarId'),
                     parseUuid,
@@ -482,6 +486,8 @@ export class AdminRevisionComparisonComponent {
 
     /** 行を開く。開いている行を押したら閉じる。開けるのは 1 行だけ */
     protected toggle(key: string): void {
+        // 利用者が自分で開閉したら、待っている書き込みの応答でフォーカスを動かさない
+        this.#writtenKey = null;
         if (this.openKey() === key) {
             this.#service.close();
             return;
@@ -538,13 +544,8 @@ export class AdminRevisionComparisonComponent {
 
     #notifyWriteError(error: unknown, kind: WriteKind): void {
         if (error instanceof HttpErrorResponse && error.status === 409) {
-            // サービスが一覧を取り直してから、この失敗を流す
-            this.#notification.open(
-                this.#store.stale()
-                    ? `${CONFLICT_TEXT}。${STALE_TEXT}`
-                    : CONFLICT_TEXT,
-                'OK',
-            );
+            // サービスが一覧を取り直してから、この失敗を流す。取り直しに失敗していれば画面に出る行が伝える
+            this.#notification.open(CONFLICT_TEXT, 'OK');
             return;
         }
         this.#notification.open(

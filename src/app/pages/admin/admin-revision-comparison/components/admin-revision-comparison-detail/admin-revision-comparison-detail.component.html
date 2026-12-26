@@ -1,9 +1,13 @@
-<!-- 駅 1 つぶんの着・発・番線。時刻の無い駅（通過など）も「—」で残す -->
+<!-- 駅 1 つぶんの着・発と、通過・乗車なしなどの扱い。何も無い駅も「—」で残す -->
 <ng-template #sideTemplate let-side>
     <span
         class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-2 tw-tabular-nums"
     >
-        @if (side.arrival === null && side.departure === null) {
+        @if (
+            side.arrival === null &&
+            side.departure === null &&
+            side.notes.length === 0
+        ) {
             <span class="tw-text-muted" role="img" aria-label="時刻なし"
                 >—</span
             >
@@ -14,10 +18,60 @@
         @if (side.departure !== null) {
             <span>発 {{ side.departure }}</span>
         }
-        @if (side.platform !== null) {
-            <span class="tw-text-xs tw-text-muted">{{ side.platform }}</span>
+        @for (note of side.notes; track $index) {
+            <span class="tw-text-xs tw-text-muted">{{ note }}</span>
         }
     </span>
+</ng-template>
+
+<!-- 前か新の 1 側。駅が無い側は「なし」 -->
+<ng-template #labelledSide let-label="label" let-side="side">
+    <span
+        class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-1"
+        data-testid="comparison-side"
+    >
+        <span class="tw-text-xs tw-text-muted">{{ label }}</span>
+        @if (side !== null) {
+            <ng-container
+                *ngTemplateOutlet="sideTemplate; context: { $implicit: side }"
+            ></ng-container>
+        } @else {
+            <span class="tw-text-muted">なし</span>
+        }
+    </span>
+</ng-template>
+
+<!-- 列車の見出し。番号・種別・状態（あれば）・編集 -->
+<ng-template #trainHeader let-train>
+    <div
+        class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1"
+    >
+        <span
+            class="tw-text-base tw-font-bold tw-leading-6"
+            data-testid="comparison-train-number"
+            >{{ train.tripNumber }}</span
+        >
+        <app-trip-class-chip
+            size="sm"
+            [label]="train.tripClassName"
+            [color]="train.tripClassColor"
+        ></app-trip-class-chip>
+        @if (train.statusText !== null) {
+            <span class="tw-text-sm tw-text-muted">{{ train.statusText }}</span>
+        }
+        @if (train.edit; as commands) {
+            <button
+                mat-stroked-button
+                class="app-button app-button-secondary"
+                type="button"
+                data-testid="comparison-edit"
+                [attr.aria-label]="train.tripNumber + ' を編集'"
+                (click)="onEdit(commands)"
+            >
+                編集
+            </button>
+        }
+    </div>
 </ng-template>
 
 <ng-template #failed>
@@ -47,33 +101,13 @@
         <div class="tw-flex tw-flex-col tw-gap-4 tw-pb-2 tw-pt-2">
             @for (train of v.trains; track train.tripId) {
                 @if (train.lineOnly) {
-                    <div
-                        class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1"
-                        data-testid="comparison-train-line"
-                    >
-                        <span class="tw-text-base tw-font-bold tw-leading-6">{{
-                            train.tripNumber
-                        }}</span>
-                        <app-trip-class-chip
-                            size="sm"
-                            [label]="train.tripClassName"
-                            [color]="train.tripClassColor"
-                        ></app-trip-class-chip>
-                        <span class="tw-text-sm tw-text-muted">{{
-                            train.statusText
-                        }}</span>
-                        @if (train.edit; as commands) {
-                            <button
-                                mat-stroked-button
-                                class="app-button app-button-secondary"
-                                type="button"
-                                data-testid="comparison-edit"
-                                [attr.aria-label]="train.tripNumber + ' を編集'"
-                                (click)="onEdit(commands)"
-                            >
-                                編集
-                            </button>
-                        }
+                    <div data-testid="comparison-train-line">
+                        <ng-container
+                            *ngTemplateOutlet="
+                                trainHeader;
+                                context: { $implicit: train }
+                            "
+                        ></ng-container>
                     </div>
                 } @else {
                     <section
@@ -81,34 +115,12 @@
                         data-testid="comparison-train"
                         [attr.data-trip-id]="train.tripId"
                     >
-                        <div
-                            class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1"
-                        >
-                            <span
-                                class="tw-text-base tw-font-bold tw-leading-6"
-                                data-testid="comparison-train-number"
-                                >{{ train.tripNumber }}</span
-                            >
-                            <app-trip-class-chip
-                                size="sm"
-                                [label]="train.tripClassName"
-                                [color]="train.tripClassColor"
-                            ></app-trip-class-chip>
-                            @if (train.edit; as commands) {
-                                <button
-                                    mat-stroked-button
-                                    class="app-button app-button-secondary"
-                                    type="button"
-                                    data-testid="comparison-edit"
-                                    [attr.aria-label]="
-                                        train.tripNumber + ' を編集'
-                                    "
-                                    (click)="onEdit(commands)"
-                                >
-                                    編集
-                                </button>
-                            }
-                        </div>
+                        <ng-container
+                            *ngTemplateOutlet="
+                                trainHeader;
+                                context: { $implicit: train }
+                            "
+                        ></ng-container>
 
                         @if (train.unresolved) {
                             <!-- 運用は空で始める。前の番号は見せるだけで、欄には入れない -->
@@ -190,51 +202,31 @@
                                                 data-testid="comparison-differs"
                                                 >違い</span
                                             >
+                                            @if (line.orderChanged) {
+                                                <span
+                                                    class="tw-text-xs tw-font-bold tw-text-accent-deep"
+                                                    >停車順</span
+                                                >
+                                            }
                                         }
-                                        <span
-                                            class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-1"
-                                        >
-                                            <span
-                                                class="tw-text-xs tw-text-muted"
-                                                >前</span
-                                            >
-                                            @if (line.previous; as side) {
-                                                <ng-container
-                                                    *ngTemplateOutlet="
-                                                        sideTemplate;
-                                                        context: {
-                                                            $implicit: side,
-                                                        }
-                                                    "
-                                                ></ng-container>
-                                            } @else {
-                                                <span class="tw-text-muted"
-                                                    >なし</span
-                                                >
-                                            }
-                                        </span>
-                                        <span
-                                            class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-1"
-                                        >
-                                            <span
-                                                class="tw-text-xs tw-text-muted"
-                                                >新</span
-                                            >
-                                            @if (line.current; as side) {
-                                                <ng-container
-                                                    *ngTemplateOutlet="
-                                                        sideTemplate;
-                                                        context: {
-                                                            $implicit: side,
-                                                        }
-                                                    "
-                                                ></ng-container>
-                                            } @else {
-                                                <span class="tw-text-muted"
-                                                    >なし</span
-                                                >
-                                            }
-                                        </span>
+                                        <ng-container
+                                            *ngTemplateOutlet="
+                                                labelledSide;
+                                                context: {
+                                                    label: '前',
+                                                    side: line.previous,
+                                                }
+                                            "
+                                        ></ng-container>
+                                        <ng-container
+                                            *ngTemplateOutlet="
+                                                labelledSide;
+                                                context: {
+                                                    label: '新',
+                                                    side: line.current,
+                                                }
+                                            "
+                                        ></ng-container>
                                     </li>
                                 }
                             </ol>

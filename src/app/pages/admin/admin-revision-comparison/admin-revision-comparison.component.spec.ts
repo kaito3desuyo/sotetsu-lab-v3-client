@@ -882,6 +882,114 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(inRow(el, 'gR2', 'comparison-same')).toBeDisabled();
         });
 
+        it('一覧が古い間は「一覧の更新に失敗しました。」と「再読み込み」を件数の近くに出し、押すと取り直して消える', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            expect(byId(el, 'comparison-stale')).toBeNull();
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                throwError(() => new Error('offline')),
+            );
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            const line = byId(el, 'comparison-stale');
+            expect(line).not.toBeNull();
+            expect(text(line)).toContain('一覧の更新に失敗しました。');
+            expect(inRow(el, 'gR2', 'comparison-same')).toBeDisabled();
+            const reload = byId(el, 'comparison-stale-reload');
+            expect(text(reload)).toBe('再読み込み');
+            const fetches = calendarService.findManyRegular.mock.calls.length;
+
+            reload.click();
+            await settle();
+
+            expect(calendarService.findManyRegular.mock.calls.length).toBe(
+                fetches + 1,
+            );
+            expect(byId(el, 'comparison-stale')).toBeNull();
+            expect(inRow(el, 'gR2', 'comparison-same')).toBeEnabled();
+        });
+
+        it('409 で取り直しも失敗したときは、通知は「ほかの人が入力しました」だけにする', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.copyToRevision.mockReturnValue(
+                throwError(() => http(409)),
+            );
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                throwError(() => new Error('offline')),
+            );
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(notification.open).toHaveBeenCalledTimes(1);
+            expect(notification.open).toHaveBeenCalledWith(
+                'ほかの人が入力しました',
+                'OK',
+            );
+            expect(byId(el, 'comparison-stale')).not.toBeNull();
+        });
+
+        it('書き込みの応答を待つ間にダイヤや向きが変わったら、新しい一覧へフォーカスを移さない', async () => {
+            const el = await setup();
+            const pending = new Subject<void>();
+            tripBlockService.copyToRevision.mockReturnValue(pending);
+            await open(el, 'gR1');
+            inRow(el, 'gR1', 'comparison-same').click();
+            fixture.detectChanges();
+
+            params.next(
+                convertToParamMap({ calendarId: NEW_ID, trip_direction: '1' }),
+            );
+            await settle();
+            pending.next();
+            pending.complete();
+            await settle();
+
+            expect(byId(el, 'comparison-counts')).not.toHaveFocus();
+        });
+
+        it('書き込みの応答を待つ間に利用者が開いている行を閉じたら、フォーカスは利用者が置いたままにする', async () => {
+            const el = await setup();
+            const pending = new Subject<void>();
+            tripBlockService.copyToRevision.mockReturnValue(pending);
+            await open(el, 'gR1');
+            inRow(el, 'gR1', 'comparison-same').click();
+            fixture.detectChanges();
+
+            toggleOf(el, 'gR1').focus();
+            toggleOf(el, 'gR1').click();
+            await settle();
+            pending.next();
+            pending.complete();
+            await settle();
+
+            expect(toggleOf(el, 'gR1')).toHaveFocus();
+            expect(byId(el, 'comparison-counts')).not.toHaveFocus();
+        });
+
+        it('書き込みの応答を待つ間に利用者が別の行を開いたら、その行の矢羽根にフォーカスがある', async () => {
+            const el = await setup();
+            const pending = new Subject<void>();
+            tripBlockService.copyToRevision.mockReturnValue(pending);
+            await open(el, 'gR1');
+            inRow(el, 'gR1', 'comparison-same').click();
+            fixture.detectChanges();
+
+            toggleOf(el, 'gP').focus();
+            toggleOf(el, 'gP').click();
+            await settle();
+            pending.next();
+            pending.complete();
+            await settle();
+
+            expect(TestBed.inject(AdminRevisionComparisonStore).openKey()).toBe(
+                'gP',
+            );
+            expect(toggleOf(el, 'gP')).toHaveFocus();
+        });
+
         it('取り直しが成功したときは、更新に失敗した通知を出さない', async () => {
             const el = await setup();
             await open(el, 'gR1');

@@ -24,6 +24,29 @@ function time(
 }
 
 describe('buildTimeDiffRows', () => {
+    it('停車順だけが違う駅は orderChanged が true で、時刻の違う駅は false', () => {
+        const rows = buildTimeDiffRows(
+            [time('A', 1), time('B', 2), time('C', 3)],
+            [time('A', 1), time('C', 2), time('B', 3)],
+        );
+        expect(
+            rows.map((r) => [r.stationId, r.differs, r.orderChanged]),
+        ).toEqual([
+            ['A', false, false],
+            ['B', false, false],
+            ['C', true, true],
+        ]);
+
+        const timeOnly = buildTimeDiffRows(
+            [time('A', 1)],
+            [time('A', 1, { departureTime: '05:09:00' })],
+        );
+        expect(timeOnly[0]).toMatchObject({
+            differs: true,
+            orderChanged: false,
+        });
+    });
+
     it('同じ内容なら differs は false', () => {
         const rows = buildTimeDiffRows(
             [time('A', 1), time('B', 2)],

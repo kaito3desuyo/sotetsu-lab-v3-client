@@ -116,11 +116,14 @@ function time(
     };
 }
 
+/** 乗降とも扱わない（通過） */
+const PASS = { pickupType: 1, dropoffType: 1 };
+
 /** 海老名 発 6:05 → 二俣川 通過（時刻なし）→ 横浜 着 6:39 */
 function standardTimes(tripId: string): TimeDetailsDto[] {
     return [
         time(tripId, ST_EBINA, 1, null, '06:05:00'),
-        time(tripId, ST_FUTAMATA, 2, null, null),
+        time(tripId, ST_FUTAMATA, 2, null, null, PASS),
         time(tripId, ST_YOKOHAMA, 3, '06:39:00', null),
     ];
 }
@@ -312,7 +315,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             );
             expect(lines.map(words)).toEqual([
                 '海老名 発 06:05',
-                '二俣川 —',
+                '二俣川 通過',
                 '横浜 着 06:39',
             ]);
         });
@@ -368,33 +371,50 @@ describe('AdminRevisionComparisonDetailComponent', () => {
                 expect(line).toHaveClass('tw-flex-wrap');
             }
         });
+    });
 
-        it('番線の名前が届いていれば、時刻の隣に出す', () => {
+    describe('時刻の言葉', () => {
+        function single(times: TimeDetailsDto[]): HTMLElement {
             const a = summary('6002', 'gR');
-            const g = group('gR', 'remaining', [pair(a)]);
-            const times = standardTimes(a.tripId);
-            times[0] = {
-                ...times[0],
-                stopId: 'stop-1',
-                stop: {
-                    stopId: 'stop-1',
-                    stationId: ST_EBINA,
-                    stopName: '2番線',
-                    stopDescription: null,
-                    stopLatlng: null,
-                    zoneId: null,
-                    createdAt: '',
-                    updatedAt: '',
-                },
-            };
-            const el = setup({
-                row: rowOf(g),
+            return setup({
+                row: rowOf(group('gR', 'remaining', [pair(a)])),
                 detail: detailOf('gR', block('gR', [trip(a, times)])),
             });
+        }
 
-            expect(words(all(el, 'comparison-time')[0])).toBe(
-                '海老名 発 06:05 2番線',
-            );
+        it('乗降とも扱わない駅は「通過」、時刻も扱いも無い駅は「—」', () => {
+            const el = single([
+                time('t-6002', ST_EBINA, 1, null, '06:05:00'),
+                time('t-6002', ST_FUTAMATA, 2, null, null, {
+                    pickupType: 1,
+                    dropoffType: 1,
+                }),
+                time('t-6002', ST_YOKOHAMA, 3, null, null),
+            ]);
+
+            expect(all(el, 'comparison-time').map(words)).toEqual([
+                '海老名 発 06:05',
+                '二俣川 通過',
+                '横浜 —',
+            ]);
+        });
+
+        it('乗車だけ・降車だけ扱わない駅と、翌日の時刻を言葉にする', () => {
+            const el = single([
+                time('t-6002', ST_EBINA, 1, null, '23:55:00', {
+                    dropoffType: 1,
+                }),
+                time('t-6002', ST_FUTAMATA, 2, '00:03:00', '00:04:00', {
+                    arrivalDays: 2,
+                    departureDays: 2,
+                    pickupType: 1,
+                }),
+            ]);
+
+            expect(all(el, 'comparison-time').map(words)).toEqual([
+                '海老名 発 23:55 降車なし',
+                '二俣川 着 翌日 00:03 発 翌日 00:04 乗車なし',
+            ]);
         });
     });
 
@@ -524,7 +544,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
 
             expect(all(el, 'comparison-time').map(words)).toEqual([
                 '海老名 発 06:05',
-                '二俣川 —',
+                '二俣川 通過',
                 '横浜 着 06:39',
             ]);
             expect(all(el, 'comparison-edit')).toHaveLength(1);
@@ -538,7 +558,10 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             currentOverrides: Partial<TripWithTimesDto> = {},
         ): HTMLElement {
             const a = summary('8005', 'gC');
-            const cur = summary('8005', 'cur-gC', { calendarId: NEW_ID });
+            const cur = summary('8005', 'cur-gC', {
+                calendarId: NEW_ID,
+                tripId: 'cur-t-8005',
+            });
             const g = group('gC', 'changed', [pair(a, cur, { isSame: false })]);
             return setup({
                 row: rowOf(g),
@@ -553,7 +576,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         it('前と新しい時刻を駅ごとに並べ、違う駅だけに印を付ける', () => {
             const el = changed([
                 time('t-8005', ST_EBINA, 1, null, '06:05:00'),
-                time('t-8005', ST_FUTAMATA, 2, null, null),
+                time('t-8005', ST_FUTAMATA, 2, null, null, PASS),
                 time('t-8005', ST_YOKOHAMA, 3, '06:41:00', null),
             ]);
 
@@ -574,7 +597,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         it('違う駅の印は、色のほかに読み上げられる字を持つ', () => {
             const el = changed([
                 time('t-8005', ST_EBINA, 1, null, '06:06:00'),
-                time('t-8005', ST_FUTAMATA, 2, null, null),
+                time('t-8005', ST_FUTAMATA, 2, null, null, PASS),
                 time('t-8005', ST_YOKOHAMA, 3, '06:39:00', null),
             ]);
 
@@ -592,7 +615,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
 
             const lines = all(el, 'comparison-time');
             const futamata = lines.find((l) => words(l).includes('二俣川'))!;
-            expect(words(futamata)).toContain('前 —');
+            expect(words(futamata)).toContain('前 通過');
             expect(words(futamata)).toContain('新 なし');
             expect(
                 futamata.querySelector('[data-testid="comparison-differs"]'),
@@ -622,6 +645,162 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             const t = text(one(el, 'comparison-attribute-diffs'));
             expect(t).toContain('入庫');
             expect(t).toContain('出庫');
+        });
+
+        /** 横浜の着・発・番線・乗降の扱いのどれか 1 つだけを変えた新しい側 */
+        function onlyYokohama(over: Partial<TimeDetailsDto>): HTMLElement {
+            const base = (): TimeDetailsDto[] => [
+                time('t-8005', ST_EBINA, 1, null, '06:05:00'),
+                time('t-8005', ST_YOKOHAMA, 2, '06:39:00', '06:40:00', {
+                    stopId: 'aaaaaaaa-1111-4111-8111-111111111111',
+                }),
+            ];
+            const a = summary('8005', 'gC');
+            const cur = summary('8005', 'cur-gC', {
+                calendarId: NEW_ID,
+                tripId: 'cur-t-8005',
+            });
+            const g = group('gC', 'changed', [pair(a, cur, { isSame: false })]);
+            const previous = base();
+            const current = base();
+            current[1] = { ...current[1], ...over };
+            return setup({
+                row: rowOf(g),
+                detail: detailOf('gC', block('gC', [trip(a, previous)]), [
+                    block('cur-gC', [trip(cur, current)]),
+                ]),
+            });
+        }
+        const sidesOf = (el: HTMLElement): [string, string] => {
+            const line = all(el, 'comparison-time').find((l) =>
+                words(l).includes('横浜'),
+            ) as HTMLElement;
+            const sides = Array.from(
+                line.querySelectorAll('[data-testid="comparison-side"]'),
+            );
+            return [words(sides[0]), words(sides[1])];
+        };
+
+        it.each<[string, Partial<TimeDetailsDto>]>([
+            ['着の日', { arrivalDays: 2 }],
+            ['着の時刻', { arrivalTime: '06:41:00' }],
+            ['発の日', { departureDays: 2 }],
+            ['発の時刻', { departureTime: '06:42:00' }],
+            [
+                '番線（stopId）',
+                { stopId: 'bbbbbbbb-2222-4222-8222-222222222222' },
+            ],
+            ['乗車の扱い', { pickupType: 1 }],
+            ['降車の扱い', { dropoffType: 1 }],
+        ])('%s だけが違えば、前と新で見える文字が違う', (_name, over) => {
+            const el = onlyYokohama(over);
+
+            const line = all(el, 'comparison-time').find((l) =>
+                words(l).includes('横浜'),
+            ) as HTMLElement;
+            expect(
+                line.querySelector('[data-testid="comparison-differs"]'),
+            ).not.toBeNull();
+            const [previous, current] = sidesOf(el);
+            expect(previous).not.toBe(current);
+        });
+
+        it('番線の名前が届かないので、違う番線の id を見分けられる短さで両側に出す', () => {
+            const el = onlyYokohama({
+                stopId: 'bbbbbbbb-2222-4222-8222-222222222222',
+            });
+
+            const [previous, current] = sidesOf(el);
+            expect(previous).toContain('番線ID aaaaaaaa');
+            expect(current).toContain('番線ID bbbbbbbb');
+        });
+
+        it('番線が片方に無ければ「番線なし」を出す', () => {
+            const el = onlyYokohama({ stopId: undefined });
+
+            const [previous, current] = sidesOf(el);
+            expect(previous).toContain('番線ID aaaaaaaa');
+            expect(current).toContain('番線なし');
+        });
+
+        it('日が 2 以上なら「翌日」と言葉にする', () => {
+            const el = onlyYokohama({ arrivalDays: 2, departureDays: 2 });
+
+            const [previous, current] = sidesOf(el);
+            expect(previous).toBe('前 着 06:39 発 06:40');
+            expect(current).toBe('新 着 翌日 06:39 発 翌日 06:40');
+        });
+
+        it('降車・乗車の扱いは、通常でなければ言葉にする', () => {
+            const el = onlyYokohama({ pickupType: 1, dropoffType: 0 });
+            expect(sidesOf(el)[1]).toContain('乗車なし');
+        });
+
+        it('秒だけが違うときは、両側に秒を出す', () => {
+            const el = onlyYokohama({ arrivalTime: '06:39:30' });
+
+            const [previous, current] = sidesOf(el);
+            expect(previous).toContain('着 06:39:00');
+            expect(current).toContain('着 06:39:30');
+            // 同じ分で秒も同じ発は、分までのまま
+            expect(previous).toContain('発 06:40');
+            expect(previous).not.toContain('06:40:00');
+        });
+
+        it('停車順だけが違う駅にも「違い」と、その理由の「停車順」を出す', () => {
+            const el = changed([
+                time('t-8005', ST_EBINA, 1, null, '06:05:00'),
+                time('t-8005', ST_YOKOHAMA, 2, '06:39:00', null),
+                time('t-8005', ST_FUTAMATA, 3, null, null, {
+                    pickupType: 1,
+                    dropoffType: 1,
+                }),
+            ]);
+
+            const marked = all(el, 'comparison-time').filter((l) =>
+                l.querySelector('[data-testid="comparison-differs"]'),
+            );
+            expect(marked).toHaveLength(1);
+            expect(words(marked[0])).toContain('横浜');
+            expect(words(marked[0])).toContain('停車順');
+            expect(words(all(el, 'comparison-time')[0])).not.toContain(
+                '停車順',
+            );
+        });
+
+        it('時刻が違うだけの駅には「停車順」を出さない', () => {
+            const el = onlyYokohama({ arrivalTime: '06:41:00' });
+
+            expect(text(el)).not.toContain('停車順');
+        });
+
+        it('相手の列車が前のグループと同じ運行ブロックにあっても、時刻を出す', () => {
+            const a = summary('8005', 'gC');
+            // 新しい列車が、前のグループと同じ trip_block に入っている
+            const cur = summary('8005', 'gC', {
+                calendarId: NEW_ID,
+                tripId: 'cur-t-8005',
+            });
+            const g = group('gC', 'changed', [pair(a, cur, { isSame: false })]);
+            const el = setup({
+                row: rowOf(g),
+                detail: detailOf(
+                    'gC',
+                    block('gC', [
+                        trip(a),
+                        trip(cur, [
+                            time('t-8005', ST_EBINA, 1, null, '06:09:00'),
+                            time('t-8005', ST_FUTAMATA, 2, null, null, PASS),
+                            time('t-8005', ST_YOKOHAMA, 3, '06:39:00', null),
+                        ]),
+                    ]),
+                    [],
+                ),
+            });
+
+            expect(buttonIds(el)).toEqual([]);
+            expect(one(el, 'comparison-reload')).toBeNull();
+            expect(all(el, 'comparison-time')).toHaveLength(3);
         });
 
         it('違いが無ければ種別などの欄は出さず、編集へのリンクは出す', () => {

@@ -6,6 +6,8 @@ export interface TimeDiffRow {
     previous: TimeDetailsDto | null;
     current: TimeDetailsDto | null;
     differs: boolean;
+    /** 時刻などは同じでも、停車順が入れ替わっている（differs の理由の 1 つ） */
+    orderChanged: boolean;
 }
 
 function sameTime(a: TimeDetailsDto, b: TimeDetailsDto): boolean {
@@ -51,6 +53,7 @@ export function buildTimeDiffRows(
     occurrenceKeys(prev).forEach((key, i) => {
         const j = currByKey.get(key);
         const cur = j === undefined ? null : curr[j];
+        const orderChanged = j !== undefined && j < furthest;
         const row: TimeDiffRow = {
             stationId: prev[i].stationId,
             previous: prev[i],
@@ -58,8 +61,9 @@ export function buildTimeDiffRows(
             differs:
                 cur === null ||
                 j === undefined ||
-                j < furthest ||
+                orderChanged ||
                 !sameTime(prev[i], cur),
+            orderChanged,
         };
         rows.push(row);
         if (j !== undefined) {
@@ -76,6 +80,7 @@ export function buildTimeDiffRows(
             previous: null,
             current: cur,
             differs: true,
+            orderChanged: false,
         };
         const before = j === 0 ? undefined : rowOfCurrent.get(j - 1);
         // 先頭より前の駅は j = 0 のときだけ。続く駅は直前に入れた行の後ろへ付く
