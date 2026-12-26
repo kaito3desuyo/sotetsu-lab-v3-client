@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TripDiagramLine } from '../../utils/build-trip-diagram-line.util';
 import { TrainDiagramChartComponent } from './train-diagram-chart.component';
 
@@ -37,6 +38,7 @@ describe('TrainDiagramChartComponent', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [TrainDiagramChartComponent],
+            providers: [provideRouter([])],
         }).compileComponents();
 
         fixture = TestBed.createComponent(TrainDiagramChartComponent);
@@ -965,6 +967,84 @@ describe('TrainDiagramChartComponent', () => {
             // 変更前の中央の分 = (1000 + 200/2) / 10 = 110
             // 変更後の scrollLeft = 110 * 16 - 200/2 = 1660
             expect(host.scrollLeft).toBe(1660);
+        });
+    });
+
+    describe('Task 8: 駅名から駅別時刻表へ', () => {
+        const rows = [
+            { stationId: 'st-1', stationName: '横浜', y: 20 },
+            { stationId: 'st-2', stationName: '西谷', y: 60 },
+        ];
+        const labels = (): HTMLElement[] =>
+            Array.from(
+                fixture.nativeElement.querySelectorAll('[data-station-label]'),
+            );
+
+        it('リンクを渡すと駅名が a になり、href に station_id・trip_direction・special_id が入る', async () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.componentRef.setInput('stationTimetableLink', {
+                calendarId: 'cal-1',
+                specialId: 'sp-1',
+                tripDirection: 1,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const a = labels()[1].querySelector('a');
+            expect(a).not.toBeNull();
+            expect(a?.textContent?.trim()).toBe('西谷');
+            const href = a?.getAttribute('href') ?? '';
+            expect(href).toContain('/timetable/station');
+            expect(href).toContain('station_id=st-2');
+            expect(href).toContain('trip_direction=1');
+            expect(href).toContain('calendar_id=cal-1');
+            expect(href).toContain('special_id=sp-1');
+        });
+
+        it('定期（specialId が null）なら special_id を付けない', async () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.componentRef.setInput('stationTimetableLink', {
+                calendarId: 'cal-1',
+                specialId: null,
+                tripDirection: 0,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const href = labels()[0].querySelector('a')?.getAttribute('href');
+            expect(href).toContain('station_id=st-1');
+            expect(href).not.toContain('special_id');
+        });
+
+        it('リンクが null なら a にしない', () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.detectChanges();
+            expect(labels()[0].querySelector('a')).toBeNull();
+            expect(labels()[0].textContent?.trim()).toBe('横浜');
+        });
+
+        it('駅名のリンクを押しても、つかむ操作は始まらない', async () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.componentRef.setInput('stationTimetableLink', {
+                calendarId: 'cal-1',
+                specialId: null,
+                tripDirection: 0,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const a = labels()[0].querySelector('a') as HTMLElement;
+            const down = new MouseEvent('pointerdown', {
+                bubbles: true,
+                button: 0,
+            });
+            Object.defineProperty(down, 'pointerType', { value: 'mouse' });
+            Object.defineProperty(down, 'pointerId', { value: 1 });
+            a.dispatchEvent(down);
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector('.tw-cursor-grabbing'),
+            ).toBeNull();
         });
     });
 });

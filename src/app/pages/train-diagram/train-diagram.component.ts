@@ -57,6 +57,7 @@ import { TrainDiagramInfoPanelComponent } from './components/train-diagram-info-
 import { TrainDiagramLegendComponent } from './components/train-diagram-legend/train-diagram-legend.component';
 import {
     DiagramJumpRequest,
+    StationTimetableLink,
     TrainDiagramChartComponent,
 } from './components/train-diagram-chart/train-diagram-chart.component';
 import { TrainDiagramSelectedTripInfo } from './interfaces/train-diagram-selected-trip-info.interface';
@@ -270,6 +271,18 @@ export class TrainDiagramComponent {
         }
         return this.todaysCalendarIds().includes(this.calendarId() ?? '');
     });
+    /** 駅名から駅別時刻表へ移るリンクの元。下りだけ絞っているときは下り、それ以外は上り */
+    readonly stationTimetableLink = computed<StationTimetableLink | null>(
+        () => {
+            const calendarId = this.infoCalendarId();
+            if (!calendarId) return null;
+            return {
+                calendarId,
+                specialId: this.specialId(),
+                tripDirection: this.directionFilter() === 'down' ? 1 : 0,
+            };
+        },
+    );
     /** 情報カードの運用表リンクに使うダイヤ。日付モードは選んだ列車のダイヤ */
     readonly infoCalendarId = computed(
         () =>

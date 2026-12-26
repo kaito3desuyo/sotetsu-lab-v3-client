@@ -492,6 +492,16 @@ describe('TrainDiagramComponent', () => {
         ]);
     });
 
+    it('Task 8: stationTimetableLink の tripDirection は、下りだけなら 1・上りだけ・両方なら 0', () => {
+        store.setCalendarId('regular');
+        store.setDirectionFilter('up');
+        expect(component.stationTimetableLink()?.tripDirection).toBe(0);
+        store.setDirectionFilter('down');
+        expect(component.stationTimetableLink()?.tripDirection).toBe(1);
+        store.setDirectionFilter('both');
+        expect(component.stationTimetableLink()?.tripDirection).toBe(0);
+    });
+
     it('Task 14: selectedTripInfo.destinationName は種別変更・列番変更を含む最終の行先になる', () => {
         store.setTripBlocksByDirection({
             0: [

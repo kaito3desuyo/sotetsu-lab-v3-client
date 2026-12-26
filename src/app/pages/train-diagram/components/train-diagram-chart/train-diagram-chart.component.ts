@@ -35,8 +35,16 @@ import {
     PlacedThroughLabel,
     placeThroughLabels,
 } from '../../utils/place-through-labels.util';
+import { RouterLink } from '@angular/router';
+import { omitNullishParams } from '../../../../shared/url-params/url-param';
 import { pickNearestTripLine } from '../../utils/pick-nearest-trip-line.util';
 import { selectVisibleLines } from '../../utils/select-visible-lines.util';
+
+export type StationTimetableLink = {
+    calendarId: string;
+    specialId: string | null;
+    tripDirection: 0 | 1;
+};
 
 export type DiagramStationRow = {
     stationId: string;
@@ -83,7 +91,7 @@ type MinuteTick = {
     templateUrl: './train-diagram-chart.component.html',
     styleUrl: './train-diagram-chart.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [],
+    imports: [RouterLink],
     host: { class: 'tw-block tw-h-full' },
 })
 export class TrainDiagramChartComponent {
@@ -107,6 +115,8 @@ export class TrainDiagramChartComponent {
      * （選択中はカードの高さ + 16、それ以外は 0。root の infoPanelHeight から渡される）。
      */
     readonly bottomInset = input<number>(0);
+    /** 駅名から駅別時刻表へ移るリンクの元。null なら駅名は文字のまま。 */
+    readonly stationTimetableLink = input<StationTimetableLink | null>(null);
 
     readonly tripSelected = output<string | null>();
     readonly tripActivated = output<string>();
@@ -460,6 +470,25 @@ export class TrainDiagramChartComponent {
 
     /** つかんでいる間 true（cursor: grabbing 用）。 */
     protected readonly grabbing = signal(false);
+
+    /** 駅別時刻表への routerLink。special_id が無ければ付けない。 */
+    protected stationLinkCommands(
+        stationId: string,
+        link: StationTimetableLink,
+    ): readonly unknown[] {
+        return [
+            '/timetable',
+            'station',
+            ...omitNullishParams([
+                {
+                    calendar_id: link.calendarId,
+                    special_id: link.specialId,
+                    station_id: stationId,
+                    trip_direction: link.tripDirection,
+                },
+            ]),
+        ];
+    }
 
     onPointerDown(event: PointerEvent): void {
         if (event.pointerType !== 'mouse' || event.button !== 0) {

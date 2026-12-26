@@ -73,7 +73,19 @@
                             class="tw-absolute tw-left-0 tw-w-full tw-truncate tw-px-2 tw-text-xs tw-leading-none tw-text-ink"
                             [style.top.px]="row.y - 6"
                         >
-                            {{ row.stationName }}
+                            @if (stationTimetableLink(); as link) {
+                                <!-- 駅名の列は本体の svg の外。つかむ操作に渡さない -->
+                                <a
+                                    class="hover:tw-underline"
+                                    [routerLink]="
+                                        stationLinkCommands(row.stationId, link)
+                                    "
+                                    (pointerdown)="$event.stopPropagation()"
+                                    >{{ row.stationName }}</a
+                                >
+                            } @else {
+                                {{ row.stationName }}
+                            }
                         </div>
                     }
                 </div>
