@@ -37,6 +37,7 @@ import {
 } from '../../utils/revision-rows.util';
 import {
     buildTimeDiffRows,
+    TimeDiffRow,
     tripAttributeDiffs,
 } from '../../utils/time-diff.util';
 
@@ -58,8 +59,8 @@ interface CompareLine {
     previous: TimeSide | null;
     current: TimeSide | null;
     differs: boolean;
-    /** 時刻などは同じで、停車順だけが違う */
-    orderChanged: boolean;
+    /** 違う内容の名前（「時刻」「番線」「乗降」「停車順」）。片方に駅が無いときは空 */
+    names: string[];
 }
 
 interface TrainView {
@@ -115,16 +116,34 @@ function clockText(
     return day === '' ? clock : `${day} ${clock}`;
 }
 
-/** 乗降の扱い。ふつうの停車（0・0）は何も出さず、乗降とも 1 は全線時刻表・編集画面と同じ「通過」 */
-function stopNotes(time: TimeDetailsDto): string[] {
+/** 列車の最初と最後の停車（停車順で数える）。どの列車も始発では降車なし、終着では乗車なしになる */
+interface Ends {
+    first: TimeDetailsDto | undefined;
+    last: TimeDetailsDto | undefined;
+}
+
+function endsOf(times: TimeDetailsDto[]): Ends {
+    const sorted = bySequence(times);
+    return { first: sorted[0], last: sorted[sorted.length - 1] };
+}
+
+/**
+ * 乗降の扱い。ふつうの停車（0・0）は何も出さず、乗降とも 1 は全線時刻表・編集画面と同じ「通過」。
+ * 始発の「降車なし」と終着の「乗車なし」はどの列車にもあるので、乗降が違う駅でなければ出さない
+ */
+function stopNotes(
+    time: TimeDetailsDto,
+    ends: Ends,
+    showEnds: boolean,
+): string[] {
     if (time.pickupType === 1 && time.dropoffType === 1) return ['通過'];
     const notes: string[] = [];
-    if (time.pickupType !== 0) {
+    if (time.pickupType !== 0 && (showEnds || time !== ends.last)) {
         notes.push(
             time.pickupType === 1 ? '乗車なし' : `乗車 ${time.pickupType}`,
         );
     }
-    if (time.dropoffType !== 0) {
+    if (time.dropoffType !== 0 && (showEnds || time !== ends.first)) {
         notes.push(
             time.dropoffType === 1 ? '降車なし' : `降車 ${time.dropoffType}`,
         );
@@ -132,34 +151,13 @@ function stopNotes(time: TimeDetailsDto): string[] {
     return notes;
 }
 
-/** 番線の名前は API が付けないので、違うときは id の先頭で見分ける。2 つが見分けられる長さまで伸ばす */
-function stopLabels(
-    previous: string | null | undefined,
-    current: string | null | undefined,
-): [string | null, string | null] {
-    const a = previous ?? null;
-    const b = current ?? null;
-    if (a === b) return [null, null];
-    let length = 8;
-    while (
-        a !== null &&
-        b !== null &&
-        length < Math.max(a.length, b.length) &&
-        a.slice(0, length) === b.slice(0, length)
-    ) {
-        length++;
-    }
-    const label = (id: string | null): string =>
-        id === null ? '番線なし' : `番線ID ${id.slice(0, length)}`;
-    return [label(a), label(b)];
-}
-
 function sideOf(
     time: TimeDetailsDto,
+    ends: Ends,
     options: {
         arrivalSeconds?: boolean;
         departureSeconds?: boolean;
-        stopLabel?: string | null;
+        showEnds?: boolean;
     } = {},
 ): TimeSide {
     return {
@@ -173,44 +171,37 @@ function sideOf(
             time.departureDays,
             options.departureSeconds ?? false,
         ),
-        notes: [
-            ...stopNotes(time),
-            ...(options.stopLabel ? [options.stopLabel] : []),
-        ],
+        notes: stopNotes(time, ends, options.showEnds ?? false),
     };
 }
 
-/** 前と新の同じ駅を並べるときの、両側の見える内容 */
+/** 前と新の同じ駅を並べるときの、両側の見える内容。乗降が違う駅は、始発・終着の扱いも両側に出す */
 function compareSides(
-    previous: TimeDetailsDto | null,
-    current: TimeDetailsDto | null,
+    row: TimeDiffRow,
+    previousEnds: Ends,
+    currentEnds: Ends,
 ): [TimeSide | null, TimeSide | null] {
+    const { previous, current } = row;
     if (previous === null || current === null) {
-        return [previous && sideOf(previous), current && sideOf(current)];
+        return [
+            previous && sideOf(previous, previousEnds),
+            current && sideOf(current, currentEnds),
+        ];
     }
-    const arrivalSeconds = secondsDiffer(
-        previous.arrivalTime,
-        current.arrivalTime,
-    );
-    const departureSeconds = secondsDiffer(
-        previous.departureTime,
-        current.departureTime,
-    );
-    const [previousStop, currentStop] = stopLabels(
-        previous.stopId,
-        current.stopId,
-    );
+    const options = {
+        arrivalSeconds: secondsDiffer(
+            previous.arrivalTime,
+            current.arrivalTime,
+        ),
+        departureSeconds: secondsDiffer(
+            previous.departureTime,
+            current.departureTime,
+        ),
+        showEnds: row.names.includes('乗降'),
+    };
     return [
-        sideOf(previous, {
-            arrivalSeconds,
-            departureSeconds,
-            stopLabel: previousStop,
-        }),
-        sideOf(current, {
-            arrivalSeconds,
-            departureSeconds,
-            stopLabel: currentStop,
-        }),
+        sideOf(previous, previousEnds, options),
+        sideOf(current, currentEnds, options),
     ];
 }
 
@@ -287,11 +278,13 @@ export class AdminRevisionComparisonDetailComponent {
                 ...detail.current.flatMap((g) => g.trips),
             ].map((t) => [t.tripId, t]),
         );
-        const singleLines = (times: TimeDetailsDto[]): SingleLine[] =>
-            bySequence(times).map((t) => ({
+        const singleLines = (times: TimeDetailsDto[]): SingleLine[] => {
+            const ends = endsOf(times);
+            return bySequence(times).map((t) => ({
                 stationName: stationNameOf(names, t.stationId),
-                side: sideOf(t),
+                side: sideOf(t, ends),
             }));
+        };
 
         if (row.status === 'added') {
             const added = row.trip;
@@ -367,20 +360,23 @@ export class AdminRevisionComparisonDetailComponent {
                 if (previous === undefined || current === undefined) {
                     incomplete = true;
                 } else {
+                    const previousEnds = endsOf(previous.times);
+                    const currentEnds = endsOf(current.times);
                     base.compareLines = buildTimeDiffRows(
                         previous.times,
                         current.times,
                     ).map((r) => {
                         const [previousSide, currentSide] = compareSides(
-                            r.previous,
-                            r.current,
+                            r,
+                            previousEnds,
+                            currentEnds,
                         );
                         return {
                             stationName: stationNameOf(names, r.stationId),
                             previous: previousSide,
                             current: currentSide,
                             differs: r.differs,
-                            orderChanged: r.orderChanged,
+                            names: r.names,
                         };
                     });
                     base.attributeDiffs = tripAttributeDiffs(previous, current);

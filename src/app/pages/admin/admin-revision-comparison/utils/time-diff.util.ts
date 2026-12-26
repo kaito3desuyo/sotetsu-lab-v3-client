@@ -1,25 +1,39 @@
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 
+/** 何が違うか。この順に並べる */
+export type TimeDiffName = '時刻' | '番線' | '乗降' | '停車順';
+
 export interface TimeDiffRow {
     stationId: string;
     previous: TimeDetailsDto | null;
     current: TimeDetailsDto | null;
+    /** 違う内容の名前。differs は、これが空でないか、片方に駅が無いこと */
+    names: TimeDiffName[];
     differs: boolean;
-    /** 時刻などは同じでも、停車順が入れ替わっている（differs の理由の 1 つ） */
-    orderChanged: boolean;
 }
 
-function sameTime(a: TimeDetailsDto, b: TimeDetailsDto): boolean {
-    return (
-        a.arrivalDays === b.arrivalDays &&
-        a.arrivalTime === b.arrivalTime &&
-        a.departureDays === b.departureDays &&
-        a.departureTime === b.departureTime &&
-        (a.stopId ?? null) === (b.stopId ?? null) &&
-        a.pickupType === b.pickupType &&
-        a.dropoffType === b.dropoffType
-    );
+/** 同じ駅の前と新で、違う内容の名前（時刻・番線・乗降・停車順の順） */
+function differenceNames(
+    a: TimeDetailsDto,
+    b: TimeDetailsDto,
+    orderChanged: boolean,
+): TimeDiffName[] {
+    const names: TimeDiffName[] = [];
+    if (
+        a.arrivalDays !== b.arrivalDays ||
+        a.arrivalTime !== b.arrivalTime ||
+        a.departureDays !== b.departureDays ||
+        a.departureTime !== b.departureTime
+    ) {
+        names.push('時刻');
+    }
+    if ((a.stopId ?? null) !== (b.stopId ?? null)) names.push('番線');
+    if (a.pickupType !== b.pickupType || a.dropoffType !== b.dropoffType) {
+        names.push('乗降');
+    }
+    if (orderChanged) names.push('停車順');
+    return names;
 }
 
 /** 同じ駅が何度か出ても、出た順に対応させるための鍵 */
@@ -53,17 +67,20 @@ export function buildTimeDiffRows(
     occurrenceKeys(prev).forEach((key, i) => {
         const j = currByKey.get(key);
         const cur = j === undefined ? null : curr[j];
-        const orderChanged = j !== undefined && j < furthest;
+        const names =
+            cur === null
+                ? []
+                : differenceNames(
+                      prev[i],
+                      cur,
+                      j !== undefined && j < furthest,
+                  );
         const row: TimeDiffRow = {
             stationId: prev[i].stationId,
             previous: prev[i],
             current: cur,
-            differs:
-                cur === null ||
-                j === undefined ||
-                orderChanged ||
-                !sameTime(prev[i], cur),
-            orderChanged,
+            names,
+            differs: cur === null || names.length > 0,
         };
         rows.push(row);
         if (j !== undefined) {
@@ -79,8 +96,8 @@ export function buildTimeDiffRows(
             stationId: cur.stationId,
             previous: null,
             current: cur,
+            names: [],
             differs: true,
-            orderChanged: false,
         };
         const before = j === 0 ? undefined : rowOfCurrent.get(j - 1);
         // 先頭より前の駅は j = 0 のときだけ。続く駅は直前に入れた行の後ろへ付く

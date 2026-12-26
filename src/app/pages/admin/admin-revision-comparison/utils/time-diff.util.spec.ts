@@ -24,27 +24,68 @@ function time(
 }
 
 describe('buildTimeDiffRows', () => {
-    it('停車順だけが違う駅は orderChanged が true で、時刻の違う駅は false', () => {
+    it.each<[string, Partial<TimeDetailsDto>, string[]]>([
+        ['着の日', { arrivalDays: 2 }, ['時刻']],
+        ['着の時刻', { arrivalTime: '05:05:00' }, ['時刻']],
+        ['発の日', { departureDays: 2 }, ['時刻']],
+        ['発の時刻', { departureTime: '05:06:00' }, ['時刻']],
+        ['秒', { departureTime: '05:01:30' }, ['時刻']],
+        ['stopId', { stopId: 'stop-2' }, ['番線']],
+        ['stopId が無くなる', { stopId: undefined }, ['番線']],
+        ['乗車の扱い', { pickupType: 1 }, ['乗降']],
+        ['降車の扱い', { dropoffType: 1 }, ['乗降']],
+    ])('%s だけが違う駅の違いの名前は %j', (_label, over, names) => {
+        const rows = buildTimeDiffRows([time('A', 1)], [time('A', 1, over)]);
+
+        expect(rows[0]).toMatchObject({ differs: true, names });
+    });
+
+    it('違いの名前は「時刻」「番線」「乗降」「停車順」の順に並ぶ', () => {
+        const rows = buildTimeDiffRows(
+            [time('A', 1), time('B', 2), time('C', 3)],
+            [
+                time('A', 1),
+                time('C', 2, {
+                    arrivalTime: '05:09:00',
+                    stopId: 'stop-2',
+                    pickupType: 1,
+                }),
+                time('B', 3),
+            ],
+        );
+
+        expect(rows.find((r) => r.stationId === 'C')?.names).toEqual([
+            '時刻',
+            '番線',
+            '乗降',
+            '停車順',
+        ]);
+    });
+
+    it('停車順だけが違う駅の名前は「停車順」だけ。同じ駅は名前を持たず differs も false', () => {
         const rows = buildTimeDiffRows(
             [time('A', 1), time('B', 2), time('C', 3)],
             [time('A', 1), time('C', 2), time('B', 3)],
         );
-        expect(
-            rows.map((r) => [r.stationId, r.differs, r.orderChanged]),
-        ).toEqual([
-            ['A', false, false],
-            ['B', false, false],
-            ['C', true, true],
-        ]);
 
-        const timeOnly = buildTimeDiffRows(
-            [time('A', 1)],
-            [time('A', 1, { departureTime: '05:09:00' })],
+        expect(rows.map((r) => [r.stationId, r.differs, r.names])).toEqual([
+            ['A', false, []],
+            ['B', false, []],
+            ['C', true, ['停車順']],
+        ]);
+    });
+
+    it('片方にしか無い駅は differs が true で、名前は持たない', () => {
+        const rows = buildTimeDiffRows(
+            [time('A', 1), time('B', 2)],
+            [time('A', 1), time('X', 2), time('B', 3)],
         );
-        expect(timeOnly[0]).toMatchObject({
-            differs: true,
-            orderChanged: false,
-        });
+
+        expect(rows.map((r) => [r.stationId, r.differs, r.names])).toEqual([
+            ['A', false, []],
+            ['X', true, []],
+            ['B', false, []],
+        ]);
     });
 
     it('同じ内容なら differs は false', () => {
