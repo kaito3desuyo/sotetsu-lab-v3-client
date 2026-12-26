@@ -49,6 +49,7 @@ module.exports = {
             'band-holiday': 'var(--color-band-holiday)',
             'accent-wash': 'var(--color-accent-wash)',
             'trip-class-fallback': 'var(--color-trip-class-fallback)',
+            'ink-wash': 'var(--color-ink-wash)',
             accent: {
                 50: '#fdefe7',
                 100: '#fad7c2',
