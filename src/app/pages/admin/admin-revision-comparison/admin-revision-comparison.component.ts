@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { isPlatformServer } from '@angular/common';
 import {
     ChangeDetectionStrategy,
@@ -11,6 +12,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -21,6 +23,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Observable } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import {
     formatCalendarSummaryLabel,
@@ -46,10 +49,13 @@ import {
     ADMIN_TRIPS_HOUR_OPTIONS,
     hourRangeLabel,
 } from '../admin-trips/utils/admin-trips-filter.util';
+import { adminErrorMessage } from '../utils/admin-error-message.util';
 import { formatClock, stationNameOf } from '../utils/admin-time-label.util';
+import { AdminRevisionComparisonDetailComponent } from './components/admin-revision-comparison-detail/admin-revision-comparison-detail.component';
 import { AdminRevisionComparisonService } from './services/admin-revision-comparison.service';
 import { AdminRevisionComparisonStore } from './stores/admin-revision-comparison.store';
 import {
+    anchorKey,
     buildRevisionListItems,
     DEFAULT_REVISION_FILTER,
     REVISION_STATUS_LABELS,
@@ -86,11 +92,35 @@ type ComparisonViewItem =
     | {
           kind: 'row';
           key: string;
+          row: RevisionRow;
           statusLabel: string;
           trips: TripSummaryDto[];
           /** 矢羽根の読み上げ。開閉の状態は aria-expanded が伝える */
           toggleLabel: string;
       };
+
+const CONFLICT_TEXT = 'ほかの人が入力しました';
+const STALE_TEXT = '一覧の更新に失敗しました。再読み込みしてください';
+
+type WriteKind = 'copy' | 'dismiss' | 'restore';
+
+/** 書き込みの失敗の文。403・422 などは adminErrorMessage が選ぶ */
+const WRITE_ERROR_TEXT: Readonly<
+    Record<WriteKind, { fallback: string; forbidden: string }>
+> = {
+    copy: {
+        fallback: '入力できませんでした',
+        forbidden: '列車を入力する権限がありません',
+    },
+    dismiss: {
+        fallback: '対象外にできませんでした',
+        forbidden: '列車を対象外にする権限がありません',
+    },
+    restore: {
+        fallback: '残りに戻せませんでした',
+        forbidden: '列車を残りに戻す権限がありません',
+    },
+};
 
 function rowTrips(row: RevisionRow): TripSummaryDto[] {
     return row.status === 'added'
@@ -112,6 +142,7 @@ function rowTrips(row: RevisionRow): TripSummaryDto[] {
         MatSelectModule,
         ControlBandComponent,
         EmptyStateComponent,
+        AdminRevisionComparisonDetailComponent,
         FilterChipsComponent,
         NotFoundContentComponent,
         SegmentToggleComponent,
@@ -127,12 +158,20 @@ export class AdminRevisionComparisonComponent {
     readonly #stations = inject(RouteStationListState);
     readonly #destroyRef = inject(DestroyRef);
     readonly #injector = inject(Injector);
+    readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly calendarId = this.#store.calendarId;
     protected readonly tripDirection = this.#store.tripDirection;
     protected readonly filter = this.#store.filter;
     protected readonly openKey = this.#store.openKey;
     protected readonly isLoading = this.#store.isLoading;
+    protected readonly detail = this.#store.detail;
+    protected readonly detailError = this.#store.detailError;
+    protected readonly operations = this.#store.operations;
+    protected readonly previousOperationNumbers =
+        this.#store.previousOperationNumbers;
+    /** 保存中か、見えている一覧が古い間は、書き込みにつながる操作を止める */
+    protected readonly writeLocked = this.#store.writeLocked;
 
     protected readonly notFound = signal(false);
     /** 照合が取れていて、一覧を出せる */
@@ -183,6 +222,7 @@ export class AdminRevisionComparisonComponent {
                 return {
                     kind: 'row',
                     key: item.key,
+                    row: item.row,
                     statusLabel: REVISION_STATUS_LABELS[item.row.status],
                     trips,
                     toggleLabel: `${trips.map((t) => t.tripNumber).join('・')} の時刻`,
@@ -246,6 +286,14 @@ export class AdminRevisionComparisonComponent {
     protected readonly band = viewChild(ControlBandComponent);
     protected readonly queryInput =
         viewChild<ElementRef<HTMLInputElement>>('queryInput');
+    protected readonly countsLine =
+        viewChild<ElementRef<HTMLElement>>('countsLine');
+
+    /** 書き込みを出した行の key。開く行が動いたら、フォーカスを新しい行へ移す */
+    #writtenKey: string | null = null;
+    /** 戻ってきたときに開いていた行。取得が済んだら位置を合わせる */
+    #restoreKey: string | null = null;
+    #firstCondition = true;
 
     constructor() {
         // 管理のページはサーバーで描かない（ブラウザで取る）
@@ -254,6 +302,17 @@ export class AdminRevisionComparisonComponent {
         effect(() => {
             if (!this.band()?.open()) return;
             afterNextRender(() => this.queryInput()?.nativeElement.focus(), {
+                injector: this.#injector,
+            });
+        });
+        // 書き込みの応答で開く行が次の行に動いたら、その行の矢羽根へフォーカスを移す。
+        // 応答のあとの取り直しを待たず、開く行が動いた時点で移す（呼び出し側の購読にも頼らない）
+        effect(() => {
+            const key = this.openKey();
+            const written = untracked(() => this.#writtenKey);
+            if (written === null || key === written) return;
+            this.#writtenKey = null;
+            afterNextRender(() => this.#focusRow(key), {
                 injector: this.#injector,
             });
         });
@@ -285,6 +344,11 @@ export class AdminRevisionComparisonComponent {
                             ? directionParam.value
                             : ETripDirection.INBOUND,
                 });
+                if (this.#firstCondition) {
+                    // 別のダイヤや向きを開いたときは setCondition が開いた行を捨てるので null になる
+                    this.#firstCondition = false;
+                    this.#restoreKey = this.#store.openKey();
+                }
                 this.#fetch();
             });
     }
@@ -317,7 +381,55 @@ export class AdminRevisionComparisonComponent {
                     return;
                 }
                 this.loaded.set(true);
+                this.#restorePosition();
             });
+    }
+
+    /**
+     * 別のページから戻ったとき、開いていた行の位置に戻す。行が絞り込みに残っていれば時刻を取り直して開き直す
+     * （編集画面で変えた時刻を出すため）。外れていれば後ろに残る最初の行へ位置だけ合わせ、その行は開かない
+     */
+    #restorePosition(): void {
+        const key = this.#restoreKey;
+        if (key === null) return;
+        this.#restoreKey = null;
+        const anchor = anchorKey(
+            this.#store.rows(),
+            this.#store.visibleRows(),
+            key,
+        );
+        if (anchor === null) return;
+        if (anchor === key && this.openKey() === key) {
+            this.#service.open(key).subscribe();
+        }
+        afterNextRender(
+            () =>
+                this.#rowElement(anchor)?.scrollIntoView({
+                    block: 'start',
+                }),
+            { injector: this.#injector },
+        );
+    }
+
+    #rowElement(key: string): HTMLElement | null {
+        return (
+            Array.from(
+                this.#host.nativeElement.querySelectorAll<HTMLElement>(
+                    '[data-testid="comparison-row"]',
+                ),
+            ).find((row) => row.getAttribute('data-key') === key) ?? null
+        );
+    }
+
+    /** 行の矢羽根へ。行が見えていなければ、フォーカスを失わないよう件数の行へ */
+    #focusRow(key: string | null): void {
+        const toggle =
+            key === null
+                ? null
+                : this.#rowElement(key)?.querySelector<HTMLElement>(
+                      '[data-testid="comparison-toggle"]',
+                  );
+        (toggle ?? this.countsLine()?.nativeElement)?.focus();
     }
 
     protected reload(): void {
@@ -376,6 +488,82 @@ export class AdminRevisionComparisonComponent {
         }
         // 離れても購読は切らない。切ると、開いたまま時刻が届かない行がストアに残る
         this.#service.open(key).subscribe();
+    }
+
+    protected onSame(
+        row: RevisionRow,
+        operationIds: ReadonlyMap<string, string | null>,
+    ): void {
+        this.#write(row, 'copy', this.#service.copyAsSame(row, operationIds));
+    }
+
+    protected onDismiss(row: RevisionRow): void {
+        this.#write(row, 'dismiss', this.#service.dismiss(row));
+    }
+
+    protected onRestore(row: RevisionRow): void {
+        this.#write(row, 'restore', this.#service.restore(row));
+    }
+
+    protected reloadDetail(key: string): void {
+        this.#service.open(key).subscribe();
+    }
+
+    /**
+     * 書き込みを出す。次の行を開くのも照合を取り直すのもサービスが進めるので、ここでは通知とフォーカスだけ。
+     * 流れが 1 回出るのは、取り直しが済んだあと
+     */
+    #write(row: RevisionRow, kind: WriteKind, request: Observable<void>): void {
+        // 「残りに戻す」は開く行が動かない。それ以外は次の「残り」へ動く（無ければ閉じる）
+        this.#writtenKey = kind === 'restore' ? null : row.key;
+        request.subscribe({
+            next: () => {
+                if (this.#store.stale()) {
+                    this.#notification.open(STALE_TEXT, 'OK');
+                }
+                if (kind === 'restore') this.#keepFocusAfterRestore(row.key);
+            },
+            error: (error: unknown) => {
+                // 開く行が動かなかった失敗では、フォーカスの移し先の印を残さない
+                if (
+                    this.#writtenKey === row.key &&
+                    this.openKey() === row.key
+                ) {
+                    this.#writtenKey = null;
+                }
+                this.#notifyWriteError(error, kind);
+            },
+        });
+    }
+
+    #notifyWriteError(error: unknown, kind: WriteKind): void {
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+            // サービスが一覧を取り直してから、この失敗を流す
+            this.#notification.open(
+                this.#store.stale()
+                    ? `${CONFLICT_TEXT}。${STALE_TEXT}`
+                    : CONFLICT_TEXT,
+                'OK',
+            );
+            return;
+        }
+        this.#notification.open(
+            adminErrorMessage(error, WRITE_ERROR_TEXT[kind]),
+            'OK',
+        );
+    }
+
+    /** 「残りに戻す」で押したボタンごと行が消えたとき、フォーカスが文書の先頭に落ちないようにする */
+    #keepFocusAfterRestore(key: string): void {
+        afterNextRender(
+            () => {
+                const active =
+                    this.#host.nativeElement.ownerDocument.activeElement;
+                if (active && active !== active.ownerDocument.body) return;
+                this.#focusRow(key);
+            },
+            { injector: this.#injector },
+        );
     }
 
     /** 駅名。駅が無ければ「—」 */

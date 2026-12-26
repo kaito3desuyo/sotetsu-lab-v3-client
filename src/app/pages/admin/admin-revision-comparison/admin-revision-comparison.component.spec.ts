@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -7,6 +8,7 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { RegularTimetableDto } from 'src/app/libs/calendar/usecase/dtos/regular-timetable.dto';
+import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import {
     RevisionComparisonDto,
@@ -15,7 +17,9 @@ import {
     RevisionTripPair,
 } from 'src/app/libs/trip-block/usecase/dtos/revision-comparison.dto';
 import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
+import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
+import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { AdminRevisionComparisonComponent } from './admin-revision-comparison.component';
 import { AdminRevisionComparisonService } from './services/admin-revision-comparison.service';
 import { AdminRevisionComparisonStore } from './stores/admin-revision-comparison.store';
@@ -26,6 +30,9 @@ const OLD_ID = '22222222-2222-4222-8222-222222222222';
 const HOLIDAY_ID = '33333333-3333-4333-8333-333333333333';
 const ST_EBINA = '44444444-4444-4444-8444-444444444444';
 const ST_YOKOHAMA = '55555555-5555-4555-8555-555555555555';
+const ST_FUTAMATA = '66666666-6666-4666-8666-666666666666';
+const OP_NEW = '77777777-7777-4777-8777-777777777777';
+const OP_OLD = '88888888-8888-4888-8888-888888888888';
 
 function calendar(
     calendarId: string,
@@ -160,16 +167,96 @@ function comparison(): RevisionComparisonDto {
     };
 }
 
+/** 全駅の時刻つきの列車。海老名 発 → 二俣川 通過 → 横浜 着 */
+function tripWithTimes(s: TripSummaryDto): TripWithTimesDto {
+    const time = (
+        stopSequence: number,
+        stationId: string,
+        arrivalTime: string | null,
+        departureTime: string | null,
+    ) => ({
+        timeId: `${s.tripId}-${stopSequence}`,
+        tripId: s.tripId,
+        stationId,
+        stopSequence,
+        pickupType: 0,
+        dropoffType: 0,
+        arrivalDays: arrivalTime === null ? null : 1,
+        arrivalTime,
+        departureDays: departureTime === null ? null : 1,
+        departureTime,
+    });
+    return {
+        tripId: s.tripId,
+        serviceId: 'sv',
+        tripNumber: s.tripNumber,
+        tripClassId: s.tripClassId,
+        tripName: null,
+        tripDirection: s.tripDirection,
+        tripBlockId: s.tripBlockId,
+        depotIn: false,
+        depotOut: false,
+        calendarId: s.calendarId,
+        createdAt: '',
+        updatedAt: '',
+        times: [
+            time(1, ST_EBINA, null, s.firstTime),
+            time(2, ST_FUTAMATA, null, null),
+            time(3, ST_YOKOHAMA, s.lastTime, null),
+        ],
+    };
+}
+
+/** API の GET /trip-blocks/:id の代わり。照合に出てくる列車を tripBlockId でまとめる */
+function blockOf(
+    data: RevisionComparisonDto,
+    tripBlockId: string,
+): TripBlockWithTripsDto {
+    const all = [
+        ...data.groups.flatMap((g) =>
+            g.trips.flatMap((p) =>
+                p.current ? [p.previous, p.current] : [p.previous],
+            ),
+        ),
+        ...data.addedTrips,
+    ];
+    const trips = new Map<string, TripWithTimesDto>();
+    for (const s of all) {
+        if (s.tripBlockId === tripBlockId)
+            trips.set(s.tripId, tripWithTimes(s));
+    }
+    return { tripBlockId, trips: [...trips.values()] };
+}
+
+function operationOf(
+    operationId: string,
+    calendarId: string,
+    operationNumber: string,
+): OperationDetailsDto {
+    return {
+        operationId,
+        calendarId,
+        operationNumber,
+        createdAt: '',
+        updatedAt: '',
+    };
+}
+
 describe('AdminRevisionComparisonComponent', () => {
     let fixture: ComponentFixture<AdminRevisionComparisonComponent>;
     let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
     const router = { navigate: jest.fn() };
     const notification = { open: jest.fn() };
-    const calendarService = { findManyRegular: jest.fn() };
+    const calendarService = {
+        findManyRegular: jest.fn(),
+        updateDismissedTrips: jest.fn(),
+    };
+    const scrollIntoView = jest.fn();
     const operationService = { findManyByCalendarId: jest.fn() };
     const tripBlockService = {
         findRevisionComparison: jest.fn(),
         findOneByIdFresh: jest.fn(),
+        copyToRevision: jest.fn(),
     };
 
     async function setup(
@@ -180,6 +267,11 @@ describe('AdminRevisionComparisonComponent', () => {
         options: {
             data?: RevisionComparisonDto;
             failFetch?: boolean;
+            /** 新しいダイヤと前のダイヤの運用 */
+            operations?: {
+                current: OperationDetailsDto[];
+                previous: OperationDetailsDto[];
+            };
             platform?: 'browser' | 'server';
             beforeCreate?: (
                 store: InstanceType<typeof AdminRevisionComparisonStore>,
@@ -193,12 +285,23 @@ describe('AdminRevisionComparisonComponent', () => {
                 ? throwError(() => new Error('offline'))
                 : of(CALENDARS),
         );
-        operationService.findManyByCalendarId.mockReturnValue(of([]));
+        operationService.findManyByCalendarId.mockImplementation(
+            (params: { calendarId: string }) =>
+                of(
+                    (params.calendarId === NEW_ID
+                        ? options.operations?.current
+                        : options.operations?.previous) ?? [],
+                ),
+        );
+        calendarService.updateDismissedTrips.mockReturnValue(of(undefined));
+        tripBlockService.copyToRevision.mockReturnValue(of(undefined));
+        Element.prototype.scrollIntoView = scrollIntoView;
         tripBlockService.findRevisionComparison.mockReturnValue(
             of(options.data ?? comparison()),
         );
         tripBlockService.findOneByIdFresh.mockImplementation(
-            (tripBlockId: string) => of({ tripBlockId, trips: [] }),
+            (tripBlockId: string) =>
+                of(blockOf(options.data ?? comparison(), tripBlockId)),
         );
         params = new BehaviorSubject(convertToParamMap(initial));
         await TestBed.configureTestingModule({
@@ -220,6 +323,7 @@ describe('AdminRevisionComparisonComponent', () => {
                     useValue: {
                         stations: () => [
                             { stationId: ST_EBINA, stationName: '海老名' },
+                            { stationId: ST_FUTAMATA, stationName: '二俣川' },
                             { stationId: ST_YOKOHAMA, stationName: '横浜' },
                         ],
                     },
@@ -529,6 +633,446 @@ describe('AdminRevisionComparisonComponent', () => {
                 'aria-expanded',
                 'true',
             );
+        });
+    });
+
+    describe('行を開いて入力する', () => {
+        const toggleOf = (el: HTMLElement, key: string): HTMLButtonElement =>
+            el.querySelector(
+                `[data-testid="comparison-row"][data-key="${key}"] [data-testid="comparison-toggle"]`,
+            ) as HTMLButtonElement;
+        const rowEl = (el: HTMLElement, key: string): HTMLElement =>
+            el.querySelector(
+                `[data-testid="comparison-row"][data-key="${key}"]`,
+            ) as HTMLElement;
+        const inRow = (el: HTMLElement, key: string, id: string): HTMLElement =>
+            rowEl(el, key).querySelector(
+                `[data-testid="${id}"]`,
+            ) as HTMLElement;
+        async function open(el: HTMLElement, key: string): Promise<void> {
+            toggleOf(el, key).click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+        }
+        /** 書き込みの応答のあとの描き直しと、afterNextRender の中のフォーカスまで進める */
+        async function settle(): Promise<void> {
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
+        const http = (status: number, error: unknown = null) =>
+            new HttpErrorResponse({ status, error });
+
+        beforeEach(() => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        });
+
+        it('閉じた行に「同じ」は無い', async () => {
+            const el = await setup();
+
+            expect(byId(el, 'comparison-same')).toBeNull();
+            expect(byId(el, 'comparison-dismiss')).toBeNull();
+        });
+
+        it('開いた行に、全駅の時刻と運用の欄と「同じ」が出る', async () => {
+            const el = await setup(undefined, {
+                operations: {
+                    current: [operationOf(OP_NEW, NEW_ID, '11K')],
+                    previous: [operationOf(OP_OLD, OLD_ID, '11K')],
+                },
+            });
+
+            await open(el, 'gR1');
+
+            const detail = inRow(el, 'gR1', 'comparison-detail');
+            expect(
+                detail.querySelectorAll('[data-testid="comparison-time"]'),
+            ).toHaveLength(3);
+            expect(inRow(el, 'gR1', 'comparison-same')).not.toBeNull();
+            expect(inRow(el, 'gR1', 'comparison-operation')).not.toBeNull();
+            expect(inRow(el, 'gR1', 'comparison-same')).toBeEnabled();
+        });
+
+        it('時刻を取れなかったら「再読み込み」だけが出て、押すと取り直す', async () => {
+            const el = await setup();
+            tripBlockService.findOneByIdFresh.mockReturnValueOnce(
+                throwError(() => new Error('offline')),
+            );
+
+            await open(el, 'gR1');
+
+            expect(inRow(el, 'gR1', 'comparison-same')).toBeNull();
+            expect(inRow(el, 'gR1', 'comparison-reload')).not.toBeNull();
+            inRow(el, 'gR1', 'comparison-reload').click();
+            fixture.detectChanges();
+
+            expect(tripBlockService.findOneByIdFresh).toHaveBeenCalledTimes(2);
+            expect(inRow(el, 'gR1', 'comparison-same')).not.toBeNull();
+            expect(inRow(el, 'gR1', 'comparison-reload')).toBeNull();
+        });
+
+        it('「同じ」を押すと確認の窓なしで送り、選んだ運用を渡す', async () => {
+            const el = await setup(undefined, {
+                operations: {
+                    current: [operationOf(OP_NEW, NEW_ID, '11K')],
+                    previous: [],
+                },
+            });
+            await open(el, 'gR2');
+            // 1 本目（6002）の運用の欄で 11K を選ぶ。2 本目は選ばない
+            (
+                rowEl(el, 'gR2').querySelector(
+                    '[data-testid="comparison-operation"]',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+            (
+                Array.from(document.querySelectorAll('mat-option')).find(
+                    (o) => text(o as HTMLElement) === '11K',
+                ) as HTMLElement
+            ).click();
+            fixture.detectChanges();
+
+            inRow(el, 'gR2', 'comparison-same').click();
+            await settle();
+
+            expect(tripBlockService.copyToRevision).toHaveBeenCalledWith(
+                'gR2',
+                {
+                    calendarId: NEW_ID,
+                    trips: [
+                        { tripId: 't-6002', operationId: OP_NEW },
+                        { tripId: 't-6004', operationId: null },
+                    ],
+                },
+            );
+            expect(document.querySelector('mat-dialog-container')).toBeNull();
+        });
+
+        it('「同じ」のあと、次の「残り」が開き、その行の comparison-toggle にフォーカスが移る', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            const store = TestBed.inject(AdminRevisionComparisonStore);
+            expect(store.openKey()).toBe('gR2');
+            expect(toggleOf(el, 'gR2')).toHaveAttribute(
+                'aria-expanded',
+                'true',
+            );
+            expect(toggleOf(el, 'gR2')).toHaveFocus();
+        });
+
+        it('次の「残り」が無ければ、件数の行にフォーカスを置く', async () => {
+            const el = await setup();
+            await open(el, 'gR2');
+
+            inRow(el, 'gR2', 'comparison-same').click();
+            await settle();
+
+            const store = TestBed.inject(AdminRevisionComparisonStore);
+            expect(store.openKey()).toBeNull();
+            const counts = byId(el, 'comparison-counts');
+            expect(counts).toHaveAttribute('tabindex', '-1');
+            expect(counts).toHaveFocus();
+        });
+
+        it('保存中は二重に押せない', async () => {
+            const el = await setup();
+            const pending = new Subject<void>();
+            tripBlockService.copyToRevision.mockReturnValue(pending);
+            await open(el, 'gR1');
+
+            const same = inRow(el, 'gR1', 'comparison-same');
+            same.click();
+            fixture.detectChanges();
+            expect(same).toBeDisabled();
+            expect(inRow(el, 'gR1', 'comparison-dismiss')).toBeDisabled();
+            same.click();
+
+            expect(tripBlockService.copyToRevision).toHaveBeenCalledTimes(1);
+            pending.next();
+            pending.complete();
+            await settle();
+        });
+
+        it('409 なら「ほかの人が入力しました」と通知し、一覧を取り直す。行は開いたまま', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.copyToRevision.mockReturnValue(
+                throwError(() => http(409)),
+            );
+            const before =
+                tripBlockService.findRevisionComparison.mock.calls.length;
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(notification.open).toHaveBeenCalledWith(
+                'ほかの人が入力しました',
+                'OK',
+            );
+            expect(
+                tripBlockService.findRevisionComparison.mock.calls.length,
+            ).toBe(before + 1);
+            expect(TestBed.inject(AdminRevisionComparisonStore).openKey()).toBe(
+                'gR1',
+            );
+            expect(toggleOf(el, 'gR1')).toHaveAttribute(
+                'aria-expanded',
+                'true',
+            );
+        });
+
+        it('403 は権限の文を、422 は API の文を出し、行は開いたまま', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.copyToRevision.mockReturnValueOnce(
+                throwError(() => http(403)),
+            );
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(notification.open).toHaveBeenLastCalledWith(
+                '列車を入力する権限がありません',
+                'OK',
+            );
+            tripBlockService.copyToRevision.mockReturnValueOnce(
+                throwError(() =>
+                    http(422, { message: '運用が見つかりません' }),
+                ),
+            );
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(notification.open).toHaveBeenLastCalledWith(
+                '運用が見つかりません',
+                'OK',
+            );
+            expect(TestBed.inject(AdminRevisionComparisonStore).openKey()).toBe(
+                'gR1',
+            );
+            expect(inRow(el, 'gR1', 'comparison-same')).toBeEnabled();
+        });
+
+        it('書き込みは成功して取り直しが失敗したら、更新に失敗したと通知し、ボタンを押せなくする', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                throwError(() => new Error('offline')),
+            );
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(notification.open).toHaveBeenCalledWith(
+                '一覧の更新に失敗しました。再読み込みしてください',
+                'OK',
+            );
+            expect(TestBed.inject(AdminRevisionComparisonStore).stale()).toBe(
+                true,
+            );
+            // 次の行が開いていて、その「同じ」も押せない
+            expect(inRow(el, 'gR2', 'comparison-same')).toBeDisabled();
+        });
+
+        it('取り直しが成功したときは、更新に失敗した通知を出さない', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(notification.open).not.toHaveBeenCalled();
+        });
+
+        it('「対象外にする」で、そのグループの未入力の列車を対象外にし、次の「残り」へフォーカスが移る', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+
+            inRow(el, 'gR1', 'comparison-dismiss').click();
+            await settle();
+
+            expect(calendarService.updateDismissedTrips).toHaveBeenCalledWith(
+                NEW_ID,
+                { add: ['t-6001'], remove: [] },
+            );
+            expect(document.querySelector('mat-dialog-container')).toBeNull();
+            expect(toggleOf(el, 'gR2')).toHaveFocus();
+        });
+
+        it('「残りに戻す」で、対象外の列車を戻す', async () => {
+            const el = await setup(undefined, {
+                beforeCreate: (store) =>
+                    store.setFilter({
+                        ...DEFAULT_REVISION_FILTER,
+                        statuses: ['dismissed'],
+                    }),
+            });
+            await open(el, 'gD');
+
+            inRow(el, 'gD', 'comparison-restore').click();
+            await settle();
+
+            expect(calendarService.updateDismissedTrips).toHaveBeenCalledWith(
+                NEW_ID,
+                { add: [], remove: ['t-9001'] },
+            );
+            expect(inRow(el, 'gD', 'comparison-same')).toBeNull();
+        });
+
+        it('「残りに戻す」で押したボタンごと行が絞り込みから外れたら、フォーカスを件数の行へ置く', async () => {
+            const el = await setup(undefined, {
+                beforeCreate: (store) =>
+                    store.setFilter({
+                        ...DEFAULT_REVISION_FILTER,
+                        statuses: ['dismissed'],
+                    }),
+            });
+            await open(el, 'gD');
+            const changed = comparison();
+            changed.groups = changed.groups.map((g) =>
+                g.tripBlockId === 'gD'
+                    ? {
+                          ...g,
+                          status: 'remaining',
+                          trips: g.trips.map((p) => ({
+                              ...p,
+                              dismissed: false,
+                          })),
+                      }
+                    : g,
+            );
+            tripBlockService.findRevisionComparison.mockReturnValue(
+                of(changed),
+            );
+
+            inRow(el, 'gD', 'comparison-restore').click();
+            await settle();
+
+            // 状態が「残り」になり、「対象外」の絞り込みから外れる
+            expect(rowKeys(el)).toEqual([]);
+            expect(byId(el, 'comparison-counts')).toHaveFocus();
+        });
+
+        it('「直して入力」は新しいダイヤをコピー先にして、コピー画面へ移る', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+
+            inRow(el, 'gR1', 'comparison-copy').click();
+
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'copy',
+                { calendar_id: NEW_ID, trip_block_id: 'gR1' },
+            ]);
+        });
+
+        it('「列車を追加」は新しいダイヤと行の向きで、追加画面へ移る', async () => {
+            const el = await setup();
+            await open(el, 'gP');
+
+            expect(inRow(el, 'gP', 'comparison-copy')).toBeNull();
+            inRow(el, 'gP', 'comparison-add').click();
+
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: NEW_ID, trip_direction: 0 },
+            ]);
+        });
+
+        it('移動に失敗したら通知する', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            router.navigate.mockResolvedValue(false);
+
+            inRow(el, 'gR1', 'comparison-copy').click();
+            await fixture.whenStable();
+
+            expect(notification.open).toHaveBeenCalledWith(
+                'ページの遷移に失敗しました',
+                'OK',
+            );
+        });
+
+        describe('戻ってきたとき', () => {
+            const withOpen =
+                (key: string, extra?: (store: StoreInstance) => void) =>
+                (store: StoreInstance): void => {
+                    store.setCondition({
+                        calendarId: NEW_ID,
+                        tripDirection: 0,
+                    });
+                    store.setComparison(comparison());
+                    store.startOpen(key, []);
+                    extra?.(store);
+                };
+            type StoreInstance = InstanceType<
+                typeof AdminRevisionComparisonStore
+            >;
+            const scrolledKeys = (): (string | null)[] =>
+                scrollIntoView.mock.contexts.map((c: Element) =>
+                    c.getAttribute('data-key'),
+                );
+
+            it('開いていた行が残っていれば、時刻を取り直して開き直し、その行へスクロールする', async () => {
+                const el = await setup(undefined, {
+                    beforeCreate: withOpen('gR2'),
+                });
+
+                expect(tripBlockService.findOneByIdFresh).toHaveBeenCalledWith(
+                    'gR2',
+                );
+                expect(toggleOf(el, 'gR2')).toHaveAttribute(
+                    'aria-expanded',
+                    'true',
+                );
+                expect(inRow(el, 'gR2', 'comparison-same')).not.toBeNull();
+                expect(scrolledKeys()).toEqual(['gR2']);
+            });
+
+            it('開いていた行が絞り込みから外れていれば、後ろに残る最初の行へ位置だけ合わせ、その行は開かない', async () => {
+                const el = await setup(undefined, {
+                    beforeCreate: withOpen('gS1', (store) =>
+                        store.setFilter({
+                            ...DEFAULT_REVISION_FILTER,
+                            statuses: ['dismissed'],
+                        }),
+                    ),
+                });
+
+                expect(rowKeys(el)).toEqual(['gD']);
+                expect(scrolledKeys()).toEqual(['gD']);
+                expect(toggleOf(el, 'gD')).toHaveAttribute(
+                    'aria-expanded',
+                    'false',
+                );
+                expect(
+                    TestBed.inject(AdminRevisionComparisonStore).openKey(),
+                ).not.toBe('gD');
+            });
+
+            it('開いていた行がグループの一覧から消えていれば、閉じて、スクロールしない', async () => {
+                await setup(undefined, { beforeCreate: withOpen('gX') });
+
+                expect(
+                    TestBed.inject(AdminRevisionComparisonStore).openKey(),
+                ).toBeNull();
+                expect(scrollIntoView).not.toHaveBeenCalled();
+            });
+
+            it('初めて開いたときは、スクロールしない', async () => {
+                await setup();
+
+                expect(scrollIntoView).not.toHaveBeenCalled();
+            });
         });
     });
 

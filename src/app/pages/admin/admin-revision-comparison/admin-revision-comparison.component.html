@@ -140,9 +140,12 @@
                 class="tw-flex tw-flex-col tw-gap-2 tw-rounded-card tw-bg-white tw-p-4"
                 data-testid="comparison-card"
             >
+                <!-- 書いたあと開く行が無くなったときの、フォーカスの置き場 -->
                 <p
+                    #countsLine
                     class="tw-m-0 tw-text-sm tw-text-muted"
                     data-testid="comparison-counts"
+                    tabindex="-1"
                 >
                     {{ countsText() }}
                 </p>
@@ -191,7 +194,7 @@
                                 </li>
                             } @else {
                                 <li
-                                    class="tw-m-0 tw-flex tw-flex-col tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2"
+                                    class="tw-m-0 tw-flex tw-scroll-mt-20 tw-flex-col tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2"
                                     data-testid="comparison-row"
                                     [attr.data-key]="item.key"
                                 >
@@ -301,14 +304,34 @@
                                         </div>
                                     </div>
                                     @if (openKey() === item.key) {
-                                        <!-- 開いた行の時刻と操作の置き場 -->
+                                        <!-- 開いた行の時刻と操作 -->
                                         <div
                                             class="tw-min-w-0"
                                             data-testid="comparison-detail"
                                             [id]="
                                                 'comparison-detail-' + item.key
                                             "
-                                        ></div>
+                                        >
+                                            <app-admin-revision-comparison-detail
+                                                [row]="item.row"
+                                                [detail]="detail()"
+                                                [detailError]="detailError()"
+                                                [calendarId]="calendarId()"
+                                                [operations]="operations()"
+                                                [previousOperationNumbers]="
+                                                    previousOperationNumbers()
+                                                "
+                                                [disabled]="writeLocked()"
+                                                (same)="
+                                                    onSame(item.row, $event)
+                                                "
+                                                (dismiss)="onDismiss(item.row)"
+                                                (restore)="onRestore(item.row)"
+                                                (reload)="
+                                                    reloadDetail(item.key)
+                                                "
+                                            ></app-admin-revision-comparison-detail>
+                                        </div>
                                     }
                                 </li>
                             }
