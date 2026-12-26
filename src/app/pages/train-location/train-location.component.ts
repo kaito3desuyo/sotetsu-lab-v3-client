@@ -23,8 +23,14 @@ import { runIntervalInBrowser } from 'src/app/core/utils/run-interval-in-browser
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { NotificationService } from 'src/app/core/services/notification.service';
+import {
+    calendarSelectionUrlParams,
+    decodeCalendarSelection,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
+import { findSpecialOfCalendar } from 'src/app/shared/special-day/special-day-trips.util';
 import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
 import { AdPlaceholderComponent } from 'src/app/shared/ad-placeholder/ad-placeholder.component';
@@ -111,6 +117,7 @@ export class TrainLocationComponent {
     readonly #routeStationListState = inject(RouteStationListState);
     readonly #agencyListState = inject(AgencyListState);
     readonly #calendarListState = inject(CalendarListState);
+    readonly #specialCalendarListState = inject(SpecialCalendarListState);
     readonly #pageNotFound = inject(PageNotFound);
 
     /** URL に値があるのに不正、または存在しないとき true（本体の代わりに見つからない表示を出す） */
@@ -122,6 +129,19 @@ export class TrainLocationComponent {
     /** 骨組みの駅の行の数（画面 1 枚分を埋める数。あふれた分はカードが隠す） */
     readonly skeletonStationRows = Array.from({ length: 16 }, (_, i) => i);
     readonly calendarId = this.#store.calendarId;
+    /** 時刻指定で選んでいる臨時ダイヤ（定期・現在時刻なら null） */
+    readonly specialId = this.#store.specialId;
+    /** ダイヤの欄に並べる臨時ダイヤ */
+    readonly specials = this.#specialCalendarListState.specials;
+    /** 選んでいる臨時ダイヤの名前（一覧に無ければ null） */
+    readonly #specialName = computed(() => {
+        const specialId = this.specialId();
+        if (!specialId) return null;
+        return (
+            this.specials().find((s) => s.calendarId === specialId)
+                ?.calendarName ?? null
+        );
+    });
     readonly selectedRouteId = this.#store.selectedRouteId;
     readonly mode = this.#store.mode;
     readonly specifiedTime = this.#store.specifiedTime;
@@ -138,9 +158,16 @@ export class TrainLocationComponent {
     readonly #routeStations = this.#routeStationListState.routeStations;
     readonly #agencies = this.#agencyListState.agencies;
     readonly #calendars = this.#calendarListState.calendars;
-    readonly isTodaySelected = computed(() =>
-        this.todaysCalendarIds().includes(this.calendarId() ?? ''),
-    );
+    readonly isTodaySelected = computed(() => {
+        // 臨時を選んでいるときは、その臨時が今日走るときだけ今日（定期の親が今日でも、臨時の日とは限らない）
+        const specialId = this.specialId();
+        if (specialId) {
+            return this.#todaysCalendarListState
+                .todaysSpecialCalendarIds()
+                .has(specialId);
+        }
+        return this.todaysCalendarIds().includes(this.calendarId() ?? '');
+    });
     /** 運用番号のチップの開き方。今日のダイヤでなければ、見ているダイヤの形で開く */
     readonly operationLinkAt = computed<OperationTimetableLinkAt>(() =>
         this.isTodaySelected() ? 'today' : { calendarId: this.calendarId() },
@@ -219,6 +246,7 @@ export class TrainLocationComponent {
             this.#stationNameById(),
             this.#agencyNameById(),
             this.#allowedOperationIds(),
+            this.specialId(),
         ),
     );
 
@@ -315,6 +343,7 @@ export class TrainLocationComponent {
             mode: this.mode(),
             timeText: this.timeInputValue(),
             calendarName: this.#calendarName(),
+            specialName: this.#specialName(),
         }),
     );
 
@@ -443,6 +472,13 @@ export class TrainLocationComponent {
                     parseUuid,
                     { emptyAsMissing: true },
                 );
+                // 臨時は時刻指定のときだけ読む（今の時刻は、その日のダイヤの組で取る）
+                const specialIdParam =
+                    timeParam.kind === 'ok'
+                        ? readUrlParam(paramMap.get('special_id'), parseUuid, {
+                              emptyAsMissing: true,
+                          })
+                        : { kind: 'missing' as const };
                 const routeId =
                     routeIdParam.kind === 'ok'
                         ? routeIdParam.value
@@ -455,7 +491,17 @@ export class TrainLocationComponent {
                         stationIdParam,
                         timeParam,
                         calendarIdParam,
+                        specialIdParam,
                     ].some((param) => param.kind === 'invalid') ||
+                    // 臨時は親の定期ダイヤと一緒に指す。一覧が取れていて、S が無い・S の親に calendar_id が無い組も見つからない
+                    (specialIdParam.kind === 'ok' &&
+                        (calendarIdParam.kind !== 'ok' ||
+                            (this.#specialCalendarListState.loaded() &&
+                                !findSpecialOfCalendar(
+                                    this.specials(),
+                                    calendarIdParam.value,
+                                    specialIdParam.value,
+                                )))) ||
                     (routeIdParam.kind === 'ok' &&
                         !this.#isKnownRoute(routeIdParam.value)) ||
                     (stationIdParam.kind === 'ok' &&
@@ -517,14 +563,21 @@ export class TrainLocationComponent {
                         ? calendarIdParam.value
                         : todaysCalendarId;
 
+                const specialId =
+                    calendarFromUrl && specialIdParam.kind === 'ok'
+                        ? specialIdParam.value
+                        : null;
+
                 const routeChanged =
                     this.#store.selectedRouteId() !== (routeId ?? null);
                 const calendarChanged =
-                    this.#store.calendarId() !== (calendarId ?? null);
+                    this.#store.calendarId() !== (calendarId ?? null) ||
+                    this.#store.specialId() !== specialId;
 
                 this.#store.setSelectedRouteId(routeId ?? null);
                 this.#store.setSelectedStationId(stationId);
                 this.#store.setCalendarId(calendarId ?? null);
+                this.#store.setSpecialId(specialId);
                 this.#store.setMode(mode);
                 this.#store.setSpecifiedTime(
                     timeParam.kind === 'ok' ? timeParam.value : null,
@@ -587,6 +640,10 @@ export class TrainLocationComponent {
         const seq = this.#store.nextFetchSeq();
         const conditions = {
             calendarId: this.#store.calendarId(),
+            // 臨時を選んだときだけ足す（定期の保存の鍵は今までどおり）
+            ...(this.#store.specialId()
+                ? { specialId: this.#store.specialId() }
+                : {}),
             routeId: this.#store.selectedRouteId(),
         };
         this.#store.enableLoading();
@@ -787,11 +844,15 @@ export class TrainLocationComponent {
         }
     }
 
-    onCalendarIdChange(calendarId: string): void {
+    /** ダイヤの欄の値（定期は `P`、臨時は `P:S`。`encodeCalendarSelection`） */
+    onCalendarIdChange(value: string): void {
         if (this.mode() !== 'specified') {
             return;
         }
-        this.#navigate({ calendar_id: calendarId });
+        const selection = decodeCalendarSelection(value);
+        if (!selection) return;
+        // 前の臨時を持ち越さない（臨時から親の定期へ戻れるように）
+        this.#navigate(calendarSelectionUrlParams(selection), ['special_id']);
     }
 
     onRouteIdChange(routeId: string): void {
@@ -821,13 +882,17 @@ export class TrainLocationComponent {
         if (mode === 'specified') {
             const { hours, minutes } = railwayClock(this.at());
             const timeValue = formatTimeParam({ hours, minutes });
-            this.#navigate({
-                time: timeValue,
-                calendar_id:
-                    this.calendarId() ??
-                    this.#todaysCalendarListState.todaysCalendarId() ??
-                    '',
-            });
+            this.#navigate(
+                {
+                    time: timeValue,
+                    calendar_id:
+                        this.calendarId() ??
+                        this.#todaysCalendarListState.todaysCalendarId() ??
+                        '',
+                },
+                // 今の時刻から移るとき、URL に残った special_id は持ち込まない
+                ['special_id'],
+            );
             return;
         }
         this.#navigateWithoutTimeParams();
@@ -847,15 +912,20 @@ export class TrainLocationComponent {
         });
     }
 
-    #navigate(overrides: Record<string, string>): void {
+    #navigate(overrides: Record<string, string>, remove: string[] = []): void {
         const params = { ...this.#route.snapshot.params, ...overrides };
+        for (const key of remove) {
+            if (!(key in overrides)) delete params[key];
+        }
         this.#router.navigate(['/train-location', params]);
     }
 
     #navigateWithoutTimeParams(): void {
-        const { time, calendar_id, ...rest } = this.#route.snapshot.params;
+        const { time, calendar_id, special_id, ...rest } =
+            this.#route.snapshot.params;
         void time;
         void calendar_id;
+        void special_id;
         this.#router.navigate(['/train-location', rest]);
     }
 }

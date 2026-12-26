@@ -293,4 +293,18 @@ describe('TrainLocationCardComponent', () => {
             link.closest('app-formation-number-link') as HTMLElement,
         ).toHaveClass('tw-relative');
     });
+    it('isSpecial の札には種別の左隣に ◆ を出し、そうでない札には出さない', () => {
+        fixture.componentRef.setInput('card', card({ isSpecial: true }));
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('app-special-trip-mark')
+                ?.textContent,
+        ).toContain('◆');
+
+        fixture.componentRef.setInput('card', card());
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('app-special-trip-mark'),
+        ).toBeNull();
+    });
 });

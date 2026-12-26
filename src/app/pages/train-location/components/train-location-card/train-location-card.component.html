@@ -20,6 +20,13 @@
         class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-1"
     >
         <span class="tw-flex tw-min-w-0 tw-items-center tw-gap-1">
+            <!-- 臨時ダイヤ S を選んだときの S の列車。◆ は種別の左隣（運用表・時刻表と同じ） -->
+            @if (card().isSpecial) {
+                <app-special-trip-mark
+                    class="tw-shrink-0"
+                    mark="special"
+                ></app-special-trip-mark>
+            }
             <app-trip-class-chip
                 size="sm"
                 [label]="card().tripClassName"

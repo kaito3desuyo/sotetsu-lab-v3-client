@@ -11,6 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
+import { SpecialTripMarkComponent } from 'src/app/shared/special-trip-note/special-trip-mark.component';
 import { STOPPED_REASON_LABEL } from 'src/app/shared/train-position.util';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { TrainLocationCard } from '../../interfaces/train-location-card.interface';
@@ -28,6 +29,7 @@ import { TrainLocationCard } from '../../interfaces/train-location-card.interfac
         TripClassChipComponent,
         OperationNumberTagComponent,
         FormationNumberLinkComponent,
+        SpecialTripMarkComponent,
     ],
     host: { class: 'tw-block tw-max-w-full' },
 })

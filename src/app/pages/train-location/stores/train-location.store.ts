@@ -20,6 +20,8 @@ export type TrainLocationMode = 'now' | 'specified';
 
 type StoreProps = {
     calendarId: string | null;
+    /** 時刻指定で選んだ臨時ダイヤ（定期・現在時刻なら null）。S を選ぶと S の日の姿で位置を出す */
+    specialId: string | null;
     selectedRouteId: string | null;
     selectedStationId: string | null;
     mode: TrainLocationMode;
@@ -59,6 +61,7 @@ export type TrainLocationSightingsSnapshot =
 
 const initialState: StoreProps = {
     calendarId: null,
+    specialId: null,
     selectedRouteId: null,
     selectedStationId: null,
     mode: 'now',
@@ -95,6 +98,9 @@ export const TrainLocationStore = signalStore(
             },
             setCalendarId(calendarId: string | null): void {
                 patchState(store, { calendarId });
+            },
+            setSpecialId(specialId: string | null): void {
+                patchState(store, { specialId });
             },
             setSelectedRouteId(routeId: string | null): void {
                 patchState(store, { selectedRouteId: routeId });

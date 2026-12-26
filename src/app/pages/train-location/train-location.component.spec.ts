@@ -14,8 +14,11 @@ import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { setSpecialCalendars } from 'src/app/global-states/testing/set-special-calendars';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { formatJst } from 'src/app/core/utils/railway-day';
+import { summaryPartsText } from 'src/app/shared/control-band/control-band-summary.util';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { TrainLocationComponent } from './train-location.component';
 import { TrainLocationService } from './services/train-location.service';
@@ -947,6 +950,13 @@ describe('TrainLocationComponent の URL の値が不正なとき', () => {
 
     async function create(
         params: Record<string, string>,
+        specialState: {
+            specials: SpecialCalendarDetailsDto[];
+            loaded: boolean;
+        } = {
+            specials: [],
+            loaded: false,
+        },
     ): Promise<ComponentFixture<TrainLocationComponent>> {
         params$ = new BehaviorSubject(convertToParamMap(params));
         await TestBed.configureTestingModule({
@@ -993,6 +1003,7 @@ describe('TrainLocationComponent の URL の値が不正なとき', () => {
             })
             .compileComponents();
         setTodaysCalendars([CAL_TODAY]);
+        setSpecialCalendars(specialState.specials, specialState.loaded);
         navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
@@ -1428,5 +1439,158 @@ describe('TrainLocationComponent の URL の値が不正なとき', () => {
         fixture.detectChanges();
 
         expect(has(fixture, 'mat-progress-bar')).toBe(false);
+    });
+    describe('臨時ダイヤ S（special_id）', () => {
+        const SP = 'ffffffff-ffff-4fff-8fff-fffffffffff1';
+        const SP_OTHER_PARENT = 'ffffffff-ffff-4fff-8fff-fffffffffff2';
+        const special = (
+            calendarId: string,
+            parentCalendarIds: string[],
+        ): SpecialCalendarDetailsDto =>
+            ({
+                calendarId,
+                calendarName: '埼スタ臨',
+                parentCalendarIds,
+                replacedTripIds: [],
+            }) as unknown as SpecialCalendarDetailsDto;
+        const loaded = {
+            specials: [special(SP, [CAL_1]), special(SP_OTHER_PARENT, [CAL_2])],
+            loaded: true,
+        };
+        const withSpecial = { ...valid, special_id: SP };
+        const injectStore = () => TestBed.inject(TrainLocationStore);
+
+        it('時刻指定の calendar_id と special_id を、ストアに入れて取得する', async () => {
+            const fixture = await create(withSpecial, loaded);
+
+            expect(mark).not.toHaveBeenCalled();
+            expect(injectStore().calendarId()).toBe(CAL_1);
+            expect(injectStore().specialId()).toBe(SP);
+            expect(fetchTripBlocks).toHaveBeenCalled();
+            expect(hasNotFound(fixture)).toBe(false);
+        });
+
+        it('要約に臨時の名前を出す', async () => {
+            const fixture = await create(withSpecial, loaded);
+
+            expect(
+                summaryPartsText(fixture.componentInstance.bandSummary()),
+            ).toContain('埼スタ臨');
+        });
+
+        it('今の時刻（time なし）では special_id を読まない。不正でも見つからない表示にしない', async () => {
+            const { time, ...now } = valid;
+            void time;
+            const fixture = await create(
+                { ...now, special_id: 'undefined' },
+                loaded,
+            );
+
+            expect(mark).not.toHaveBeenCalled();
+            expect(injectStore().specialId()).toBeNull();
+            expect(hasNotFound(fixture)).toBe(false);
+        });
+
+        it('special_id だけ（calendar_id が無い）は見つからない表示にして、取得しない', async () => {
+            const { calendar_id, ...rest } = valid;
+            void calendar_id;
+            const fixture = await create({ ...rest, special_id: SP }, loaded);
+
+            expect(mark).toHaveBeenCalledTimes(1);
+            for (const call of calls()) expect(call).not.toHaveBeenCalled();
+            expect(hasNotFound(fixture)).toBe(true);
+        });
+
+        it('special_id の形が不正なら見つからない表示にする', async () => {
+            const fixture = await create(
+                { ...valid, special_id: 'abc' },
+                loaded,
+            );
+
+            expect(mark).toHaveBeenCalledTimes(1);
+            for (const call of calls()) expect(call).not.toHaveBeenCalled();
+            expect(hasNotFound(fixture)).toBe(true);
+        });
+
+        it.each([
+            ['一覧に無い S', UNKNOWN],
+            ['親が別の定期の S', SP_OTHER_PARENT],
+        ])(
+            '一覧が取れていて、%s は見つからない表示にして、取得しない',
+            async (_label, specialId) => {
+                const fixture = await create(
+                    { ...valid, special_id: specialId },
+                    loaded,
+                );
+
+                expect(mark).toHaveBeenCalledTimes(1);
+                for (const call of calls()) expect(call).not.toHaveBeenCalled();
+                expect(hasNotFound(fixture)).toBe(true);
+            },
+        );
+
+        it('一覧が取れていないときは見つからないにせず、親の定期の姿で取得する', async () => {
+            const fixture = await create(withSpecial);
+
+            expect(mark).not.toHaveBeenCalled();
+            expect(fetchTripBlocks).toHaveBeenCalled();
+            expect(hasNotFound(fixture)).toBe(false);
+        });
+
+        it('圏外用の保存の条件に specialId を入れる。定期のときは入れない', async () => {
+            await create(withSpecial, loaded);
+            await flush();
+            expect(save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    conditions: expect.objectContaining({ specialId: SP }),
+                }),
+            );
+        });
+
+        it('別の臨時へ移ると取り直す', async () => {
+            await create(withSpecial, loaded);
+            fetchTripBlocks.mockClear();
+
+            params$.next(
+                convertToParamMap({ ...valid, special_id: SP_OTHER_PARENT }),
+            );
+            await flush();
+
+            // 親が違う S は見つからない（取り直さず、見つからない表示）
+            expect(fetchTripBlocks).not.toHaveBeenCalled();
+            expect(mark).toHaveBeenCalledTimes(1);
+        });
+
+        it('欄で臨時 P:S を選ぶと special_id 付きの URL へ、定期 P を選ぶと special_id を外す', async () => {
+            const fixture = await create(withSpecial, loaded);
+            navigate.mockClear();
+
+            fixture.componentInstance.onCalendarIdChange(
+                `${CAL_2}:${SP_OTHER_PARENT}`,
+            );
+            expect(navigate.mock.calls[0][0][1]).toEqual(
+                expect.objectContaining({
+                    calendar_id: CAL_2,
+                    special_id: SP_OTHER_PARENT,
+                }),
+            );
+
+            navigate.mockClear();
+            fixture.componentInstance.onCalendarIdChange(CAL_2);
+            const params = navigate.mock.calls[0][0][1];
+            expect(params.calendar_id).toBe(CAL_2);
+            expect(params).not.toHaveProperty('special_id');
+        });
+
+        it('今の時刻へ戻すと special_id も外す', async () => {
+            const fixture = await create(withSpecial, loaded);
+            navigate.mockClear();
+
+            fixture.componentInstance.onModeChange('now');
+
+            expect(navigate.mock.calls[0][0][1]).not.toHaveProperty(
+                'special_id',
+            );
+        });
     });
 });
