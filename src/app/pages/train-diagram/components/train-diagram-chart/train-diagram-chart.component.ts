@@ -370,7 +370,9 @@ export class TrainDiagramChartComponent {
                             const host = this.scrollHost().nativeElement;
                             host.scrollTop = Math.max(
                                 0,
-                                request.y - host.clientHeight / 2,
+                                request.y -
+                                    (host.clientHeight - TIME_HEADER_HEIGHT) /
+                                        3,
                             );
                         }
                     },

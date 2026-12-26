@@ -932,7 +932,7 @@ describe('TrainDiagramChartComponent', () => {
             expect(host.scrollLeft).toBe(30 * 10); // pxPerMinute(10)
         });
 
-        it('jumpRequest に y があれば、その y が箱の縦の真ん中に来るよう scrollTop も動く', async () => {
+        it('jumpRequest に y があれば、その y が時刻の行の下の見える高さの 1/3 に来るよう scrollTop も動く', async () => {
             const host: HTMLDivElement =
                 fixture.nativeElement.querySelector('[data-scroll-host]');
             Object.defineProperty(host, 'clientHeight', {
@@ -947,7 +947,7 @@ describe('TrainDiagramChartComponent', () => {
             });
             fixture.detectChanges();
             await fixture.whenStable();
-            expect(host.scrollTop).toBe(200); // 300 - 200 / 2
+            expect(host.scrollTop).toBe(300 - (200 - 32) / 3); // 時刻の行 32px を除く
         });
 
         it('M3: pxPerMinute を変えても画面中央の時刻を保つ（センターキープ）', async () => {
