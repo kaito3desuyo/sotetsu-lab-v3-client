@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TripDiagramLine } from '../../utils/build-trip-diagram-line.util';
 import { TrainDiagramChartComponent } from './train-diagram-chart.component';
 
@@ -37,6 +38,7 @@ describe('TrainDiagramChartComponent', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [TrainDiagramChartComponent],
+            providers: [provideRouter([])],
         }).compileComponents();
 
         fixture = TestBed.createComponent(TrainDiagramChartComponent);
@@ -357,11 +359,28 @@ describe('TrainDiagramChartComponent', () => {
         expect(polylineOf('t3')).toHaveAttribute('opacity', '0.15');
 
         const activateSpy = jest.spyOn(component.tripActivated, 'emit');
-        polylineOf('t2').dispatchEvent(new MouseEvent('click'));
+        const svg: SVGSVGElement = fixture.nativeElement.querySelector(
+            'svg[data-diagram-body]',
+        );
+        jest.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+            left: 0,
+            top: 0,
+            right: 1000,
+            bottom: 400,
+            width: 1000,
+            height: 400,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+        });
+        // t2 は (600,40)-(1000,50)
+        svg.dispatchEvent(
+            new MouseEvent('click', { clientX: 800, clientY: 45 }),
+        );
         expect(activateSpy).toHaveBeenCalledWith('t2');
     });
 
-    it('臨時の線は 2 2、回送は 6 4 の破線で、定期の線は実線で描く', async () => {
+    it('臨時の線は 6 4、回送は 2 2 の破線で、定期の線は実線で描く', async () => {
         fixture.componentRef.setInput('lines', [
             makeLine('regular', 0, 50),
             makeLine('special', 0, 50, { isSpecial: true }),
@@ -375,8 +394,8 @@ describe('TrainDiagramChartComponent', () => {
                 .querySelector(`polyline[data-trip-id="${tripId}"]`)
                 .getAttribute('stroke-dasharray');
         expect(dash('regular')).toBeNull();
-        expect(dash('special')).toBe('2 2');
-        expect(dash('deadhead')).toBe('6 4');
+        expect(dash('special')).toBe('6 4');
+        expect(dash('deadhead')).toBe('2 2');
     });
 
     it('connector を持つ線を渡すと [data-trip-connector] が点線（stroke-dasharray="2 3"）で描かれる', async () => {
@@ -467,38 +486,246 @@ describe('TrainDiagramChartComponent', () => {
         expect(inMark).toHaveAttribute('opacity', '0.15');
     });
 
-    it('線をクリックすると tripSelected にその id、選択中の線をクリックすると tripActivated', async () => {
-        fixture.componentRef.setInput('lines', [makeLine('t1', 0, 50)]);
-        fixture.detectChanges();
-        await fixture.whenStable();
+    describe('onChartClick（押した点から最も近い線を選ぶ）', () => {
+        const svgOf = (): SVGSVGElement =>
+            fixture.nativeElement.querySelector('svg[data-diagram-body]');
 
-        const selectSpy = jest.spyOn(component.tripSelected, 'emit');
-        const polyline: SVGPolylineElement =
-            fixture.nativeElement.querySelector('polyline[data-trip-line]');
-        polyline.dispatchEvent(new MouseEvent('click'));
-        expect(selectSpy).toHaveBeenCalledWith('t1');
+        /** svg の左上が画面の (left, top) にあるものとして、図の座標 (x, y) を押す */
+        function clickAt(
+            x: number,
+            y: number,
+            origin: { left: number; top: number } = { left: 100, top: 50 },
+        ): void {
+            const svg = svgOf();
+            jest.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+                left: origin.left,
+                top: origin.top,
+                right: origin.left + 1000,
+                bottom: origin.top + 400,
+                width: 1000,
+                height: 400,
+                x: origin.left,
+                y: origin.top,
+                toJSON: () => ({}),
+            });
+            svg.dispatchEvent(
+                new MouseEvent('click', {
+                    clientX: origin.left + x,
+                    clientY: origin.top + y,
+                }),
+            );
+        }
 
-        fixture.componentRef.setInput('highlightedTripIds', new Set(['t1']));
-        fixture.detectChanges();
-        await fixture.whenStable();
+        async function setup(highlighted: string[] = []): Promise<void> {
+            fixture.componentRef.setInput('lines', [
+                makeLine('t1', 0, 50),
+                makeLine('t2', 0, 50, {
+                    segments: [
+                        [
+                            { minute: 0, y: 200 },
+                            { minute: 10, y: 210 },
+                        ],
+                        [
+                            { minute: 11, y: 211 },
+                            { minute: 20, y: 220 },
+                        ],
+                    ],
+                    isDeadhead: true,
+                }),
+            ]);
+            fixture.componentRef.setInput(
+                'highlightedTripIds',
+                new Set(highlighted),
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
 
-        const activateSpy = jest.spyOn(component.tripActivated, 'emit');
-        const polyline2: SVGPolylineElement =
-            fixture.nativeElement.querySelector('polyline[data-trip-line]');
-        polyline2.dispatchEvent(new MouseEvent('click'));
-        expect(activateSpy).toHaveBeenCalledWith('t1');
+        it('線から 6px 離れた点を押すと、その線を tripSelected に出す', async () => {
+            await setup();
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            // t1 は (0,40)-(500,50)。x=250 で y=45 の 6px 下
+            clickAt(250, 51);
+            expect(spy).toHaveBeenCalledWith('t1');
+        });
+
+        it('何も無い所を押すと、選んでいれば tripSelected に null', async () => {
+            await setup(['t1']);
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            clickAt(800, 380);
+            expect(spy).toHaveBeenCalledWith(null);
+        });
+
+        it('何も無い所を押しても、何も選んでいなければ何も出ない', async () => {
+            await setup();
+            const selectSpy = jest.spyOn(component.tripSelected, 'emit');
+            const activateSpy = jest.spyOn(component.tripActivated, 'emit');
+            clickAt(800, 380);
+            expect(selectSpy).not.toHaveBeenCalled();
+            expect(activateSpy).not.toHaveBeenCalled();
+        });
+
+        it('選んでいる線の 6px 横を押すと tripActivated', async () => {
+            await setup(['t1']);
+            const spy = jest.spyOn(component.tripActivated, 'emit');
+            clickAt(250, 51);
+            expect(spy).toHaveBeenCalledWith('t1');
+        });
+
+        it('図を横 300px・縦 100px スクロールした状態でも、正しい線を選ぶ', async () => {
+            await setup();
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            // スクロールで svg の左上が画面の (100-300, 50-100) にずれる
+            clickAt(250, 51, { left: -200, top: -50 });
+            expect(spy).toHaveBeenCalledWith('t1');
+        });
+
+        it('回送（破線）の切れ目に当たる座標でも、その線を選ぶ', async () => {
+            await setup();
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            // t2 の 2 つの区間（x=100 と x=110 の間）の切れ目
+            clickAt(105, 210);
+            expect(spy).toHaveBeenCalledWith('t2');
+        });
     });
 
-    it('背景（rect）のクリックで、選択中なら tripSelected に null', () => {
-        fixture.componentRef.setInput('highlightedTripIds', new Set(['t1']));
-        fixture.detectChanges();
+    describe('マウスでつかんで動かす', () => {
+        const hostOf = (): HTMLDivElement =>
+            fixture.nativeElement.querySelector('[data-scroll-host]');
+        const svgOf = (): SVGSVGElement =>
+            fixture.nativeElement.querySelector('svg[data-diagram-body]');
 
-        const spy = jest.spyOn(component.tripSelected, 'emit');
-        const rect: SVGRectElement = fixture.nativeElement.querySelector(
-            'svg[data-diagram-body] rect',
-        );
-        rect.dispatchEvent(new MouseEvent('click'));
-        expect(spy).toHaveBeenCalledWith(null);
+        function pointer(
+            type: string,
+            x: number,
+            y: number,
+            init: { pointerType?: string; button?: number } = {},
+        ): void {
+            const ev = new MouseEvent(type, {
+                clientX: x,
+                clientY: y,
+                button: init.button ?? 0,
+                bubbles: true,
+            });
+            Object.defineProperty(ev, 'pointerType', {
+                value: init.pointerType ?? 'mouse',
+            });
+            Object.defineProperty(ev, 'pointerId', { value: 1 });
+            hostOf().dispatchEvent(ev);
+        }
+
+        function clickSvgAt(x: number, y: number): void {
+            const svg = svgOf();
+            jest.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+                left: 0,
+                top: 0,
+                right: 1000,
+                bottom: 400,
+                width: 1000,
+                height: 400,
+                x: 0,
+                y: 0,
+                toJSON: () => ({}),
+            });
+            svg.dispatchEvent(
+                new MouseEvent('click', {
+                    clientX: x,
+                    clientY: y,
+                    bubbles: true,
+                }),
+            );
+        }
+
+        beforeEach(async () => {
+            fixture.componentRef.setInput('lines', [makeLine('t1', 0, 50)]);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            hostOf().scrollLeft = 200;
+            hostOf().scrollTop = 100;
+        });
+
+        it('マウスで 50px 左へ動かすと scrollLeft が 50 増える', () => {
+            pointer('pointerdown', 300, 200);
+            pointer('pointermove', 250, 200);
+            expect(hostOf().scrollLeft).toBe(250);
+            expect(hostOf().scrollTop).toBe(100);
+        });
+
+        it('10px 動かして離したあとの click では tripSelected が出ない', () => {
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            pointer('pointerdown', 250, 45);
+            pointer('pointermove', 240, 45);
+            pointer('pointerup', 240, 45);
+            clickSvgAt(250, 45);
+            expect(spy).not.toHaveBeenCalled();
+        });
+
+        it('捨てるのは次の click の 1 回だけ', () => {
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            pointer('pointerdown', 250, 45);
+            pointer('pointermove', 240, 45);
+            pointer('pointerup', 240, 45);
+            clickSvgAt(250, 45);
+            clickSvgAt(250, 45);
+            expect(spy).toHaveBeenCalledTimes(1);
+        });
+
+        it('3px だけ動かして離したあとの click では選ぶ', () => {
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            pointer('pointerdown', 250, 45);
+            pointer('pointermove', 247, 45);
+            pointer('pointerup', 247, 45);
+            clickSvgAt(250, 45);
+            expect(spy).toHaveBeenCalledWith('t1');
+        });
+
+        it('touch では scrollLeft を動かさない', () => {
+            pointer('pointerdown', 300, 200, { pointerType: 'touch' });
+            pointer('pointermove', 250, 200, { pointerType: 'touch' });
+            expect(hostOf().scrollLeft).toBe(200);
+        });
+
+        it('左ボタン以外では動かさない', () => {
+            pointer('pointerdown', 300, 200, { button: 2 });
+            pointer('pointermove', 250, 200);
+            expect(hostOf().scrollLeft).toBe(200);
+        });
+
+        it('pointerdown だけでは setPointerCapture を呼ばない', () => {
+            const capture = jest.fn();
+            hostOf().setPointerCapture = capture;
+            pointer('pointerdown', 300, 200);
+            pointer('pointermove', 298, 200);
+            expect(capture).not.toHaveBeenCalled();
+        });
+
+        it('4px 以上動いたら setPointerCapture を呼ぶ', () => {
+            const capture = jest.fn();
+            hostOf().setPointerCapture = capture;
+            pointer('pointerdown', 300, 200);
+            pointer('pointermove', 290, 200);
+            expect(capture).toHaveBeenCalledTimes(1);
+            pointer('pointermove', 280, 200);
+            expect(capture).toHaveBeenCalledTimes(1);
+        });
+
+        it('ちょうど 4px で動き出す', () => {
+            pointer('pointerdown', 300, 200);
+            pointer('pointermove', 297, 200);
+            expect(hostOf().scrollLeft).toBe(200);
+            pointer('pointermove', 296, 200);
+            expect(hostOf().scrollLeft).toBe(204);
+        });
+
+        it('つかんでいる間は cursor: grabbing、離すと戻る', () => {
+            expect(hostOf().classList).not.toContain('tw-cursor-grabbing');
+            pointer('pointerdown', 300, 200);
+            fixture.detectChanges();
+            expect(hostOf().classList).toContain('tw-cursor-grabbing');
+            pointer('pointerup', 300, 200);
+            fixture.detectChanges();
+            expect(hostOf().classList).not.toContain('tw-cursor-grabbing');
+        });
     });
 
     describe('Task 14: turnbackLinks（折り返しの⊐字リンク）', () => {
@@ -705,6 +932,24 @@ describe('TrainDiagramChartComponent', () => {
             expect(host.scrollLeft).toBe(30 * 10); // pxPerMinute(10)
         });
 
+        it('jumpRequest に y があれば、その y が時刻の行の下の見える高さの 1/3 に来るよう scrollTop も動く', async () => {
+            const host: HTMLDivElement =
+                fixture.nativeElement.querySelector('[data-scroll-host]');
+            Object.defineProperty(host, 'clientHeight', {
+                configurable: true,
+                value: 200,
+            });
+            fixture.componentRef.setInput('jumpRequest', {
+                minute: 30,
+                align: 'center',
+                seq: 1,
+                y: 300,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(host.scrollTop).toBe(300 - (200 - 32) / 3); // 時刻の行 32px を除く
+        });
+
         it('M3: pxPerMinute を変えても画面中央の時刻を保つ（センターキープ）', async () => {
             const host: HTMLDivElement =
                 fixture.nativeElement.querySelector('[data-scroll-host]');
@@ -722,6 +967,98 @@ describe('TrainDiagramChartComponent', () => {
             // 変更前の中央の分 = (1000 + 200/2) / 10 = 110
             // 変更後の scrollLeft = 110 * 16 - 200/2 = 1660
             expect(host.scrollLeft).toBe(1660);
+        });
+    });
+
+    describe('Task 8: 駅名から駅別時刻表へ', () => {
+        const rows = [
+            { stationId: 'st-1', stationName: '横浜', y: 20 },
+            { stationId: 'st-2', stationName: '西谷', y: 60 },
+        ];
+        const labels = (): HTMLElement[] =>
+            Array.from(
+                fixture.nativeElement.querySelectorAll('[data-station-label]'),
+            );
+
+        it('リンクを渡すと駅名が a になり、href に station_id・trip_direction・special_id が入る', async () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.componentRef.setInput('stationTimetableLink', {
+                calendarId: 'cal-1',
+                specialId: 'sp-1',
+                tripDirection: 1,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const a = labels()[1].querySelector('a');
+            expect(a).not.toBeNull();
+            expect(a?.textContent?.trim()).toBe('西谷');
+            const href = a?.getAttribute('href') ?? '';
+            expect(href).toContain('/timetable/station');
+            expect(href).toContain('station_id=st-2');
+            expect(href).toContain('trip_direction=1');
+            expect(href).toContain('calendar_id=cal-1');
+            expect(href).toContain('special_id=sp-1');
+        });
+
+        it('定期（specialId が null）なら special_id を付けない', async () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.componentRef.setInput('stationTimetableLink', {
+                calendarId: 'cal-1',
+                specialId: null,
+                tripDirection: 0,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const href = labels()[0].querySelector('a')?.getAttribute('href');
+            expect(href).toContain('station_id=st-1');
+            expect(href).not.toContain('special_id');
+        });
+
+        it('駅名のリンクに tw-no-underline と [color:inherit] のクラスが付く', async () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.componentRef.setInput('stationTimetableLink', {
+                calendarId: 'cal-1',
+                specialId: null,
+                tripDirection: 0,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const a = labels()[0].querySelector('a') as HTMLElement;
+            expect(a).toHaveClass('tw-no-underline', '[color:inherit]');
+        });
+
+        it('リンクが null なら a にしない', () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.detectChanges();
+            expect(labels()[0].querySelector('a')).toBeNull();
+            expect(labels()[0].textContent?.trim()).toBe('横浜');
+        });
+
+        it('駅名のリンクを押しても、つかむ操作は始まらない', async () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.componentRef.setInput('stationTimetableLink', {
+                calendarId: 'cal-1',
+                specialId: null,
+                tripDirection: 0,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const a = labels()[0].querySelector('a') as HTMLElement;
+            const down = new MouseEvent('pointerdown', {
+                bubbles: true,
+                button: 0,
+            });
+            Object.defineProperty(down, 'pointerType', { value: 'mouse' });
+            Object.defineProperty(down, 'pointerId', { value: 1 });
+            a.dispatchEvent(down);
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector('.tw-cursor-grabbing'),
+            ).toBeNull();
         });
     });
 });

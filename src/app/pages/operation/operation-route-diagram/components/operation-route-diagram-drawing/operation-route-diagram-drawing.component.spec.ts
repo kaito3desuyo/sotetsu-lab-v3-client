@@ -244,7 +244,7 @@ describe('OperationRouteDiagramDrawingComponent', () => {
                 (l) => l.getAttribute('stroke') === '#8a8a8a',
             );
             expect(express?.getAttribute('stroke-dasharray')).toBeNull();
-            expect(nonRevenue?.getAttribute('stroke-dasharray')).toBe('5 3');
+            expect(nonRevenue?.getAttribute('stroke-dasharray')).toBe('2 2');
         });
 
         it('書き出す SVG の文字列に CSS の変数が残らない（画像の中では効かない）', () => {

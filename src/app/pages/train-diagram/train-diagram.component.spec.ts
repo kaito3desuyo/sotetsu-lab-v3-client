@@ -492,6 +492,30 @@ describe('TrainDiagramComponent', () => {
         ]);
     });
 
+    it('Task 8: stationTimetableLink の tripDirection は、下りだけなら 1・上りだけ・両方なら 0', () => {
+        store.setCalendarId('regular');
+        store.setDirectionFilter('up');
+        expect(component.stationTimetableLink()?.tripDirection).toBe(0);
+        store.setDirectionFilter('down');
+        expect(component.stationTimetableLink()?.tripDirection).toBe(1);
+        store.setDirectionFilter('both');
+        expect(component.stationTimetableLink()?.tripDirection).toBe(0);
+    });
+
+    it('Task 8: ダイヤも日付の定期のダイヤも決まらなければ stationTimetableLink は null', () => {
+        store.setCalendarId(null);
+        store.setActiveCalendars([]);
+        setTodaysCalendars([]);
+        expect(component.infoCalendarId()).toBeNull();
+        expect(component.stationTimetableLink()).toBeNull();
+    });
+
+    it('Task 8: specialId があれば stationTimetableLink に渡る', () => {
+        store.setCalendarId('regular');
+        store.setSpecialId('sp-1');
+        expect(component.stationTimetableLink()?.specialId).toBe('sp-1');
+    });
+
     it('Task 14: selectedTripInfo.destinationName は種別変更・列番変更を含む最終の行先になる', () => {
         store.setTripBlocksByDirection({
             0: [
@@ -1984,7 +2008,13 @@ describe('TrainDiagramComponent の圏外の保存', () => {
                 // 実際の Router だとコンストラクタの補正の navigate が後から失敗して他のテストへ漏れる
                 {
                     provide: Router,
-                    useValue: { navigate: jest.fn(), events: EMPTY },
+                    useValue: {
+                        navigate: jest.fn(),
+                        events: EMPTY,
+                        // 列車を選ぶと URL（trip_id）を書き換える
+                        createUrlTree: jest.fn(() => ({})),
+                        serializeUrl: jest.fn(() => '/train-diagram'),
+                    },
                 },
                 { provide: Location, useValue: { replaceState: jest.fn() } },
                 {

@@ -93,6 +93,32 @@
             </mat-select>
         </mat-form-field>
 
+        <mat-form-field subscriptSizing="dynamic" class="tw-w-52">
+            <mat-label>列車番号・運用番号</mat-label>
+            <input
+                matInput
+                #tripSearchInput
+                data-trip-search
+                autocomplete="off"
+                (input)="tripSearchEdit.emit()"
+                (keydown.enter)="
+                    onTripSearchEnter($event, tripSearchInput.value)
+                "
+            />
+            <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                aria-label="探す"
+                (click)="tripSearch.emit(tripSearchInput.value)"
+            >
+                <mat-icon>search</mat-icon>
+            </button>
+            @if (searchNotFound()) {
+                <mat-hint class="tw-text-danger">見つかりません</mat-hint>
+            }
+        </mat-form-field>
+
         @if (showNowButton()) {
             <button
                 mat-stroked-button

@@ -61,6 +61,33 @@
         >
             全線時刻表で見る ›
         </a>
+
+        @if (prevTripAvailable() !== null || nextTripAvailable() !== null) {
+            <div class="tw-flex tw-flex-row tw-gap-2">
+                <button
+                    type="button"
+                    mat-stroked-button
+                    class="app-button app-button-secondary"
+                    data-step-trip="prev"
+                    [disabled]="!prevTripAvailable()"
+                    (click)="stepTrip.emit(-1)"
+                >
+                    <mat-icon>chevron_left</mat-icon>
+                    前の列車
+                </button>
+                <button
+                    type="button"
+                    mat-stroked-button
+                    class="app-button app-button-secondary"
+                    data-step-trip="next"
+                    [disabled]="!nextTripAvailable()"
+                    (click)="stepTrip.emit(1)"
+                >
+                    次の列車
+                    <mat-icon>chevron_right</mat-icon>
+                </button>
+            </div>
+        }
     </div>
 
     <!-- 右の列: 上に閉じる、下に投稿（ユーザー指示 2026-11-11「閉じるボタンの真下・表示範囲の右下に張り付ける」） -->

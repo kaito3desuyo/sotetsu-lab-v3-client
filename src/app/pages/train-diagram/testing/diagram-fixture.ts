@@ -119,7 +119,7 @@ interface TripSpec {
     stops: Stop[];
 }
 
-function makeTrip(spec: TripSpec): TripDetailsDto {
+export function makeTrip(spec: TripSpec): TripDetailsDto {
     return {
         tripId: spec.tripId,
         serviceId: 'snap-service',

@@ -20,13 +20,13 @@ describe('TrainDiagramLegendComponent', () => {
         expect(component).toBeTruthy();
     });
 
-    it('hasDeadhead=true で「回送」と破線の見本が出て、false では出ない', () => {
+    it('hasDeadhead=true で「回送」と点線の見本が出て、false では出ない', () => {
         fixture.componentRef.setInput('hasDeadhead', true);
         fixture.detectChanges();
 
         expect(fixture.nativeElement).toHaveTextContent(/回送/);
         expect(
-            fixture.nativeElement.querySelector('line[stroke-dasharray="6 4"]'),
+            fixture.nativeElement.querySelector('line[stroke-dasharray="2 2"]'),
         ).not.toBeNull();
 
         fixture.componentRef.setInput('hasDeadhead', false);
@@ -34,17 +34,17 @@ describe('TrainDiagramLegendComponent', () => {
 
         expect(fixture.nativeElement).not.toHaveTextContent(/回送/);
         expect(
-            fixture.nativeElement.querySelector('line[stroke-dasharray="6 4"]'),
+            fixture.nativeElement.querySelector('line[stroke-dasharray="2 2"]'),
         ).toBeNull();
     });
 
-    it('hasSpecial=true で「臨時」と細かい破線の見本が出て、false では出ない', () => {
+    it('hasSpecial=true で「臨時」と破線の見本が出て、false では出ない', () => {
         fixture.componentRef.setInput('hasSpecial', true);
         fixture.detectChanges();
 
         expect(fixture.nativeElement).toHaveTextContent('臨時');
         expect(
-            fixture.nativeElement.querySelector('line[stroke-dasharray="2 2"]'),
+            fixture.nativeElement.querySelector('line[stroke-dasharray="6 4"]'),
         ).not.toBeNull();
 
         fixture.componentRef.setInput('hasSpecial', false);
@@ -52,7 +52,7 @@ describe('TrainDiagramLegendComponent', () => {
 
         expect(fixture.nativeElement).not.toHaveTextContent('臨時');
         expect(
-            fixture.nativeElement.querySelector('line[stroke-dasharray="2 2"]'),
+            fixture.nativeElement.querySelector('line[stroke-dasharray="6 4"]'),
         ).toBeNull();
     });
 

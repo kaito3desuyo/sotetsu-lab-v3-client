@@ -441,3 +441,41 @@ describe('special_id（臨時ダイヤ）', () => {
         });
     });
 });
+
+describe('trip_id（選んだ列車）', () => {
+    const TRIP = '44444444-4444-4444-8444-444444444444';
+
+    it('UUID なら読み、書き換えない', () => {
+        const { params, needsReplace } = parse({ ...full, trip_id: TRIP });
+
+        expect(params.tripIdParam).toEqual({ kind: 'ok', value: TRIP });
+        expect(needsReplace).toBe(false);
+        expect(params.notFound).toBe(false);
+    });
+
+    it('無ければ missing', () => {
+        expect(parse(full).params.tripIdParam).toEqual({ kind: 'missing' });
+    });
+
+    it('空は missing（無しと同じ）', () => {
+        const { params } = parse({ ...full, trip_id: '' });
+
+        expect(params.tripIdParam).toEqual({ kind: 'missing' });
+        expect(params.notFound).toBe(false);
+    });
+
+    it('UUID でなければ invalid だが、見つからない表示にしない', () => {
+        const { params } = parse({ ...full, trip_id: 'undefined' });
+
+        expect(params.tripIdParam).toEqual({ kind: 'invalid' });
+        expect(params.notFound).toBe(false);
+    });
+
+    it('書き戻すとき、読めた trip_id を残し、読めないものは落とす', () => {
+        const ok = parse({ ...full, trip_id: TRIP, window: '1800-1900' });
+        expect(formatTrainDiagramParams(ok.params)['trip_id']).toBe(TRIP);
+
+        const bad = parse({ ...full, trip_id: 'x', window: '1800-1900' });
+        expect(formatTrainDiagramParams(bad.params)['trip_id']).toBeUndefined();
+    });
+});

@@ -32,6 +32,7 @@
             [selectedRouteIds]="selectedRouteIds()"
             [directionFilter]="directionFilter()"
             [showNowButton]="showTodayParts()"
+            [searchNotFound]="searchNotFound()"
             (calendarIdChange)="onCalendarIdChange($event)"
             (modeChange)="onModeChange($event)"
             (dateChange)="onDateChange($event)"
@@ -41,6 +42,8 @@
             (jumpToHour)="onJumpToHour($event)"
             (jumpToNow)="onJumpToNow()"
             (zoomStep)="onZoomStep($event)"
+            (tripSearch)="onTripSearch($event)"
+            (tripSearchEdit)="onTripSearchEdit()"
         ></app-train-diagram-controller>
     </app-control-band>
 
@@ -117,6 +120,7 @@
                     [nowMinute]="nowMinute()"
                     [jumpRequest]="jumpRequest()"
                     [bottomInset]="bottomInset()"
+                    [stationTimetableLink]="stationTimetableLink()"
                     (tripSelected)="onTripSelected($event)"
                     (tripActivated)="onTripActivated($event)"
                     (leftMinuteChange)="onLeftMinuteChange($event)"
@@ -132,6 +136,9 @@
                 [calendarId]="infoCalendarId()"
                 [specialId]="specialId()"
                 [canPost]="showTodayParts()"
+                [prevTripAvailable]="neighborAvailability().prev"
+                [nextTripAvailable]="neighborAvailability().next"
+                (stepTrip)="onStepTrip($event)"
                 (closed)="onInfoPanelClosed()"
                 (heightChange)="onInfoPanelHeightChange($event)"
             ></app-train-diagram-info-panel>

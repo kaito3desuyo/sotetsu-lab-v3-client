@@ -11,6 +11,7 @@ import {
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
 import { withOfflineSnapshots } from 'src/app/core/store-features/with-offline-snapshots';
+import { withSettingsStorage } from 'src/app/core/store-features/with-settings-storage';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
 import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
@@ -393,6 +394,11 @@ export const TrainDiagramStore = signalStore(
                 patchState(store, { operationSightingTimeCrossSections: data });
             },
         };
+    }),
+    // 保存するのは縮尺の 2 つだけ（選んだ列車・ダイヤ・路線・時刻は保存しない）
+    withSettingsStorage<StoreProps>({
+        key: 'TrainDiagramStore',
+        fields: ['pxPerMinute', 'axisPxPerMinute'],
     }),
     withFeature((store) =>
         withOfflineSnapshots({

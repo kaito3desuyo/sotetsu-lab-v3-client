@@ -5,9 +5,15 @@
     role="region"
     aria-label="ダイヤグラム"
     class="tw-relative tw-h-full tw-overflow-auto tw-overscroll-contain"
+    [class.tw-cursor-grabbing]="grabbing()"
+    [class.tw-select-none]="grabbing()"
     style="touch-action: pan-x pan-y"
     (scroll)="onScroll()"
     (wheel)="onWheel($event)"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerUp($event)"
     (touchstart)="onTouchStart($event)"
     (touchmove)="onTouchMove($event)"
     (touchend)="onTouchEnd($event)"
@@ -67,7 +73,19 @@
                             class="tw-absolute tw-left-0 tw-w-full tw-truncate tw-px-2 tw-text-xs tw-leading-none tw-text-ink"
                             [style.top.px]="row.y - 6"
                         >
-                            {{ row.stationName }}
+                            @if (stationTimetableLink(); as link) {
+                                <!-- 駅名の列は本体の svg の外。つかむ操作に渡さない -->
+                                <a
+                                    class="tw-no-underline [color:inherit] hover:tw-underline"
+                                    [routerLink]="
+                                        stationLinkCommands(row.stationId, link)
+                                    "
+                                    (pointerdown)="$event.stopPropagation()"
+                                    >{{ row.stationName }}</a
+                                >
+                            } @else {
+                                {{ row.stationName }}
+                            }
                         </div>
                     }
                 </div>
@@ -78,6 +96,7 @@
                 class="tw-block tw-max-w-none tw-shrink-0"
                 [attr.width]="svgWidth()"
                 [attr.height]="bodyHeight()"
+                (click)="onChartClick($event)"
             >
                 <rect
                     x="0"
@@ -85,7 +104,6 @@
                     [attr.width]="svgWidth()"
                     [attr.height]="bodyHeight()"
                     class="tw-fill-white"
-                    (click)="onBackgroundClick()"
                 ></rect>
 
                 @for (tick of minuteTicks(); track tick.minute) {
@@ -183,14 +201,13 @@
                             "
                             [attr.stroke-dasharray]="
                                 line.isDeadhead
-                                    ? '6 4'
+                                    ? '2 2'
                                     : line.isSpecial
-                                      ? '2 2'
+                                      ? '6 4'
                                       : null
                             "
                             [attr.opacity]="lineOpacity(line.tripId)"
                             style="cursor: pointer"
-                            (click)="onLineClick(line.tripId)"
                         ></polyline>
                     }
                     @if (isSelected(line.tripId)) {

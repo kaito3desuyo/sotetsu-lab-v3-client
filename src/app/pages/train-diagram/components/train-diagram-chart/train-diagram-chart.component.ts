@@ -35,7 +35,16 @@ import {
     PlacedThroughLabel,
     placeThroughLabels,
 } from '../../utils/place-through-labels.util';
+import { RouterLink } from '@angular/router';
+import { omitNullishParams } from '../../../../shared/url-params/url-param';
+import { pickNearestTripLine } from '../../utils/pick-nearest-trip-line.util';
 import { selectVisibleLines } from '../../utils/select-visible-lines.util';
+
+export type StationTimetableLink = {
+    calendarId: string;
+    specialId: string | null;
+    tripDirection: 0 | 1;
+};
 
 export type DiagramStationRow = {
     stationId: string;
@@ -45,14 +54,19 @@ export type DiagramStationRow = {
 
 export type DiagramJumpRequest = {
     minute: number;
-    align: 'start' | 'quarter';
+    align: 'start' | 'quarter' | 'center';
     seq: number;
+    /** あれば、この y が箱の縦の真ん中に来るよう scrollTop も動かす */
+    y?: number;
 };
 
 const STATION_LABEL_WIDTH = 88;
 const TIME_HEADER_HEIGHT = 32;
 const SCROLL_IDLE_MS = 300;
 const ZOOM_STEP = 1.1;
+
+/** マウスでつかんで動かすとき、これ以上動いたら「つかんだ」とみなす距離（px）。 */
+export const DRAG_THRESHOLD_PX = 4;
 
 /** highlightedTripIds の既定値（未指定時）。参照を使い回して余計な再計算を避ける。 */
 const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
@@ -77,7 +91,7 @@ type MinuteTick = {
     templateUrl: './train-diagram-chart.component.html',
     styleUrl: './train-diagram-chart.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [],
+    imports: [RouterLink],
     host: { class: 'tw-block tw-h-full' },
 })
 export class TrainDiagramChartComponent {
@@ -101,6 +115,8 @@ export class TrainDiagramChartComponent {
      * （選択中はカードの高さ + 16、それ以外は 0。root の infoPanelHeight から渡される）。
      */
     readonly bottomInset = input<number>(0);
+    /** 駅名から駅別時刻表へ移るリンクの元。null なら駅名は文字のまま。 */
+    readonly stationTimetableLink = input<StationTimetableLink | null>(null);
 
     readonly tripSelected = output<string | null>();
     readonly tripActivated = output<string>();
@@ -253,6 +269,31 @@ export class TrainDiagramChartComponent {
         return this.isTurnbackHighlighted(link) ? 1 : 0.15;
     }
 
+    /**
+     * 図を押したとき、押した点から最も近い線（半径 TAP_RADIUS_PX 以内）を選ぶ。
+     * 座標は svg の左上からの差。スクロールは getBoundingClientRect に含まれる。
+     */
+    onChartClick(event: MouseEvent): void {
+        // つかんで動かしたあとに離した click は、選ぶ操作ではないので 1 回だけ捨てる
+        if (this.#suppressNextClick) {
+            this.#suppressNextClick = false;
+            return;
+        }
+        const svg = event.currentTarget as SVGSVGElement;
+        const rect = svg.getBoundingClientRect();
+        const tripId = pickNearestTripLine(
+            this.visibleLines(),
+            { x: event.clientX - rect.left, y: event.clientY - rect.top },
+            this.pxPerMinute(),
+            this.highlightedTripIds(),
+        );
+        if (tripId === null) {
+            this.onBackgroundClick();
+            return;
+        }
+        this.onLineClick(tripId);
+    }
+
     onLineClick(tripId: string): void {
         if (this.highlightedTripIds().has(tripId)) {
             this.tripActivated.emit(tripId);
@@ -323,7 +364,18 @@ export class TrainDiagramChartComponent {
             }
             untracked(() =>
                 afterNextRender(
-                    () => this.#scrollToMinute(request.minute, request.align),
+                    () => {
+                        this.#scrollToMinute(request.minute, request.align);
+                        if (request.y !== undefined) {
+                            const host = this.scrollHost().nativeElement;
+                            host.scrollTop = Math.max(
+                                0,
+                                request.y -
+                                    (host.clientHeight - TIME_HEADER_HEIGHT) /
+                                        3,
+                            );
+                        }
+                    },
                     { injector: this.#injector },
                 ),
             );
@@ -403,6 +455,95 @@ export class TrainDiagramChartComponent {
                 AXIS_PX_PER_MINUTE_MAX,
             ),
         );
+    }
+
+    /** マウスでつかんでいる間の起点。つかんでいなければ null。 */
+    #grab: {
+        pointerId: number;
+        x: number;
+        y: number;
+        scrollLeft: number;
+        scrollTop: number;
+        moved: boolean;
+    } | null = null;
+
+    /** つかんで動かしたあとの click を 1 回だけ捨てる旗。 */
+    #suppressNextClick = false;
+
+    /** つかんでいる間 true（cursor: grabbing 用）。 */
+    protected readonly grabbing = signal(false);
+
+    /** 駅別時刻表への routerLink。special_id が無ければ付けない。 */
+    protected stationLinkCommands(
+        stationId: string,
+        link: StationTimetableLink,
+    ): readonly unknown[] {
+        return [
+            '/timetable',
+            'station',
+            ...omitNullishParams([
+                {
+                    calendar_id: link.calendarId,
+                    special_id: link.specialId,
+                    station_id: stationId,
+                    trip_direction: link.tripDirection,
+                },
+            ]),
+        ];
+    }
+
+    onPointerDown(event: PointerEvent): void {
+        if (event.pointerType !== 'mouse' || event.button !== 0) {
+            return;
+        }
+        const host = this.scrollHost().nativeElement;
+        this.#grab = {
+            pointerId: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            scrollLeft: host.scrollLeft,
+            scrollTop: host.scrollTop,
+            moved: false,
+        };
+        this.grabbing.set(true);
+    }
+
+    onPointerMove(event: PointerEvent): void {
+        const grab = this.#grab;
+        if (!grab || event.pointerId !== grab.pointerId) {
+            return;
+        }
+        const dx = event.clientX - grab.x;
+        const dy = event.clientY - grab.y;
+        if (!grab.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) {
+            return;
+        }
+        const host = this.scrollHost().nativeElement;
+        if (!grab.moved) {
+            // 動かないクリックでは捕まえない（click が図に届かなくなる）
+            grab.moved = true;
+            host.setPointerCapture?.(event.pointerId);
+        }
+        host.scrollLeft = grab.scrollLeft - dx;
+        host.scrollTop = grab.scrollTop - dy;
+    }
+
+    onPointerUp(event: PointerEvent): void {
+        const grab = this.#grab;
+        if (!grab || event.pointerId !== grab.pointerId) {
+            return;
+        }
+        this.#grab = null;
+        this.grabbing.set(false);
+        const host = this.scrollHost().nativeElement;
+        if (host.hasPointerCapture?.(event.pointerId)) {
+            host.releasePointerCapture(event.pointerId);
+        }
+        if (grab.moved) {
+            this.#suppressNextClick = true;
+            // 図の外で離して click が図に届かないときに、旗が残らないようにする
+            setTimeout(() => (this.#suppressNextClick = false));
+        }
     }
 
     /** ピンチ操作（2 本指）開始時の指間距離と縮尺を記録する。 */
