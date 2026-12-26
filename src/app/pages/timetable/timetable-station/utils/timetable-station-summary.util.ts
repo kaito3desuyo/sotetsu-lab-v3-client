@@ -1,3 +1,4 @@
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { formatCalendarSummaryPart } from 'src/app/core/utils/format-calendar-summary-label.util';
 import {
@@ -12,11 +13,14 @@ export function formatTimetableStationSummary(params: {
         | Pick<CalendarDetailsDto, 'calendarName' | 'startDate'>
         | null
         | undefined;
+    /** 選んだ臨時ダイヤ。名前はダイヤのあと、向きの前に置く */
+    special?: Pick<SpecialCalendarDetailsDto, 'calendarName'> | null;
     directionLabel: string | null | undefined;
 }): ControlBandSummaryPart[] {
     return joinSummaryParts([
         params.stationName,
         params.calendar ? formatCalendarSummaryPart(params.calendar) : null,
+        params.special?.calendarName,
         params.directionLabel,
     ]);
 }

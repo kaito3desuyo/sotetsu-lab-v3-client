@@ -26,9 +26,20 @@ import {
     CalendarOperationScope,
     pickCalendarModeOperationList,
 } from 'src/app/shared/pick-trip-operation-list.util';
+import { CalendarSelection } from 'src/app/shared/calendar-selection/calendar-selection.util';
+import {
+    filterTripBlocksForSpecialDay,
+    isTripOnSpecialDay,
+    specialDayFilterOf,
+} from 'src/app/shared/special-day/special-day-trips.util';
+import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 
 type StoreProps = {
     calendarId: CalendarDetailsDto['calendarId'] | null;
+    /** 選んでいる臨時ダイヤ（定期なら null）。S を選ぶと、S の日の姿で列車を絞る。保存には入れない */
+    specialId: string | null;
+    /** 開いた定期ダイヤに結んだ臨時の運転日（◆ と、S の日に走る列車の絞り込みの元）。取れていないときは null。保存には入れない */
+    specialTripContext: SpecialTripContext | null;
     stationId: StationDetailsDto['stationId'] | null;
     tripDirection: ETripDirection | null;
     calendar: CalendarDetailsDto | null;
@@ -71,6 +82,8 @@ export type TimetableStationSightingsSnapshot =
 
 const initialState: StoreProps = {
     calendarId: null,
+    specialId: null,
+    specialTripContext: null,
     stationId: null,
     tripDirection: null,
     calendar: null,
@@ -213,20 +226,50 @@ export const TimetableStationStore = signalStore(
     { providedIn: 'root' },
     withState<StoreProps>(initialState),
     withComputed(
-        ({ trips, tripBlocks, stationId, loadingQueue, operationScope }) => ({
-            /** 全駅（マスターデータ。RouteStationListState から読む） */
-            stations: inject(RouteStationListState).stations,
-            isLoading: computed(() => loadingQueue().length > 0),
-            operationIds: computed(() =>
-                extractOperationIds(trips(), operationScope()),
-            ),
-            timetableData: computed(() =>
-                generateTableData(
-                    sortTrips(trips(), tripBlocks(), stationId()),
-                    stationId(),
+        ({
+            trips,
+            tripBlocks,
+            stationId,
+            loadingQueue,
+            operationScope,
+            specialId,
+            specialTripContext,
+        }) => {
+            // 臨時 S の日に走る列車の絞り込み。定期のときは null のまま変わらない
+            const specialDayFilter = computed(() =>
+                specialDayFilterOf(specialTripContext(), specialId()),
+            );
+            // 取得の結果（trips・tripBlocks）はそのまま持ち、表に出す分だけ絞る（S を替えても取り直さない）
+            const visibleTrips = computed(() => {
+                const filter = specialDayFilter();
+                return filter
+                    ? trips().filter((trip) => isTripOnSpecialDay(trip, filter))
+                    : trips();
+            });
+            const visibleTripBlocks = computed(() =>
+                filterTripBlocksForSpecialDay(tripBlocks(), specialDayFilter()),
+            );
+            return {
+                /** 全駅（マスターデータ。RouteStationListState から読む） */
+                stations: inject(RouteStationListState).stations,
+                isLoading: computed(() => loadingQueue().length > 0),
+                /** 表に出す列車（臨時 S を選んだときは S の日に走るものだけ） */
+                visibleTrips,
+                operationIds: computed(() =>
+                    extractOperationIds(visibleTrips(), operationScope()),
                 ),
-            ),
-        }),
+                timetableData: computed(() =>
+                    generateTableData(
+                        sortTrips(
+                            visibleTrips(),
+                            visibleTripBlocks(),
+                            stationId(),
+                        ),
+                        stationId(),
+                    ),
+                ),
+            };
+        },
     ),
     withMethods((store) => {
         // 取得の世代番号。ページを離れてすぐ戻ったとき、前のインスタンスの取得が
@@ -244,10 +287,21 @@ export const TimetableStationStore = signalStore(
             isLatestFetch(seq: number): boolean {
                 return seq === fetchSeq;
             },
+            /** 定期ダイヤだけを選ぶ（臨時は外す） */
             setCalendarId(
                 calendarId: CalendarDetailsDto['calendarId'] | null,
             ): void {
-                patchState(store, { calendarId });
+                patchState(store, { calendarId, specialId: null });
+            },
+            /** 親の定期ダイヤと臨時ダイヤを一度に書く */
+            setCalendarSelection(selection: CalendarSelection | null): void {
+                patchState(store, {
+                    calendarId: selection?.calendarId ?? null,
+                    specialId: selection?.specialId ?? null,
+                });
+            },
+            setSpecialTripContext(context: SpecialTripContext | null): void {
+                patchState(store, { specialTripContext: context });
             },
             setStationId(
                 stationId: StationDetailsDto['stationId'] | null,

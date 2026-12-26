@@ -24,4 +24,16 @@ describe('formatTimetableStationSummary', () => {
             ),
         ).toBe('横浜');
     });
+    it('臨時ダイヤの名前は、ダイヤのあと向きの前に置く', () => {
+        expect(
+            summaryPartsText(
+                formatTimetableStationSummary({
+                    stationName: '横浜',
+                    calendar: { calendarName: '平日', startDate: '2026-03-14' },
+                    special: { calendarName: '花博臨' },
+                    directionLabel: '下り',
+                }),
+            ),
+        ).toBe('横浜 2026/3/14改正 平日 花博臨 下り');
+    });
 });

@@ -222,6 +222,7 @@ describe('Service: TimetableStation 削った運行の受け渡し', () => {
 
     const payload = () => ({
         calendarId: 'cal-1',
+        specialId: null,
         tripDirection: 0,
         stationId: 'st-1',
         tripBlocks: [
@@ -389,7 +390,7 @@ describe('Service: TimetableStationService の臨時の文脈の取り直し', (
         const service = TestBed.inject(TimetableStationService);
         const store = TestBed.inject(TimetableStationStore);
         store.setCalendarId('cal-1');
-        service.specialTripContext.set(context('cal-1'));
+        store.setSpecialTripContext(context('cal-1'));
         const calendar = (calendarId: string) =>
             ({ calendarId }) as CalendarDetailsDto;
 
@@ -399,5 +400,72 @@ describe('Service: TimetableStationService の臨時の文脈の取り直し', (
         store.setCalendarId('cal-2');
         service.fetchSpecialTripContext(calendar('cal-2')).subscribe();
         expect(service.specialTripContext()).toBeNull();
+    });
+});
+
+describe('Service: TimetableStationService の臨時ダイヤ', () => {
+    it('運用の範囲は選んだ臨時ダイヤ S で取り、S が替わったら前の範囲を捨てる', () => {
+        const fetchOperationScope = jest.fn(
+            (_id: string, context$: Observable<unknown>, _s: string | null) =>
+                context$.pipe(
+                    map(() => ({ openCalendarId: 'cal-1' }) as never),
+                ),
+        );
+        TestBed.configureTestingModule({
+            providers: [
+                TimetableStationService,
+                provideHttpClient(withXhr()),
+                { provide: TripBlockService, useValue: {} },
+                {
+                    provide: SpecialTripNoteService,
+                    useValue: {
+                        fetchContext: () => of(null),
+                        fetchOperationScope,
+                    },
+                },
+            ],
+        });
+        const service = TestBed.inject(TimetableStationService);
+        const store = TestBed.inject(TimetableStationStore);
+        const calendar = { calendarId: 'cal-1' } as CalendarDetailsDto;
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        service.fetchSpecialTripContext(calendar).subscribe();
+        expect(fetchOperationScope.mock.calls[0][2]).toBe('sp-1');
+        expect(store.operationScope()).not.toBeNull();
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: null });
+        fetchOperationScope.mockReturnValueOnce(new Subject());
+        service.fetchSpecialTripContext(calendar).subscribe();
+        expect(fetchOperationScope.mock.calls[1][2]).toBeNull();
+        expect(store.operationScope()).toBeNull();
+    });
+
+    it('サーバーが積んだ削った運行は、臨時ダイヤが URL と違えば使わない', () => {
+        const key = makeStateKey<unknown>('timetable-station-trips');
+        const findManyByFilter = jest.fn(() => of([]));
+        TestBed.configureTestingModule({
+            providers: [
+                TimetableStationService,
+                provideHttpClient(withXhr()),
+                { provide: TripBlockService, useValue: { findManyByFilter } },
+            ],
+        });
+        const service = TestBed.inject(TimetableStationService);
+        const store = TestBed.inject(TimetableStationStore);
+        TestBed.inject(TransferState).set(key, {
+            calendarId: 'cal-1',
+            specialId: 'sp-1',
+            tripDirection: 0,
+            stationId: 'st-1',
+            tripBlocks: [],
+        });
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: null });
+        store.setStationId('st-1');
+        store.setTripDirection(ETripDirection.INBOUND);
+
+        service.fetchTrips().subscribe();
+
+        expect(findManyByFilter).toHaveBeenCalled();
     });
 });
