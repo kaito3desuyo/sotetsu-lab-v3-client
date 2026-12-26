@@ -62,6 +62,8 @@ describe('buildFavoriteRows', () => {
             inferred: false,
             sightedAt: '07:12',
             pending: false,
+            emphasis: 'bold',
+            absence: null,
             link: ['/timetable', 'formation', { formation_number: '10707' }],
         });
     });
@@ -203,5 +205,85 @@ describe('buildFavoriteRows', () => {
             byOperation: {},
         });
         expect(rows.map((r) => r.number)).toEqual(['16K']);
+    });
+
+    describe('鮮度の見せ方（リアルタイム運用のカードと同じ）', () => {
+        const emphasisOf = (sightingTime?: string, inherited = false) =>
+            build(
+                [{ kind: 'formation', number: '10707' }],
+                {
+                    '10707': cs({
+                        operationNumber: '54K',
+                        sightingTime,
+                        sightedAsOperation: inherited
+                            ? { operationId: 'o', operationNumber: '53K' }
+                            : null,
+                    }),
+                },
+                {},
+            )[0].emphasis;
+
+        it('今日の目撃は太字（引き継いだ目撃でも）', () => {
+            expect(emphasisOf(local(25, 7, 0))).toBe('bold');
+            expect(emphasisOf(local(25, 7, 0), true)).toBe('bold');
+        });
+        it('昨日の目撃は下線', () => {
+            expect(emphasisOf(local(24, 22, 0))).toBe('underline');
+        });
+        it('2 日以上前・目撃なしは普通の字', () => {
+            expect(emphasisOf(local(23, 12, 0))).toBe('normal');
+            expect(emphasisOf(undefined)).toBe('normal');
+        });
+    });
+
+    describe('割り当てが分からないときの言い分け（absence）', () => {
+        it('今日の運用に無い運番は not-running', () => {
+            const [row] = buildFavoriteRows(
+                [{ kind: 'operation', number: '16K' }],
+                {
+                    items: [{ kind: 'operation', number: '16K' }],
+                    byFormation: {},
+                    byOperation: {},
+                },
+                new Set(['54K']),
+            );
+            expect(row.absence).toBe('not-running');
+        });
+
+        it('今日の運用の一覧が空・渡されないときは、無いと言わない', () => {
+            const items: FavoriteItem[] = [
+                { kind: 'operation', number: '16K' },
+            ];
+            const fetched = { items, byFormation: {}, byOperation: {} };
+            expect(
+                buildFavoriteRows(items, fetched, new Set())[0].absence,
+            ).toBe('no-sighting');
+            expect(buildFavoriteRows(items, fetched)[0].absence).toBe(
+                'no-sighting',
+            );
+        });
+
+        it('今日の目撃はあるが見込みが無ければ unknown で、時刻は添える', () => {
+            const [row] = build(
+                [{ kind: 'formation', number: '10707' }],
+                { '10707': cs({ sightingTime: local(25, 7, 12) }) },
+                {},
+            );
+            expect(row.absence).toBe('unknown');
+            expect(row.sightedAt).toBe('07:12');
+        });
+
+        it('割り当てが分かれば null、取得中も null', () => {
+            const [row] = build(
+                [{ kind: 'formation', number: '10707' }],
+                { '10707': cs({ operationNumber: '54K' }) },
+                {},
+            );
+            expect(row.absence).toBeNull();
+            expect(
+                buildFavoriteRows([{ kind: 'formation', number: '1' }], null)[0]
+                    .absence,
+            ).toBeNull();
+        });
     });
 });

@@ -187,25 +187,28 @@ export class DashboardService {
      * 失敗しても Observable はエラーにしない（トップのほかの取得と圏外用の保存に響かせない）
      */
     fetchFavorites(items: readonly FavoriteItem[]): Observable<void> {
-        const formationNumbers = items
-            .filter((i) => i.kind === 'formation')
-            .map((i) => i.number);
-        const operationNumbers = items
-            .filter((i) => i.kind === 'operation')
-            .map((i) => i.number);
         if (items.length === 0) return of(undefined);
-        return forkJoin([
-            formationNumbers.length > 0
-                ? this.#operationSightingService.findManyTimeCrossSectionsByFormationNumbers(
-                      { formationNumbers },
-                  )
-                : of({}),
-            operationNumbers.length > 0
-                ? this.#operationSightingService.findManyTimeCrossSectionsByOperationNumbers(
-                      { operationNumbers },
-                  )
-                : of({}),
-        ]).pipe(
+        // subscribe するまで API を呼ばない（取り直しで捨てた分を投げない）
+        return defer(() => {
+            const formationNumbers = items
+                .filter((i) => i.kind === 'formation')
+                .map((i) => i.number);
+            const operationNumbers = items
+                .filter((i) => i.kind === 'operation')
+                .map((i) => i.number);
+            return forkJoin([
+                formationNumbers.length > 0
+                    ? this.#operationSightingService.findManyTimeCrossSectionsByFormationNumbers(
+                          { formationNumbers },
+                      )
+                    : of({}),
+                operationNumbers.length > 0
+                    ? this.#operationSightingService.findManyTimeCrossSectionsByOperationNumbers(
+                          { operationNumbers },
+                      )
+                    : of({}),
+            ]);
+        }).pipe(
             tap(([byFormation, byOperation]) => {
                 this.#store.setFavoriteCrossSections(
                     items,

@@ -100,6 +100,16 @@ describe('FavoritesState', () => {
         expect(store.items()).toEqual([]);
     });
 
+    it('入っていないものを remove しても items を作り直さない（取り直しと保存を招かない）', async () => {
+        const store = await setup();
+        store.toggle({ kind: 'operation', number: '16K' });
+        const before = store.items();
+
+        store.remove({ kind: 'formation', number: '10707' });
+
+        expect(store.items()).toBe(before);
+    });
+
     it('保存から戻した items を読み、items だけを書く', async () => {
         getItem.mockResolvedValue({
             items: [{ kind: 'formation', number: '10707' }],

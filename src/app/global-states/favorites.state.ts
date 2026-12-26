@@ -52,9 +52,12 @@ export const FavoritesState = signalStore(
         },
         remove(item: FavoriteItem): void {
             const number = item.number.trim();
-            patchState(store, (s) => ({
-                items: s.items.filter((i) => !same(i, item.kind, number)),
-            }));
+            const items = store.items();
+            // 入っていなければ作り直さない（取り直しと保存を招かない）
+            if (!items.some((i) => same(i, item.kind, number))) return;
+            patchState(store, {
+                items: items.filter((i) => !same(i, item.kind, number)),
+            });
         },
     })),
     withSettingsStorage<State>({ key: 'FavoritesState', fields: ['items'] }),

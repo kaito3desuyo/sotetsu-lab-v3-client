@@ -3,7 +3,13 @@
     <section
         class="tw-flex tw-flex-col tw-gap-2 tw-rounded-card tw-bg-white tw-p-4"
     >
-        <h2 class="tw-m-0 tw-text-lg tw-font-bold tw-text-ink">お気に入り</h2>
+        <!-- tabindex=-1: 最後の行を外したときのフォーカスの戻り先 -->
+        <h2
+            class="tw-m-0 tw-text-lg tw-font-bold tw-text-ink focus:tw-outline-none"
+            tabindex="-1"
+        >
+            お気に入り
+        </h2>
 
         @if (items().length === 0) {
             <p
@@ -26,13 +32,18 @@
                 role="list"
                 class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-p-0"
             >
-                @for (row of rows(); track row.kind + row.number) {
+                @for (
+                    row of rows();
+                    track row.kind + row.number;
+                    let i = $index
+                ) {
                     <li
                         class="tw-grid tw-grid-cols-[1fr_auto] tw-items-center tw-gap-x-3 tw-border-0 tw-border-t tw-border-solid tw-border-rule tw-py-2 tw-text-ink first:tw-border-t-0"
                     >
                         <a
                             class="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5 [color:inherit] [text-decoration:inherit]"
                             [routerLink]="row.link"
+                            [attr.aria-label]="accessibleName(row)"
                         >
                             <span class="tw-font-bold tw-tabular-nums">{{
                                 name(row)
@@ -49,9 +60,9 @@
                                         >
                                     }
                                 } @else if (row.counterpart === null) {
-                                    <span class="tw-text-muted"
-                                        >本日の目撃情報はまだありません</span
-                                    >
+                                    <span class="tw-text-muted">{{
+                                        absenceText(row)
+                                    }}</span>
                                 } @else {
                                     <span
                                         class="tw-inline-flex tw-items-center tw-gap-1"
@@ -63,17 +74,17 @@
                                                     row.counterpart
                                                 "
                                                 [inferred]="row.inferred"
-                                                [textStyle]="
-                                                    row.inferred
-                                                        ? 'normal'
-                                                        : 'bold'
-                                                "
+                                                [textStyle]="row.emphasis"
                                             ></app-operation-number-tag>
                                         } @else {
                                             <span
                                                 class="tw-tabular-nums"
+                                                data-testid="favorite-counterpart"
                                                 [class.tw-font-bold]="
-                                                    !row.inferred
+                                                    row.emphasis === 'bold'
+                                                "
+                                                [class.tw-underline]="
+                                                    row.emphasis === 'underline'
                                                 "
                                                 >{{
                                                     row.counterpart
@@ -81,18 +92,15 @@
                                                 編成</span
                                             >
                                             @if (row.inferred) {
-                                                <span aria-hidden="true"
-                                                    >?</span
-                                                >
+                                                <span>?</span>
                                             }
                                         }
                                     </span>
-                                    @if (row.sightedAt) {
-                                        <span
-                                            class="tw-tabular-nums tw-text-muted"
-                                            >{{ row.sightedAt }} に目撃</span
-                                        >
-                                    }
+                                }
+                                @if (row.sightedAt) {
+                                    <span class="tw-tabular-nums tw-text-muted"
+                                        >{{ row.sightedAt }} に目撃</span
+                                    >
                                 }
                             </span>
                         </a>
@@ -103,7 +111,8 @@
                             [attr.aria-label]="
                                 name(row) + 'をお気に入りから削除'
                             "
-                            (click)="remove(row)"
+                            data-favorite-remove
+                            (click)="remove(row, i)"
                         >
                             <mat-icon aria-hidden="true">close</mat-icon>
                         </button>

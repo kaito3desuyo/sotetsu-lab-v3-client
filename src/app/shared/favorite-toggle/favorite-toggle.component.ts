@@ -1,9 +1,11 @@
+import { isPlatformServer } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
     inject,
     input,
+    PLATFORM_ID,
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -30,9 +32,7 @@ import {
                 [class.tw-text-muted]="!isFavorite()"
                 [disabled]="!ready()"
                 [attr.aria-pressed]="isFavorite()"
-                [attr.aria-label]="
-                    isFavorite() ? 'お気に入りから削除' : 'お気に入りに追加'
-                "
+                aria-label="お気に入り"
                 (click)="toggle()"
             >
                 <mat-icon aria-hidden="true">{{
@@ -49,18 +49,26 @@ export class FavoriteToggleComponent {
     readonly kind = input.required<FavoriteKind>();
     readonly number = input<string | null>(null);
 
-    protected readonly ready = this.#favorites.settingsReady;
+    readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
 
+    /**
+     * サーバーでは保存を読まないまま「読み込み済み」になるので、ブラウザで読み込むまで押せなくする
+     * （時刻表の 2 ページの HTML は CDN に置かれる）
+     */
+    protected readonly ready = computed(
+        () => !this.#isServer && this.#favorites.settingsReady(),
+    );
+
+    // has() が items を読むので、入れ外しで描き直る
     protected readonly isFavorite = computed(() => {
         const number = this.number();
-        // items を読んで、入れ外しで描き直す
-        this.#favorites.items();
         return !!number && this.#favorites.has(this.kind(), number);
     });
 
     protected toggle(): void {
         const number = this.number();
-        if (!number) return;
+        // disabled を通らない呼び出し（hydration 前の押下の再生など）でも、読み込み前は入れない
+        if (!number || !this.ready()) return;
         const result = this.#favorites.toggle({ kind: this.kind(), number });
         if (result === 'full') {
             this.#notification.open(

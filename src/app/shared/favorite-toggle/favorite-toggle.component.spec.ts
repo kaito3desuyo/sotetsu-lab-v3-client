@@ -43,8 +43,9 @@ describe('FavoriteToggleComponent', () => {
     });
 
     it('押すと入り、もう一度押すと外れる', () => {
+        // ラベルは固定し、状態は aria-pressed だけで伝える（切り替えボタンの作法）
         expect(button()?.getAttribute('aria-pressed')).toBe('false');
-        expect(button()?.getAttribute('aria-label')).toBe('お気に入りに追加');
+        expect(button()?.getAttribute('aria-label')).toBe('お気に入り');
         expect(button()?.textContent).toContain('star_border');
 
         button()?.click();
@@ -52,7 +53,7 @@ describe('FavoriteToggleComponent', () => {
 
         expect(state.has('formation', '10707')).toBe(true);
         expect(button()?.getAttribute('aria-pressed')).toBe('true');
-        expect(button()?.getAttribute('aria-label')).toBe('お気に入りから削除');
+        expect(button()?.getAttribute('aria-label')).toBe('お気に入り');
         expect(button()?.textContent?.trim()).toBe('star');
 
         button()?.click();
@@ -104,6 +105,32 @@ describe('FavoriteToggleComponent（保存の読み込み前）', () => {
         fixture.componentRef.setInput('number', '16K');
         fixture.detectChanges();
 
+        const button = fixture.nativeElement.querySelector(
+            'button',
+        ) as HTMLButtonElement;
+        expect(button.disabled).toBe(true);
+
+        // hydration 前の押下の再生など、disabled を通らずに呼ばれても入れない
+        (fixture.componentInstance as unknown as { toggle(): void }).toggle();
+        expect(TestBed.inject(FavoritesState).items()).toEqual([]);
+    });
+});
+
+describe('FavoriteToggleComponent（サーバー）', () => {
+    it('サーバーでは押せない形で描く（CDN の HTML に押せる星を焼き込まない）', () => {
+        TestBed.configureTestingModule({
+            imports: [FavoriteToggleComponent],
+            providers: [
+                { provide: PLATFORM_ID, useValue: 'server' },
+                { provide: NotificationService, useValue: { open: jest.fn() } },
+            ],
+        });
+        const fixture = TestBed.createComponent(FavoriteToggleComponent);
+        fixture.componentRef.setInput('kind', 'formation');
+        fixture.componentRef.setInput('number', '10707');
+        fixture.detectChanges();
+
+        expect(TestBed.inject(FavoritesState).settingsReady()).toBe(true);
         expect(
             (fixture.nativeElement.querySelector('button') as HTMLButtonElement)
                 .disabled,

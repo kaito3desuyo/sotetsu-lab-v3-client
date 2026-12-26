@@ -2,7 +2,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA, PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, switchMap, throwError, timer } from 'rxjs';
+import { Observable, of, switchMap, throwError, timer } from 'rxjs';
 import { OfflineSnapshots } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
@@ -526,5 +526,27 @@ describe('DashboardComponent（お気に入り）', () => {
         fixture.detectChanges();
 
         expect(fetchFavorites).toHaveBeenCalledTimes(1);
+    });
+
+    it('取得の途中で足したら、前の取得を捨てて取り直す', async () => {
+        await setUp();
+        const teardown = jest.fn();
+        fetchFavorites.mockImplementationOnce(
+            () => new Observable<void>(() => teardown),
+        );
+        const fixture = TestBed.createComponent(DashboardComponent);
+        fixture.detectChanges();
+        await new Promise((r) => setTimeout(r, 0));
+        fixture.detectChanges();
+        expect(fetchFavorites).toHaveBeenCalledTimes(1);
+
+        TestBed.inject(FavoritesState).toggle({
+            kind: 'operation',
+            number: '16K',
+        });
+        fixture.detectChanges();
+
+        expect(teardown).toHaveBeenCalled();
+        expect(fetchFavorites).toHaveBeenCalledTimes(2);
     });
 });

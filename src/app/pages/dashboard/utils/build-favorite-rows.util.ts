@@ -19,6 +19,13 @@ export interface FavoriteRow {
     sightedAt: string | null;
     /** まだ取れていない（取った items に無い、またはまだ 1 度も取っていない） */
     pending: boolean;
+    /** 相手の番号の字の強さ。リアルタイム運用と同じく、最後の目撃が今日なら太字・昨日なら下線 */
+    emphasis: 'bold' | 'underline' | 'normal';
+    /**
+     * 相手が分からないわけ。not-running は今日の運用に無い運番、unknown は今日の目撃はあるが見込みが無い、
+     * no-sighting はまだ目撃が無い。相手が分かるときと取得中は null
+     */
+    absence: 'not-running' | 'unknown' | 'no-sighting' | null;
     link: readonly unknown[];
 }
 
@@ -36,6 +43,8 @@ export interface FavoriteCrossSections {
 export function buildFavoriteRows(
     items: readonly FavoriteItem[],
     fetched: FavoriteCrossSections | null,
+    /** 今日の運用の運番。空なら（取れていなければ）「今日は無い」と言わない */
+    todaysOperationNumbers?: ReadonlySet<string>,
 ): FavoriteRow[] {
     return items.map(({ kind, number }) => {
         const pending = !fetched?.items.some(
@@ -51,7 +60,13 @@ export function buildFavoriteRows(
                 ? cs?.expectedSighting?.operation?.operationNumber
                 : cs?.expectedSighting?.formation?.formationNumber) ?? null;
         const sightingTime = cs?.latestSighting?.sightingTime;
-        const isToday = calculateDayCountFromToday(sightingTime) === 0;
+        const dayCount = calculateDayCountFromToday(sightingTime);
+        const isToday = dayCount === 0;
+        const sightedAt =
+            // 引き継いだ目撃の時刻は元の運番として見たものなので添えない
+            isToday && sightingTime && !cs?.sightedAsOperation
+                ? formatJst(parseISO(sightingTime), 'HH:mm')
+                : null;
 
         return {
             kind,
@@ -59,12 +74,23 @@ export function buildFavoriteRows(
             counterpart,
             inferred:
                 counterpart !== null && (!isToday || !!cs?.sightedAsOperation),
-            // 引き継いだ目撃の時刻は元の運番として見たものなので添えない
-            sightedAt:
-                isToday && sightingTime && !cs?.sightedAsOperation
-                    ? formatJst(parseISO(sightingTime), 'HH:mm')
-                    : null,
+            sightedAt,
             pending,
+            emphasis: isToday
+                ? 'bold'
+                : dayCount === 1
+                  ? 'underline'
+                  : 'normal',
+            absence:
+                pending || counterpart !== null
+                    ? null
+                    : kind === 'operation' &&
+                        (todaysOperationNumbers?.size ?? 0) > 0 &&
+                        !todaysOperationNumbers?.has(number)
+                      ? 'not-running'
+                      : sightedAt
+                        ? 'unknown'
+                        : 'no-sighting',
             link:
                 kind === 'formation'
                     ? ['/timetable', 'formation', { formation_number: number }]

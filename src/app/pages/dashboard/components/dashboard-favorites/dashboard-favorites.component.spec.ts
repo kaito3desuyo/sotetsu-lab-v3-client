@@ -1,9 +1,10 @@
-import { PLATFORM_ID } from '@angular/core';
+import { PLATFORM_ID, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
 import { FavoritesState } from 'src/app/global-states/favorites.state';
+import { TodaysOperationListState } from 'src/app/global-states/todays-operation-list.state';
 import { DashboardStore } from '../../stores/dashboard.store';
 import { formatJst } from 'src/app/core/utils/railway-day';
 import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
@@ -14,6 +15,7 @@ const cs = (p: {
     operationNumber?: string;
     formationNumber?: string;
     sightingTime?: string;
+    inherited?: boolean;
 }): OperationSightingTimeCrossSectionDto => ({
     latestSighting: p.sightingTime
         ? ({ sightingTime: p.sightingTime } as never)
@@ -29,8 +31,25 @@ const cs = (p: {
                       : null,
               }
             : null,
-    sightedAsOperation: null,
+    sightedAsOperation: p.inherited
+        ? { operationId: 'o', operationNumber: '53K' }
+        : null,
 });
+
+/** 今日の運用（54K・16K）。ほかの運番は「本日はこの運用はありません」 */
+const todaysOperations = {
+    provide: TodaysOperationListState,
+    useValue: {
+        todaysOperations: signal([
+            { operationNumber: '54K' },
+            { operationNumber: '16K' },
+        ]),
+    },
+};
+
+/** 営業日でちょうど 1 日前（24 時間前は 4 時区切りでも 1 日前になる） */
+const yesterday = () =>
+    new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
 describe('DashboardFavoritesComponent', () => {
     let fixture: ComponentFixture<DashboardFavoritesComponent>;
@@ -46,6 +65,7 @@ describe('DashboardFavoritesComponent', () => {
             imports: [DashboardFavoritesComponent],
             providers: [
                 provideRouter([]),
+                todaysOperations,
                 { provide: PLATFORM_ID, useValue: 'browser' },
                 {
                     provide: DeviceStorage,
@@ -215,6 +235,113 @@ describe('DashboardFavoritesComponent', () => {
             el().querySelector('[data-testid="favorites-failed"]'),
         ).not.toBeNull();
     });
+
+    it('昨日の目撃から推定した運番は、リアルタイムと同じく下線にする', async () => {
+        await ready([{ kind: 'formation', number: '10707' }]);
+        store.setFavoriteCrossSections(
+            favorites.items(),
+            {
+                '10707': cs({
+                    operationNumber: '54K',
+                    sightingTime: yesterday(),
+                }),
+            },
+            {},
+        );
+        fixture.detectChanges();
+
+        expect(
+            el().querySelector('app-operation-number-tag .tw-underline'),
+        ).not.toBeNull();
+    });
+
+    it('今日引き継いだ目撃は「?」付きでも太字にする（リアルタイムと同じ）', async () => {
+        await ready([{ kind: 'operation', number: '16K' }]);
+        store.setFavoriteCrossSections(
+            favorites.items(),
+            {},
+            {
+                '16K': cs({
+                    formationNumber: '11002',
+                    sightingTime: new Date().toISOString(),
+                    inherited: true,
+                }),
+            },
+        );
+        fixture.detectChanges();
+
+        const counterpart = el().querySelector(
+            '[data-testid="favorite-counterpart"]',
+        );
+        expect(counterpart?.classList).toContain('tw-font-bold');
+        expect(text()).toMatch(/11002 編成\s*\?/);
+    });
+
+    it('今日の運用に無い運番は「本日はこの運用はありません」', async () => {
+        await ready([{ kind: 'operation', number: '99K' }]);
+        store.setFavoriteCrossSections(favorites.items(), {}, {});
+        fixture.detectChanges();
+
+        expect(text()).toContain('本日はこの運用はありません');
+        expect(text()).not.toContain('本日の目撃情報はまだありません');
+    });
+
+    it('今日の目撃はあるが見込みが無ければ、不明と時刻を出す', async () => {
+        const now = new Date();
+        await ready([{ kind: 'formation', number: '10707' }]);
+        store.setFavoriteCrossSections(
+            favorites.items(),
+            { '10707': cs({ sightingTime: now.toISOString() }) },
+            {},
+        );
+        fixture.detectChanges();
+
+        expect(text()).toContain('本日の運用は不明です');
+        expect(text()).toContain(`${formatJst(now, 'HH:mm')} に目撃`);
+    });
+
+    it('行のリンクの読み上げ名は、編成の行も運番の行も「（推定）」で推定を伝える', async () => {
+        await ready([
+            { kind: 'formation', number: '10707' },
+            { kind: 'operation', number: '16K' },
+        ]);
+        store.setFavoriteCrossSections(
+            favorites.items(),
+            { '10707': cs({ operationNumber: '54K' }) },
+            { '16K': cs({ formationNumber: '11002' }) },
+        );
+        fixture.detectChanges();
+
+        const labels = Array.from(el().querySelectorAll('li a')).map((a) =>
+            a.getAttribute('aria-label'),
+        );
+        expect(labels).toEqual([
+            '10707 編成、本日 運用 54K（推定）',
+            '運番 16K、本日 編成 11002（推定）',
+        ]);
+    });
+
+    it('外したら次の行の削除ボタンへ、最後の 1 行なら見出しへフォーカスを移す', async () => {
+        await ready([
+            { kind: 'formation', number: '10707' },
+            { kind: 'operation', number: '16K' },
+        ]);
+        fixture.autoDetectChanges();
+        document.body.appendChild(el());
+        const button = (label: string) =>
+            el().querySelector<HTMLButtonElement>(
+                `button[aria-label="${label}をお気に入りから削除"]`,
+            );
+
+        button('10707 編成')?.click();
+        await fixture.whenStable();
+        expect(button('運番 16K')).toHaveFocus();
+
+        button('運番 16K')?.click();
+        await fixture.whenStable();
+        expect(el().querySelector('h2')).toHaveFocus();
+        el().remove();
+    });
 });
 
 describe('DashboardFavoritesComponent（サーバー）', () => {
@@ -223,6 +350,7 @@ describe('DashboardFavoritesComponent（サーバー）', () => {
             imports: [DashboardFavoritesComponent],
             providers: [
                 provideRouter([]),
+                todaysOperations,
                 { provide: PLATFORM_ID, useValue: 'server' },
             ],
         });

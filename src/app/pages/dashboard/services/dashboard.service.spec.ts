@@ -213,4 +213,10 @@ describe('Service: Dashboard（お気に入り）', () => {
             { kind: 'formation', number: '10707' },
         ]);
     });
+
+    it('subscribe するまで API を呼ばない', () => {
+        byFormation.mockReturnValue(of({ '10707': formationCs }));
+        service.fetchFavorites([{ kind: 'formation', number: '10707' }]);
+        expect(byFormation).not.toHaveBeenCalled();
+    });
 });
