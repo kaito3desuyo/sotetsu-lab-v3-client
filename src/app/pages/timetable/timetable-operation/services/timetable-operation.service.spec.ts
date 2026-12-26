@@ -211,6 +211,72 @@ describe('Service: TimetableOperation', () => {
         expect(store.specialCalendarIds()).toEqual([]);
     });
 
+    it('臨時を選んだダイヤの形: 運用・列車・つながりを asSpecial 付きで取り、時刻は親と臨時の分を取る', async () => {
+        await lastValueFrom(
+            service.fetch({
+                operationNumber: '63',
+                date: null,
+                calendarId: 'c2',
+                specialId: 'sp1',
+                viewKind: 'calendar',
+            }),
+        );
+        expect(operationService.findManyByCalendarId).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarId: 'c2', asSpecial: 'sp1' }),
+        );
+        expect(operationService.findOneWithTrips).toHaveBeenCalledWith(
+            expect.objectContaining({
+                operationId: 'op63',
+                asSpecial: 'sp1',
+            }),
+        );
+        expect(operationService.findManyItineraryLinks).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarId: 'c2', asSpecial: 'sp1' }),
+        );
+        expect(tripBlockService.findManyByCalendarIds).toHaveBeenCalledWith(
+            expect.objectContaining({ calendarIds: ['c2', 'sp1'] }),
+        );
+        expect(store.specialCalendarIds()).toEqual(['sp1']);
+        expect(store.specialId()).toBe('sp1');
+        expect(
+            store.trips()?.trips[0].trip?.times?.map((t) => t.timeId),
+        ).toEqual(['t1', 't2']);
+    });
+
+    it('臨時を選んだダイヤの形: S の日の運用に番号が無ければ運用なし', async () => {
+        operationService.findManyByCalendarId.mockReturnValue(of([op64]));
+        await lastValueFrom(
+            service.fetch({
+                operationNumber: '63',
+                date: null,
+                calendarId: 'c2',
+                specialId: 'sp1',
+                viewKind: 'calendar',
+            }),
+        );
+        expect(store.operation()).toBeNull();
+        expect(operationService.findOneWithTrips).not.toHaveBeenCalled();
+    });
+
+    it('定期のダイヤの形: asSpecial を付けない', async () => {
+        await lastValueFrom(
+            service.fetch({
+                operationNumber: '63',
+                date: null,
+                calendarId: 'c2',
+                viewKind: 'calendar',
+            }),
+        );
+        expect(
+            operationService.findManyByCalendarId.mock.calls[0][0],
+        ).not.toHaveProperty('asSpecial');
+        expect(
+            operationService.findOneWithTrips.mock.calls[0][0],
+        ).not.toHaveProperty('asSpecial');
+        expect(tripBlockService.findManyByCalendarId).toHaveBeenCalled();
+        expect(store.specialId()).toBeNull();
+    });
+
     it('今日で目撃が無ければ time-cross-section の編成番号を inferredFormationNumber に入れる', async () => {
         await byDate('today');
         expect(

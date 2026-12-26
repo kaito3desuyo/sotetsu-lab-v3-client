@@ -22,6 +22,8 @@
             [maxDate]="today()"
             [calendars]="calendars()"
             [calendarId]="urlCalendarId() ?? calendarId() ?? null"
+            [specials]="specials()"
+            [specialId]="urlSpecialId()"
             (operationNumberChange)="onOperationNumberChange($event)"
             (dateChange)="onDateChange($event)"
             (shift)="onShift($event)"

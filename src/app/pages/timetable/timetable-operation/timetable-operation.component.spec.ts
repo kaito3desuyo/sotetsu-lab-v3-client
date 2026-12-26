@@ -10,12 +10,14 @@ import {
     Router,
 } from '@angular/router';
 import { patchState } from '@ngrx/signals';
+import { setAllEntities } from '@ngrx/signals/entities';
 import { unprotected } from '@ngrx/signals/testing';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { SocketService } from 'src/app/core/services/socket.service';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { TimetableOperationService } from './services/timetable-operation.service';
 import {
     OperationViewKind,
@@ -74,6 +76,7 @@ const ONLY_DATE = [
 
 function setup(options: {
     params: Record<string, string>;
+    specials?: unknown[];
     now?: Date;
     state?: Record<string, unknown>;
 }) {
@@ -115,15 +118,31 @@ function setup(options: {
         },
     });
     const store = TestBed.inject(TimetableOperationStore);
+    if (options.specials) {
+        patchState(unprotected(TestBed.inject(SpecialCalendarListState)), {
+            loaded: true,
+        });
+        patchState(
+            unprotected(TestBed.inject(SpecialCalendarListState)),
+            setAllEntities(
+                options.specials as never[],
+                {
+                    selectId: (s: { calendarId: string }) => s.calendarId,
+                } as never,
+            ),
+        );
+    }
     service.fetch.mockImplementation(
         (p: {
             operationNumber: string;
             date: string | null;
+            specialId?: string | null;
             viewKind: OperationViewKind;
         }) => {
             store.start({
                 operationNumber: p.operationNumber,
                 date: p.viewKind === 'calendar' ? null : p.date,
+                specialId: p.specialId ?? null,
                 viewKind: p.viewKind,
             });
             patchState(unprotected(store), {
@@ -390,5 +409,159 @@ describe('TimetableOperationComponent', () => {
             el(fixture).querySelector('app-not-found-content'),
         ).not.toBeNull();
         expect(service.fetch).not.toHaveBeenCalled();
+    });
+    describe('臨時ダイヤ', () => {
+        const P = '11111111-1111-4111-8111-111111111111';
+        const S = '33333333-3333-4333-8333-333333333333';
+        const SPECIAL = {
+            calendarId: S,
+            calendarName: '花博臨',
+            startDate: '2027-03-19',
+            parentCalendarIds: [P],
+            replacedTripIds: [],
+        };
+
+        it('calendar_id と special_id で、臨時を選んだダイヤの形で取る', () => {
+            const { service, fixture } = setup({
+                params: {
+                    operation_number: '63',
+                    calendar_id: P,
+                    special_id: S,
+                },
+                specials: [SPECIAL],
+            });
+            fixture.detectChanges();
+            expect(service.fetch).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    calendarId: P,
+                    specialId: S,
+                    viewKind: 'calendar',
+                }),
+            );
+            expect(text(fixture)).toContain('花博臨');
+        });
+
+        it('special_id だけは見つからない表示で取らない', () => {
+            const { service, fixture } = setup({
+                params: { operation_number: '63', special_id: S },
+                specials: [SPECIAL],
+            });
+            fixture.detectChanges();
+            expect(
+                el(fixture).querySelector('app-not-found-content'),
+            ).not.toBeNull();
+            expect(service.fetch).not.toHaveBeenCalled();
+        });
+
+        it('special_id が UUID でなければ見つからない表示', () => {
+            const { service, fixture } = setup({
+                params: {
+                    operation_number: '63',
+                    calendar_id: P,
+                    special_id: 'abc',
+                },
+                specials: [SPECIAL],
+            });
+            fixture.detectChanges();
+            expect(
+                el(fixture).querySelector('app-not-found-content'),
+            ).not.toBeNull();
+            expect(service.fetch).not.toHaveBeenCalled();
+        });
+
+        it('親子でない組は、一覧が取れていれば見つからない表示', () => {
+            const { service, fixture } = setup({
+                params: {
+                    operation_number: '63',
+                    calendar_id: '22222222-2222-4222-8222-222222222222',
+                    special_id: S,
+                },
+                specials: [SPECIAL],
+            });
+            fixture.detectChanges();
+            expect(
+                el(fixture).querySelector('app-not-found-content'),
+            ).not.toBeNull();
+            expect(service.fetch).not.toHaveBeenCalled();
+        });
+
+        it('一覧が取れていなければ asSpecial のまま取りに行く', () => {
+            const { service } = setup({
+                params: {
+                    operation_number: '63',
+                    calendar_id: P,
+                    special_id: S,
+                },
+            });
+            expect(service.fetch).toHaveBeenCalledWith(
+                expect.objectContaining({ calendarId: P, specialId: S }),
+            );
+        });
+
+        it('date があると special_id を読まない', () => {
+            const { service } = setup({
+                params: {
+                    operation_number: '63',
+                    date: '2026-11-10',
+                    calendar_id: P,
+                    special_id: S,
+                },
+                specials: [SPECIAL],
+            });
+            expect(service.fetch).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    date: '2026-11-10',
+                    calendarId: null,
+                    specialId: null,
+                }),
+            );
+        });
+
+        it('欄で臨時を選ぶと URL に special_id が付く', () => {
+            const { fixture, navigate } = setup({
+                params: { operation_number: '63', calendar_id: P },
+                specials: [SPECIAL],
+            });
+            fixture.componentInstance.onCalendarChange(`${P}:${S}`);
+            expect(navigate).toHaveBeenLastCalledWith([
+                'timetable',
+                'operation',
+                { operation_number: '63', calendar_id: P, special_id: S },
+            ]);
+        });
+
+        it('臨時を選んでいる欄で定期へ戻すと special_id が外れる', () => {
+            const { fixture, navigate } = setup({
+                params: {
+                    operation_number: '63',
+                    calendar_id: P,
+                    special_id: S,
+                },
+                specials: [SPECIAL],
+            });
+            fixture.componentInstance.onCalendarChange(P);
+            expect(navigate).toHaveBeenLastCalledWith([
+                'timetable',
+                'operation',
+                { operation_number: '63', calendar_id: P },
+            ]);
+        });
+
+        it('運用番号を替えても special_id を保つ', () => {
+            const { fixture, navigate } = setup({
+                params: {
+                    operation_number: '63',
+                    calendar_id: P,
+                    special_id: S,
+                },
+                specials: [SPECIAL],
+            });
+            fixture.componentInstance.onOperationNumberChange('64');
+            expect(navigate).toHaveBeenCalledWith([
+                'timetable',
+                'operation',
+                { operation_number: '64', calendar_id: P, special_id: S },
+            ]);
+        });
     });
 });
