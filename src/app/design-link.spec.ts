@@ -66,11 +66,7 @@ describe('リンクの見た目（docs/design.md CTA voice Tertiary）', () => {
         expect(source).not.toMatch(/<a\b[^>]*\smat-button\b/);
     });
 
-    /**
-     * 下線の付いたリンクの字を、塗りの上の字の accent-ink や primary-500 で付けない（docs/design.md「色の掟 7」）。
-     * まだ書き換えていない所（計画の Task 5 で .app-link にして減らし、最後は空にする）
-     */
-    const LINK_PENDING: string[] = [];
+    // 下線の付いたリンクの字を、塗りの上の字の accent-ink や primary-500 で付けない（docs/design.md「色の掟 7」）
 
     it('下線の付いた文字の色に accent-ink と primary-500 を使わない（.app-link にする）', () => {
         const found = templateFiles(APP_DIR).flatMap((file) => {
@@ -88,6 +84,6 @@ describe('リンクの見た目（docs/design.md CTA voice Tertiary）', () => {
                 .map(() => where);
         });
 
-        expect(found.sort()).toEqual(LINK_PENDING);
+        expect(found).toEqual([]);
     });
 });

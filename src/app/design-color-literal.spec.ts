@@ -155,12 +155,6 @@ function countViolations(): Record<string, number> {
     return result;
 }
 
-/**
- * まだ書き換えていない違反（パス → 数）。役目ごとの書き換え（計画の Task 3〜8）で減らし、0 になった行を消す。
- * 最後に一覧ごと消し、違反が無いことを見る。ここに無いファイルに違反を足すと落ちる
- */
-const PENDING: Record<string, number> = {};
-
 describe('平日と土休日の帯', () => {
     const bandSources: [string, string][] = [
         [
@@ -233,7 +227,7 @@ describe('Material の部品と選択中の印', () => {
 });
 
 describe('トークンの外の色', () => {
-    it('例外と残りの一覧の外に、トークンの外の色が無い', () => {
-        expect(countViolations()).toEqual(PENDING);
+    it('例外の外に、トークンの外の色が無い', () => {
+        expect(countViolations()).toEqual({});
     });
 });
