@@ -13,7 +13,9 @@ import {
 } from '../../usecase/dtos/trip-block-details.dto';
 import { TripBlockFields } from '../../usecase/trip-block-fields';
 import { TripBlockDtoBuilder } from '../builders/trip-block.dto.builder';
+import { RevisionComparisonDto } from '../../usecase/dtos/revision-comparison.dto';
 import { TripSummaryDto } from '../../usecase/dtos/trip-summary.dto';
+import { RevisionComparisonModel } from '../models/revision-comparison.model';
 import { TripBlockModel } from '../models/trip-block.model';
 import { TripSummaryModel } from '../models/trip-summary.model';
 
@@ -223,6 +225,57 @@ export class TripBlockQuery {
                         ) as TripBlockWithTripsDto),
                 ),
             );
+    }
+
+    /**
+     * 運行ブロック 1 件を、書き込みの直前に読み直す。コピー元の中身を確かめる用なので、
+     * ブラウザ・Service Worker・画面内のどのキャッシュも使わない
+     */
+    findOneByIdFresh(
+        tripBlockId: string,
+    ): Observable<TripBlockWithTripsDto | null> {
+        return this.#http
+            .get<TripBlockModel>(`${this.#v3ApiUrl}/${tripBlockId}`, {
+                observe: 'response',
+                // 'reload' なら NgswBypassInterceptor が ngsw-bypass を付け、Service Worker も通らない
+                cache: 'reload',
+            })
+            .pipe(
+                map(
+                    (res) =>
+                        res.body &&
+                        (TripBlockDtoBuilder.buildFromModel(
+                            res.body,
+                        ) as TripBlockWithTripsDto),
+                ),
+            );
+    }
+
+    /**
+     * 前のダイヤの列車と、新しいダイヤの列車の突き合わせ。API は no-store を返し、
+     * 入力した直後の一覧が古いと残りが分からなくなるので、画面内のキャッシュにも通さない
+     * （管理の画面用の findManyRegular・findHolidays と同じ）
+     */
+    findRevisionComparison(params: {
+        calendarId: string;
+        tripDirection: number;
+    }): Observable<RevisionComparisonDto> {
+        const { calendarId, tripDirection } = params;
+        return this.#http
+            .get<RevisionComparisonModel>(
+                `${this.#v3ApiUrl}/revision-comparison`,
+                {
+                    params: new HttpParams({
+                        fromObject: {
+                            calendarId,
+                            tripDirection: String(tripDirection),
+                        },
+                    }),
+                    observe: 'response',
+                    cache: 'no-store',
+                },
+            )
+            .pipe(map((res) => requireBody(res)));
     }
 
     /** 指定ダイヤ・方向の列車の、始発と終着だけの一覧。tripDirection を省くと上り・下りの両方が返る */

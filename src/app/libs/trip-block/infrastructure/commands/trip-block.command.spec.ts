@@ -80,3 +80,29 @@ describe('TripBlockCommand', () => {
         controller.verify();
     });
 });
+
+describe('TripBlockCommand.copyToRevision', () => {
+    it('POST /b1/copy-to-revision に body をそのまま送り、201 の応答の中身は捨てて void にする', () => {
+        const { command, controller } = setup();
+        const body = {
+            calendarId: 'c1',
+            trips: [
+                { tripId: 't1', operationId: 'o1' },
+                { tripId: 't2', operationId: null },
+            ],
+        };
+        let result: unknown = 'unset';
+
+        command.copyToRevision('b1', body).subscribe((v) => (result = v));
+        const req = controller.expectOne(`${v3ApiUrl}/b1/copy-to-revision`);
+        req.flush(
+            { tripBlockId: 'b9', trips: [] },
+            { status: 201, statusText: 'Created' },
+        );
+
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual(body);
+        expect(result).toBeUndefined();
+        controller.verify();
+    });
+});

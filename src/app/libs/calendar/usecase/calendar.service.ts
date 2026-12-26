@@ -177,6 +177,14 @@ export class CalendarService {
             .pipe(tap(() => this.#invalidate()));
     }
 
+    /** 対象外の印は公開ページのデータに響かないので、時刻表系のキャッシュは捨てない */
+    updateDismissedTrips(
+        calendarId: string,
+        body: { add: string[]; remove: string[] },
+    ): Observable<void> {
+        return this.#calendarQuery.updateDismissedTrips(calendarId, body);
+    }
+
     /** 臨時ダイヤ・改正・日付・運用の書き込みは、時刻表系の取得（列車・運用・有効なダイヤ）に響く */
     #invalidate(): void {
         this.#queryInvalidator.invalidate('timetable');

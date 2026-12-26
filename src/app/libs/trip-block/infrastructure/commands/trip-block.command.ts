@@ -5,6 +5,7 @@ import { map } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import { AddTripToTripBlockDto } from '../../usecase/dtos/add-trip-to-trip-block.dto';
 import { CreateTripBlockDto } from '../../usecase/dtos/create-trip-block.dto';
+import { CopyToRevisionDto } from '../../usecase/dtos/revision-comparison.dto';
 import { DeleteTripFromTripBlockDto } from '../../usecase/dtos/delete-trip-from-trip-block.dto';
 import { ReplaceTripBlockDto } from '../../usecase/dtos/replace-trip-block.dto';
 import { TripBlockDetailsDto } from '../../usecase/dtos/trip-block-details.dto';
@@ -93,5 +94,15 @@ export class TripBlockCommand {
                         TripBlockDtoBuilder.buildFromModel(res.body),
                 ),
             );
+    }
+
+    /** 前のダイヤのグループを、新しいダイヤの 1 つのグループとして写す。応答（201 と新しいグループ）は使わない */
+    copyToRevision(
+        tripBlockId: string,
+        body: CopyToRevisionDto,
+    ): Observable<void> {
+        return this.#http
+            .post(`${this.#v3ApiUrl}/${tripBlockId}/copy-to-revision`, body)
+            .pipe(map(() => undefined));
     }
 }
