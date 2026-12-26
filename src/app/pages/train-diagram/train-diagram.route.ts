@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { todaysCalendarOnServerResolver } from 'src/app/core/resolvers/todays-calendar-on-server.resolver';
 import { pageResolver } from 'src/app/core/resolvers/page.resolver';
 import { specialCalendarListResolver } from 'src/app/core/resolvers/special-calendar-list.resolver';
+import { TrainDiagramStore } from './stores/train-diagram.store';
 import { TrainDiagramService } from './services/train-diagram.service';
 
 export const TRAIN_DIAGRAM_ROUTES: Route[] = [
@@ -13,7 +14,7 @@ export const TRAIN_DIAGRAM_ROUTES: Route[] = [
             ),
         providers: [TrainDiagramService],
         resolve: {
-            from: pageResolver(),
+            from: pageResolver(TrainDiagramStore),
             todaysCalendar: todaysCalendarOnServerResolver,
             specialCalendars: specialCalendarListResolver,
         },

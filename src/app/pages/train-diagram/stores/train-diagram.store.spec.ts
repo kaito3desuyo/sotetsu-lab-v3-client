@@ -89,6 +89,50 @@ describe('TrainDiagramStore', () => {
         });
     });
 
+    describe('縮尺の保存', () => {
+        const KEY = 'TrainDiagramStore';
+
+        it('保存するのは pxPerMinute と axisPxPerMinute だけ（縮尺を変えると保存される）', async () => {
+            const store = TestBed.inject(TrainDiagramStore);
+            await flush();
+            store.setPxPerMinute(20);
+            store.setAxisPxPerMinute(12);
+            store.setSelectedTripId('trip-1');
+            store.setSelectedRouteIds(['route-1']);
+            store.setDirectionFilter('up');
+            await flush();
+            TestBed.tick();
+            await flush();
+
+            expect(setItem).toHaveBeenLastCalledWith({
+                key: KEY,
+                value: { pxPerMinute: 20, axisPxPerMinute: 12 },
+            });
+        });
+
+        it('保存した縮尺でストアを作ると戻る。ほかの項目は戻らない', async () => {
+            getItem.mockImplementation(async (key: string) =>
+                key === KEY
+                    ? {
+                          pxPerMinute: 24,
+                          axisPxPerMinute: 10,
+                          selectedTripId: 'trip-9',
+                          calendarId: 'cal-9',
+                      }
+                    : null,
+            );
+            const store = TestBed.inject(TrainDiagramStore);
+            expect(store.settingsReady()).toBe(false);
+            await flush();
+
+            expect(store.settingsReady()).toBe(true);
+            expect(store.pxPerMinute()).toBe(24);
+            expect(store.axisPxPerMinute()).toBe(10);
+            expect(store.selectedTripId()).toBeNull();
+            expect(store.calendarId()).toBeNull();
+        });
+    });
+
     it('setCalendarId / calendarId が同期する', () => {
         const store = TestBed.inject(TrainDiagramStore);
         store.setCalendarId('cal-1');
