@@ -228,7 +228,7 @@ describe('AdminRevisionComparisonService', () => {
             expect(store.isLoading()).toBe(false);
         });
 
-        it('前のダイヤがあれば前の運用も取る。無ければ新しいダイヤの運用だけ', () => {
+        it('照合の previousCalendar があれば、そのダイヤの運用も取る。null なら新しいダイヤの運用だけ', () => {
             service.fetch('c1', 0).subscribe();
             expect(operationService.findManyByCalendarId).toHaveBeenCalledWith({
                 calendarId: 'c1',
@@ -240,10 +240,70 @@ describe('AdminRevisionComparisonService', () => {
             });
 
             operationService.findManyByCalendarId.mockClear();
-            service.fetch('c0', 0).subscribe();
+            tripBlockService.findRevisionComparison.mockReturnValue(
+                of({ ...BEFORE, previousCalendar: null }),
+            );
+            service.fetch('c1', 0).subscribe();
             expect(operationService.findManyByCalendarId).toHaveBeenCalledTimes(
                 1,
             );
+            expect(operationService.findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: 'c1',
+                forceReload: true,
+            });
+            expect(store.previousOperationNumbers()).toEqual({});
+        });
+
+        it('前の運用は、名前で選んだダイヤでなく、API が返した previousCalendar から取る。照合が届いてから取る', () => {
+            // 名前（平日）が同じ前のダイヤは c0b だが、API は c0 を選んだ
+            calendarService.findManyRegular.mockReturnValue(
+                of([
+                    calendar('c1', 'weekday', '2027-03-13'),
+                    calendar('c0', 'weekday', '2026-03-14', '別の名前'),
+                    calendar('c0b', 'weekday', '2025-03-15'),
+                ]),
+            );
+            const arriving = new Subject<RevisionComparisonDto>();
+            tripBlockService.findRevisionComparison.mockReturnValue(arriving);
+            service.fetch('c1', 0).subscribe();
+
+            // 照合を待つ間に、新しいダイヤの運用は取る。前の運用はまだ
+            expect(operationService.findManyByCalendarId).toHaveBeenCalledTimes(
+                1,
+            );
+            expect(operationService.findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: 'c1',
+                forceReload: true,
+            });
+
+            arriving.next(BEFORE);
+            arriving.complete();
+            expect(operationService.findManyByCalendarId).toHaveBeenCalledTimes(
+                2,
+            );
+            expect(operationService.findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: 'c0',
+                forceReload: true,
+            });
+            expect(store.previousOperationNumbers()).toEqual({
+                'old-1': '11K',
+            });
+        });
+
+        it('前の運用だけが取れなくても、照合は loaded で、新しい運用は残る', () => {
+            operationService.findManyByCalendarId.mockImplementation(
+                ({ calendarId }: { calendarId: string }) =>
+                    calendarId === 'c0'
+                        ? throwError(() => new Error('ops'))
+                        : of([operation('op-a', '11K', 'c1')]),
+            );
+            let result: FetchResult | undefined;
+            service.fetch('c1', 0).subscribe((r) => (result = r));
+            expect(result).toBe('loaded');
+            expect(store.comparison()).toEqual(BEFORE);
+            expect(store.operations().map((o) => o.operationId)).toEqual([
+                'op-a',
+            ]);
             expect(store.previousOperationNumbers()).toEqual({});
         });
 
@@ -288,6 +348,41 @@ describe('AdminRevisionComparisonService', () => {
             expect(result).toBe('failed');
             expect(store.comparison()).toEqual(BEFORE);
             expect(store.isLoading()).toBe(false);
+        });
+
+        it('照合が出ている間に fetch が失敗したら、失敗を返し、一覧が古いかもしれないので stale にする', () => {
+            load();
+            tripBlockService.findRevisionComparison.mockReturnValue(
+                throwError(() => new Error('boom')),
+            );
+            let result: FetchResult | undefined;
+            service.fetch('c1', 0).subscribe((r) => (result = r));
+            expect(result).toBe('failed');
+            expect(store.stale()).toBe(true);
+            expect(store.comparison()).toEqual(BEFORE);
+        });
+
+        it('照合がまだ出ていない fetch の失敗では、stale にしない', () => {
+            tripBlockService.findRevisionComparison.mockReturnValue(
+                throwError(() => new Error('boom')),
+            );
+            service.fetch('c1', 0).subscribe();
+            expect(store.stale()).toBe(false);
+        });
+
+        it('fetch が失敗しても、もっと新しい照合の取得（取り直し）が始まっていれば、stale にしない', () => {
+            load('gA');
+            const failing = new Subject<RevisionComparisonDto>();
+            const refetch = new Subject<RevisionComparisonDto>();
+            tripBlockService.findRevisionComparison
+                .mockReturnValueOnce(failing)
+                .mockReturnValueOnce(refetch);
+            let result: FetchResult | undefined;
+            service.fetch('c1', 0).subscribe((r) => (result = r));
+            service.copyAsSame(row('gA'), new Map()).subscribe();
+            failing.error(new Error('boom'));
+            expect(result).toBe('failed');
+            expect(store.stale()).toBe(false);
         });
 
         it('古い応答は stale で、ストアを変えない', () => {
@@ -455,6 +550,24 @@ describe('AdminRevisionComparisonService', () => {
             expect(result).toBe('notFound');
             expect(store.detailError()).toBe(true);
             expect(store.detail()?.previous).toBeNull();
+        });
+
+        it('相手の列車のグループが null なら detailError で、同じは押せない', () => {
+            load();
+            tripBlockService.findOneByIdFresh.mockImplementation((id: string) =>
+                of(id === 'cur-1' ? null : block(id)),
+            );
+            let result: FetchResult | undefined;
+            service.open('gC').subscribe((r) => (result = r));
+            expect(result).toBe('notFound');
+            expect(store.detailError()).toBe(true);
+            expect(store.detail()?.previous).toEqual(block('gC'));
+            let error: unknown;
+            service
+                .copyAsSame(row('gC'), new Map())
+                .subscribe({ error: (e: unknown) => (error = e) });
+            expect(error).toBeInstanceOf(Error);
+            expect(tripBlockService.copyToRevision).not.toHaveBeenCalled();
         });
 
         it('取得が失敗したら failed で detailError。detail は空', () => {
@@ -762,6 +875,51 @@ describe('AdminRevisionComparisonService', () => {
             expect(store.stale()).toBe(false);
         });
 
+        it('後の取り直しが成功したら、先の取り直しの失敗で立てた stale は下がり、書き込めるようになる', () => {
+            load('gA');
+            const first = new Subject<RevisionComparisonDto>();
+            const second = new Subject<RevisionComparisonDto>();
+            tripBlockService.findRevisionComparison
+                .mockReturnValueOnce(first)
+                .mockReturnValueOnce(second);
+            service.copyAsSame(row('gA'), new Map()).subscribe();
+            // 先の取り直しを待つ間に、次の行（gB）の書き込みが始まる
+            const request = new Subject<void>();
+            tripBlockService.copyToRevision.mockReturnValue(request);
+            service.copyAsSame(row('gB'), new Map()).subscribe();
+            // 後の書き込みの応答の前に、先の取り直しが（そのときの最新として）失敗する
+            first.error(new Error('boom'));
+            expect(store.stale()).toBe(true);
+
+            request.next();
+            request.complete();
+            const latest = comparison({
+                gA: entered('gA', '06:00:00'),
+                gB: entered('gB', '06:30:00'),
+            });
+            second.next(latest);
+            second.complete();
+
+            expect(store.comparison()).toEqual(latest);
+            expect(store.stale()).toBe(false);
+            expect(store.writeLocked()).toBe(false);
+        });
+
+        it('copy の応答までに別の行を開いていたら、次の行を開かず、その行のままにする', () => {
+            load('gA');
+            const request = new Subject<void>();
+            tripBlockService.copyToRevision.mockReturnValue(request);
+            service.copyAsSame(row('gA'), new Map()).subscribe();
+            service.open('gC').subscribe();
+            tripBlockService.findOneByIdFresh.mockClear();
+
+            request.next();
+            request.complete();
+            expect(store.openKey()).toBe('gC');
+            expect(store.detail()?.key).toBe('gC');
+            expect(tripBlockService.findOneByIdFresh).not.toHaveBeenCalled();
+        });
+
         it('呼び出し側が購読をやめても、応答のあとの次の行と取り直しは続く', () => {
             load('gA');
             const request = new Subject<void>();
@@ -993,6 +1151,20 @@ describe('AdminRevisionComparisonService', () => {
                 tripBlockService.findRevisionComparison,
             ).toHaveBeenCalledTimes(1);
             expect(completed).toBe(true);
+        });
+
+        it('応答までに別の行を開いていたら、次の行を開かず、その行のままにする', () => {
+            load('gA');
+            const request = new Subject<void>();
+            calendarService.updateDismissedTrips.mockReturnValue(request);
+            service.dismiss(row('gA')).subscribe();
+            service.open('gC').subscribe();
+            tripBlockService.findOneByIdFresh.mockClear();
+
+            request.next();
+            request.complete();
+            expect(store.openKey()).toBe('gC');
+            expect(tripBlockService.findOneByIdFresh).not.toHaveBeenCalled();
         });
 
         it('未入力の列車が無い行・added の行・書き込み中は、API を呼ばずにエラー', () => {

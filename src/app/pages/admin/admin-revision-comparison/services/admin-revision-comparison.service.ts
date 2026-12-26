@@ -22,10 +22,7 @@ import { OperationService } from 'src/app/libs/operation/usecase/operation.servi
 import { RevisionGroupDto } from 'src/app/libs/trip-block/usecase/dtos/revision-comparison.dto';
 import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
-import {
-    sortOperations,
-    findPreviousCalendar,
-} from '../../admin-regular-timetable-detail/utils/previous-calendar-diff.util';
+import { sortOperations } from '../../admin-regular-timetable-detail/utils/previous-calendar-diff.util';
 import { AdminRevisionComparisonStore } from '../stores/admin-revision-comparison.store';
 import {
     nextRemainingKey,
@@ -97,37 +94,74 @@ export class AdminRevisionComparisonService {
                         this.#store.setCalendars(calendars);
                         return of('notFound');
                     }
-                    const previous = findPreviousCalendar(rows, calendar);
+                    // 新しいダイヤの運用は照合と並べて取る。前のダイヤは API が選ぶので、照合が届いてから取る
                     return forkJoin({
                         comparison:
                             this.#tripBlockService.findRevisionComparison({
                                 calendarId,
                                 tripDirection,
                             }),
-                        operations: this.#fetchOperations(
-                            calendarId,
-                            previous?.calendarId ?? null,
-                        ),
+                        operations: this.#fetchOperations(calendarId),
                     }).pipe(
-                        map(({ comparison, operations }): FetchResult => {
-                            if (!this.#store.isLatestFetch(seq)) return 'stale';
-                            this.#store.setCalendars(calendars);
-                            this.#store.setOperations(operations);
-                            // 取っている間に書き込みの取り直しが始まっていれば、そちらが新しい
-                            if (this.#store.isLatestComparison(comparisonSeq)) {
-                                this.#store.setComparison(comparison);
-                                this.#store.setStale(false);
-                                this.#syncOpen();
-                            }
-                            return 'loaded';
-                        }),
+                        switchMap(({ comparison, operations }) =>
+                            this.#fetchOperations(
+                                comparison.previousCalendar?.calendarId ?? null,
+                            ).pipe(
+                                map((previousOperations) => ({
+                                    comparison,
+                                    operations,
+                                    previousOperations,
+                                })),
+                            ),
+                        ),
+                        map(
+                            ({
+                                comparison,
+                                operations,
+                                previousOperations,
+                            }): FetchResult => {
+                                if (!this.#store.isLatestFetch(seq)) {
+                                    return 'stale';
+                                }
+                                this.#store.setCalendars(calendars);
+                                this.#store.setOperations({
+                                    operations: sortOperations(operations),
+                                    previousOperationNumbers:
+                                        Object.fromEntries(
+                                            previousOperations.map((o) => [
+                                                o.operationId,
+                                                o.operationNumber,
+                                            ]),
+                                        ),
+                                });
+                                // 取っている間に書き込みの取り直しが始まっていれば、そちらが新しい
+                                if (
+                                    this.#store.isLatestComparison(
+                                        comparisonSeq,
+                                    )
+                                ) {
+                                    this.#store.setComparison(comparison);
+                                    this.#store.setStale(false);
+                                    this.#syncOpen();
+                                }
+                                return 'loaded';
+                            },
+                        ),
                     );
                 }),
                 catchError((error: unknown) => {
                     console.error(error);
-                    return of<FetchResult>(
-                        this.#store.isLatestFetch(seq) ? 'failed' : 'stale',
-                    );
+                    if (!this.#store.isLatestFetch(seq)) {
+                        return of<FetchResult>('stale');
+                    }
+                    // この取得に追い越された取り直しの結果は捨てられたかもしれず、出ている一覧が古いおそれがある
+                    if (
+                        this.#store.comparison() !== null &&
+                        this.#store.isLatestComparison(comparisonSeq)
+                    ) {
+                        this.#store.setStale(true);
+                    }
+                    return of<FetchResult>('failed');
                 }),
                 finalize(() => this.#store.disableLoading()),
             );
@@ -160,8 +194,10 @@ export class AdminRevisionComparisonService {
             return forkJoin({ previous: previous$, current: current$ }).pipe(
                 map(({ previous, current }): FetchResult => {
                     if (!this.#store.isLatestOpen(seq)) return 'stale';
-                    const missingPrevious =
-                        row.status !== 'added' && previous === null;
+                    // 前のグループも相手のグループも、あるはずのものが無ければ、時刻がそろっていない
+                    const incomplete =
+                        (row.status !== 'added' && previous === null) ||
+                        current.some((g) => g === null);
                     this.#store.setDetail(
                         {
                             key,
@@ -170,9 +206,9 @@ export class AdminRevisionComparisonService {
                                 (g): g is TripBlockWithTripsDto => g !== null,
                             ),
                         },
-                        missingPrevious,
+                        incomplete,
                     );
-                    return missingPrevious ? 'notFound' : 'loaded';
+                    return incomplete ? 'notFound' : 'loaded';
                 }),
                 catchError((error: unknown) => {
                     console.error(error);
@@ -229,36 +265,19 @@ export class AdminRevisionComparisonService {
         );
     }
 
+    /** そのダイヤの運用。取れなければ空（運用が無くても照合は使える）。calendarId が null なら取らない */
     #fetchOperations(
-        calendarId: string,
-        previousCalendarId: string | null,
-    ): Observable<{
-        operations: OperationDetailsDto[];
-        previousOperationNumbers: Record<string, string>;
-    }> {
-        return forkJoin([
-            this.#operationService.findManyByCalendarId({
-                calendarId,
-                forceReload: true,
-            }),
-            previousCalendarId === null
-                ? of([])
-                : this.#operationService.findManyByCalendarId({
-                      calendarId: previousCalendarId,
-                      forceReload: true,
-                  }),
-        ]).pipe(
-            map(([current, previous]) => ({
-                operations: sortOperations(current),
-                previousOperationNumbers: Object.fromEntries(
-                    previous.map((o) => [o.operationId, o.operationNumber]),
-                ),
-            })),
-            catchError((error: unknown) => {
-                console.error(error);
-                return of({ operations: [], previousOperationNumbers: {} });
-            }),
-        );
+        calendarId: string | null,
+    ): Observable<OperationDetailsDto[]> {
+        if (calendarId === null) return of([]);
+        return this.#operationService
+            .findManyByCalendarId({ calendarId, forceReload: true })
+            .pipe(
+                catchError((error: unknown) => {
+                    console.error(error);
+                    return of([]);
+                }),
+            );
     }
 
     #refusal(row: RevisionRow, kind: WriteKind): Error | null {
@@ -361,12 +380,16 @@ export class AdminRevisionComparisonService {
         });
     }
 
-    /** 書いた行の次の「残り」を、応答の直後に開く（取り直しを待たない）。無ければ書いた行を閉じる */
+    /**
+     * 書いた行の次の「残り」を、応答の直後に開く（取り直しを待たない）。無ければ書いた行を閉じる。
+     * 書いている間にほかの行を開いていたら、その行のままにする
+     */
     #openNext(row: RevisionRow): void {
+        if (this.#store.openKey() !== row.key) return;
         const next = nextRemainingKey(this.#store.visibleRows(), row.key);
         if (next !== null) {
             this.open(next).subscribe();
-        } else if (this.#store.openKey() === row.key) {
+        } else {
             this.#store.closeOpen();
         }
     }
@@ -384,6 +407,8 @@ export class AdminRevisionComparisonService {
                     map((comparison) => {
                         if (!this.#store.isLatestComparison(seq)) return;
                         this.#store.setComparison(comparison);
+                        // 先の取り直しの失敗で立てた stale も、後の取り直しが成功すれば古くない
+                        this.#store.setStale(false);
                         this.#syncOpen();
                     }),
                     catchError((error: unknown) => {
