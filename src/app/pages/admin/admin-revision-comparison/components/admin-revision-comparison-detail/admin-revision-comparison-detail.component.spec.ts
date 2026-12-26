@@ -404,6 +404,26 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             expect(buttonIds(el)).toContain('comparison-same');
         });
 
+        it('運用の欄は、列車番号を含む名前を持つ（列車が 1 本でも 2 本以上でも）', () => {
+            const one1 = singleRemaining();
+            let el = setup({ row: one1.row, detail: one1.detail });
+            expect(
+                (one(el, 'comparison-operation') as HTMLElement).getAttribute(
+                    'aria-label',
+                ),
+            ).toBe('6002 の運用番号');
+            fixture.destroy();
+            TestBed.resetTestingModule();
+
+            const { row, detail } = remainingRow();
+            el = setup({ row, detail });
+            expect(
+                all(el, 'comparison-operation').map((e) =>
+                    e.getAttribute('aria-label'),
+                ),
+            ).toEqual(['6002 の運用番号', '6004 の運用番号']);
+        });
+
         it('入力済みの 1 本でも、編集のボタンは残る', () => {
             const a = summary('8005', 'gC');
             const cur = summary('8005', 'cur-gC', {
@@ -428,7 +448,12 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             const el = setup({ row, detail });
 
             for (const number of all(el, 'comparison-train-number')) {
+                // 1 本の行と同じく見出しで、見た目は 16px・700
+                expect(number.tagName).toBe('H3');
                 expect(number).not.toHaveClass('tw-sr-only');
+                expect(number).toHaveClass('tw-text-base');
+                expect(number).toHaveClass('tw-font-bold');
+                expect(number).toHaveClass('tw-m-0');
             }
             expect(el.querySelectorAll('app-trip-class-chip')).toHaveLength(2);
         });

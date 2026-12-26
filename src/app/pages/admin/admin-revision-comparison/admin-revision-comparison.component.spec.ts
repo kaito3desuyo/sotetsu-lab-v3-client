@@ -469,6 +469,30 @@ describe('AdminRevisionComparisonComponent', () => {
             }
         });
 
+        it('状態の札と矢羽根は、最初の列車の行の中心に置く（広い幅は 24px の行に合わせて横並び）', async () => {
+            const el = await setup();
+
+            for (const row of rows(el)) {
+                const trips = row.querySelector(
+                    '[data-testid="comparison-trip"]',
+                )!.parentElement as HTMLElement;
+                // 最初の列車の行は 24px。中身を縦に寄せたり、最低の高さを足したりしない
+                expect(trips).not.toHaveClass('md:tw-justify-center');
+                expect(trips.className).not.toContain('md:tw-min-h-');
+                const side = row.querySelector(
+                    '[data-testid="comparison-status"]',
+                )!.parentElement!.parentElement as HTMLElement;
+                expect(side).toHaveClass('md:tw-h-6');
+                expect(side).toHaveClass('md:tw-items-center');
+                // 札は 24px の枠の中で縦中央（20px の札を 2px 下げて 24px の行に合わせる）
+                const frame = row.querySelector(
+                    '[data-testid="comparison-status"]',
+                )!.parentElement as HTMLElement;
+                expect(frame).toHaveClass('tw-h-6');
+                expect(frame).toHaveClass('tw-items-center');
+            }
+        });
+
         it('行は、固定の帯（下端 104px）の下に頭が出る分の余白（112px）を持つ', async () => {
             const el = await setup();
 

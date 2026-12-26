@@ -57,11 +57,12 @@
             class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1"
         >
             @if (!single) {
-                <span
-                    class="tw-text-base tw-font-bold tw-leading-6"
+                <h3
+                    class="tw-m-0 tw-text-base tw-font-bold tw-leading-6"
                     data-testid="comparison-train-number"
-                    >{{ train.tripNumber }}</span
                 >
+                    {{ train.tripNumber }}
+                </h3>
                 <app-trip-class-chip
                     size="sm"
                     [label]="train.tripClassName"
@@ -155,6 +156,9 @@
                                     <mat-label>運用番号</mat-label>
                                     <mat-select
                                         data-testid="comparison-operation"
+                                        [aria-label]="
+                                            train.tripNumber + ' の運用番号'
+                                        "
                                         [attr.data-trip-id]="train.tripId"
                                         [value]="choice(train.tripId)"
                                         (valueChange)="

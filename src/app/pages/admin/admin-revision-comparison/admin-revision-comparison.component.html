@@ -230,7 +230,7 @@
                                     >
                                         <!-- 列車は縦に並べる。駅と時刻は、狭い幅では折り返す -->
                                         <div
-                                            class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-2 md:tw-min-h-[36px] md:tw-justify-center"
+                                            class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-2"
                                         >
                                             @for (
                                                 trip of item.trips;
@@ -295,22 +295,27 @@
                                             }
                                         </div>
                                         <div
-                                            class="tw-flex tw-shrink-0 tw-flex-col tw-items-end tw-gap-1 md:tw-flex-row md:tw-items-center md:tw-gap-2"
+                                            class="tw-flex tw-shrink-0 tw-flex-col tw-items-end tw-gap-1 md:tw-h-6 md:tw-flex-row md:tw-items-center md:tw-gap-2"
                                         >
-                                            <span
-                                                class="tw-max-w-[6rem] tw-rounded tw-bg-paper-3 tw-px-2 tw-py-0.5 tw-text-xs tw-leading-4 tw-text-primary-500 md:tw-max-w-none md:tw-whitespace-nowrap"
-                                                data-testid="comparison-status"
-                                                ><!-- 括弧の途中で折れないよう、「（」の前でだけ折り返す -->
-                                                @for (
-                                                    part of item.statusParts;
-                                                    track $index
-                                                ) {
-                                                    <span
-                                                        class="tw-inline-block tw-whitespace-nowrap"
-                                                        >{{ part }}</span
-                                                    >
-                                                }
-                                            </span>
+                                            <!-- 札は 24px の枠の中で縦中央に置き、最初の列車の行（24px）の中心に合わせる -->
+                                            <div
+                                                class="tw-flex tw-h-6 tw-items-center"
+                                            >
+                                                <span
+                                                    class="tw-max-w-[6rem] tw-rounded tw-bg-paper-3 tw-px-2 tw-py-0.5 tw-text-xs tw-leading-4 tw-text-primary-500 md:tw-max-w-none md:tw-whitespace-nowrap"
+                                                    data-testid="comparison-status"
+                                                    ><!-- 括弧の途中で折れないよう、「（」の前でだけ折り返す -->
+                                                    @for (
+                                                        part of item.statusParts;
+                                                        track $index
+                                                    ) {
+                                                        <span
+                                                            class="tw-inline-block tw-whitespace-nowrap"
+                                                            >{{ part }}</span
+                                                        >
+                                                    }
+                                                </span>
+                                            </div>
                                             <!-- 開くのは右の矢羽根だけ。mat-icon-button を 40px 四方に縮め、-m-2 で行の高さは 24px のままにする -->
                                             <button
                                                 type="button"
