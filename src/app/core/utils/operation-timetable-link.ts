@@ -1,4 +1,5 @@
 import { calendarSelectionUrlParams } from 'src/app/shared/calendar-selection/calendar-selection.util';
+
 /**
  * 運用番号のチップから運用別時刻表へのリンク。
  * 日付のあるページはその日付（日付の形）、ダイヤだけのページは見ているダイヤ（ダイヤの形）を渡す

@@ -277,6 +277,28 @@ describe('Service: TimetableOperation', () => {
         expect(store.specialId()).toBeNull();
     });
 
+    it('臨時のダイヤの形のあとで定期のダイヤの形を取ると、fetch の asSpecial と store の specialId を空に戻す', async () => {
+        const base = {
+            operationNumber: '63',
+            date: null,
+            calendarId: 'c2',
+            viewKind: 'calendar' as const,
+        };
+        await lastValueFrom(service.fetch({ ...base, specialId: 'sp1' }));
+        expect(store.specialId()).toBe('sp1');
+
+        await lastValueFrom(service.fetch(base));
+
+        expect(
+            operationService.findManyByCalendarId.mock.calls[1][0],
+        ).not.toHaveProperty('asSpecial');
+        expect(
+            operationService.findOneWithTrips.mock.calls[1][0],
+        ).not.toHaveProperty('asSpecial');
+        expect(store.specialId()).toBeNull();
+        expect(store.specialCalendarIds()).toEqual([]);
+    });
+
     it('今日で目撃が無ければ time-cross-section の編成番号を inferredFormationNumber に入れる', async () => {
         await byDate('today');
         expect(
