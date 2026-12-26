@@ -104,7 +104,7 @@ Expected: PASS
 
 挙動:
 - 選択肢は `buildCalendarOptions(CalendarListState.calendars(), SpecialCalendarListState.specials())`。臨時の行は `tw-pl-4`。閉じた欄には臨時の名前だけを出す（運用表の欄と同じ）。
-- 初期値は、`calendarId` 入力があれば `{ calendarId, specialId }`、無ければ今日の組（`TodaysCalendarListState.todaysSelection()`）。
+- 初期値は、`calendarId` 入力があれば `{ calendarId, specialId }`、無ければ今と同じ今日の定期ダイヤ（`TodaysCalendarListState.todaysCalendarId()`・`specialId` は null）。
 - 時刻表の欄で臨時を選んで検索したら、全線・駅別時刻表へ `calendarSelectionUrlParams` の値を付けて移る。運用の欄は、運用表・行路図へ同じく付けて移る（行路図は今の `operation_id` の扱いのまま。運用の一覧は `findManyByCalendarId({ calendarId, asSpecial })` で取る）。
 
 - [ ] **Step 1: 試験を書く**（2 つの spec に）
@@ -131,12 +131,12 @@ Expected: PASS
 
 挙動:
 - URL は `readCalendarSelectionParams` で読む。`invalid` は今の `#markNotFound()`。
-- URL にダイヤが無いときは、今日の定期ダイヤの代わりに `todaysSelection()` を使う（サーバーでも同じ値になることを確かめる。運用表の component の扱いを見本にする。食い違うなら今日の定期だけにして ledger に Ruling を書く）。
+- URL にダイヤが無いときは今のまま今日の定期ダイヤで開く（`todaysSelection()` は使わない。設計書「URL にダイヤが無いとき」）。定期を開いたときの表（臨時を混ぜて ◆・◇ と注記）も今のまま。
 - 列車は今と同じ `findManyByFilter({ includeSpecials: true, ... })`。表に出す列車は `filterTripBlocksForSpecialDay(blocks, specialDayFilterOf(specialTripContext(), specialId))` で絞る。絞る場所は store の computed（`sortedBlocks` の元）にし、取得の結果はそのまま持つ（S を替えても取り直さない）。
 - 臨時の文脈は今のまま親で取る。印と注記には `narrowContextToSpecial(context, specialId)` を渡す。文脈が届いて S が一覧に無ければ「見つからない」表示。文脈が取れなかった（null）ときは親の定期の姿で出す。
 - 運用の範囲は `fetchOperationScope(calendarId, context$, specialId)`。
 - 要約の帯・題名・meta にSの名前を足す。CDN のタグに S を足す。`AllLinePayload` に `specialId` を足し、合わなければ使わない。圏外用の保存の条件に `specialId`。
-- ダイヤを替える処理（`onCalendarChange`）は encode した値を受け、`calendarSelectionUrlParams` で移る。今日のボタンに `specialId` を渡す（今日の組と同じときに押せなくなる）。
+- ダイヤを替える処理（`onCalendarChange`）は encode した値を受け、`calendarSelectionUrlParams` で移る。今日のボタンには `specialId` を渡さない（今と同じく今日の定期へ移る）。
 - route の resolve に `specialCalendars: specialCalendarListResolver`。
 
 - [ ] **Step 1: 試験を書く**（component・store・summary の spec に）
@@ -162,7 +162,7 @@ Expected: PASS
 - Consumes: Task 1、Task 2、Task 3 で決めた store の形（`specialId`・`setCalendarSelection`）
 - Produces: なし
 
-挙動は Task 3 と同じ。駅別時刻表は URL に `calendar_id` が無いと今日のダイヤへ URL を移す（`replaceUrl`）。そのときは `todaysSelection()` の組を `calendarSelectionUrlParams` で付けて移る。前後の駅・向きを替えるリンク（今 `calendar_id: this.calendarId()` を付けている所）は、`special_id` も引き継ぐ。
+挙動は Task 3 と同じ。駅別時刻表は URL に `calendar_id` が無いと今日のダイヤへ URL を移す（`replaceUrl`）。移る先は今のまま今日の定期ダイヤ（`special_id` を付けない）。前後の駅・向きを替えるリンク（今 `calendar_id: this.calendarId()` を付けている所）は、`special_id` も引き継ぐ。
 
 - [ ] **Step 1: 試験を書く** — Task 3 の Step 1 と同じ 6 つを駅別時刻表で。加えて、向きを替えるリンクが `special_id` を引き継ぐ。
 - [ ] **Step 2: 流して落ちるのを見る** — Run: `npx jest --testPathPatterns='src/app/pages/timetable/timetable-station/'` / Expected: FAIL
