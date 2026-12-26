@@ -20,7 +20,7 @@
                 class="tw-absolute tw-inset-0 tw-z-10"
                 [adSlot]="adSlot()"
                 [height]="boxHeight()"
-                (status)="filled.set($event === 'filled')"
+                (status)="onStatus($event)"
             ></app-adsense-unit>
         }
     }
