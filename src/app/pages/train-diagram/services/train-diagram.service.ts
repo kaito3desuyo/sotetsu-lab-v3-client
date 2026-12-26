@@ -18,6 +18,7 @@ import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-b
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import {
     filterTripBlocksForSpecialDay,
+    findSpecialOfCalendar,
     SpecialDayFilter,
     specialDayFilterFromList,
 } from 'src/app/shared/special-day/special-day-trips.util';
@@ -108,13 +109,15 @@ export class TrainDiagramService {
             return of(true);
         }
 
-        // 臨時の一覧が取れているのに S が無いときは、無いダイヤとして扱う
+        // 臨時の一覧が取れているのに S が無い（親に calendar_id も無い）ときは、無いダイヤとして扱う
         const specialMissing =
             !!specialId &&
             this.#specialCalendarListState.loaded() &&
-            !this.#specialCalendarListState
-                .specials()
-                .some((special) => special.calendarId === specialId);
+            !findSpecialOfCalendar(
+                this.#specialCalendarListState.specials(),
+                calendarId,
+                specialId,
+            );
 
         return this.#calendarService
             .findOne({ calendarId })

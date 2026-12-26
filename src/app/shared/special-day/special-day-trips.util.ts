@@ -25,6 +25,22 @@ export function specialDayFilterOf(
     };
 }
 
+/** 一覧にある S で、親に calendarId を持つもの。無ければ null（「見つからない」の判定の元） */
+export function findSpecialOfCalendar(
+    specials: readonly SpecialCalendarDetailsDto[],
+    calendarId: string,
+    specialId: string | null,
+): SpecialCalendarDetailsDto | null {
+    if (!specialId) return null;
+    return (
+        specials.find(
+            (s) =>
+                s.calendarId === specialId &&
+                s.parentCalendarIds.includes(calendarId),
+        ) ?? null
+    );
+}
+
 /**
  * 臨時ダイヤの一覧から作る。文脈（SpecialTripContext）を持たないページ用。
  * specialCalendarIds は親に calendarId を持つ臨時の id（S を含む）。S が一覧に無い・specialId が null なら null
@@ -34,18 +50,13 @@ export function specialDayFilterFromList(
     calendarId: string,
     specialId: string | null,
 ): SpecialDayFilter | null {
-    if (!specialId) return null;
-    const special = specials.find((s) => s.calendarId === specialId);
-    if (!special) return null;
+    const special = findSpecialOfCalendar(specials, calendarId, specialId);
+    if (!special || !specialId) return null;
     return {
         specialId,
         specialCalendarIds: new Set(
             specials
-                .filter(
-                    (s) =>
-                        s.calendarId === specialId ||
-                        s.parentCalendarIds.includes(calendarId),
-                )
+                .filter((s) => s.parentCalendarIds.includes(calendarId))
                 .map((s) => s.calendarId),
         ),
         replacedTripIds: new Set(special.replacedTripIds),

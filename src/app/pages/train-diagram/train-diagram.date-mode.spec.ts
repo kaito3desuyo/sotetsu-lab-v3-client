@@ -12,6 +12,7 @@ import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { setRouteStations } from 'src/app/global-states/testing/set-route-stations';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
 import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { TrainDiagramService } from './services/train-diagram.service';
@@ -283,6 +284,18 @@ describe('TrainDiagramComponent の日付モード', () => {
             setTodaysCalendars([{ calendarId: CAL_REGULAR }] as any);
 
             expect(component.isTodaySelected()).toBe(false);
+        });
+
+        it('S が今日の臨時なら「今日を見ている」', async () => {
+            const component = await create({
+                calendar_id: CAL_REGULAR,
+                special_id: CAL_SPECIAL,
+            });
+            patchState(unprotected(TestBed.inject(TodaysCalendarListState)), {
+                todaysSpecials: [activeCalendar(CAL_SPECIAL, 'special')],
+            } as never);
+
+            expect(component.isTodaySelected()).toBe(true);
         });
 
         it('ダイヤの欄で臨時を選ぶと calendar_id と special_id を付ける', async () => {

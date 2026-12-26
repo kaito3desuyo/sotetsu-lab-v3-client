@@ -136,6 +136,11 @@ describe('specialDayFilterFromList', () => {
         expect([...(filter?.replacedTripIds ?? [])]).toEqual(['r1']);
     });
 
+    it('S の親に P が無い組は null', () => {
+        expect(specialDayFilterFromList(list, 'p', 's3')).toBeNull();
+        expect(specialDayFilterFromList(list, 'zz', 's1')).toBeNull();
+    });
+
     it('一覧に無い S・specialId が null は null', () => {
         expect(specialDayFilterFromList(list, 'p', 'zz')).toBeNull();
         expect(specialDayFilterFromList(list, 'p', null)).toBeNull();

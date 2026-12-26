@@ -535,6 +535,20 @@ describe('Service: TrainDiagram', () => {
             expect(await firstValueFrom(service.fetchCalendar())).toBe(false);
         });
 
+        it('fetchCalendar: S の親に calendar_id が無ければ false', async () => {
+            calendarServiceMock.findOne.mockReturnValue(
+                of({ calendarId: 'cal-1' }),
+            );
+            specialList.set([
+                {
+                    ...special('s1'),
+                    parentCalendarIds: ['cal-other'],
+                } as SpecialCalendarDetailsDto,
+            ]);
+
+            expect(await firstValueFrom(service.fetchCalendar())).toBe(false);
+        });
+
         it('fetchCalendar: 一覧が取れていなければ S の有無は問わない', async () => {
             specialListLoaded.set(false);
             specialList.set([]);
