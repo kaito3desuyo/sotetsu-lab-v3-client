@@ -1,0 +1,10 @@
+@use '@angular/material' as mat;
+
+:host {
+    // ボタンの灰は icon-button-overrides で付ける。!tw-text-* で付けない（docs/design.md 色の掟 7）
+    @include mat.icon-button-overrides(
+        (
+            icon-color: var(--color-muted),
+        )
+    );
+}

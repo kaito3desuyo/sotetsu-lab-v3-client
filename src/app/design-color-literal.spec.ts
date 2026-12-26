@@ -23,6 +23,7 @@ describe('役目のトークン', () => {
         ['--color-band-holiday', '#b7191c'],
         ['--color-accent-wash', '#fdefe7'],
         ['--color-trip-class-fallback', '#8a8a8a'],
+        ['--color-ink-wash', 'rgb(12 23 47 / 10%)'],
     ];
 
     it.each(TOKENS)('tokens.css に %s: %s がある', (name, value) => {
@@ -88,7 +89,6 @@ function isNonColorHash(
     source: string,
     index: number,
     match: string,
-    line: string,
     kind: 'html' | 'ts' | 'scss',
 ): boolean {
     if (!match.startsWith('#')) return false;
@@ -97,11 +97,17 @@ function isNonColorHash(
         const after = source.slice(index + match.length);
         return before === '.' || /^(?:\(|\.|\s*[=:?!])/.test(after);
     }
-    return (
-        kind === 'html' &&
-        /href|routerLink|fragment|\s#[a-zA-Z]\w*(?:\s|>|=)/.test(line) &&
-        !/(?:fill|stroke|color|background)\s*[=:]/.test(line)
-    );
+    if (kind !== 'html') return false;
+    // # を含むタグの頭から # の前までを見て、属性の値の中か、属性の並びに置いたテンプレート参照かを見分ける
+    const tagStart = source.lastIndexOf('<', index);
+    if (tagStart < 0 || source.lastIndexOf('>', index) > tagStart) return false;
+    const head = source.slice(tagStart, index);
+    const quotes = (head.match(/"/g) ?? []).length;
+    if (quotes % 2 === 0) return /\s$/.test(head); // #ref
+    const attr = head
+        .slice(0, head.lastIndexOf('"'))
+        .match(/([\w.[\]-]+)\s*=\s*$/);
+    return !!attr && /^\[?(?:href|routerLink|fragment)\]?$/.test(attr[1]);
 }
 
 /** パス（src/app からの相対）→ 理由。この掟の外で今のまま扱う色 */
@@ -140,15 +146,9 @@ function countViolations(): Record<string, number> {
         let count = 0;
         for (const rule of Object.values(RULES)) {
             for (const m of source.matchAll(rule)) {
-                const lineStart = source.lastIndexOf('\n', m.index!) + 1;
-                const lineEnd = source.indexOf('\n', m.index!);
-                const line = source.slice(
-                    lineStart,
-                    lineEnd < 0 ? undefined : lineEnd,
-                );
                 if (
                     rule === RULES['literal'] &&
-                    isNonColorHash(source, m.index!, m[0], line, kindOf(key))
+                    isNonColorHash(source, m.index!, m[0], kindOf(key))
                 ) {
                     continue;
                 }
@@ -219,6 +219,32 @@ describe('Material の部品と選択中の印', () => {
         expect(html).not.toMatch(/mat-icon-button[^>]*tw-text-muted/);
     });
 
+    it('mat-icon-button の色は !tw-text-* で付けない（icon-button-overrides で付ける）', () => {
+        const found = htmlFiles().flatMap((path) =>
+            Array.from(read(path).matchAll(/<button\b[^>]*>/g))
+                .filter(
+                    (m) =>
+                        /\smat-icon-button\b/.test(m[0]) &&
+                        /!tw-text-/.test(m[0]),
+                )
+                .map(() => path.replace(APP_DIR + '/', '')),
+        );
+        expect(found).toEqual([]);
+    });
+
+    it('運用表の群の札の地は ink-wash（color-mix は Safari 16.2 より前で効かないので使わない）', () => {
+        const html = read(
+            join(
+                APP_DIR,
+                'pages/operation/operation-table/components/operation-table-card/operation-table-card.component.html',
+            ),
+        );
+        expect(html).toMatch(
+            /class="[^"]*\btw-bg-ink-wash\b[^"]*"\s+data-testid="operation-group-name"/,
+        );
+        expect(html).not.toContain('color-mix');
+    });
+
     it('列車位置情報の選んだ駅の丸の輪郭は accent-deep（accent は塗り専用）', () => {
         const html = read(
             join(
@@ -250,6 +276,25 @@ describe('ダイヤグラムの格子', () => {
 });
 
 describe('トークンの外の色', () => {
+    const hashes = (source: string) =>
+        Array.from(source.matchAll(RULES['literal'])).map((m) =>
+            isNonColorHash(source, m.index!, m[0], 'html'),
+        );
+
+    it('HTML の色でない # は、その # が置かれた所で見分ける（同じ行の色は数える）', () => {
+        expect(hashes('<a href="#add" class="tw-bg-[#abcdef]">x</a>')).toEqual([
+            true,
+            false,
+        ]);
+        expect(
+            hashes('<div #bad style="border: 1px solid #ccc"></div>'),
+        ).toEqual([true, false]);
+        expect(hashes('<a [fragment]="\'#abc\'" routerLink="/a#def">')).toEqual(
+            [true, true],
+        );
+        expect(hashes('<rect fill="#abc"></rect>')).toEqual([false]);
+    });
+
     it('例外の外に、トークンの外の色が無い', () => {
         expect(countViolations()).toEqual({});
     });
