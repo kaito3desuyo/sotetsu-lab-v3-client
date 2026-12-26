@@ -101,7 +101,9 @@
                 data-trip-search
                 autocomplete="off"
                 (input)="tripSearchEdit.emit()"
-                (keydown.enter)="onTripSearchEnter($event, tripSearchInput.value)"
+                (keydown.enter)="
+                    onTripSearchEnter($event, tripSearchInput.value)
+                "
             />
             <button
                 mat-icon-button
