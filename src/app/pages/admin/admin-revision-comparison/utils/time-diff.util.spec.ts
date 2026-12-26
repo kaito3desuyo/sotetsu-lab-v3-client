@@ -75,7 +75,7 @@ describe('buildTimeDiffRows', () => {
         ]);
     });
 
-    it('片方にしか無い駅は differs が true で、名前は持たない', () => {
+    it('片方にしか無い駅は differs が true で、名前は「駅」', () => {
         const rows = buildTimeDiffRows(
             [time('A', 1), time('B', 2)],
             [time('A', 1), time('X', 2), time('B', 3)],
@@ -83,8 +83,21 @@ describe('buildTimeDiffRows', () => {
 
         expect(rows.map((r) => [r.stationId, r.differs, r.names])).toEqual([
             ['A', false, []],
-            ['X', true, []],
+            ['X', true, ['駅']],
             ['B', false, []],
+        ]);
+    });
+
+    it('前にしか無い駅も、名前は「駅」', () => {
+        const rows = buildTimeDiffRows(
+            [time('A', 1), time('B', 2), time('C', 3)],
+            [time('A', 1), time('C', 2)],
+        );
+
+        expect(rows.map((r) => [r.stationId, r.differs, r.names])).toEqual([
+            ['A', false, []],
+            ['B', true, ['駅']],
+            ['C', false, []],
         ]);
     });
 

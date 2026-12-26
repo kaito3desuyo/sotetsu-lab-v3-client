@@ -415,6 +415,58 @@ describe('AdminRevisionComparisonComponent', () => {
             ).toBe('一部');
         });
 
+        it('状態の札は、「（」の前でだけ折り返す（入力済み ／ （違いあり））', async () => {
+            const el = await setup(undefined, {
+                beforeCreate: (store) =>
+                    store.setFilter({
+                        ...DEFAULT_REVISION_FILTER,
+                        statuses: ['changed', 'remaining'],
+                    }),
+            });
+
+            const labels = rows(el).map(
+                (r) =>
+                    r.querySelector(
+                        '[data-testid="comparison-status"]',
+                    ) as HTMLElement,
+            );
+            const changed = labels.find((l) => text(l).startsWith('入力済み'))!;
+            expect(text(changed)).toBe('入力済み（違いあり）');
+            const parts = Array.from(changed.children) as HTMLElement[];
+            expect(parts.map(text)).toEqual(['入力済み', '（違いあり）']);
+            for (const part of parts) {
+                expect(part).toHaveClass('tw-whitespace-nowrap');
+            }
+            const remaining = labels.find((l) => text(l) === '残り')!;
+            expect(Array.from(remaining.children).map(text)).toEqual(['残り']);
+        });
+
+        it('件数の行は、「対象外 1」のような組を割らない', async () => {
+            const el = await setup();
+
+            const pairs = Array.from(
+                byId(el, 'comparison-counts').children,
+            ) as HTMLElement[];
+            expect(pairs.map(text)).toEqual([
+                '残り 2',
+                '一部 1',
+                '入力済み 3',
+                '対象外 1',
+            ]);
+            for (const part of pairs) {
+                expect(part).toHaveClass('tw-whitespace-nowrap');
+            }
+        });
+
+        it('行は、固定の帯（下端 104px）の下に頭が出る分の余白（112px）を持つ', async () => {
+            const el = await setup();
+
+            for (const row of rows(el)) {
+                expect(row).toHaveClass('tw-scroll-mt-28');
+                expect(row).not.toHaveClass('tw-scroll-mt-20');
+            }
+        });
+
         it('グループの列車が 2 本以上なら、1 行の中に列車を縦に並べる', async () => {
             const el = await setup();
 

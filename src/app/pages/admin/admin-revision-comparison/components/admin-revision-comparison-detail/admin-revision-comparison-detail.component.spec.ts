@@ -373,6 +373,68 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         });
     });
 
+    describe('列車 1 本の行', () => {
+        function singleRemaining(): {
+            row: RevisionRow;
+            detail: RevisionDetail;
+        } {
+            const a = summary('6002', 'gS');
+            const g = group('gS', 'remaining', [pair(a)]);
+            return {
+                row: rowOf(g),
+                detail: detailOf('gS', block('gS', [trip(a)])),
+            };
+        }
+
+        it('番号と種別の札は行の側にあるので、見せずに、番号は読み上げ用の見出しにする', () => {
+            const { row, detail } = singleRemaining();
+            const el = setup({ row, detail });
+
+            expect(el.querySelector('app-trip-class-chip')).toBeNull();
+            const number = one(el, 'comparison-train-number');
+            expect(number.tagName).toBe('H3');
+            expect(number).toHaveClass('tw-sr-only');
+            expect(text(number)).toBe('6002');
+        });
+
+        it('運用の欄とボタンはそのまま出る', () => {
+            const { row, detail } = singleRemaining();
+            const el = setup({ row, detail });
+
+            expect(all(el, 'comparison-operation')).toHaveLength(1);
+            expect(buttonIds(el)).toContain('comparison-same');
+        });
+
+        it('入力済みの 1 本でも、編集のボタンは残る', () => {
+            const a = summary('8005', 'gC');
+            const cur = summary('8005', 'cur-gC', {
+                tripId: 'cur-t-8005',
+                calendarId: NEW_ID,
+            });
+            const g = group('gC', 'same', [pair(a, cur)]);
+            const el = setup({
+                row: rowOf(g),
+                detail: detailOf('gC', block('gC', [trip(a)]), [
+                    block('cur-gC', [trip(cur)]),
+                ]),
+            });
+
+            expect(el.querySelector('app-trip-class-chip')).toBeNull();
+            expect(text(one(el, 'comparison-edit'))).toBe('編集');
+            expect(text(one(el, 'comparison-train-number'))).toBe('8005');
+        });
+
+        it('列車が 2 本以上の行は、これまでどおり番号と種別の札を見せる', () => {
+            const { row, detail } = remainingRow();
+            const el = setup({ row, detail });
+
+            for (const number of all(el, 'comparison-train-number')) {
+                expect(number).not.toHaveClass('tw-sr-only');
+            }
+            expect(el.querySelectorAll('app-trip-class-chip')).toHaveLength(2);
+        });
+    });
+
     describe('時刻の言葉', () => {
         function single(times: TimeDetailsDto[]): HTMLElement {
             const a = summary('6002', 'gR');
@@ -630,6 +692,40 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             expect(marked).toEqual([false, false, true]);
         });
 
+        it('前と新を比べる行は、1 行目に駅と印、2 行目に前と新を同じ幅の 2 列で並べる', () => {
+            const el = changed([
+                time('t-8005', ST_EBINA, 1, null, '06:05:00'),
+                time('t-8005', ST_FUTAMATA, 2, null, '06:20:00'),
+                time('t-8005', ST_YOKOHAMA, 3, '06:41:00', null),
+            ]);
+
+            const lines = all(el, 'comparison-time');
+            for (const line of lines) {
+                expect(line).toHaveClass('tw-grid');
+                expect(line).toHaveClass('tw-grid-cols-2');
+                expect(line).not.toHaveClass('tw-flex');
+                const cells = Array.from(line.children) as HTMLElement[];
+                expect(cells).toHaveLength(3);
+                // 1 つめは駅（と印）、2 つめが前、3 つめが新
+                expect(words(cells[1])).toMatch(/^前 /);
+                expect(words(cells[2])).toMatch(/^新 /);
+                expect(cells[1]).toHaveClass('tw-min-w-0');
+                expect(cells[2]).toHaveClass('tw-min-w-0');
+            }
+            const marked = lines[2];
+            const head = marked.children[0] as HTMLElement;
+            expect(
+                head.querySelector('[data-testid="comparison-differs"]'),
+            ).not.toBeNull();
+            expect(text(head)).toContain('横浜');
+            // 印が無い行でも、前と新の列は同じ位置（同じ子の並び）にある
+            expect(
+                lines[0].children[0].querySelector(
+                    '[data-testid="comparison-differs"]',
+                ),
+            ).toBeNull();
+        });
+
         it('違う駅の印は、色のほかに読み上げられる字を持つ', () => {
             const el = changed([
                 time('t-8005', ST_EBINA, 1, null, '06:06:00'),
@@ -659,7 +755,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
                         '[data-testid="comparison-differs"]',
                     )!,
                 ),
-            ).toBe('違い');
+            ).toBe('違い：駅');
         });
 
         it('時刻が全部同じで種別だけ違えば、「種別」を出す', () => {

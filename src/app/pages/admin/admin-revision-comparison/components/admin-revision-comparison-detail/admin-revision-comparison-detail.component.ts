@@ -59,7 +59,7 @@ interface CompareLine {
     previous: TimeSide | null;
     current: TimeSide | null;
     differs: boolean;
-    /** 違う内容の名前（「時刻」「番線」「乗降」「停車順」）。片方に駅が無いときは空 */
+    /** 違う内容の名前（「駅」「時刻」「番線」「乗降」「停車順」）。片方に駅が無いときは「駅」 */
     names: string[];
 }
 

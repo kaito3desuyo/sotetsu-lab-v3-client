@@ -169,7 +169,12 @@
                     data-testid="comparison-counts"
                     tabindex="-1"
                 >
-                    {{ countsText() }}
+                    @for (part of countParts(); track part; let last = $last) {
+                        <span class="tw-whitespace-nowrap">{{ part }}</span>
+                        @if (!last) {
+                            {{ ' ・ ' }}
+                        }
+                    }
                 </p>
                 @if (visibleCount() === 0) {
                     @if (filterActive()) {
@@ -216,7 +221,7 @@
                                 </li>
                             } @else {
                                 <li
-                                    class="tw-m-0 tw-flex tw-scroll-mt-20 tw-flex-col tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2"
+                                    class="tw-m-0 tw-flex tw-scroll-mt-28 tw-flex-col tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-py-2"
                                     data-testid="comparison-row"
                                     [attr.data-key]="item.key"
                                 >
@@ -293,10 +298,19 @@
                                             class="tw-flex tw-shrink-0 tw-flex-col tw-items-end tw-gap-1 md:tw-flex-row md:tw-items-center md:tw-gap-2"
                                         >
                                             <span
-                                                class="tw-max-w-[5.5rem] tw-rounded tw-bg-paper-3 tw-px-2 tw-py-0.5 tw-text-xs tw-leading-4 tw-text-primary-500 md:tw-max-w-none md:tw-whitespace-nowrap"
+                                                class="tw-max-w-[6rem] tw-rounded tw-bg-paper-3 tw-px-2 tw-py-0.5 tw-text-xs tw-leading-4 tw-text-primary-500 md:tw-max-w-none md:tw-whitespace-nowrap"
                                                 data-testid="comparison-status"
-                                                >{{ item.statusLabel }}</span
-                                            >
+                                                ><!-- 括弧の途中で折れないよう、「（」の前でだけ折り返す -->
+                                                @for (
+                                                    part of item.statusParts;
+                                                    track $index
+                                                ) {
+                                                    <span
+                                                        class="tw-inline-block tw-whitespace-nowrap"
+                                                        >{{ part }}</span
+                                                    >
+                                                }
+                                            </span>
                                             <!-- 開くのは右の矢羽根だけ。mat-icon-button を 40px 四方に縮め、-m-2 で行の高さは 24px のままにする -->
                                             <button
                                                 type="button"

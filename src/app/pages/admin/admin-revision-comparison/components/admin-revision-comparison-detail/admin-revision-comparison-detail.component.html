@@ -41,37 +41,52 @@
     </span>
 </ng-template>
 
-<!-- 列車の見出し。番号・種別・状態（あれば）・編集 -->
-<ng-template #trainHeader let-train>
-    <div
-        class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1"
-    >
-        <span
-            class="tw-text-base tw-font-bold tw-leading-6"
+<!-- 列車の見出し。番号・種別・状態（あれば）・編集。
+     列車が 1 本の行は、番号と種別を行の側が出しているので、番号は読み上げ用の見出しにして見せない -->
+<ng-template #trainHeader let-train let-single="single">
+    @if (single) {
+        <h3
+            class="tw-sr-only tw-text-base tw-font-bold"
             data-testid="comparison-train-number"
-            >{{ train.tripNumber }}</span
         >
-        <app-trip-class-chip
-            size="sm"
-            [label]="train.tripClassName"
-            [color]="train.tripClassColor"
-        ></app-trip-class-chip>
-        @if (train.statusText !== null) {
-            <span class="tw-text-sm tw-text-muted">{{ train.statusText }}</span>
-        }
-        @if (train.edit; as commands) {
-            <button
-                mat-stroked-button
-                class="app-button app-button-secondary"
-                type="button"
-                data-testid="comparison-edit"
-                [attr.aria-label]="train.tripNumber + ' を編集'"
-                (click)="onEdit(commands)"
-            >
-                編集
-            </button>
-        }
-    </div>
+            {{ train.tripNumber }}
+        </h3>
+    }
+    @if (!single || train.statusText !== null || train.edit) {
+        <div
+            class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1"
+        >
+            @if (!single) {
+                <span
+                    class="tw-text-base tw-font-bold tw-leading-6"
+                    data-testid="comparison-train-number"
+                    >{{ train.tripNumber }}</span
+                >
+                <app-trip-class-chip
+                    size="sm"
+                    [label]="train.tripClassName"
+                    [color]="train.tripClassColor"
+                ></app-trip-class-chip>
+            }
+            @if (train.statusText !== null) {
+                <span class="tw-text-sm tw-text-muted">{{
+                    train.statusText
+                }}</span>
+            }
+            @if (train.edit; as commands) {
+                <button
+                    mat-stroked-button
+                    class="app-button app-button-secondary"
+                    type="button"
+                    data-testid="comparison-edit"
+                    [attr.aria-label]="train.tripNumber + ' を編集'"
+                    (click)="onEdit(commands)"
+                >
+                    編集
+                </button>
+            }
+        </div>
+    }
 </ng-template>
 
 <ng-template #failed>
@@ -105,7 +120,10 @@
                         <ng-container
                             *ngTemplateOutlet="
                                 trainHeader;
-                                context: { $implicit: train }
+                                context: {
+                                    $implicit: train,
+                                    single: v.trains.length === 1,
+                                }
                             "
                         ></ng-container>
                     </div>
@@ -118,7 +136,10 @@
                         <ng-container
                             *ngTemplateOutlet="
                                 trainHeader;
-                                context: { $implicit: train }
+                                context: {
+                                    $implicit: train,
+                                    single: v.trains.length === 1,
+                                }
                             "
                         ></ng-container>
 
@@ -184,8 +205,10 @@
                                 class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-1 tw-p-0"
                             >
                                 @for (line of lines; track $index) {
+                                    <!-- 狭い幅は、1 行目に駅と印、2 行目に前と新（同じ幅の 2 列）。
+                                         広い幅は、駅・前・新・印の固定の列で、行ごとに揃える -->
                                     <li
-                                        class="tw-m-0 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-0 tw-border-0 tw-border-l-2 tw-border-solid tw-pl-2 tw-text-sm tw-leading-6"
+                                        class="tw-m-0 tw-grid tw-min-w-0 tw-grid-cols-2 tw-items-baseline tw-gap-x-3 tw-gap-y-0 tw-border-0 tw-border-l-2 tw-border-solid tw-pl-2 tw-text-sm tw-leading-6 md:tw-grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)_14rem]"
                                         [class]="
                                             line.differs
                                                 ? 'tw-border-accent-deep'
@@ -193,40 +216,50 @@
                                         "
                                         data-testid="comparison-time"
                                     >
-                                        <span class="tw-min-w-[4.5rem]">{{
-                                            line.stationName
-                                        }}</span>
-                                        @if (line.differs) {
-                                            <!-- 何が違うかを名前で言う（色だけにしない） -->
+                                        <div
+                                            class="tw-col-span-2 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-3 md:tw-contents"
+                                        >
                                             <span
-                                                class="tw-whitespace-nowrap tw-rounded-chip tw-border tw-border-solid tw-border-accent-deep tw-px-2 tw-text-xs tw-font-bold tw-text-accent-deep"
-                                                data-testid="comparison-differs"
-                                                >{{
-                                                    line.names.length > 0
-                                                        ? '違い：' +
-                                                          line.names.join('・')
-                                                        : '違い'
-                                                }}</span
+                                                class="md:tw-col-start-1 md:tw-row-start-1"
+                                                >{{ line.stationName }}</span
                                             >
-                                        }
-                                        <ng-container
-                                            *ngTemplateOutlet="
-                                                labelledSide;
-                                                context: {
-                                                    label: '前',
-                                                    side: line.previous,
-                                                }
-                                            "
-                                        ></ng-container>
-                                        <ng-container
-                                            *ngTemplateOutlet="
-                                                labelledSide;
-                                                context: {
-                                                    label: '新',
-                                                    side: line.current,
-                                                }
-                                            "
-                                        ></ng-container>
+                                            @if (line.differs) {
+                                                <!-- 何が違うかを名前で言う（色だけにしない） -->
+                                                <span
+                                                    class="tw-w-fit tw-whitespace-nowrap tw-rounded-chip tw-border tw-border-solid tw-border-accent-deep tw-px-2 tw-text-xs tw-font-bold tw-text-accent-deep md:tw-col-start-4 md:tw-row-start-1"
+                                                    data-testid="comparison-differs"
+                                                    >違い：{{
+                                                        line.names.join('・')
+                                                    }}</span
+                                                >
+                                            }
+                                        </div>
+                                        <div
+                                            class="tw-min-w-0 md:tw-col-start-2 md:tw-row-start-1"
+                                        >
+                                            <ng-container
+                                                *ngTemplateOutlet="
+                                                    labelledSide;
+                                                    context: {
+                                                        label: '前',
+                                                        side: line.previous,
+                                                    }
+                                                "
+                                            ></ng-container>
+                                        </div>
+                                        <div
+                                            class="tw-min-w-0 md:tw-col-start-3 md:tw-row-start-1"
+                                        >
+                                            <ng-container
+                                                *ngTemplateOutlet="
+                                                    labelledSide;
+                                                    context: {
+                                                        label: '新',
+                                                        side: line.current,
+                                                    }
+                                                "
+                                            ></ng-container>
+                                        </div>
                                     </li>
                                 }
                             </ol>

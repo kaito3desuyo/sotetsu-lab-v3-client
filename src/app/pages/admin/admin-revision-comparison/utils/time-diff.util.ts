@@ -1,14 +1,14 @@
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 
-/** 何が違うか。この順に並べる */
-export type TimeDiffName = '時刻' | '番線' | '乗降' | '停車順';
+/** 何が違うか。この順に並べる。「駅」は、片方にしか駅が無いこと */
+export type TimeDiffName = '駅' | '時刻' | '番線' | '乗降' | '停車順';
 
 export interface TimeDiffRow {
     stationId: string;
     previous: TimeDetailsDto | null;
     current: TimeDetailsDto | null;
-    /** 違う内容の名前。differs は、これが空でないか、片方に駅が無いこと */
+    /** 違う内容の名前（片方に駅が無ければ「駅」）。differs は、これが空でないこと */
     names: TimeDiffName[];
     differs: boolean;
 }
@@ -67,9 +67,9 @@ export function buildTimeDiffRows(
     occurrenceKeys(prev).forEach((key, i) => {
         const j = currByKey.get(key);
         const cur = j === undefined ? null : curr[j];
-        const names =
+        const names: TimeDiffName[] =
             cur === null
-                ? []
+                ? ['駅']
                 : differenceNames(
                       prev[i],
                       cur,
@@ -80,7 +80,7 @@ export function buildTimeDiffRows(
             previous: prev[i],
             current: cur,
             names,
-            differs: cur === null || names.length > 0,
+            differs: names.length > 0,
         };
         rows.push(row);
         if (j !== undefined) {
@@ -96,7 +96,7 @@ export function buildTimeDiffRows(
             stationId: cur.stationId,
             previous: null,
             current: cur,
-            names: [],
+            names: ['駅'],
             differs: true,
         };
         const before = j === 0 ? undefined : rowOfCurrent.get(j - 1);

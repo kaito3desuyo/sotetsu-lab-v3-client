@@ -93,7 +93,8 @@ type ComparisonViewItem =
           kind: 'row';
           key: string;
           row: RevisionRow;
-          statusLabel: string;
+          /** 状態の札の字。「（」の前で分ける（折り返す場所はそこだけ） */
+          statusParts: string[];
           trips: TripSummaryDto[];
           /** 矢羽根の読み上げ。開閉の状態は aria-expanded が伝える */
           toggleLabel: string;
@@ -129,6 +130,11 @@ function rowTrips(row: RevisionRow): TripSummaryDto[] {
 }
 
 /** 前のダイヤとの照合ページ（編集者・管理者向け）。前のダイヤの列車をグループごとに並べる */
+function splitBeforeParen(label: string): string[] {
+    const at = label.indexOf('（');
+    return at <= 0 ? [label] : [label.slice(0, at), label.slice(at)];
+}
+
 @Component({
     selector: 'app-admin-revision-comparison',
     templateUrl: './admin-revision-comparison.component.html',
@@ -211,9 +217,14 @@ export class AdminRevisionComparisonComponent {
     });
 
     /** 件数は絞り込みに関わらず、全グループの数 */
-    protected readonly countsText = computed(() => {
+    protected readonly countParts = computed(() => {
         const counts = this.#store.counts();
-        return `残り ${counts.remaining} ・ 一部 ${counts.partial} ・ 入力済み ${counts.entered} ・ 対象外 ${counts.dismissed}`;
+        return [
+            `残り ${counts.remaining}`,
+            `一部 ${counts.partial}`,
+            `入力済み ${counts.entered}`,
+            `対象外 ${counts.dismissed}`,
+        ];
     });
 
     protected readonly viewItems = computed<ComparisonViewItem[]>(() =>
@@ -225,7 +236,9 @@ export class AdminRevisionComparisonComponent {
                     kind: 'row',
                     key: item.key,
                     row: item.row,
-                    statusLabel: REVISION_STATUS_LABELS[item.row.status],
+                    statusParts: splitBeforeParen(
+                        REVISION_STATUS_LABELS[item.row.status],
+                    ),
                     trips,
                     toggleLabel: `${trips.map((t) => t.tripNumber).join('・')} の時刻`,
                 };
