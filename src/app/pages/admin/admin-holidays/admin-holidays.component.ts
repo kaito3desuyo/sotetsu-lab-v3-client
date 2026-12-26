@@ -93,8 +93,8 @@ export class AdminHolidaysComponent {
 
     /** 土は青、日は赤、ほかは muted */
     protected weekdayClass(dayOfWeek: number): string {
-        if (dayOfWeek === 6) return 'tw-text-blue-700';
-        if (dayOfWeek === 0) return 'tw-text-red-700';
+        if (dayOfWeek === 6) return 'tw-text-saturday';
+        if (dayOfWeek === 0) return 'tw-text-sunday';
         return 'tw-text-muted';
     }
 

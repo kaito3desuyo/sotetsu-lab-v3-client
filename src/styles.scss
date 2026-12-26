@@ -352,12 +352,13 @@ main > :empty:not(hr):not(img):not(input):not(textarea):not(canvas):not(svg) {
     display: none;
 }
 
+// 平日と土休日の帯（docs/design.md「色の掟 7」）。以前は Bootstrap の青・赤で、白い字が 3.63:1 / 3.96:1 しか出なかった
 .weekday {
-    background: rgb(66, 139, 202);
+    background: var(--color-band-weekday);
 }
 
 .holiday {
-    background: rgb(217, 83, 79);
+    background: var(--color-band-holiday);
 }
 
 // ボタンの見た目（docs/design.md CTA voice）。主アクション=オレンジ塗り・副アクション=白地紺枠。

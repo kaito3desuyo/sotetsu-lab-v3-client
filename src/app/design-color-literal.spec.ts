@@ -160,12 +160,8 @@ function countViolations(): Record<string, number> {
  * 最後に一覧ごと消し、違反が無いことを見る。ここに無いファイルに違反を足すと落ちる
  */
 const PENDING: Record<string, number> = {
-    '../styles.scss': 2,
     'layout/components/header/header.component.html': 1,
-    'pages/admin/admin-holidays/admin-holidays.component.html': 1,
-    'pages/admin/admin-holidays/admin-holidays.component.ts': 2,
     'pages/admin/admin-regular-timetable/admin-regular-timetable.component.ts': 1,
-    'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-calendar-band/admin-timetable-edit-form-calendar-band.component.ts': 2,
     'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-grid/admin-timetable-edit-form-grid.component.html': 1,
     'pages/admin/admin-trips/admin-trips.component.html': 1,
     'pages/operation/operation-past-time/components/operation-past-time-search-form/operation-past-time-search-form.component.html': 1,
@@ -184,7 +180,6 @@ const PENDING: Record<string, number> = {
     'pages/records/records-formation/components/records-formation-calendar/records-formation-calendar.component.html': 1,
     'pages/records/records-formation/components/records-formation-group-days/records-formation-group-days.component.html': 1,
     'pages/records/records-operation/components/records-operation-calendar/records-operation-calendar.component.html': 1,
-    'pages/timetable/timetable-all-line/components/timetable-all-line-special-days-dialog/timetable-all-line-special-days-dialog.component.html': 1,
     'pages/timetable/timetable-formation/components/timetable-formation-trip-list/timetable-formation-trip-list.component.html': 1,
     'pages/timetable/timetable-operation/components/timetable-operation-trip-list/timetable-operation-trip-list.component.html': 1,
     'pages/timetable/timetable-station/components/timetable-station-table/timetable-station-table.component.html': 1,
@@ -199,7 +194,6 @@ const PENDING: Record<string, number> = {
     'pages/train-location/utils/build-train-location-cards.util.ts': 1,
     'shared/ad-placeholder/ad-placeholder.component.html': 1,
     'shared/ad-placeholder/ad-placeholder.component.scss': 2,
-    'shared/calendar-band/calendar-band.component.ts': 1,
     'shared/filter-chips/filter-chips.component.scss': 2,
     'shared/operation-number-tag/operation-number-tag.component.html': 2,
     'shared/timetable-search-card/timetable-search-card.component.html': 1,
@@ -207,6 +201,40 @@ const PENDING: Record<string, number> = {
     'shared/train-picker/train-picker.component.html': 2,
     'shared/trip-class-chip/trip-class-chip.component.ts': 2,
 };
+
+describe('平日と土休日の帯', () => {
+    const bandSources: [string, string][] = [
+        [
+            'styles.scss の .weekday / .holiday',
+            read(join(SRC_DIR, 'styles.scss')),
+        ],
+        [
+            '編集画面の帯の印',
+            read(
+                join(
+                    APP_DIR,
+                    'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-calendar-band/admin-timetable-edit-form-calendar-band.component.ts',
+                ),
+            ),
+        ],
+    ];
+
+    it.each(bandSources)('%s は帯のトークンで塗る', (_, source) => {
+        expect(source).toMatch(
+            /weekday[^{]*\{[^}]*background: var\(--color-band-weekday\)/,
+        );
+        expect(source).toMatch(
+            /holiday[^{]*\{[^}]*background: var\(--color-band-holiday\)/,
+        );
+    });
+
+    it('帯の上の字は paper', () => {
+        const band = read(
+            join(APP_DIR, 'shared/calendar-band/calendar-band.component.ts'),
+        );
+        expect(band).toContain('tw-text-paper');
+    });
+});
 
 describe('トークンの外の色', () => {
     it('例外と残りの一覧の外に、トークンの外の色が無い', () => {
