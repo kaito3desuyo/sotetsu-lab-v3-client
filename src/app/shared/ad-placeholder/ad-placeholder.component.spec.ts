@@ -173,6 +173,15 @@ describe('AdPlaceholderComponent', () => {
             expect(fixture.nativeElement).not.toHaveTextContent('広告');
         });
 
+        it('AdSense が空の枠を埋めたとき（unfill-optimized）も斜線・縁・札を消して無地にする', async () => {
+            await render();
+            await setStatus('unfill-optimized');
+
+            expect(frame().className).not.toContain('ad-placeholder-stripes');
+            expect(frame().className).toContain('ad-placeholder-filled');
+            expect(fixture.nativeElement).not.toHaveTextContent('広告');
+        });
+
         it('届かなかったとき（unfilled）は斜線と札のまま', async () => {
             await render();
             await setStatus('unfilled');

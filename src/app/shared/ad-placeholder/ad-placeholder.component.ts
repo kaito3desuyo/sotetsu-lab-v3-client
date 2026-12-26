@@ -63,6 +63,15 @@ export class AdPlaceholderComponent {
     protected readonly boxHeight = signal(0);
     protected readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
 
+    /**
+     * filled のほか、unfill-optimized も中身が入ったと見る。AdSense の「空の広告枠を埋める」が on だと、
+     * 出す広告が無い枠を AdSense が検索ボタン型の広告などで埋め、その印になる（ヘルプ answer/10762946）。
+     * 2026-12-26 に本番の運用表・トップ・ダイヤグラムで、埋めた中身の後ろに斜線と札が透けていた。
+     */
+    protected onStatus(status: string): void {
+        this.filled.set(status === 'filled' || status === 'unfill-optimized');
+    }
+
     constructor() {
         afterNextRender(() => {
             if (!isPlatformBrowser(this.#platformId)) {
