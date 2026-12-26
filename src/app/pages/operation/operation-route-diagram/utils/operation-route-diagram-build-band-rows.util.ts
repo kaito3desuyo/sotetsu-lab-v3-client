@@ -6,6 +6,7 @@ import {
 } from './operation-route-diagram-band-labels.util';
 import { OperationRouteDiagramBandViewModel } from './operation-route-diagram-build-band-view-models.util';
 import { OperationRouteDiagramColumnMetrics } from './operation-route-diagram-fit-columns.util';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 /** 行の間隔。本番は 40px。線の上に種別チップを載せるぶん、上の行と離して 44px にする */
 export const ROUTE_DIAGRAM_ROW_HEIGHT = 44;
@@ -22,7 +23,7 @@ export const ROUTE_DIAGRAM_CHIP_RADIUS = 4;
 export const ROUTE_DIAGRAM_TRIP_NUMBER_FONT_SIZE = 14;
 const LABEL_GAP = 4;
 /** 回送のチップと線の色。DB の回送・試運転・不明の色と同じ（白字のコントラスト 3.45） */
-export const ROUTE_DIAGRAM_NON_REVENUE_COLOR = '#8a8a8a';
+export const ROUTE_DIAGRAM_NON_REVENUE_COLOR = DRAWING_COLORS.tripClassFallback;
 
 export interface OperationRouteDiagramBandRow {
     tripOperationListId: string;

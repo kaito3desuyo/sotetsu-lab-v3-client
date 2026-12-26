@@ -6,6 +6,7 @@ import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto'
 import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { baseTripClassName } from 'src/app/shared/trip-class-base-name.util';
 import { TrainLocationCard } from '../interfaces/train-location-card.interface';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 /**
  * times の時刻（分換算）。departureTime ?? arrivalTime を採用し、
@@ -128,7 +129,9 @@ export function buildTrainLocationCards(
                 tripId: trip.tripId,
                 tripNumber: trip.tripNumber ?? '',
                 tripClassName: baseTripClassName(trip.tripClass?.tripClassName),
-                tripClassColor: trip.tripClass?.tripClassColor ?? '#8a8a8a',
+                tripClassColor:
+                    trip.tripClass?.tripClassColor ??
+                    DRAWING_COLORS.tripClassFallback,
                 operationNumber,
                 operationId: operationList?.operationId,
                 destinationName,

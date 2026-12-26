@@ -50,7 +50,7 @@ export class TripClassChipComponent {
             this.size() === 'sm'
                 ? 'tw-px-1 tw-py-px tw-text-[10px] tw-leading-tight'
                 : 'tw-h-5 tw-px-1.5 tw-text-xs tw-leading-5';
-        const fallback = this.color() ? '' : ' tw-bg-[#8a8a8a]';
+        const fallback = this.color() ? '' : ' tw-bg-trip-class-fallback';
         return `${BASE_CLASS} ${size}${fallback}`;
     });
 }

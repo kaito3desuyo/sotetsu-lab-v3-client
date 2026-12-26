@@ -311,7 +311,7 @@ describe('buildTripDiagramLine', () => {
 
         const line = buildTripDiagramLine({ ...commonParams, trip });
         expect(line?.isDeadhead).toBe(true);
-        expect(line?.tripClassColor).toBe('#8a8a8a');
+        expect(line?.tripClassColor).toBe('#666666');
     });
 });
 

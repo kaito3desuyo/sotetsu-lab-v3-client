@@ -26,6 +26,7 @@ import {
     minuteText,
     toDiagramMinute,
 } from './build-trip-diagram-line.util';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 /** buildMergedStops が各停車に付ける所有権（どの trips[] index の線に属すか）。 */
 type ChainStopOwner = {
@@ -585,7 +586,9 @@ export function buildChainDiagramLines(params: {
         lines.push({
             tripId: trip.tripId,
             tripNumber: trip.tripNumber ?? '',
-            tripClassColor: trip.tripClass?.tripClassColor ?? '#8a8a8a',
+            tripClassColor:
+                trip.tripClass?.tripClassColor ??
+                DRAWING_COLORS.tripClassFallback,
             isDeadhead: trip.tripClassId === undefined,
             isSpecial:
                 !!trip.calendarId && specialCalendarIds?.has(trip.calendarId)

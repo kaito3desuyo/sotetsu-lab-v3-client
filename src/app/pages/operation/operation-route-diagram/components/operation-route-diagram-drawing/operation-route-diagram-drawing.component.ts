@@ -56,6 +56,7 @@ import {
     isRouteDiagramOutsideStationId,
     OperationRouteDiagramTripOperationList,
 } from '../../utils/operation-route-diagram-reconnect-trip-operation-lists.util';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 // 本番の行路図に合わせた描画寸法。字も SVG の中に描く（「画像としてダウンロードする」が
 // SVG をそのまま画像にするため。字を HTML に出すと画像から消える）。
@@ -70,7 +71,7 @@ const ROW_BOTTOM_MARGIN = 32;
  */
 const OUTPUT_COLUMN_WIDTH = 64;
 /** 「図外」の列の見出しの色（grey-500） */
-const OUTSIDE_HEADER_COLOR = '#9e9e9e';
+const OUTSIDE_HEADER_COLOR = DRAWING_COLORS.muted;
 /** 臨時列車の ◆ の色（tokens.css の --color-accent-deep と同じ。画像にも出すので変数でなく実色） */
 const SPECIAL_MARK_COLOR = 'oklch(52% 0.2 48.5)';
 /** ◆ を上げる量（px）。実測で種別チップの中心より 1px 下に見えたため（2026-12-22） */
@@ -100,6 +101,7 @@ export class OperationRouteDiagramDrawingComponent {
     readonly TRIP_NUMBER_FONT_SIZE = ROUTE_DIAGRAM_TRIP_NUMBER_FONT_SIZE;
     readonly NON_REVENUE_COLOR = ROUTE_DIAGRAM_NON_REVENUE_COLOR;
     readonly OUTSIDE_HEADER_COLOR = OUTSIDE_HEADER_COLOR;
+    readonly COLORS = DRAWING_COLORS;
     readonly SPECIAL_MARK_COLOR = SPECIAL_MARK_COLOR;
     readonly SPECIAL_MARK_DY = SPECIAL_MARK_DY;
     readonly LINK_LABEL_FONT_SIZE = ROUTE_DIAGRAM_LINK_LABEL_FONT_SIZE;
@@ -229,7 +231,7 @@ export class OperationRouteDiagramDrawingComponent {
                 stationName: station.stationName,
                 fill: isRouteDiagramOutsideStationId(station.stationId)
                     ? OUTSIDE_HEADER_COLOR
-                    : '#212121',
+                    : DRAWING_COLORS.ink,
                 x,
                 xList: Array(STATION_LABEL_CHARS).fill(x).join(','),
             };
@@ -325,8 +327,8 @@ export class OperationRouteDiagramDrawingComponent {
             "24px -apple-system, BlinkMacSystemFont, Roboto, 'Yu Gothic UI', '游ゴシック体', YuGothic, 'Yu Gothic Medium', sans-serif";
 
         const color = this.isHolidayCalendar()
-            ? 'rgb(217, 83, 79)'
-            : 'rgb(66, 139, 202)';
+            ? DRAWING_COLORS.bandHoliday
+            : DRAWING_COLORS.bandWeekday;
 
         const getSvgUrl = (svgElementRef: ElementRef | undefined) => {
             const svgText = new XMLSerializer().serializeToString(

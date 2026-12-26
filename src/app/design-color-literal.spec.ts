@@ -163,21 +163,7 @@ const PENDING: Record<string, number> = {
     'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-grid/admin-timetable-edit-form-grid.component.html': 1,
     'pages/operation/operation-past-time/components/operation-past-time-search-form/operation-past-time-search-form.component.html': 1,
     'pages/operation/operation-real-time/components/operation-real-time-controller/operation-real-time-controller.component.html': 3,
-    'pages/operation/operation-route-diagram/components/operation-route-diagram-drawing/operation-route-diagram-drawing.component.html': 7,
-    'pages/operation/operation-route-diagram/components/operation-route-diagram-drawing/operation-route-diagram-drawing.component.scss': 1,
-    'pages/operation/operation-route-diagram/components/operation-route-diagram-drawing/operation-route-diagram-drawing.component.ts': 4,
-    'pages/operation/operation-route-diagram/utils/operation-route-diagram-build-band-rows.util.ts': 1,
-    'pages/operation/operation-route-diagram/utils/operation-route-diagram-build-band-view-models.util.ts': 1,
-    'pages/operation/operation-table/components/operation-table-card/operation-table-card.component.ts': 1,
-    'pages/train-diagram/components/train-diagram-chart/train-diagram-chart.component.html': 5,
-    'pages/train-diagram/components/train-diagram-legend/train-diagram-legend.component.html': 6,
-    'pages/train-diagram/utils/build-chain-diagram-lines.util.ts': 1,
-    'pages/train-diagram/utils/build-diagram-model.util.ts': 1,
-    'pages/train-location/utils/build-station-arrivals.util.ts': 2,
-    'pages/train-location/utils/build-train-location-cards.util.ts': 1,
     'shared/timetable-search-card/timetable-search-card.component.html': 1,
-    'shared/train-picker/build-pickable-trains.util.ts': 1,
-    'shared/trip-class-chip/trip-class-chip.component.ts': 1,
 };
 
 describe('平日と土休日の帯', () => {

@@ -24,6 +24,7 @@ import {
 import { buildItineraryLinkLabels } from 'src/app/libs/operation/usecase/build-itinerary-link-labels.util';
 import { OperationTableFormatStationNamePipe } from '../../pipes/operation-table-format-station-name.pipe';
 import { OperationTableFormatTripClassNamePipe } from '../../pipes/operation-table-format-trip-class-name.pipe';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 /** 行の端（左右）に引く線。前の行・次の行とつながるかと、入出庫の印。 */
 export type RowEdge = {
@@ -294,7 +295,9 @@ export class OperationTableCardComponent {
                 tripId: trip.tripId,
                 tripNumber: trip.tripNumber,
                 tripClassName,
-                tripClassColor: tripClass?.tripClassColor ?? '#8a8a8a',
+                tripClassColor:
+                    tripClass?.tripClassColor ??
+                    DRAWING_COLORS.tripClassFallback,
                 isDeadhead: tripClassName.includes('回送'),
                 isSpecial: !!specialId && trip.calendarId === specialId,
                 depotOut: !!trip.depotOut,

@@ -94,7 +94,8 @@
                         y1="0"
                         [attr.x2]="tick.x"
                         [attr.y2]="bodyHeight()"
-                        [attr.stroke]="tick.isHour ? '#bdbdbd' : '#eeeeee'"
+                        [class.tw-stroke-rule-strong]="tick.isHour"
+                        [class.tw-stroke-rule]="!tick.isHour"
                         stroke-width="1"
                     ></line>
                 }
@@ -104,7 +105,7 @@
                         [attr.y1]="row.y"
                         [attr.x2]="svgWidth()"
                         [attr.y2]="row.y"
-                        stroke="#eeeeee"
+                        class="tw-stroke-rule"
                         stroke-width="1"
                     ></line>
                 }
@@ -164,7 +165,7 @@
                             <polyline
                                 [attr.points]="pointsAttr(segment)"
                                 fill="none"
-                                stroke="#ffffff"
+                                class="tw-stroke-paper"
                                 stroke-width="9"
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
@@ -294,7 +295,7 @@
                         y1="0"
                         [attr.x2]="x(nowMinute()!)"
                         [attr.y2]="bodyHeight()"
-                        stroke="rgb(217, 83, 79)"
+                        class="tw-stroke-danger"
                         stroke-width="2"
                     ></line>
                 }

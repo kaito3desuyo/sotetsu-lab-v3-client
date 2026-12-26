@@ -15,7 +15,7 @@ export interface PickableTrain {
     tripNumber: string;
     /** baseTripClassName 済み */
     tripClassName: string;
-    /** 無ければ '#8a8a8a' */
+    /** 無ければ DRAWING_COLORS.tripClassFallback */
     tripClassColor: string;
     /** 最後の時刻のある停車点の駅名 */
     destinationName: string;
