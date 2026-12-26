@@ -62,7 +62,8 @@
         <div class="tw-hidden">
             <svg
                 style="
-                    font-family: -apple-system, BlinkMacSystemFont, Roboto,
+                    font-family:
+                        -apple-system, BlinkMacSystemFont, Roboto,
                         'Yu Gothic UI', '游ゴシック体', YuGothic,
                         'Yu Gothic Medium', sans-serif;
                 "
@@ -111,11 +112,13 @@
                 font-size="13"
                 [attr.fill]="col.fill"
                 text-anchor="middle"
-            >{{
-                col.stationName
-                    | operationRouteDiagramFormatStationName
-                    | padding: { num: STATION_LABEL_CHARS }
-            }}</text>
+            >
+                {{
+                    col.stationName
+                        | operationRouteDiagramFormatStationName
+                        | padding: { num: STATION_LABEL_CHARS }
+                }}
+            </text>
         }
     </svg>
 </ng-template>
@@ -162,7 +165,7 @@
                     [attr.stroke]="row.color"
                     stroke-width="2"
                     [attr.stroke-dasharray]="
-                        row.style === 'nonRevenue' ? '5 3' : null
+                        row.style === 'nonRevenue' ? '2 2' : null
                     "
                 ></line>
 
@@ -176,7 +179,9 @@
                     [attr.fill]="row.chipFill"
                 ></rect>
                 <!-- 臨時ダイヤの列車の ◆（種別チップの左隣）。色は時刻表の ◆ と同じ accent-deep（画像にも出すので実色） -->
-                @if (specialTripOperationListIds().has(row.tripOperationListId)) {
+                @if (
+                    specialTripOperationListIds().has(row.tripOperationListId)
+                ) {
                     <text
                         data-special-mark
                         role="img"
@@ -187,7 +192,9 @@
                         [attr.y]="row.labelY + offset - SPECIAL_MARK_DY"
                         [attr.font-size]="TIME_FONT_SIZE"
                         [attr.fill]="SPECIAL_MARK_COLOR"
-                    >◆</text>
+                    >
+                        ◆
+                    </text>
                 }
                 <text
                     dominant-baseline="central"
@@ -199,7 +206,9 @@
                     [attr.stroke]="COLORS.ink"
                     stroke-width="0.96"
                     paint-order="stroke fill"
-                >{{ row.tripClassName }}</text>
+                >
+                    {{ row.tripClassName }}
+                </text>
                 <!-- 列車番号は他ページと同じく下線で全線時刻表へのリンクだと示し、押せるのもここだけ（2026-10-06）。
                      dominant-baseline="central" にすると Chrome が下線を字の上に引くので、基準線は既定のまま
                      0.39em 下げて、種別チップの字と中心をそろえる（central＋0.5px と同じ位置。99 文書追補 14）。
@@ -212,7 +221,9 @@
                     [attr.y]="row.labelY + offset"
                     [attr.font-size]="TRIP_NUMBER_FONT_SIZE"
                     [attr.fill]="COLORS.ink"
-                >{{ row.tripNumber }}</text>
+                >
+                    {{ row.tripNumber }}
+                </text>
 
                 <!-- 図の外の端は「大宮 0740」のように時刻の前に本当の駅名を書く。
                      両端とも図外の列にある列車は外側だけに「南古谷 0442→0445」 -->
@@ -225,7 +236,9 @@
                         [attr.y]="row.centerY + offset"
                         [attr.font-size]="TIME_FONT_SIZE"
                         [attr.fill]="COLORS.ink"
-                    >{{ row.leftLabel }}</text>
+                    >
+                        {{ row.leftLabel }}
+                    </text>
                 }
                 @if (row.rightLabel) {
                     <text
@@ -236,7 +249,9 @@
                         [attr.y]="row.centerY + offset"
                         [attr.font-size]="TIME_FONT_SIZE"
                         [attr.fill]="COLORS.ink"
-                    >{{ row.rightLabel }}</text>
+                    >
+                        {{ row.rightLabel }}
+                    </text>
                 }
 
                 <!-- 出庫: 白抜きの○（図の外の端には描かない）。別の運用からの運番変更は白抜きの□
@@ -315,7 +330,10 @@
                             [attr.x2]="row.connectorX"
                             [attr.y2]="row.connectorY2! + offset"
                         >
-                            <stop offset="0%" [attr.stop-color]="row.color"></stop>
+                            <stop
+                                offset="0%"
+                                [attr.stop-color]="row.color"
+                            ></stop>
                             <stop
                                 offset="100%"
                                 [attr.stop-color]="row.connectorEndColor"
@@ -349,7 +367,9 @@
                 [attr.text-anchor]="p.anchor"
                 [attr.font-size]="LINK_LABEL_FONT_SIZE"
                 [attr.fill]="COLORS.ink"
-            >{{ p.text }}</text>
+            >
+                {{ p.text }}
+            </text>
         }
     </svg>
 </ng-template>

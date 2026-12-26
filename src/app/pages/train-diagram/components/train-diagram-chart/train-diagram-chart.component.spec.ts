@@ -361,7 +361,7 @@ describe('TrainDiagramChartComponent', () => {
         expect(activateSpy).toHaveBeenCalledWith('t2');
     });
 
-    it('臨時の線は 2 2、回送は 6 4 の破線で、定期の線は実線で描く', async () => {
+    it('臨時の線は 6 4、回送は 2 2 の破線で、定期の線は実線で描く', async () => {
         fixture.componentRef.setInput('lines', [
             makeLine('regular', 0, 50),
             makeLine('special', 0, 50, { isSpecial: true }),
@@ -375,8 +375,8 @@ describe('TrainDiagramChartComponent', () => {
                 .querySelector(`polyline[data-trip-id="${tripId}"]`)
                 .getAttribute('stroke-dasharray');
         expect(dash('regular')).toBeNull();
-        expect(dash('special')).toBe('2 2');
-        expect(dash('deadhead')).toBe('6 4');
+        expect(dash('special')).toBe('6 4');
+        expect(dash('deadhead')).toBe('2 2');
     });
 
     it('connector を持つ線を渡すと [data-trip-connector] が点線（stroke-dasharray="2 3"）で描かれる', async () => {
