@@ -12,6 +12,12 @@ import { MatSelectModule } from '@angular/material/select';
 import { addDays, format, parse } from 'date-fns';
 import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-summary-label.util';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
+import {
+    buildCalendarOptions,
+    CalendarOption,
+    encodeCalendarSelection,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
 import { StepNavComponent } from 'src/app/shared/step-nav/step-nav.component';
 import { StepTarget } from 'src/app/shared/step-nav/step-target.type';
@@ -46,6 +52,10 @@ export class TimetableOperationControlsComponent {
     readonly maxDate = input<string | null>(null);
     readonly calendars = input<readonly CalendarDetailsDto[]>([]);
     readonly calendarId = input<string | null>(null);
+    /** ダイヤの欄に定期の下に並べる臨時ダイヤ */
+    readonly specials = input<readonly SpecialCalendarDetailsDto[]>([]);
+    /** 選んでいる臨時ダイヤ（定期なら null） */
+    readonly specialId = input<string | null>(null);
 
     readonly operationNumberChange = output<string>();
     readonly dateChange = output<string>();
@@ -76,15 +86,39 @@ export class TimetableOperationControlsComponent {
         }
     });
 
-    protected calendarLabel(calendar: CalendarDetailsDto): string {
-        return formatCalendarSummaryLabel(calendar);
+    /** 欄の並び（定期の直後にその臨時）。運用表と同じ */
+    protected readonly calendarOptions = computed(() =>
+        buildCalendarOptions(this.calendars(), this.specials()),
+    );
+
+    /** 欄の値。定期は `P`、臨時は `P:S` */
+    protected readonly selectedValue = computed(() => {
+        const calendarId = this.calendarId();
+        return calendarId === null
+            ? null
+            : encodeCalendarSelection({
+                  calendarId,
+                  specialId: this.specialId(),
+              });
+    });
+
+    protected readonly selectedOption = computed(
+        () =>
+            this.calendarOptions().find(
+                (option) => option.value === this.selectedValue(),
+            ) ?? null,
+    );
+
+    /** 欄の各行の文言。臨時は名前だけ（字下げは html） */
+    protected optionLabel(option: CalendarOption): string {
+        return option.special
+            ? option.special.calendarName
+            : formatCalendarSummaryLabel(option.calendar);
     }
 
-    protected readonly selectedCalendar = computed(
-        () =>
-            this.calendars().find((c) => c.calendarId === this.calendarId()) ??
-            null,
-    );
+    protected onCalendar(value: string): void {
+        this.calendarChange.emit(value);
+    }
 
     /** 前後の日のボタン。名前は「11/12」の形。今日より先へは送らない */
     protected readonly neighborDays = computed(

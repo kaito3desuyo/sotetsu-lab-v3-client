@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -27,10 +28,17 @@ import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-fa
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { StationDetailsDto } from 'src/app/libs/station/usecase/dtos/station-details.dto';
 import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
+import {
+    buildCalendarOptions,
+    calendarSelectionUrlParams,
+    decodeCalendarSelection,
+    encodeCalendarSelection,
+} from '../calendar-selection/calendar-selection.util';
 import { AppButtonComponent } from '../app-button/app-button.component';
 import { LazyOptionsDirective } from '../lazy-options/lazy-options.directive';
 import { PanelCardComponent } from '../panel-card/panel-card.component';
@@ -57,6 +65,7 @@ type Form = FormGroup<{
         SegmentToggleComponent,
         PanelCardComponent,
         AppButtonComponent,
+        NgTemplateOutlet,
         DateFnsPipe,
         LazyOptionsDirective,
     ],
@@ -68,6 +77,8 @@ export class TimetableSearchCardComponent {
 
     /** 表示中のダイヤ。渡さなければ今日のダイヤ（モック 10）。 */
     readonly calendarId = input<CalendarDetailsDto['calendarId'] | null>(null);
+    /** 表示中の臨時ダイヤ。渡せば calendarId の組として臨時を選んだ状態で始める。 */
+    readonly specialId = input<string | null>(null);
     readonly tripDirection = input<number>(ETripDirection.INBOUND);
     /** 表示中の駅。渡せば「駅を指定して検索する」を入れた状態で始める。 */
     readonly stationId = input<StationDetailsDto['stationId'] | null>(null);
@@ -96,6 +107,11 @@ export class TimetableSearchCardComponent {
     );
 
     readonly calendars = inject(CalendarListState).calendars;
+    readonly #specials = inject(SpecialCalendarListState).specials;
+    /** 欄の並び。`calendarId` フォームの値は `encodeCalendarSelection` の文字列 */
+    readonly options = computed(() =>
+        buildCalendarOptions(this.calendars(), this.#specials()),
+    );
     readonly #routeStations = inject(RouteStationListState).routeStations;
     readonly #agencies = inject(AgencyListState).agencies;
     /** 駅 select の選択肢を「会社名 路線名」でまとめる（ユーザー指示 2026-09-23）。 */
@@ -111,9 +127,9 @@ export class TimetableSearchCardComponent {
         this.form.controls.stationId.valueChanges,
         { initialValue: this.form.controls.stationId.value },
     );
-    readonly selectedCalendar = computed(() =>
-        this.calendars().find(
-            (calendar) => calendar.calendarId === this.#selectedCalendarId(),
+    readonly selectedOption = computed(() =>
+        this.options().find(
+            (option) => option.value === this.#selectedCalendarId(),
         ),
     );
     readonly selectedStation = computed(() => {
@@ -127,12 +143,24 @@ export class TimetableSearchCardComponent {
     readonly #todaysCalendarId = inject(TodaysCalendarListState)
         .todaysCalendarId;
 
-    readonly #initialState = computed(() => ({
-        calendarId: this.calendarId() || (this.#todaysCalendarId() ?? ''),
-        tripDirection: this.tripDirection(),
-        searchByStation: !!this.stationId(),
-        stationId: this.stationId() ?? '',
-    }));
+    /** 今日の定期ダイヤ（今日の臨時があっても、臨時でなく定期で開く） */
+    readonly #todaysSelection = computed(() => {
+        const calendarId = this.#todaysCalendarId();
+        return calendarId ? { calendarId, specialId: null } : null;
+    });
+
+    readonly #initialState = computed(() => {
+        const calendarId = this.calendarId();
+        const selection = calendarId
+            ? { calendarId, specialId: this.specialId() }
+            : this.#todaysSelection();
+        return {
+            calendarId: selection ? encodeCalendarSelection(selection) : '',
+            tripDirection: this.tripDirection(),
+            searchByStation: !!this.stationId(),
+            stationId: this.stationId() ?? '',
+        };
+    });
 
     constructor() {
         this.form.controls.searchByStation.valueChanges
@@ -157,14 +185,21 @@ export class TimetableSearchCardComponent {
     }
 
     submit(): void {
-        const { calendarId, tripDirection, searchByStation, stationId } =
-            this.form.getRawValue();
+        const {
+            calendarId: value,
+            tripDirection,
+            searchByStation,
+            stationId,
+        } = this.form.getRawValue();
+        const selection = decodeCalendarSelection(value);
+        if (!selection) return;
+        const calendarParams = calendarSelectionUrlParams(selection);
         const navigation = searchByStation
             ? this.#router.navigate([
                   'timetable',
                   'station',
                   {
-                      calendar_id: calendarId,
+                      ...calendarParams,
                       station_id: stationId,
                       trip_direction: tripDirection,
                   },
@@ -173,7 +208,7 @@ export class TimetableSearchCardComponent {
                   'timetable',
                   'all-line',
                   {
-                      calendar_id: calendarId,
+                      ...calendarParams,
                       trip_direction: tripDirection,
                   },
               ]);

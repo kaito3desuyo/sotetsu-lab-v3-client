@@ -11,6 +11,8 @@ import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sig
 import { RouteService } from 'src/app/libs/route/usecase/route.service';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
+import { setSpecialCalendars } from 'src/app/global-states/testing/set-special-calendars';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { TrainLocationStore } from '../stores/train-location.store';
 import { TrainLocationService } from './train-location.service';
 
@@ -227,6 +229,117 @@ describe('TrainLocationService（時刻断面をまとめて取る）', () => {
 
             expect(store.operationIds()).toEqual([]);
             expect(findManyOperationsByCalendarId).not.toHaveBeenCalled();
+        });
+    });
+    describe('臨時ダイヤ S を選んだ時刻指定', () => {
+        const P = 'p-cal';
+        const S = 's-cal';
+        const OTHER = 'other-special';
+        const special = (
+            calendarId: string,
+            replacedTripIds: string[] = [],
+            parentCalendarIds: string[] = [P],
+        ): SpecialCalendarDetailsDto =>
+            ({
+                calendarId,
+                calendarName: calendarId,
+                parentCalendarIds,
+                replacedTripIds,
+            }) as unknown as SpecialCalendarDetailsDto;
+        const trip = (tripId: string, calendarId: string) => ({
+            tripId,
+            calendarId,
+        });
+        const blocks = {
+            0: [
+                { trips: [trip('regular', P), trip('replaced', P)] },
+                { trips: [trip('onS', S)] },
+                { trips: [trip('onOther', OTHER)] },
+                { trips: [trip('replaced2', P)] },
+            ],
+            1: [],
+        };
+
+        function loadSpecials(loaded: boolean): void {
+            setSpecialCalendars(
+                [special(S, ['replaced', 'replaced2']), special(OTHER)],
+                loaded,
+            );
+        }
+
+        beforeEach(() => {
+            store.setMode('specified');
+            store.setCalendarId(P);
+            store.setSpecialId(S);
+            findManyByCalendarId.mockReturnValue(of(blocks));
+        });
+
+        it('列車は臨時込みで取り、S が置き換える列車と S でない臨時の列車を外す', async () => {
+            loadSpecials(true);
+
+            await lastValueFrom(service.fetchTripBlocks());
+
+            expect(findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: P,
+                fields: expect.objectContaining({
+                    trip: expect.arrayContaining(['calendarId']),
+                }),
+                includeSpecials: true,
+            });
+            const ids = Object.values(store.tripBlocksByDirection())
+                .flat()
+                .flatMap((block) => block.trips?.map((t) => t.tripId));
+            expect(ids).toEqual(['regular', 'onS']);
+        });
+
+        it('運用とつながりは asSpecial: S で取る', async () => {
+            loadSpecials(true);
+
+            await lastValueFrom(service.fetchItineraryLinks());
+            await lastValueFrom(service.fetchOperationIds());
+
+            expect(findManyItineraryLinks).toHaveBeenCalledWith({
+                calendarId: P,
+                asSpecial: S,
+            });
+            expect(findManyOperationsByCalendarId).toHaveBeenCalledWith({
+                calendarId: P,
+                asSpecial: S,
+            });
+        });
+
+        it('臨時の一覧が取れていないときは、親の定期の取り方のまま', async () => {
+            loadSpecials(false);
+
+            await lastValueFrom(service.fetchTripBlocks());
+
+            expect(findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: P,
+                fields: TRIP_BLOCK_TIMELINE_FIELDS,
+            });
+            const ids = Object.values(store.tripBlocksByDirection())
+                .flat()
+                .flatMap((block) => block.trips?.map((t) => t.tripId));
+            expect(ids).toHaveLength(5);
+        });
+
+        it('現在時刻モードは、specialId があっても今の取り方のまま', async () => {
+            loadSpecials(true);
+            store.setMode('now');
+
+            await lastValueFrom(service.fetchTripBlocks());
+            await lastValueFrom(service.fetchItineraryLinks());
+            await lastValueFrom(service.fetchOperationIds());
+
+            expect(findManyByCalendarIds).toHaveBeenCalledWith({
+                calendarIds: ['reg', 'sp'],
+                fields: TRIP_BLOCK_TIMELINE_FIELDS,
+            });
+            expect(findManyByCalendarId).not.toHaveBeenCalled();
+            expect(findManyItineraryLinks).toHaveBeenCalledWith({
+                date: railwayDateKey(),
+            });
+            expect(findManyActive).toHaveBeenCalled();
         });
     });
 });

@@ -50,16 +50,21 @@ export class TimetableOperationService {
         operationNumber: string;
         date: string | null;
         calendarId: string | null;
+        /** ダイヤの形で選んだ臨時ダイヤ。日付の形では使わない */
+        specialId?: string | null;
         viewKind: OperationViewKind;
         forceReload?: boolean;
     }): Observable<void> {
         const { operationNumber, date, calendarId, viewKind, forceReload } =
             params;
         const seq = this.#store.nextFetchSeq();
+        const specialId =
+            viewKind !== 'calendar' && date ? null : (params.specialId ?? null);
         const latest = (): boolean => this.#store.isLatestFetch(seq);
         this.#store.start({
             operationNumber,
             date: viewKind === 'calendar' ? null : date,
+            specialId,
             viewKind,
         });
         this.#store.enableLoading();
@@ -119,7 +124,9 @@ export class TimetableOperationService {
                         ? r.active
                               .filter((c) => c.kind === 'special')
                               .map((c) => c.calendarId)
-                        : [],
+                        : specialId
+                          ? [specialId]
+                          : [],
                 );
                 this.#store.setSightings(r.sightings);
                 this.#store.setFormationNumbers(r.formations);
@@ -133,6 +140,7 @@ export class TimetableOperationService {
                           })
                         : this.#operationService.findManyByCalendarId({
                               calendarId: cid,
+                              ...(specialId ? { asSpecial: specialId } : {}),
                               forceReload,
                           })
                 ).pipe(
@@ -150,7 +158,11 @@ export class TimetableOperationService {
                                 // 日付の形は、その日の臨時の決まりで列車を選ばせる（臨時の日の列車が定期と重ならない）
                                 .findOneWithTrips({
                                     operationId: op.operationId,
-                                    ...(byDate ? { date: date! } : {}),
+                                    ...(byDate
+                                        ? { date: date! }
+                                        : specialId
+                                          ? { asSpecial: specialId }
+                                          : {}),
                                     forceReload,
                                 })
                                 .pipe(catchError(() => fail(null))),
@@ -158,12 +170,23 @@ export class TimetableOperationService {
                                 .findManyItineraryLinks(
                                     byDate
                                         ? { date: date!, forceReload }
-                                        : { calendarId: cid, forceReload },
+                                        : {
+                                              calendarId: cid,
+                                              ...(specialId
+                                                  ? { asSpecial: specialId }
+                                                  : {}),
+                                              forceReload,
+                                          },
                                 )
                                 .pipe(catchError(() => fail([]))),
+                            // 臨時を選んだときは、親と臨時の列車の時刻を両方取る
                             times: this.#fetchTimesByTripId(
-                                byDate ? calendarIds : [cid],
-                                byDate,
+                                byDate
+                                    ? calendarIds
+                                    : specialId
+                                      ? [cid, specialId]
+                                      : [cid],
+                                byDate || !!specialId,
                                 forceReload,
                             ).pipe(
                                 catchError(() =>
@@ -277,7 +300,7 @@ export class TimetableOperationService {
 
     /**
      * そのダイヤ（日付で開いたときはその日の組）の全列車の時刻を、列車 id ごとに stopSequence 順で。
-     * ダイヤで開いたときは今までどおり calendarId で取る
+     * ダイヤで開いたときは今までどおり calendarId で取る（臨時を選んだときは親と臨時を calendarIds で取る）
      */
     #fetchTimesByTripId(
         calendarIds: string[],

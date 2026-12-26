@@ -282,4 +282,54 @@ describe('TimetableAllLineTableComponent の編集操作', () => {
             'undefined',
         );
     });
+
+    it('臨時ダイヤ S を選んでいるときは、どのダイヤの列車でも運用番号のリンクを親の定期と S の組にする', () => {
+        const withList = (tripId: string, calendarId: string) =>
+            ({
+                ...trip,
+                tripId,
+                calendarId,
+                tripOperationLists: [
+                    {
+                        operationId: 'op-regular',
+                        operation: { operationNumber: '95G' },
+                    },
+                ],
+            }) as unknown as TripDetailsDto;
+        fixture.componentRef.setInput('trips', [
+            withList('regular', 'c1'),
+            withList('special', 'sp-1'),
+        ]);
+        fixture.componentRef.setInput(
+            'operationScope',
+            buildCalendarOperationScope(
+                'c1',
+                new Map([
+                    [
+                        'c1',
+                        [{ operationId: 'op-regular', operationNumber: '95G' }],
+                    ],
+                    [
+                        'sp-1',
+                        [{ operationId: 'op-regular', operationNumber: '95G' }],
+                    ],
+                ]),
+            ),
+        );
+        fixture.componentRef.setInput('specialId', 'sp-1');
+        fixture.detectChanges();
+
+        const links = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'app-operation-number-tag a',
+            ),
+        ) as HTMLAnchorElement[];
+        expect(links).toHaveLength(2);
+        for (const link of links) {
+            expect(link).toHaveAttribute(
+                'href',
+                '/timetable/operation;operation_number=95G;calendar_id=c1;special_id=sp-1',
+            );
+        }
+    });
 });

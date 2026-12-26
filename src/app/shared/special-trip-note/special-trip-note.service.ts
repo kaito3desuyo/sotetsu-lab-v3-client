@@ -83,11 +83,44 @@ export class SpecialTripNoteService {
      * 臨時ダイヤの列車は臨時の運用、それ以外は開いた定期ダイヤの運用を読むため。
      * 開いた定期ダイヤの運用は臨時の一覧（context$）を待たずに取り始め、臨時の運用だけ一覧が届いてから取る。
      * 1 つのダイヤの運用が取れなかったときは、そのダイヤは空として扱う（先頭の行を使う）。
+     *
+     * specialId（臨時ダイヤ S の日）を渡すと、S の日に有効な運用だけを 1 回取り
+     * （`asSpecial`）、開いた定期ダイヤと S の両方をその運用に結ぶ。ほかの臨時の運用は取らない。
+     * 呼び出し側は文脈の取得を context$ の購読に頼るので、S のときも context$ を購読する。
      */
     fetchOperationScope(
         openCalendarId: string,
         context$: Observable<SpecialTripContext | null>,
+        specialId: string | null = null,
     ): Observable<CalendarOperationScope> {
+        if (specialId) {
+            // 文脈（◆ と注記）は呼び出し側が context$ の購読で store に入れる。
+            // S のときも取り損ねないよう、運用と一緒に必ず購読する（結果は使わない）
+            const operations$ = this.#operationService
+                .findManyByCalendarId({
+                    calendarId: openCalendarId,
+                    asSpecial: specialId,
+                })
+                .pipe(catchError(() => of([])));
+            return forkJoin([operations$, context$]).pipe(
+                map(([list]) => {
+                    const scope = buildCalendarOperationScope(
+                        openCalendarId,
+                        new Map([[openCalendarId, list]]),
+                    );
+                    const ids = scope.idsByCalendarId.get(openCalendarId);
+                    return ids
+                        ? {
+                              ...scope,
+                              idsByCalendarId: new Map([
+                                  [openCalendarId, ids],
+                                  [specialId, ids],
+                              ]),
+                          }
+                        : scope;
+                }),
+            );
+        }
         const operationsOf = (calendarId: string) =>
             this.#operationService
                 .findManyByCalendarId({ calendarId })

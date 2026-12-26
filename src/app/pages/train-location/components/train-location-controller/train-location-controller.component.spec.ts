@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { FilterChipsComponent } from 'src/app/shared/filter-chips/filter-chips.component';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { TrainLocationControllerComponent } from './train-location-controller.component';
 
 describe('TrainLocationControllerComponent', () => {
@@ -194,6 +195,41 @@ describe('TrainLocationControllerComponent', () => {
             });
 
             expect(() => component.openTimePicker(input)).not.toThrow();
+        });
+    });
+    describe('臨時ダイヤ', () => {
+        const special = {
+            calendarId: 'special-1',
+            calendarName: '埼スタ臨',
+            startDate: '2026-03-14',
+            parentCalendarIds: ['calendar-1'],
+        } as unknown as SpecialCalendarDetailsDto;
+
+        it('欄に、定期の直後にその臨時の行が並ぶ', () => {
+            fixture.componentRef.setInput('specials', [special]);
+
+            expect(
+                component.calendarOptions().map((option) => option.value),
+            ).toEqual(['calendar-1', 'calendar-1:special-1']);
+        });
+
+        it('臨時を選んでいるときは、欄の値が P:S で、題の字に臨時の名前が付く', () => {
+            fixture.componentRef.setInput('mode', 'specified');
+            fixture.componentRef.setInput('calendarId', 'calendar-1');
+            fixture.componentRef.setInput('specialId', 'special-1');
+            fixture.componentRef.setInput('specials', [special]);
+            fixture.detectChanges();
+
+            expect(component.selectedCalendarValue()).toBe(
+                'calendar-1:special-1',
+            );
+            expect(component.calendarLabel()).toContain('埼スタ臨');
+        });
+
+        it('選んだ値（P か P:S）をそのまま emit する', () => {
+            const spy = jest.spyOn(component.calendarIdChange, 'emit');
+            component.onCalendarChange('calendar-1:special-1');
+            expect(spy).toHaveBeenCalledWith('calendar-1:special-1');
         });
     });
 });

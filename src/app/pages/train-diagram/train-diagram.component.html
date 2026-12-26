@@ -26,6 +26,8 @@
     >
         <app-train-diagram-controller
             [calendarId]="calendarId()"
+            [specialId]="specialId()"
+            [specials]="specials()"
             [date]="date()"
             [selectedRouteIds]="selectedRouteIds()"
             [directionFilter]="directionFilter()"
@@ -128,6 +130,7 @@
             <app-train-diagram-info-panel
                 [info]="info"
                 [calendarId]="infoCalendarId()"
+                [specialId]="specialId()"
                 [canPost]="showTodayParts()"
                 (closed)="onInfoPanelClosed()"
                 (heightChange)="onInfoPanelHeightChange($event)"

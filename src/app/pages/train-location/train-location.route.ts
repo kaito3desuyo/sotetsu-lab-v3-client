@@ -1,4 +1,5 @@
 import { Route } from '@angular/router';
+import { specialCalendarListResolver } from 'src/app/core/resolvers/special-calendar-list.resolver';
 import { pageResolver } from 'src/app/core/resolvers/page.resolver';
 import { TrainLocationService } from './services/train-location.service';
 
@@ -12,6 +13,7 @@ export const TRAIN_LOCATION_ROUTES: Route[] = [
         providers: [TrainLocationService],
         resolve: {
             from: pageResolver(),
+            specialCalendars: specialCalendarListResolver,
         },
         data: {
             title: '列車位置情報',

@@ -197,6 +197,115 @@ describe('TimetableAllLineStore', () => {
         expect(store.stations().map((s) => s.stationId)).toEqual(['st-9']);
         expect(store.selectedRouteIds()).toEqual(['route-9']);
     });
+    describe('臨時ダイヤの選択', () => {
+        /** calendarId を持つ列車 1 本のブロック（tripId は `<ブロック ID>-trip`） */
+        const blockOf = (
+            tripBlockId: string,
+            calendarId: string,
+            time: string,
+        ): never => {
+            const b = block(tripBlockId, time) as unknown as {
+                trips: { calendarId?: string }[];
+            };
+            b.trips[0].calendarId = calendarId;
+            return b as never;
+        };
+        const blocks = [
+            blockOf('regular', 'P', '09:00:00'),
+            blockOf('replaced', 'P', '09:30:00'),
+            blockOf('onS', 'S', '10:00:00'),
+            blockOf('onOther', 'O', '11:00:00'),
+        ];
+        const context = {
+            openCalendarId: 'P',
+            specials: [
+                {
+                    calendarId: 'S',
+                    calendarName: '花博臨',
+                    dates: '3/19',
+                    operatingDates: ['2027-03-19'],
+                    replacedTripIds: ['replaced-trip'],
+                },
+                {
+                    calendarId: 'O',
+                    calendarName: '別の臨',
+                    dates: '3/20',
+                    operatingDates: ['2027-03-20'],
+                    replacedTripIds: [],
+                },
+            ],
+            cancelDates: null,
+        } as never;
+        const setUp = () => {
+            const store = TestBed.inject(TimetableAllLineStore);
+            store.setStations([station('st-1', 'r1')]);
+            store.setTripDirection(1);
+            store.setTripBlocks(blocks);
+            store.setSpecialTripContext(context);
+            return store;
+        };
+        const tripIds = (store: {
+            trips: () => { tripId: string }[];
+        }): string[] => store.trips().map((trip) => trip.tripId);
+
+        it('setCalendarSelection は calendarId と specialId を一度に書く', () => {
+            const store = TestBed.inject(TimetableAllLineStore);
+            expect(store.specialId()).toBeNull();
+
+            store.setCalendarSelection({ calendarId: 'P', specialId: 'S' });
+            expect(store.calendarId()).toBe('P');
+            expect(store.specialId()).toBe('S');
+
+            store.setCalendarSelection(null);
+            expect(store.calendarId()).toBeNull();
+            expect(store.specialId()).toBeNull();
+        });
+
+        it('定期（specialId なし）は、臨時の列車も混ぜて全部出す', () => {
+            const store = setUp();
+            store.setCalendarSelection({ calendarId: 'P', specialId: null });
+
+            expect(tripIds(store).sort()).toEqual([
+                'onOther-trip',
+                'onS-trip',
+                'regular-trip',
+                'replaced-trip',
+            ]);
+        });
+
+        it('臨時 S は、S が置き換える列車と S でない臨時の列車を外す', () => {
+            const store = setUp();
+            store.setCalendarSelection({ calendarId: 'P', specialId: 'S' });
+
+            expect(tripIds(store)).toEqual(['regular-trip', 'onS-trip']);
+        });
+
+        it('S から定期へ移ると、外した列車が戻る（取り直さない）', () => {
+            const store = setUp();
+            store.setCalendarSelection({ calendarId: 'P', specialId: 'S' });
+            expect(store.trips()).toHaveLength(2);
+
+            store.setCalendarSelection({ calendarId: 'P', specialId: null });
+            expect(store.trips()).toHaveLength(4);
+        });
+
+        it('文脈が取れていない（null）ときは絞らない', () => {
+            const store = setUp();
+            store.setSpecialTripContext(null);
+            store.setCalendarSelection({ calendarId: 'P', specialId: 'S' });
+
+            expect(store.trips()).toHaveLength(4);
+        });
+
+        it('S を替えると 1 ページ目に戻る', () => {
+            const store = setUp();
+            store.setPageSettings({ pageIndex: 3, pageSize: 10, length: 0 });
+            store.setCalendarSelection({ calendarId: 'P', specialId: 'S' });
+
+            expect(store.pagination().pageIndex).toBe(0);
+        });
+    });
+
     describe('並び順の受け渡し（TransferState）', () => {
         const ORDER_KEY = makeStateKey<unknown>('timetable-all-line-order');
         // 入力順 x, y, z の並べ替え結果は y(9:00), x(10:00), z(11:00)

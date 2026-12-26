@@ -76,6 +76,25 @@ describe('buildDiagramModel', () => {
         expect(buildDiagramModel(input)).toEqual(buildDiagramModel(input));
     });
 
+    it('臨時ダイヤ S を選んでいるときだけ、情報カードの全線時刻表のリンクに special_id を付ける', () => {
+        const withSpecial = buildDiagramModel({
+            ...input,
+            calendarId: 'cal-1',
+            specialId: 'sp-1',
+        });
+        const without = buildDiagramModel({ ...input, calendarId: 'cal-1' });
+
+        expect(withSpecial.selectedTripInfo?.detailLink[2]).toEqual(
+            expect.objectContaining({
+                calendar_id: 'cal-1',
+                special_id: 'sp-1',
+            }),
+        );
+        expect(without.selectedTripInfo?.detailLink[2]).not.toHaveProperty(
+            'special_id',
+        );
+    });
+
     it('列車が 0 本なら線も折り返しも出さない', () => {
         const model = buildDiagramModel({
             ...input,

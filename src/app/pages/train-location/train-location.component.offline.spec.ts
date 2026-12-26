@@ -364,6 +364,24 @@ describe('TrainLocationComponent の圏外の保存', () => {
             expect(restore).not.toHaveBeenCalled();
         });
 
+        it('臨時 S を選んでいるときだけ、目撃の保存の条件に specialId を足す', async () => {
+            store.setSpecialId('sp-1');
+            sightings$ = new Observable<boolean>((subscriber) => {
+                store.setOperationSightingTimeCrossSection('51', crossSection);
+                subscriber.next(true);
+                subscriber.complete();
+            });
+
+            await component.fetchOperationSightings(['51']);
+
+            expect(save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    key: 'TrainLocationSightings',
+                    conditions: { ...sightingConditions(), specialId: 'sp-1' },
+                }),
+            );
+        });
+
         it('新しく取るものが無かったときは保存しない', async () => {
             sightings$ = of(false);
 

@@ -95,6 +95,13 @@ describe('TrainDiagramStore', () => {
         expect(store.calendarId()).toBe('cal-1');
     });
 
+    it('setSpecialId / specialId が同期する（初期は null）', () => {
+        const store = TestBed.inject(TrainDiagramStore);
+        expect(store.specialId()).toBeNull();
+        store.setSpecialId('s-1');
+        expect(store.specialId()).toBe('s-1');
+    });
+
     it('setSelectedRouteIds / selectedRouteIds が同期する', () => {
         const store = TestBed.inject(TrainDiagramStore);
         store.setSelectedRouteIds(['route-1', 'route-2']);

@@ -4,7 +4,6 @@ import {
     Injectable,
     makeStateKey,
     PLATFORM_ID,
-    signal,
     TransferState,
 } from '@angular/core';
 import { Observable, of } from 'rxjs';
@@ -22,7 +21,6 @@ import {
     TripBlockFields,
 } from 'src/app/libs/trip-block/usecase/trip-block-fields';
 import { SpecialTripNoteService } from 'src/app/shared/special-trip-note/special-trip-note.service';
-import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
@@ -49,6 +47,7 @@ const TIMETABLE_STATION_FIELDS: TripBlockFields = {
  */
 type StationPayload = {
     calendarId: string;
+    specialId: string | null;
     tripDirection: number;
     stationId: string;
     tripBlocks: TripBlockWithTripsDto[];
@@ -71,8 +70,14 @@ export class TimetableStationService {
     readonly #specialTripNoteService = inject(SpecialTripNoteService);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
 
-    /** 臨時の運転日と運休日の文言（◆ と注記の元）。取れていないときは null */
-    readonly specialTripContext = signal<SpecialTripContext | null>(null);
+    /**
+     * 臨時の運転日と運休日の文言（◆ と注記の元）。取れていないときは null。
+     * 臨時 S を選んだときの列車の絞り込みにも使うので、ストアが持つ
+     */
+    readonly specialTripContext = this.#store.specialTripContext;
+
+    /** `operationScope` を取った臨時ダイヤ（定期なら null）。S が替わったら前の範囲は使わない */
+    #operationScopeSpecialId: string | null = null;
 
     /** 今回の `fetchTrips` が、サーバーの削った配列で埋めたか（全量は未取得） */
     #usedTransferredTrips = false;
@@ -108,11 +113,13 @@ export class TimetableStationService {
         if (
             this.specialTripContext()?.openCalendarId !== calendar?.calendarId
         ) {
-            this.specialTripContext.set(null);
+            this.#store.setSpecialTripContext(null);
         }
+        const specialId = this.#store.specialId();
         if (
             this.#store.operationScope()?.openCalendarId !==
-            calendar?.calendarId
+                calendar?.calendarId ||
+            this.#operationScopeSpecialId !== specialId
         ) {
             this.#store.setOperationScope(null);
         }
@@ -122,7 +129,7 @@ export class TimetableStationService {
             .pipe(
                 tap((context) => {
                     if (calendar.calendarId === this.#store.calendarId()) {
-                        this.specialTripContext.set(context);
+                        this.#store.setSpecialTripContext(context);
                     }
                 }),
                 shareReplay(1),
@@ -130,11 +137,15 @@ export class TimetableStationService {
         // 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。
         // 開いたダイヤの運用は臨時の一覧を待たずに取り始める。取れなくても失敗にはしない
         return this.#specialTripNoteService
-            .fetchOperationScope(calendar.calendarId, context$)
+            .fetchOperationScope(calendar.calendarId, context$, specialId)
             .pipe(
                 tap((scope) => {
-                    if (calendar.calendarId === this.#store.calendarId()) {
+                    if (
+                        calendar.calendarId === this.#store.calendarId() &&
+                        specialId === this.#store.specialId()
+                    ) {
                         this.#store.setOperationScope(scope);
+                        this.#operationScopeSpecialId = specialId;
                     }
                 }),
                 map(() => undefined),
@@ -189,6 +200,7 @@ export class TimetableStationService {
                     if (this.#isServer) {
                         this.#transferState.set(STATION_PAYLOAD_KEY, {
                             calendarId,
+                            specialId: this.#store.specialId(),
                             tripDirection,
                             stationId,
                             tripBlocks: pruneStationTripBlocks(
@@ -226,6 +238,7 @@ export class TimetableStationService {
             !payload ||
             this.#queryInvalidator.requestCache('timetable') === 'reload' ||
             payload.calendarId !== this.#store.calendarId() ||
+            payload.specialId !== this.#store.specialId() ||
             payload.tripDirection !== this.#store.tripDirection() ||
             payload.stationId !== this.#store.stationId()
         ) {

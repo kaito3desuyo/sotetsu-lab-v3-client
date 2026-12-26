@@ -10,7 +10,7 @@ import {
     PLATFORM_ID,
     signal,
 } from '@angular/core';
-import { isPlatformServer } from '@angular/common';
+import { isPlatformServer, NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -52,6 +52,16 @@ import {
     buildStationGroups,
     findNeighborStations,
 } from 'src/app/shared/station-groups.util';
+import {
+    buildCalendarOptions,
+    calendarSelectionUrlParams,
+    decodeCalendarSelection,
+    encodeCalendarSelection,
+    isSameCalendarSelection,
+    readCalendarSelectionParams,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
+import { narrowContextToSpecial } from 'src/app/shared/special-day/special-day-trips.util';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { findInboundDirection } from 'src/app/shared/inbound-direction.util';
 import { SpecialTripNoteComponent } from 'src/app/shared/special-trip-note/special-trip-note.component';
 import { buildSpecialTripMarks } from 'src/app/shared/special-trip-note/special-trip-note.util';
@@ -79,6 +89,7 @@ export const ALL_LINE_OPTION = '__all-line__';
         MatFormFieldModule,
         MatProgressBarModule,
         MatSelectModule,
+        NgTemplateOutlet,
         DateFnsPipe,
         ControlBandComponent,
         EmptyStateComponent,
@@ -105,6 +116,7 @@ export class TimetableStationComponent {
     readonly #timetableStationService = inject(TimetableStationService);
     readonly #todaysCalendarListState = inject(TodaysCalendarListState);
     readonly #calendarListState = inject(CalendarListState);
+    readonly #specialCalendarListState = inject(SpecialCalendarListState);
     readonly #routeStationListState = inject(RouteStationListState);
     readonly #agencyListState = inject(AgencyListState);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
@@ -156,6 +168,8 @@ export class TimetableStationComponent {
     readonly skeletonHours = Array.from({ length: 4 }, (_, i) => i);
     readonly skeletonCells = Array.from({ length: 6 }, (_, i) => i);
     readonly calendarId = this.#store.calendarId;
+    /** 選んでいる臨時ダイヤ（定期なら null） */
+    readonly specialId = this.#store.specialId;
     readonly stationId = this.#store.stationId;
     readonly tripDirection = this.#store.tripDirection;
     readonly calendar = this.#store.calendar;
@@ -195,6 +209,41 @@ export class TimetableStationComponent {
         ),
     );
 
+    readonly specials = this.#specialCalendarListState.specials;
+    /** ダイヤの欄の並び（定期の直後にその臨時）。運用表と同じ */
+    readonly calendarOptions = computed(() =>
+        buildCalendarOptions(this.calendars(), this.specials()),
+    );
+    /** ダイヤの欄の値（`encodeCalendarSelection`） */
+    readonly selectedCalendarValue = computed(() => {
+        const calendarId = this.calendarId();
+        return calendarId === null
+            ? null
+            : encodeCalendarSelection({
+                  calendarId,
+                  specialId: this.specialId(),
+              });
+    });
+    /** 選択肢を作る前（lazy-options）の欄の表示に使う、選んでいる行 */
+    readonly selectedCalendarOption = computed(() => {
+        const value = this.selectedCalendarValue();
+        return this.calendarOptions().find((option) => option.value === value);
+    });
+    /** 選んでいる臨時ダイヤの名前。一覧に無ければ文脈から引く */
+    readonly specialName = computed(() => {
+        const specialId = this.specialId();
+        if (!specialId) return null;
+        return (
+            this.specials().find((s) => s.calendarId === specialId)
+                ?.calendarName ??
+            this.#store
+                .specialTripContext()
+                ?.specials.find((s) => s.calendarId === specialId)
+                ?.calendarName ??
+            null
+        );
+    });
+
     /** 題名。駅名・方向・ダイヤは取ったデータから作る（題名のためだけに API を叩かない） */
     readonly pageTitle = computed(() => {
         const stationName = this.stationOptions().find(
@@ -206,15 +255,27 @@ export class TimetableStationComponent {
             [
                 tripDirectionLabel.get(this.tripDirection()),
                 calendar ? formatCalendarSummaryLabel(calendar) : null,
+                this.specialName(),
             ],
         );
     });
 
+    /**
+     * 印と注記に使う臨時の文脈。臨時 S を選んでいるときは S の 1 つに絞る（◇ は出さない）。
+     * 文脈が取れていない間は null（親の定期の姿）
+     */
+    readonly #specialContext = computed(() =>
+        narrowContextToSpecial(
+            this.#store.specialTripContext(),
+            this.specialId(),
+        ),
+    );
+
     /** 表に出ている列車の ◆ と、表の下の注記（臨時の運転日・運休日） */
     readonly #specialTrips = computed(() =>
         buildSpecialTripMarks(
-            this.#timetableStationService.specialTripContext(),
-            this.#store.trips(),
+            this.#specialContext(),
+            this.#store.visibleTrips(),
             this.calendarId(),
         ),
     );
@@ -232,6 +293,9 @@ export class TimetableStationComponent {
                 (station) => station.stationId === this.stationId(),
             )?.stationName,
             calendar: this.selectedCalendar(),
+            special: this.specialName()
+                ? { calendarName: this.specialName()! }
+                : null,
             directionLabel: tripDirectionLabel.get(this.tripDirection()),
         }),
     );
@@ -263,10 +327,7 @@ export class TimetableStationComponent {
         this.#route.paramMap
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((paramMap) => {
-                const calendarIdParam = readUrlParam(
-                    paramMap.get('calendar_id'),
-                    parseUuid,
-                );
+                const selectionParams = readCalendarSelectionParams(paramMap);
                 const stationIdParam = readUrlParam(
                     paramMap.get('station_id'),
                     parseUuid,
@@ -281,7 +342,7 @@ export class TimetableStationComponent {
                 // （一覧が空のときは、読み込みの失敗と区別できないので判定しない）
                 const stations = this.stationOptions();
                 if (
-                    calendarIdParam.kind === 'invalid' ||
+                    selectionParams.kind === 'invalid' ||
                     stationIdParam.kind === 'invalid' ||
                     tripDirectionParam.kind === 'invalid' ||
                     (stationIdParam.kind === 'ok' &&
@@ -300,10 +361,11 @@ export class TimetableStationComponent {
                 }
 
                 // 値が無いものは今までどおり補う
-                const rawCalendarId =
-                    calendarIdParam.kind === 'ok'
-                        ? calendarIdParam.value
+                const urlSelection =
+                    selectionParams.kind === 'ok'
+                        ? selectionParams.value
                         : null;
+                const rawCalendarId = urlSelection?.calendarId ?? null;
                 const rawStationId =
                     stationIdParam.kind === 'ok' ? stationIdParam.value : null;
                 const tripDirection =
@@ -351,11 +413,23 @@ export class TimetableStationComponent {
                 const stationId = rawStationId;
 
                 if (calendarId) {
-                    this.#ssrResponse.addCacheTags([
-                        calendarCacheTag(calendarId),
-                    ]);
+                    this.#ssrResponse.addCacheTags(
+                        urlSelection?.specialId
+                            ? [
+                                  calendarCacheTag(calendarId),
+                                  calendarCacheTag(urlSelection.specialId),
+                              ]
+                            : [calendarCacheTag(calendarId)],
+                    );
                 }
-                this.#store.setCalendarId(calendarId);
+                this.#store.setCalendarSelection(
+                    calendarId
+                        ? {
+                              calendarId,
+                              specialId: urlSelection?.specialId ?? null,
+                          }
+                        : null,
+                );
                 this.#store.setStationId(stationId);
                 this.#store.setTripDirection(tripDirection);
 
@@ -376,8 +450,13 @@ export class TimetableStationComponent {
         this.#store.setHasFetchedTimetable(false);
 
         try {
+            const requestedSpecialId = this.#store.specialId();
+            // 圏外用の保存の鍵。定期のときは前と同じ形にする（S のときだけ specialId を足す）
             const conditions = {
                 calendarId: this.#store.calendarId(),
+                ...(requestedSpecialId
+                    ? { specialId: requestedSpecialId }
+                    : {}),
                 stationId: this.#store.stationId(),
                 tripDirection: this.#store.tripDirection(),
             };
@@ -418,6 +497,20 @@ export class TimetableStationComponent {
                 this.#store.isLatestFetch(seq) &&
                 results[0].status === 'fulfilled' &&
                 results[0].value === false
+            ) {
+                this.#markNotFound();
+                return;
+            }
+            // 臨時 S を指す URL で、文脈が届いたのに S が一覧に無いときは、見つからない表示にする
+            // （文脈が取れなかった null は親の定期の姿で出す）
+            const context = this.#store.specialTripContext();
+            if (
+                this.#store.isLatestFetch(seq) &&
+                requestedSpecialId &&
+                context &&
+                !context.specials.some(
+                    (s) => s.calendarId === requestedSpecialId,
+                )
             ) {
                 this.#markNotFound();
                 return;
@@ -521,6 +614,9 @@ export class TimetableStationComponent {
         const seq = this.#store.currentFetchSeq();
         const conditions = {
             calendarId: this.#store.calendarId(),
+            ...(this.#store.specialId()
+                ? { specialId: this.#store.specialId() }
+                : {}),
             stationId: this.#store.stationId(),
             tripDirection: this.#store.tripDirection(),
             date: railwayDateKey(),
@@ -580,6 +676,7 @@ export class TimetableStationComponent {
                         'all-line',
                         {
                             calendar_id: this.calendarId(),
+                            special_id: this.specialId(),
                             trip_direction: this.tripDirection(),
                         },
                     ]),
@@ -594,6 +691,7 @@ export class TimetableStationComponent {
                 'station',
                 {
                     calendar_id: this.calendarId(),
+                    special_id: this.specialId(),
                     station_id: stationId,
                     trip_direction: this.tripDirection(),
                 },
@@ -602,14 +700,24 @@ export class TimetableStationComponent {
         this.#handleNavigationResult(navigation);
     }
 
-    onCalendarChange(calendarId: string): void {
-        if (calendarId === this.calendarId()) return;
+    /** ダイヤの欄の値（`encodeCalendarSelection`）。「今日」の ID だけの値も同じに読める */
+    onCalendarChange(value: string): void {
+        const selection = value ? decodeCalendarSelection(value) : null;
+        if (!selection) return;
+        const calendarId = this.calendarId();
+        const current =
+            calendarId === null
+                ? null
+                : { calendarId, specialId: this.specialId() };
+        if (isSameCalendarSelection(selection, current)) return;
         const navigation = this.#router.navigate([
             ...omitNullishParams([
                 'timetable',
                 'station',
                 {
-                    calendar_id: calendarId,
+                    // 前の臨時を持ち越さない（臨時から親の定期へ戻れるように）
+                    special_id: null,
+                    ...calendarSelectionUrlParams(selection),
                     station_id: this.stationId(),
                     trip_direction: this.tripDirection(),
                 },
@@ -632,6 +740,7 @@ export class TimetableStationComponent {
                 'station',
                 {
                     calendar_id: this.calendarId(),
+                    special_id: this.specialId(),
                     station_id: this.stationId(),
                     trip_direction: tripDirection,
                 },

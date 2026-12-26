@@ -1,3 +1,5 @@
+import { calendarSelectionUrlParams } from 'src/app/shared/calendar-selection/calendar-selection.util';
+
 /**
  * 運用番号のチップから運用別時刻表へのリンク。
  * 日付のあるページはその日付（日付の形）、ダイヤだけのページは見ているダイヤ（ダイヤの形）を渡す
@@ -10,7 +12,11 @@
 export type OperationTimetableLinkAt =
     | 'today'
     | { date: string | null | undefined }
-    | { calendarId: string | null | undefined };
+    | {
+          calendarId: string | null | undefined;
+          /** 臨時ダイヤ S を見ているとき。calendar_id（親の定期）と一緒に付ける */
+          specialId?: string | null;
+      };
 
 export function operationTimetableLink(
     operationNumber: string | null | undefined,
@@ -37,7 +43,13 @@ export function operationTimetableLink(
         ? [
               '/timetable',
               'operation',
-              { operation_number: operationNumber, calendar_id: at.calendarId },
+              {
+                  operation_number: operationNumber,
+                  ...calendarSelectionUrlParams({
+                      calendarId: at.calendarId,
+                      specialId: at.specialId ?? null,
+                  }),
+              },
           ]
         : undefined;
 }

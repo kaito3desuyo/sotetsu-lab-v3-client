@@ -9,6 +9,8 @@ export function formatTrainLocationSummary(params: {
     mode: 'now' | 'specified';
     timeText: string;
     calendarName: string | null | undefined;
+    /** 時刻指定で選んだ臨時ダイヤの名前。ダイヤ名のあとに置く（現在時刻では出さない） */
+    specialName?: string | null;
 }): ControlBandSummaryPart[] {
     if (params.mode === 'now') {
         return joinSummaryParts([params.routeName, '現在時刻（今日のダイヤ）']);
@@ -17,5 +19,6 @@ export function formatTrainLocationSummary(params: {
         params.routeName,
         `${params.timeText.replace(/^0(\d)/, '$1')} 指定`,
         params.calendarName,
+        params.specialName,
     ]);
 }

@@ -72,9 +72,10 @@
                 <app-operation-number-tag
                     [operationNumber]="operationNumber"
                     [link]="
-                        operationTimetableLink(operationNumber, {
-                            calendarId: operationLinkCalendar(),
-                        })
+                        operationTimetableLink(
+                            operationNumber,
+                            operationLinkAt()
+                        )
                     "
                 ></app-operation-number-tag>
             } @else {
@@ -132,14 +133,7 @@
                 [tripClassColor]="tripClassColor"
                 [tripNumber]="trip().tripNumber"
                 [edit]="pageTripEdit(trip(), calendarId())"
-                [link]="[
-                    '/timetable/all-line',
-                    {
-                        calendar_id: calendarId(),
-                        trip_direction: trip().tripDirection,
-                        trip_block_id: trip().tripBlockId,
-                    },
-                ]"
+                [link]="allLineLink(trip())"
             ></app-trip-label>
 
             <span class="tw-text-sm tw-leading-tight">
@@ -216,14 +210,7 @@
                             "
                             [tripNumber]="otherTrip.tripNumber"
                             [edit]="pageTripEdit(otherTrip, calendarId())"
-                            [link]="[
-                                '/timetable/all-line',
-                                {
-                                    calendar_id: calendarId(),
-                                    trip_direction: otherTrip.tripDirection,
-                                    trip_block_id: otherTrip.tripBlockId,
-                                },
-                            ]"
+                            [link]="allLineLink(otherTrip)"
                         ></app-trip-label>
 
                         <span

@@ -66,6 +66,24 @@ describe('TrainDiagramInfoPanelComponent', () => {
         expect(fixture.nativeElement).not.toHaveTextContent(/運用/);
     });
 
+    it('臨時ダイヤ S を見ているときは、運用番号のリンクに special_id を付ける', () => {
+        fixture.componentRef.setInput('calendarId', 'cal-1');
+        fixture.componentRef.setInput('specialId', 'sp-1');
+        fixture.componentRef.setInput('info', {
+            ...baseInfo,
+            operationNumber: '71',
+            operationId: 'op-71',
+        });
+        fixture.detectChanges();
+        const link: HTMLAnchorElement = fixture.nativeElement.querySelector(
+            '[data-operation-number] a',
+        );
+        expect(link).toHaveAttribute(
+            'href',
+            '/timetable/operation;operation_number=71;calendar_id=cal-1;special_id=sp-1',
+        );
+    });
+
     it('編成番号は編成別時刻表へのリンクで、押したらパネルを閉じる', () => {
         fixture.componentRef.setInput('info', {
             ...baseInfo,

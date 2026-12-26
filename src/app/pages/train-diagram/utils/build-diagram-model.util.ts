@@ -84,6 +84,8 @@ export interface DiagramModelInput {
     /** 選んだ calendar が今日のダイヤか（編成・目撃時刻を出すかの判定） */
     isTodaySelected: boolean;
     calendarId: string | null;
+    /** 見ている臨時ダイヤ S（無ければ省く・null）。情報カードのリンクに引き継ぐ */
+    specialId?: string | null;
     /** 見ているダイヤ（日付モードはその日）の運用の id。列車の運用の行をこの中から選ぶ。空は先頭の行 */
     allowedOperationIds?: ReadonlySet<string>;
     /**
@@ -554,6 +556,7 @@ export function buildSelectedTripInfo(
         | 'operationSightingTimeCrossSections'
         | 'isTodaySelected'
         | 'calendarId'
+        | 'specialId'
         | 'allowedOperationIds'
     >,
 ): TrainDiagramSelectedTripInfo | null {
@@ -608,6 +611,7 @@ export function buildSelectedTripInfo(
             'all-line',
             {
                 calendar_id: input.calendarId ?? trip.calendarId ?? '',
+                ...(input.specialId ? { special_id: input.specialId } : {}),
                 trip_direction: String(trip.tripDirection ?? ''),
                 trip_block_id: trip.tripBlockId ?? '',
             },

@@ -50,6 +50,8 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
 export class TrainDiagramInfoPanelComponent {
     /** 見ているダイヤ。運用番号のチップをそのダイヤの運用別時刻表へのリンクにする */
     readonly calendarId = input<string | null | undefined>(undefined);
+    /** 見ている臨時ダイヤ S。calendarId（親の定期）と一緒にリンクへ引き継ぐ */
+    readonly specialId = input<string | null>(null);
     protected readonly operationTimetableLink = operationTimetableLink;
     readonly #elementRef = inject(ElementRef<HTMLElement>);
     readonly #destroyRef = inject(DestroyRef);

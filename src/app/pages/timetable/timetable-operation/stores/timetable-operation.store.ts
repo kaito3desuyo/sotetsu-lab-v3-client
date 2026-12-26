@@ -23,6 +23,8 @@ type StoreProps = {
     /** 営業日 'yyyy-MM-dd'。ダイヤの形では null */
     date: string | null;
     viewKind: OperationViewKind;
+    /** ダイヤの形で選んでいる臨時ダイヤ。定期・日付の形では null */
+    specialId: string | null;
     calendar: CalendarDetailsDto | null;
     /** その日に有効な臨時ダイヤの id（日付の形だけ。列車の ◆ の判定に使う）。ダイヤの形では空 */
     specialCalendarIds: string[];
@@ -49,6 +51,7 @@ const initialState: StoreProps = {
     operationNumber: null,
     date: null,
     viewKind: 'today',
+    specialId: null,
     calendar: null,
     specialCalendarIds: [],
     operations: [],
@@ -154,9 +157,11 @@ export const TimetableOperationStore = signalStore(
                 operationNumber: string;
                 date: string | null;
                 viewKind: OperationViewKind;
+                specialId?: string | null;
             }): void {
                 patchState(store, {
                     ...params,
+                    specialId: params.specialId ?? null,
                     calendar: null,
                     specialCalendarIds: [],
                     operations: [],

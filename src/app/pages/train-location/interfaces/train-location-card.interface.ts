@@ -20,6 +20,8 @@ export interface TrainLocationCard {
     formationNumber?: string;
     /** 充当編成が属する事業者名（agency 名）。解決できなければ undefined（非表示） */
     formationAgencyName?: string;
+    /** 臨時ダイヤ S を選んだ時刻指定で、S の列車か（種別の左隣に ◆）。それ以外は付けない */
+    isSpecial?: boolean;
     detailLink: [string, string, Record<string, string>];
     /**
      * 駅にいる理由（buildTrainLocationRows が位置の stoppedReason から付ける）。

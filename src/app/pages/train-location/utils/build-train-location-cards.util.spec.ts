@@ -359,4 +359,43 @@ describe('buildTrainLocationCards', () => {
 
         expect(cards.size).toBe(0);
     });
+    describe('臨時ダイヤ S を選んだとき', () => {
+        const trips = [
+            { tripId: 'on-s', calendarId: 'S', tripDirection: 0 },
+            { tripId: 'regular', calendarId: 'P', tripDirection: 0 },
+        ] as unknown as TripDetailsDto[];
+
+        it('S の列車の札に isSpecial と、special_id つきの時刻表リンク', () => {
+            const cards = buildTrainLocationCards(
+                [block(trips)],
+                {},
+                false,
+                'P',
+                NO_STATIONS,
+                new Map(),
+                undefined,
+                'S',
+            );
+
+            expect(cards.get('on-s')?.isSpecial).toBe(true);
+            expect(cards.get('on-s')?.detailLink[2]['special_id']).toBe('S');
+            expect(cards.get('regular')?.isSpecial).toBeUndefined();
+            expect(cards.get('regular')?.detailLink[2]['special_id']).toBe('S');
+        });
+
+        it('S を渡さないときは印もリンクの special_id も付けない', () => {
+            const cards = buildTrainLocationCards(
+                [block(trips)],
+                {},
+                false,
+                'P',
+                NO_STATIONS,
+            );
+
+            expect(cards.get('on-s')?.isSpecial).toBeUndefined();
+            expect(cards.get('on-s')?.detailLink[2]).not.toHaveProperty(
+                'special_id',
+            );
+        });
+    });
 });

@@ -5,6 +5,9 @@ import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
+import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { OperationSearchCardComponent } from './operation-search-card.component';
@@ -37,7 +40,28 @@ describe('OperationSearchCardComponent', () => {
                 provideNoopAnimations(),
                 {
                     provide: CalendarListState,
-                    useValue: { calendars: signal([]) },
+                    useValue: {
+                        calendars: signal([
+                            {
+                                calendarId: 'P',
+                                calendarName: '名P',
+                                startDate: '2024-01-01',
+                            } as CalendarDetailsDto,
+                        ]),
+                    },
+                },
+                {
+                    provide: SpecialCalendarListState,
+                    useValue: {
+                        specials: signal([
+                            {
+                                calendarId: 'S',
+                                calendarName: '臨S',
+                                startDate: '2024-02-01',
+                                parentCalendarIds: ['P'],
+                            } as SpecialCalendarDetailsDto,
+                        ]),
+                    },
                 },
                 {
                     provide: OperationService,
@@ -114,5 +138,67 @@ describe('OperationSearchCardComponent', () => {
             '/operation/table',
             { calendar_id: 'today' },
         ]);
+    });
+
+    it('臨時が一覧にあれば、親の下に字下げして並べる', async () => {
+        fixture.detectChanges();
+        expect(component.options().map((o) => o.value)).toEqual(['P', 'P:S']);
+        const select = fixture.nativeElement.querySelector('mat-select');
+        select.dispatchEvent(new Event('pointerdown'));
+        fixture.detectChanges();
+        select.querySelector('.mat-mdc-select-trigger').click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const options = Array.from(
+            document.querySelectorAll('mat-option'),
+        ) as HTMLElement[];
+        expect(options[1].querySelector('.tw-pl-4')).not.toBeNull();
+        expect(options[0].querySelector('.tw-pl-4')).toBeNull();
+    });
+
+    it('臨時を選ぶと、運用の一覧を asSpecial で取り、運用表へ special_id を付けて移る', () => {
+        const navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+        fixture.detectChanges();
+
+        component.selectCalendar('P:S');
+        fixture.detectChanges();
+        expect(findManyByCalendarId).toHaveBeenLastCalledWith({
+            calendarId: 'P',
+            asSpecial: 'S',
+        });
+
+        component.submit();
+        expect(navigate).toHaveBeenCalledWith([
+            '/operation/table',
+            { calendar_id: 'P', special_id: 'S' },
+        ]);
+    });
+
+    it('臨時で運用まで選ぶと、行路図へ運用とダイヤの組を付けて移る', () => {
+        const navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+        fixture.detectChanges();
+        component.selectCalendar('P:S');
+        component.selectOperation('op-1');
+
+        component.submit();
+
+        expect(navigate).toHaveBeenCalledWith([
+            '/operation/route-diagram',
+            { operation_id: 'op-1', calendar_id: 'P', special_id: 'S' },
+        ]);
+    });
+
+    it('calendarId と specialId を渡すと P:S が選ばれている', () => {
+        fixture.componentRef.setInput('calendarId', 'P');
+        fixture.componentRef.setInput('specialId', 'S');
+        fixture.detectChanges();
+
+        expect(component.selectedValue()).toBe('P:S');
+        expect(component.selectedCalendarId()).toBe('P');
     });
 });

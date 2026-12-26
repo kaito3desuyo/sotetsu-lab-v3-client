@@ -35,4 +35,16 @@ describe('formatTimetableAllLineSummaryLead', () => {
             ),
         ).toBe('下り');
     });
+
+    it('臨時ダイヤの名前はダイヤのあと、向きの前に入る', () => {
+        expect(
+            summaryPartsText(
+                formatTimetableAllLineSummaryLead({
+                    calendar: { calendarName: '平日', startDate: '2026-03-14' },
+                    special: { calendarName: '花博臨' },
+                    directionLabel: '上り',
+                }),
+            ),
+        ).toBe('2026/3/14改正 平日 花博臨 上り');
+    });
 });

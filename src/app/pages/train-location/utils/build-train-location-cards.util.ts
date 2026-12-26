@@ -3,6 +3,7 @@ import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripDetailsDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
+import { isSpecialCalendarTrip } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { baseTripClassName } from 'src/app/shared/trip-class-base-name.util';
 import { TrainLocationCard } from '../interfaces/train-location-card.interface';
@@ -89,8 +90,13 @@ export function buildTrainLocationCards(
     stationNameById: ReadonlyMap<string, string>,
     agencyNameById: ReadonlyMap<string, string> = new Map(),
     allowedOperationIds?: ReadonlySet<string>,
+    /** 時刻指定で選んだ臨時ダイヤ S。S の列車の札に印を付け、時刻表のリンクに special_id を足す */
+    specialId?: string | null,
 ): Map<string, TrainLocationCard> {
     const cards = new Map<string, TrainLocationCard>();
+    const specialCalendarIds: ReadonlySet<string> = new Set(
+        specialId ? [specialId] : [],
+    );
 
     for (const block of tripBlocks) {
         const trips = block.trips ?? [];
@@ -141,11 +147,15 @@ export function buildTrainLocationCards(
                         : 'outbound',
                 formationNumber,
                 formationAgencyName,
+                ...(isSpecialCalendarTrip(trip, specialCalendarIds)
+                    ? { isSpecial: true }
+                    : {}),
                 detailLink: [
                     '/timetable',
                     'all-line',
                     {
                         calendar_id: calendarId,
+                        ...(specialId ? { special_id: specialId } : {}),
                         trip_direction: String(trip.tripDirection ?? ''),
                         trip_block_id: trip.tripBlockId ?? '',
                     },

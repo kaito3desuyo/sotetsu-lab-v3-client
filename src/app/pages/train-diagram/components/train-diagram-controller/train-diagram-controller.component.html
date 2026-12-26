@@ -55,7 +55,7 @@
             >
                 <mat-label>ダイヤ</mat-label>
                 <mat-select
-                    [value]="calendarId()"
+                    [value]="selectedCalendarValue()"
                     (selectionChange)="onCalendarChange($event.value)"
                     appLazyOptions
                     #lazyCalendar="appLazyOptions"
@@ -64,17 +64,17 @@
                         calendarLabel()
                     }}</mat-select-trigger>
                     @if (lazyCalendar.ready()) {
-                        @for (
-                            calendar of calendars();
-                            track calendar.calendarId
-                        ) {
-                            <mat-option [value]="calendar.calendarId">{{
-                                calendarSummaryLabel(calendar)
-                            }}</mat-option>
+                        @for (option of calendarOptions(); track option.value) {
+                            <mat-option [value]="option.value">
+                                <!-- 臨時は親の下に字下げして名前だけ -->
+                                <span [class.tw-pl-4]="!!option.special">{{
+                                    optionLabel(option)
+                                }}</span>
+                            </mat-option>
                         }
-                    } @else if (selectedCalendar(); as selected) {
-                        <mat-option [value]="selected.calendarId">{{
-                            calendarSummaryLabel(selected)
+                    } @else if (selectedOption(); as selected) {
+                        <mat-option [value]="selected.value">{{
+                            optionLabel(selected)
                         }}</mat-option>
                     }
                 </mat-select>

@@ -27,8 +27,14 @@ import {
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
+import {
+    calendarSelectionUrlParams,
+    decodeCalendarSelection,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
+import { findSpecialOfCalendar } from 'src/app/shared/special-day/special-day-trips.util';
 import { joinSummaryParts } from 'src/app/shared/control-band/control-band-summary.util';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
@@ -92,6 +98,9 @@ export class TimetableOperationComponent {
     readonly #pageNotFound = inject(PageNotFound);
     readonly #stations = inject(RouteStationListState).stations;
     protected readonly calendars = inject(CalendarListState).calendars;
+    readonly #specialCalendarListState = inject(SpecialCalendarListState);
+    /** ダイヤの欄に定期の下に並べる臨時ダイヤ */
+    protected readonly specials = this.#specialCalendarListState.specials;
 
     /** URL の日付・ダイヤが読めない形のとき true（本体の代わりに見つからない表示を出す） */
     readonly notFound = signal(false);
@@ -102,6 +111,19 @@ export class TimetableOperationComponent {
     readonly date = signal<string | null>(null);
     /** ダイヤの形のダイヤ。日付の形では null */
     readonly urlCalendarId = signal<string | null>(null);
+    /** ダイヤの形で選んでいる臨時ダイヤ。日付の形・定期では null */
+    readonly urlSpecialId = signal<string | null>(null);
+    /** 選んでいる臨時ダイヤの詳細（一覧に無い・親でない組は null） */
+    protected readonly special = computed(() => {
+        const calendarId = this.urlCalendarId();
+        return calendarId
+            ? findSpecialOfCalendar(
+                  this.specials(),
+                  calendarId,
+                  this.urlSpecialId(),
+              )
+            : null;
+    });
 
     readonly today = computed(() => railwayDateKey(this.now()));
     readonly viewKind = computed<OperationViewKind>(() => {
@@ -130,7 +152,8 @@ export class TimetableOperationComponent {
         }
         return this.date()
             ? store.date() === this.date()
-            : store.calendar()?.calendarId === this.urlCalendarId() ||
+            : (store.calendar()?.calendarId === this.urlCalendarId() &&
+                  store.specialId() === this.urlSpecialId()) ||
                   !store.loaded();
     });
     protected readonly rows = computed(() =>
@@ -156,7 +179,10 @@ export class TimetableOperationComponent {
     );
     protected readonly calendarLabel = computed(() => {
         const c = this.#store.calendar();
-        return c ? formatCalendarSummaryLabel(c) : '';
+        if (!c) return '';
+        const label = formatCalendarSummaryLabel(c);
+        const special = this.special();
+        return special ? `${label} ${special.calendarName}` : label;
     });
 
     /** いまの編成。走っている列車、無ければこれからの最初の列車、無ければ最後の列車の編成 */
@@ -227,6 +253,7 @@ export class TimetableOperationComponent {
         return joinSummaryParts([
             head,
             calendar ? formatCalendarSummaryPart(calendar) : null,
+            this.special()?.calendarName,
         ]);
     });
 
@@ -259,11 +286,20 @@ export class TimetableOperationComponent {
                     paramMap.get('calendar_id'),
                     parseUuid,
                 );
+                // special_id は date が無く calendar_id があるときだけ読む
+                const specialParam = readUrlParam(
+                    paramMap.get('special_id'),
+                    parseUuid,
+                );
                 // 値があるのに読めない日付・ダイヤは、見つからない表示にして取得しない
                 if (
                     dateParam.kind === 'invalid' ||
                     (dateParam.kind !== 'ok' &&
-                        calendarParam.kind === 'invalid')
+                        (calendarParam.kind === 'invalid' ||
+                            specialParam.kind === 'invalid' ||
+                            // special_id だけは、組が作れないので見つからない
+                            (calendarParam.kind === 'missing' &&
+                                specialParam.kind === 'ok')))
                 ) {
                     this.operationNumber.set(operationNumber);
                     this.notFound.set(true);
@@ -279,8 +315,29 @@ export class TimetableOperationComponent {
                     !date && calendarParam.kind === 'ok'
                         ? calendarParam.value
                         : null;
+                const specialId =
+                    calendarId && specialParam.kind === 'ok'
+                        ? specialParam.value
+                        : null;
+                // 一覧が取れているのに、S が無い・親に calendar_id が無い組は、見つからない
+                if (
+                    calendarId &&
+                    specialId &&
+                    this.#specialCalendarListState.loaded() &&
+                    !findSpecialOfCalendar(
+                        this.specials(),
+                        calendarId,
+                        specialId,
+                    )
+                ) {
+                    this.operationNumber.set(operationNumber);
+                    this.notFound.set(true);
+                    this.#pageNotFound.mark();
+                    return;
+                }
                 this.operationNumber.set(operationNumber);
                 this.urlCalendarId.set(calendarId);
+                this.urlSpecialId.set(specialId);
                 if (this.#isServer) {
                     this.date.set(date);
                     return;
@@ -343,6 +400,7 @@ export class TimetableOperationComponent {
                     operationNumber: this.operationNumber() ?? '',
                     date: this.date(),
                     calendarId: this.urlCalendarId(),
+                    specialId: this.urlSpecialId(),
                     viewKind: this.viewKind(),
                     ...(forceReload ? { forceReload: true } : {}),
                 }),
@@ -359,6 +417,7 @@ export class TimetableOperationComponent {
             operationNumber: string | null;
             date?: string;
             calendarId?: string;
+            specialId?: string | null;
         },
         replaceUrl: boolean,
     ): void {
@@ -368,7 +427,10 @@ export class TimetableOperationComponent {
                 : {}),
             ...(to.date ? { date: to.date } : {}),
             ...(!to.date && to.calendarId
-                ? { calendar_id: to.calendarId }
+                ? calendarSelectionUrlParams({
+                      calendarId: to.calendarId,
+                      specialId: to.specialId ?? null,
+                  })
                 : {}),
         };
         const commands = ['timetable', 'operation', params];
@@ -388,6 +450,7 @@ export class TimetableOperationComponent {
                 operationNumber,
                 date: this.date() ?? undefined,
                 calendarId: this.urlCalendarId() ?? undefined,
+                specialId: this.urlSpecialId(),
             },
             false,
         );
@@ -407,10 +470,22 @@ export class TimetableOperationComponent {
         if (next) this.onDateChange(next);
     }
 
-    onCalendarChange(calendarId: string): void {
-        if (!calendarId || calendarId === this.urlCalendarId()) return;
+    /** 欄の値（定期は `P`、臨時は `P:S`）で移る */
+    onCalendarChange(value: string): void {
+        const selection = value ? decodeCalendarSelection(value) : null;
+        if (!selection) return;
+        if (
+            selection.calendarId === this.urlCalendarId() &&
+            selection.specialId === this.urlSpecialId()
+        ) {
+            return;
+        }
         this.#navigate(
-            { operationNumber: this.operationNumber(), calendarId },
+            {
+                operationNumber: this.operationNumber(),
+                calendarId: selection.calendarId,
+                specialId: selection.specialId,
+            },
             false,
         );
     }

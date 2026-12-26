@@ -3,6 +3,7 @@ import { lastValueFrom, Observable, of } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { calendarCacheTag } from 'src/app/core/ssr/cache-control';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -15,6 +16,12 @@ import {
 } from 'src/app/libs/trip-block/usecase/trip-block-fields';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
+import {
+    filterTripBlocksForSpecialDay,
+    findSpecialOfCalendar,
+    SpecialDayFilter,
+    specialDayFilterFromList,
+} from 'src/app/shared/special-day/special-day-trips.util';
 import { attachTripClasses } from 'src/app/shared/attach-trip-classes.util';
 import { TrainDiagramStore } from '../stores/train-diagram.store';
 
@@ -62,6 +69,23 @@ export class TrainDiagramService {
     readonly #operationService = inject(OperationService);
     readonly #operationSightingService = inject(OperationSightingService);
     readonly #ssrResponse = inject(SsrResponse);
+    readonly #specialCalendarListState = inject(SpecialCalendarListState);
+
+    /**
+     * 臨時 S を選んでいるときの、S の日に走る列車の絞り込み。
+     * 臨時の一覧が取れていないとき、S が一覧に無いときは null（親の定期の姿で描く。無いことは fetchCalendar が知らせる）
+     */
+    #specialDayFilter(): SpecialDayFilter | null {
+        const calendarId = this.#store.calendarId();
+        const specialId = this.#store.specialId();
+        if (!calendarId || !specialId) return null;
+        if (!this.#specialCalendarListState.loaded()) return null;
+        return specialDayFilterFromList(
+            this.#specialCalendarListState.specials(),
+            calendarId,
+            specialId,
+        );
+    }
 
     fetchTripClasses(): Observable<void> {
         return this.#tripClassService.findMany({}).pipe(
@@ -78,16 +102,32 @@ export class TrainDiagramService {
      */
     fetchCalendar(): Observable<boolean> {
         const calendarId = this.#store.calendarId();
+        const specialId = this.#store.specialId();
 
         // 日付モードは、ダイヤが無いのではなく、その日に有効なダイヤが無いだけ（空の図を出す）
         if (!calendarId) {
             return of(true);
         }
 
+        // 臨時の一覧が取れているのに S が無い（親に calendar_id も無い）ときは、無いダイヤとして扱う
+        const specialMissing =
+            !!specialId &&
+            this.#specialCalendarListState.loaded() &&
+            !findSpecialOfCalendar(
+                this.#specialCalendarListState.specials(),
+                calendarId,
+                specialId,
+            );
+
         return this.#calendarService
             .findOne({ calendarId })
             .pipe(
-                map((calendar) => calendar !== null && calendar !== undefined),
+                map(
+                    (calendar) =>
+                        calendar !== null &&
+                        calendar !== undefined &&
+                        !specialMissing,
+                ),
             );
     }
 
@@ -107,15 +147,35 @@ export class TrainDiagramService {
             return of(undefined);
         }
 
+        // 臨時 S を選んだときだけ、臨時込みで取って S の日の列車に絞る（列車の calendarId で見分ける）
+        const filter = this.#specialDayFilter();
         return this.#tripBlockService
-            .findManyByCalendarId({
-                calendarId,
-                fields: TRIP_BLOCK_TIMELINE_FIELDS,
-            })
+            .findManyByCalendarId(
+                filter
+                    ? {
+                          calendarId,
+                          fields: DATE_MODE_TRIP_BLOCK_FIELDS,
+                          includeSpecials: true,
+                      }
+                    : { calendarId, fields: TRIP_BLOCK_TIMELINE_FIELDS },
+            )
             .pipe(
                 tap((data) => {
+                    const filtered = filter
+                        ? Object.fromEntries(
+                              Object.entries(data).map(
+                                  ([direction, blocks]) => [
+                                      direction,
+                                      filterTripBlocksForSpecialDay(
+                                          blocks,
+                                          filter,
+                                      ),
+                                  ],
+                              ),
+                          )
+                        : data;
                     this.#store.setTripBlocksByDirection(
-                        attachTripClasses(data, this.#store.tripClasses()),
+                        attachTripClasses(filtered, this.#store.tripClasses()),
                     );
                 }),
                 map(() => undefined),
@@ -170,7 +230,12 @@ export class TrainDiagramService {
         const calendarId = this.#store.calendarId();
         const date = this.#store.date();
 
-        const query = calendarId ? { calendarId } : date ? { date } : null;
+        const specialId = this.#store.specialId();
+        const query = calendarId
+            ? { calendarId, ...(specialId ? { asSpecial: specialId } : {}) }
+            : date
+              ? { date }
+              : null;
         if (!query) {
             this.#store.setItineraryLinks([]);
             return of({ failed: false });
@@ -203,8 +268,12 @@ export class TrainDiagramService {
         const calendarId = this.#store.calendarId();
         const date = this.#store.date();
 
+        const specialId = this.#store.specialId();
         const operations$ = calendarId
-            ? this.#operationService.findManyByCalendarId({ calendarId })
+            ? this.#operationService.findManyByCalendarId({
+                  calendarId,
+                  ...(specialId ? { asSpecial: specialId } : {}),
+              })
             : date
               ? this.#operationService.findManyActive({ date })
               : null;
@@ -285,6 +354,10 @@ export class TrainDiagramService {
             calendarId: this.#store.calendarId(),
             // 日付モードだけ日付を足す（ダイヤで開くときの保存の鍵は今までどおり）
             ...(this.#store.calendarId() || !date ? {} : { date }),
+            // 臨時を選んだときだけ足す（定期の保存の鍵は今までどおり）
+            ...(this.#store.specialId()
+                ? { specialId: this.#store.specialId() }
+                : {}),
             routeIds: [...this.#store.selectedRouteIds()].sort().join(','),
         };
         this.#store.enableLoading();

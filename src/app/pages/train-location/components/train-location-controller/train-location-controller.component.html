@@ -49,7 +49,7 @@
             >
                 <mat-label>ダイヤ</mat-label>
                 <mat-select
-                    [value]="calendarId()"
+                    [value]="selectedCalendarValue()"
                     (selectionChange)="onCalendarChange($event.value)"
                     appLazyOptions
                     #lazyCalendar="appLazyOptions"
@@ -59,33 +59,29 @@
                         calendarLabel()
                     }}</mat-select-trigger>
                     @if (lazyCalendar.ready()) {
-                        @for (
-                            calendar of calendars();
-                            track calendar.calendarId
-                        ) {
-                            <mat-option [value]="calendar.calendarId">
-                                {{
-                                    calendar.startDate
-                                        | dateFns
-                                            : {
-                                                  format: 'yyyy/M/d改正',
-                                                  parseFormat: 'yyyy-MM-dd',
-                                              }
-                                }}
-                                {{ calendar.calendarName }}
+                        @for (option of calendarOptions(); track option.value) {
+                            <mat-option [value]="option.value">
+                                @if (option.special; as special) {
+                                    <!-- 臨時は親の下に字下げして名前だけ -->
+                                    <span class="tw-pl-4">{{
+                                        special.calendarName
+                                    }}</span>
+                                } @else {
+                                    {{
+                                        option.calendar.startDate
+                                            | dateFns
+                                                : {
+                                                      format: 'yyyy/M/d改正',
+                                                      parseFormat: 'yyyy-MM-dd',
+                                                  }
+                                    }}
+                                    {{ option.calendar.calendarName }}
+                                }
                             </mat-option>
                         }
-                    } @else if (selectedCalendar(); as selected) {
-                        <mat-option [value]="selected.calendarId">
-                            {{
-                                selected.startDate
-                                    | dateFns
-                                        : {
-                                              format: 'yyyy/M/d改正',
-                                              parseFormat: 'yyyy-MM-dd',
-                                          }
-                            }}
-                            {{ selected.calendarName }}
+                    } @else if (selectedOption(); as selected) {
+                        <mat-option [value]="selected.value">
+                            {{ calendarLabel() }}
                         </mat-option>
                     }
                 </mat-select>

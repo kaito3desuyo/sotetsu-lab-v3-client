@@ -33,6 +33,10 @@ import {
     TimetableStationComponent,
 } from './timetable-station.component';
 import { LazyOptionsDirective } from 'src/app/shared/lazy-options/lazy-options.directive';
+import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import { summaryPartsText } from 'src/app/shared/control-band/control-band-summary.util';
+import { calendarCacheTag } from 'src/app/core/ssr/cache-control';
 
 describe('TimetableStationComponent', () => {
     let component: TimetableStationComponent;
@@ -1156,5 +1160,357 @@ describe('TimetableStationComponent の投稿後の取り直し', () => {
         await flush();
         expect(store.partialFailure()).toBe(false);
         fixture.destroy();
+    });
+});
+
+describe('TimetableStationComponent の臨時ダイヤの選択', () => {
+    const P = '00000000-0000-4000-8000-000000000001';
+    const S = '00000000-0000-4000-8000-0000000000a1';
+    const OTHER = '00000000-0000-4000-8000-0000000000a2';
+    const Q = '00000000-0000-4000-8000-0000000000c1';
+    const STATION = '00000000-0000-4000-8000-0000000000b1';
+    const NEXT_STATION = '00000000-0000-4000-8000-0000000000b2';
+    const mark = jest.fn();
+    const clear = jest.fn();
+    const setTitle = jest.fn();
+    let params$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+    let navigate: jest.SpyInstance;
+    let contextValue: unknown;
+    let fetchSpecialTripContext: jest.Mock;
+
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    const trip = (id: string, calendarId: string, time: string) =>
+        ({
+            tripId: `${id}-trip`,
+            tripBlockId: id,
+            calendarId,
+            tripNumber: id,
+            tripDirection: 0,
+            times: [
+                {
+                    timeId: id,
+                    stationId: STATION,
+                    stopSequence: 1,
+                    arrivalTime: time,
+                    departureTime: time,
+                    arrivalDays: 0,
+                    departureDays: 0,
+                },
+            ],
+        }) as never;
+    const trips = [
+        trip('regular', P, '09:00:00'),
+        trip('replaced', P, '09:30:00'),
+        trip('onS', S, '10:00:00'),
+        trip('onOther', OTHER, '11:00:00'),
+        // 運休日つきの列車（開いたダイヤでも臨時でもないダイヤに属する）
+        trip('withDays', Q, '12:00:00'),
+    ];
+    const special = (
+        calendarId: string,
+        calendarName: string,
+        ids: string[],
+    ) => ({
+        calendarId,
+        calendarName,
+        dates: '3/19',
+        operatingDates: ['2027-03-19'],
+        replacedTripIds: ids,
+    });
+    const fullContext = () => ({
+        openCalendarId: P,
+        specials: [
+            special(S, '花博臨', ['replaced-trip']),
+            special(OTHER, '別の臨', []),
+        ],
+        cancelDates: '9/19',
+    });
+
+    async function create(
+        params: Record<string, string>,
+        extra: Provider[] = [],
+    ) {
+        params$ = new BehaviorSubject(convertToParamMap(params));
+        await TestBed.configureTestingModule({
+            imports: [TimetableStationComponent],
+            providers: [
+                provideRouter([]),
+                { provide: ActivatedRoute, useValue: { paramMap: params$ } },
+                { provide: PageNotFound, useValue: { mark, clear } },
+                { provide: PageMeta, useValue: { setTitle } },
+                {
+                    provide: RouteStationListState,
+                    useValue: {
+                        stations: () => [
+                            { stationId: STATION, stationName: '横浜' },
+                        ],
+                        routeStations: () => [],
+                        operatingSystemEndsByRouteId: () => ({}),
+                    },
+                },
+                {
+                    provide: TodaysCalendarListState,
+                    useValue: {
+                        todaysCalendarId: () => P,
+                        todaysCalendarIds: () => [P],
+                    },
+                },
+                {
+                    provide: CalendarListState,
+                    useValue: {
+                        calendars: signal([
+                            {
+                                calendarId: P,
+                                calendarName: '平日',
+                                startDate: '2026-03-14',
+                            },
+                        ]),
+                    },
+                },
+                {
+                    provide: SpecialCalendarListState,
+                    useValue: {
+                        specials: signal([
+                            {
+                                ...special(S, '花博臨', []),
+                                parentCalendarIds: [P],
+                                startDate: '2027-03-19',
+                            },
+                        ]),
+                    },
+                },
+                {
+                    provide: TimetableStationService,
+                    useValue: {
+                        fetchSpecialTripContext,
+                        fetchCalendar: () => of(true),
+                        fetchTrips: () => {
+                            const store = TestBed.inject(TimetableStationStore);
+                            store.setTrips(trips);
+                            store.setTripBlocks([]);
+                            return of(undefined);
+                        },
+                        usedTransferredTrips: () => false,
+                        fetchTripClasses: () => of(undefined),
+                        fetchOperations: () => of(undefined),
+                        fetchOperationSightingTimeCrossSections: () => of(true),
+                    },
+                },
+                { provide: NotificationService, useValue: { open: () => {} } },
+                ...extra,
+            ],
+        })
+            .overrideComponent(TimetableStationComponent, {
+                set: { template: '', imports: [] },
+            })
+            .compileComponents();
+        navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+        const fixture = TestBed.createComponent(TimetableStationComponent);
+        fixture.detectChanges();
+        await flush();
+        fixture.detectChanges();
+        return fixture;
+    }
+
+    const shownTripIds = () =>
+        TestBed.inject(TimetableStationStore)
+            .timetableData()
+            .flatMap((row) => row.trips.map((t) => t.tripId));
+    const urlOf = (specialId?: string) => ({
+        calendar_id: P,
+        ...(specialId ? { special_id: specialId } : {}),
+        station_id: STATION,
+        trip_direction: '0',
+    });
+
+    beforeEach(() => {
+        contextValue = fullContext();
+        fetchSpecialTripContext = jest.fn(() => {
+            TestBed.inject(TimetableStationStore).setSpecialTripContext(
+                contextValue as never,
+            );
+            return of(undefined);
+        });
+    });
+    afterEach(() => {
+        jest.clearAllMocks();
+        jest.restoreAllMocks();
+    });
+
+    it('臨時 S を開くと、置き換えた列車と別の臨時の列車が無く、S の列車に ◆、◇ は無い', async () => {
+        const f = await create(urlOf(S));
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(shownTripIds()).toEqual([
+            'regular-trip',
+            'onS-trip',
+            'withDays-trip',
+        ]);
+        expect([...f.componentInstance.specialMarks().entries()]).toEqual([
+            ['onS-trip', 'special'],
+        ]);
+        expect(f.componentInstance.specialNotes()).toHaveLength(1);
+    });
+
+    it('定期を開くと、今のまま臨時を混ぜ、運休日つきの列車に ◇ を付ける', async () => {
+        const f = await create(urlOf());
+
+        expect(shownTripIds()).toHaveLength(5);
+        const marks = f.componentInstance.specialMarks();
+        expect(marks.get('onS-trip')).toBe('special');
+        expect(marks.get('onOther-trip')).toBe('special');
+        expect(marks.get('withDays-trip')).toBe('cancellable');
+    });
+
+    it('special_id だけの URL は見つからない表示にして、取得しない', async () => {
+        await create({
+            special_id: S,
+            station_id: STATION,
+            trip_direction: '0',
+        });
+
+        expect(mark).toHaveBeenCalledTimes(1);
+        expect(fetchSpecialTripContext).not.toHaveBeenCalled();
+    });
+
+    it('文脈に S が無い URL は見つからない表示にする', async () => {
+        contextValue = {
+            ...fullContext(),
+            specials: [special(OTHER, '別の臨', [])],
+        };
+        const f = await create(urlOf(S));
+
+        expect(mark).toHaveBeenCalledTimes(1);
+        expect(f.componentInstance.notFound()).toBe(true);
+    });
+
+    it('文脈が取れなかった（null）ときは、親の定期の姿で出す', async () => {
+        contextValue = null;
+        const f = await create(urlOf(S));
+
+        expect(mark).not.toHaveBeenCalled();
+        expect(shownTripIds()).toHaveLength(5);
+        expect(f.componentInstance.specialMarks().size).toBe(0);
+    });
+
+    it('S から定期へ移ると、外した列車が戻り、題名と要約から S の名前が消える', async () => {
+        const f = await create(urlOf(S));
+        expect(f.componentInstance.pageTitle()).toContain('花博臨');
+        expect(summaryPartsText(f.componentInstance.bandSummary())).toContain(
+            '花博臨',
+        );
+
+        params$.next(convertToParamMap(urlOf()));
+        await flush();
+        f.detectChanges();
+
+        expect(shownTripIds()).toHaveLength(5);
+        expect(f.componentInstance.pageTitle()).not.toContain('花博臨');
+        expect(
+            summaryPartsText(f.componentInstance.bandSummary()),
+        ).not.toContain('花博臨');
+    });
+
+    it('題名と要約には「ダイヤ名 臨時の名前」が入る', async () => {
+        const f = await create(urlOf(S));
+
+        expect(summaryPartsText(f.componentInstance.bandSummary())).toBe(
+            '横浜 2026/3/14改正 平日 花博臨 上り',
+        );
+        expect(f.componentInstance.pageTitle()).toBe(
+            '横浜駅 時刻表（上り・2026/3/14改正 平日・花博臨）',
+        );
+    });
+
+    it('ダイヤが無い URL は今日の定期へ移り、special_id は付けない', async () => {
+        await create({ station_id: STATION, trip_direction: '0' });
+
+        expect(navigate).toHaveBeenCalledWith(
+            [
+                'timetable',
+                'station',
+                { calendar_id: P, station_id: STATION, trip_direction: '0' },
+            ],
+            { replaceUrl: true },
+        );
+    });
+
+    it('S のときのダイヤ替えは encode した値を受け、special_id も付けて移る', async () => {
+        const f = await create(urlOf(S));
+        navigate.mockClear();
+
+        f.componentInstance.onCalendarChange(`${P}:${OTHER}`);
+        f.componentInstance.onCalendarChange(P);
+
+        expect(navigate).toHaveBeenNthCalledWith(1, [
+            'timetable',
+            'station',
+            {
+                calendar_id: P,
+                special_id: OTHER,
+                station_id: STATION,
+                trip_direction: 0,
+            },
+        ]);
+        // 臨時から同じ親の定期へ戻れる。special_id は持ち越さない
+        expect(navigate).toHaveBeenNthCalledWith(2, [
+            'timetable',
+            'station',
+            { calendar_id: P, station_id: STATION, trip_direction: 0 },
+        ]);
+    });
+
+    it('駅・向き・全線を替えるリンクは special_id を引き継ぐ', async () => {
+        const f = await create(urlOf(S));
+        navigate.mockClear();
+
+        f.componentInstance.onStationChange(NEXT_STATION);
+        f.componentInstance.onDirectionChange(1);
+        f.componentInstance.onStationChange(ALL_LINE_OPTION);
+
+        expect(navigate).toHaveBeenNthCalledWith(1, [
+            'timetable',
+            'station',
+            {
+                calendar_id: P,
+                special_id: S,
+                station_id: NEXT_STATION,
+                trip_direction: 0,
+            },
+        ]);
+        expect(navigate).toHaveBeenNthCalledWith(2, [
+            'timetable',
+            'station',
+            {
+                calendar_id: P,
+                special_id: S,
+                station_id: STATION,
+                trip_direction: 1,
+            },
+        ]);
+        expect(navigate).toHaveBeenNthCalledWith(3, [
+            'timetable',
+            'all-line',
+            { calendar_id: P, special_id: S, trip_direction: 0 },
+        ]);
+    });
+
+    it('サーバーでは親と S のタグを付ける', async () => {
+        const addCacheTags = jest.fn();
+        await create(urlOf(S), [
+            { provide: PLATFORM_ID, useValue: 'server' },
+            {
+                provide: SsrResponse,
+                useValue: { addCacheTags, setCachePolicy: jest.fn() },
+            },
+        ]);
+
+        expect(addCacheTags).toHaveBeenCalledWith([
+            calendarCacheTag(P),
+            calendarCacheTag(S),
+        ]);
     });
 });

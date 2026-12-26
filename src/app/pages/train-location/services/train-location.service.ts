@@ -8,11 +8,29 @@ import { OperationService } from 'src/app/libs/operation/usecase/operation.servi
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { RouteService } from 'src/app/libs/route/usecase/route.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
-import { TRIP_BLOCK_TIMELINE_FIELDS } from 'src/app/libs/trip-block/usecase/trip-block-fields';
+import {
+    TRIP_BLOCK_TIMELINE_FIELDS,
+    TripBlockFields,
+} from 'src/app/libs/trip-block/usecase/trip-block-fields';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import {
+    filterTripBlocksForSpecialDay,
+    SpecialDayFilter,
+    specialDayFilterFromList,
+} from 'src/app/shared/special-day/special-day-trips.util';
 import { TrainLocationStore } from '../stores/train-location.store';
 import { attachTripClasses } from 'src/app/shared/attach-trip-classes.util';
+
+/**
+ * 臨時ダイヤ S を選んだときに取る項目。列車の calendarId（S の列車を見分ける）を足す。
+ * S でないときは TRIP_BLOCK_TIMELINE_FIELDS のまま
+ */
+const SPECIAL_DAY_TRIP_BLOCK_FIELDS: TripBlockFields = {
+    ...TRIP_BLOCK_TIMELINE_FIELDS,
+    trip: [...TRIP_BLOCK_TIMELINE_FIELDS['trip'], 'calendarId'],
+};
 
 @Injectable()
 export class TrainLocationService {
@@ -24,6 +42,32 @@ export class TrainLocationService {
     readonly #operationSightingService = inject(OperationSightingService);
     readonly #operationService = inject(OperationService);
     readonly #todaysCalendarListState = inject(TodaysCalendarListState);
+    readonly #specialCalendarListState = inject(SpecialCalendarListState);
+
+    /**
+     * 時刻指定で臨時 S を選んでいるときの、S の日に走る列車の絞り込み。
+     * 現在時刻・定期のときと、臨時の一覧が取れていないとき・S が一覧に無いときは null（今までの取り方のまま）
+     */
+    #specialDayFilter(): SpecialDayFilter | null {
+        const calendarId = this.#store.calendarId();
+        const specialId = this.#store.specialId();
+        if (this.#store.mode() !== 'specified' || !calendarId || !specialId) {
+            return null;
+        }
+        if (!this.#specialCalendarListState.loaded()) return null;
+        return specialDayFilterFromList(
+            this.#specialCalendarListState.specials(),
+            calendarId,
+            specialId,
+        );
+    }
+
+    /** 時刻指定で選んだ臨時 S（運用とつながりを S の姿で取る）。現在時刻・定期なら null */
+    #selectedSpecialId(): string | null {
+        return this.#store.mode() === 'specified'
+            ? this.#store.specialId()
+            : null;
+    }
 
     /** 現在時刻モードは有効なダイヤの組、時刻指定モードは calendar_id が無ければ取るものが無い */
     #hasNothingToFetch(): boolean {
@@ -78,6 +122,8 @@ export class TrainLocationService {
         }
 
         // 現在時刻モードはその日に有効なダイヤの組、時刻指定モードは URL の calendar_id で取る
+        // 臨時 S を選んだときだけ、臨時込みで取って S の日の列車に絞る（列車の calendarId で見分ける）
+        const filter = this.#specialDayFilter();
         const tripBlocks$: Observable<Record<number, TripBlockDetailsDto[]>> =
             isNow
                 ? this.#tripBlockService
@@ -86,15 +132,35 @@ export class TrainLocationService {
                           fields: TRIP_BLOCK_TIMELINE_FIELDS,
                       })
                       .pipe(map((blocks) => ({ 0: blocks })))
-                : this.#tripBlockService.findManyByCalendarId({
-                      calendarId: calendarId as string,
-                      fields: TRIP_BLOCK_TIMELINE_FIELDS,
-                  });
+                : this.#tripBlockService.findManyByCalendarId(
+                      filter
+                          ? {
+                                calendarId: calendarId as string,
+                                fields: SPECIAL_DAY_TRIP_BLOCK_FIELDS,
+                                includeSpecials: true,
+                            }
+                          : {
+                                calendarId: calendarId as string,
+                                fields: TRIP_BLOCK_TIMELINE_FIELDS,
+                            },
+                  );
 
         return tripBlocks$.pipe(
             tap((data) => {
+                const filtered: Record<number, TripBlockDetailsDto[]> = {};
+                for (const [direction, blocks] of Object.entries(data)) {
+                    filtered[Number(direction)] = filter
+                        ? filterTripBlocksForSpecialDay(
+                              blocks.map((block) => ({
+                                  ...block,
+                                  trips: block.trips ?? [],
+                              })),
+                              filter,
+                          )
+                        : blocks;
+                }
                 this.#store.setTripBlocksByDirection(
-                    attachTripClasses(data, this.#store.tripClasses()),
+                    attachTripClasses(filtered, this.#store.tripClasses()),
                 );
             }),
             map(() => undefined),
@@ -109,6 +175,7 @@ export class TrainLocationService {
     fetchItineraryLinks(): Observable<{ failed: boolean }> {
         const calendarId = this.#store.calendarId();
         const isNow = this.#store.mode() === 'now';
+        const specialId = this.#selectedSpecialId();
 
         if (this.#hasNothingToFetch()) {
             this.#store.setItineraryLinks([]);
@@ -119,7 +186,10 @@ export class TrainLocationService {
             .findManyItineraryLinks(
                 isNow
                     ? { date: railwayDateKey() }
-                    : { calendarId: calendarId as string },
+                    : {
+                          calendarId: calendarId as string,
+                          ...(specialId ? { asSpecial: specialId } : {}),
+                      },
             )
             .pipe(
                 tap((links) => {
@@ -141,6 +211,7 @@ export class TrainLocationService {
     fetchOperationIds(): Observable<void> {
         const calendarId = this.#store.calendarId();
         const isNow = this.#store.mode() === 'now';
+        const specialId = this.#selectedSpecialId();
 
         if (this.#hasNothingToFetch()) {
             this.#store.setOperationIds([]);
@@ -154,6 +225,7 @@ export class TrainLocationService {
                   })
                 : this.#operationService.findManyByCalendarId({
                       calendarId: calendarId as string,
+                      ...(specialId ? { asSpecial: specialId } : {}),
                   })
         ).pipe(
             tap((operations) => {

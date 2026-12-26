@@ -75,6 +75,8 @@ export class TimetableAllLineTableComponent {
     /** 編集・コピー・削除・グループの操作を出すか（時刻表を書ける役割だけ。API も 403 を返す） */
     readonly canEdit = input(false);
     readonly calendar = input<CalendarDetailsDto>();
+    /** 見ている臨時ダイヤ S（無ければ null）。運用番号のリンクを親の定期と S の組にする */
+    readonly specialId = input<string | null>(null);
     readonly tripDirection = input.required<ETripDirection>();
     readonly stations = input.required<StationDetailsDto[]>();
     readonly trips = input.required<TripWithTimesDto[]>();
@@ -153,15 +155,25 @@ export class TimetableAllLineTableComponent {
         );
     }
 
-    /** 運用番号のリンクが指すダイヤ（臨時の列車はその臨時） */
-    protected operationLinkCalendarIdOf(
-        trip: TripWithTimesDto,
-    ): string | undefined {
-        return operationLinkCalendarId(
-            trip,
-            this.operationScope(),
-            this.calendar()?.calendarId,
-        );
+    /**
+     * 運用番号のリンクが指すダイヤ。定期ダイヤを見ているときは臨時の列車はその臨時、
+     * 臨時ダイヤ S を選んでいるときは列車のダイヤにかかわらず親の定期と S の組
+     */
+    protected operationLinkAtOf(trip: TripWithTimesDto): {
+        calendarId: string | undefined;
+        specialId: string | null;
+    } {
+        const specialId = this.specialId();
+        return specialId
+            ? { calendarId: this.calendar()?.calendarId, specialId }
+            : {
+                  calendarId: operationLinkCalendarId(
+                      trip,
+                      this.operationScope(),
+                      this.calendar()?.calendarId,
+                  ),
+                  specialId: null,
+              };
     }
 
     constructor() {

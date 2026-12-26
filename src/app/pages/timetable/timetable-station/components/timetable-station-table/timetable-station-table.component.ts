@@ -39,6 +39,7 @@ export class TimetableStationTableComponent {
     readonly timetableData = this.#store.timetableData;
     readonly operations = this.#store.operations;
     readonly operationScope = this.#store.operationScope;
+    readonly specialId = this.#store.specialId;
     readonly operationSightingTimeCrossSections =
         this.#store.operationSightingTimeCrossSections;
     readonly stationId = this.#store.stationId;

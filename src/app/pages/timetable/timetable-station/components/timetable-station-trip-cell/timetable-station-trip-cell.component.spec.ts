@@ -430,6 +430,43 @@ describe('TimetableStationTripCellComponent', () => {
             expect(href).toContain('special-1');
         });
 
+        it('臨時ダイヤ S を選んでいるときは、運用番号のリンクを親の定期と S の組にする', async () => {
+            const fixture = await createFixture({
+                operations: [{ operationId: 'op-1', operationNumber: '95G' }],
+            });
+            fixture.componentRef.setInput('operationScope', scope);
+            fixture.componentRef.setInput('specialId', 'special-1');
+            fixture.componentRef.setInput(
+                'trip',
+                withLists('special-1', ['op-special']),
+            );
+            fixture.detectChanges();
+
+            const href =
+                (fixture.nativeElement as HTMLElement)
+                    .querySelector('app-operation-number-tag a')
+                    ?.getAttribute('href') ?? '';
+            expect(href).toBe(
+                '/timetable/operation;operation_number=91K;calendar_id=cal-1;special_id=special-1',
+            );
+        });
+
+        it('臨時ダイヤ S を選んでいるときは、列車番号の全線時刻表のリンクに special_id を付ける', async () => {
+            const fixture = await createFixture({});
+            fixture.componentRef.setInput('specialId', 'special-1');
+            fixture.detectChanges();
+
+            const hrefs = Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    'a[href*="/timetable/all-line"]',
+                ),
+            ).map((a) => a.getAttribute('href') ?? '');
+            expect(hrefs.length).toBeGreaterThan(0);
+            for (const href of hrefs) {
+                expect(href).toContain('special_id=special-1');
+            }
+        });
+
         it('番号が引けないときは「undefined」と出さず「不明」にする', async () => {
             const text = await render(withLists('cal-1', ['op-missing']));
             expect(text).not.toContain('undefined');

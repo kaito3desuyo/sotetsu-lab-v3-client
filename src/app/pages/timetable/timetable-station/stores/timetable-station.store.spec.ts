@@ -164,4 +164,96 @@ describe('TimetableStationStore', () => {
             expect(store.operationIds()).toEqual(['op-copy', 'op-reg']);
         });
     });
+
+    describe('臨時ダイヤ S の日の絞り込み', () => {
+        const t = (tripId: string, calendarId: string) => ({
+            tripId,
+            tripBlockId: `b-${tripId}`,
+            calendarId,
+            times: [
+                {
+                    stationId: 'yokohama',
+                    stopSequence: 1,
+                    departureTime: '06:00:00',
+                    departureDays: 1,
+                },
+            ],
+        });
+        const trips = [
+            t('reg', 'P'),
+            t('rep', 'P'),
+            t('onS', 'S'),
+            t('onO', 'O'),
+        ];
+        const context = {
+            openCalendarId: 'P',
+            specials: [
+                {
+                    calendarId: 'S',
+                    calendarName: 'S',
+                    dates: '',
+                    operatingDates: [],
+                    replacedTripIds: ['rep'],
+                },
+                {
+                    calendarId: 'O',
+                    calendarName: 'O',
+                    dates: '',
+                    operatingDates: [],
+                    replacedTripIds: [],
+                },
+            ],
+            cancelDates: null,
+        } as never;
+        const ids = (store: InstanceType<typeof TimetableStationStore>) =>
+            store.timetableData().flatMap((r) => r.trips.map((x) => x.tripId));
+
+        it('S を選ぶと表の列車を絞り、取得の結果（trips・tripBlocks）はそのまま持つ', () => {
+            const store = TestBed.inject(TimetableStationStore);
+            store.setStationId('yokohama');
+            store.setTrips(trips as never);
+            store.setTripBlocks([]);
+            store.setSpecialTripContext(context);
+            expect(ids(store)).toHaveLength(4);
+
+            store.setCalendarSelection({ calendarId: 'P', specialId: 'S' });
+
+            expect(ids(store)).toEqual(['reg', 'onS']);
+            expect(store.trips()).toHaveLength(4);
+            expect(store.snapshot().trips).toHaveLength(4);
+
+            store.setCalendarSelection({ calendarId: 'P', specialId: null });
+            expect(ids(store)).toHaveLength(4);
+        });
+
+        it('文脈が無い間と、定期のときは絞らない。setCalendarId は臨時を外す', () => {
+            const store = TestBed.inject(TimetableStationStore);
+            store.setStationId('yokohama');
+            store.setTrips(trips as never);
+            store.setCalendarSelection({ calendarId: 'P', specialId: 'S' });
+            expect(ids(store)).toHaveLength(4);
+
+            store.setCalendarId('P');
+            expect(store.specialId()).toBeNull();
+        });
+
+        it('運用の IDは絞ったあとの列車から取る', () => {
+            const store = TestBed.inject(TimetableStationStore);
+            store.setStationId('yokohama');
+            store.setTrips([
+                {
+                    ...t('reg', 'P'),
+                    tripOperationLists: [{ operationId: 'a' }],
+                },
+                {
+                    ...t('rep', 'P'),
+                    tripOperationLists: [{ operationId: 'b' }],
+                },
+            ] as never);
+            store.setSpecialTripContext(context);
+            store.setCalendarSelection({ calendarId: 'P', specialId: 'S' });
+
+            expect(store.operationIds()).toEqual(['a']);
+        });
+    });
 });
