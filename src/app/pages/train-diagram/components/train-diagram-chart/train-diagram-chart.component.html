@@ -76,7 +76,7 @@
                             @if (stationTimetableLink(); as link) {
                                 <!-- 駅名の列は本体の svg の外。つかむ操作に渡さない -->
                                 <a
-                                    class="hover:tw-underline"
+                                    class="tw-no-underline [color:inherit] hover:tw-underline"
                                     [routerLink]="
                                         stationLinkCommands(row.stationId, link)
                                     "

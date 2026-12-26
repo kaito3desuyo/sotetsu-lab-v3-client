@@ -1016,6 +1016,21 @@ describe('TrainDiagramChartComponent', () => {
             expect(href).not.toContain('special_id');
         });
 
+        it('駅名のリンクに tw-no-underline と [color:inherit] のクラスが付く', async () => {
+            fixture.componentRef.setInput('stationRows', rows);
+            fixture.componentRef.setInput('stationTimetableLink', {
+                calendarId: 'cal-1',
+                specialId: null,
+                tripDirection: 0,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const a = labels()[0].querySelector('a') as HTMLElement;
+            expect(a.classList.contains('tw-no-underline')).toBe(true);
+            expect(a.classList.contains('[color:inherit]')).toBe(true);
+        });
+
         it('リンクが null なら a にしない', () => {
             fixture.componentRef.setInput('stationRows', rows);
             fixture.detectChanges();

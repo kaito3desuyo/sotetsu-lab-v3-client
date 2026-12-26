@@ -502,6 +502,18 @@ describe('TrainDiagramComponent', () => {
         expect(component.stationTimetableLink()?.tripDirection).toBe(0);
     });
 
+    it('Task 8: infoCalendarId が null なら stationTimetableLink も null', () => {
+        store.setCalendarId(null);
+        expect(component.infoCalendarId()).toBeNull();
+        expect(component.stationTimetableLink()).toBeNull();
+    });
+
+    it('Task 8: specialId があれば stationTimetableLink に渡る', () => {
+        store.setCalendarId('regular');
+        store.setSpecialId('sp-1');
+        expect(component.stationTimetableLink()?.specialId).toBe('sp-1');
+    });
+
     it('Task 14: selectedTripInfo.destinationName は種別変更・列番変更を含む最終の行先になる', () => {
         store.setTripBlocksByDirection({
             0: [
