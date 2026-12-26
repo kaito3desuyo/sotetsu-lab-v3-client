@@ -93,7 +93,7 @@ modern-minimal は白基調・細く見える枠・小さい角丸・計器盤�
 | `--color-band-weekday`        | `#1d4ed8`                           | 平日の帯の地                                                                          |
 | `--color-band-holiday`        | `#b7191c`                           | 土休日の帯の地                                                                        |
 | `--color-accent-wash`         | `#fdefe7`                           | 走行中・まもなくの行の地                                                              |
-| `--color-trip-class-fallback` | `#666666`                           | 種別色の無い列車の塗り                                                                |
+| `--color-trip-class-fallback` | `#8a8a8a`                           | 種別色の無い列車の塗り（DB の回送・試運転・不明の種別色と同じ値）                     |
 | `--color-focus`               | `oklch(52% 0.2 48.5)` `#bc2f00`     | 明面のフォーカスリング                                                                |
 | `--color-focus-on-dark`       | `oklch(86% 0.15 48.5)` `#ffb175`    | navy 面のフォーカスリング                                                             |
 
@@ -215,7 +215,7 @@ modern-minimal は白基調・細く見える枠・小さい角丸・計器盤�
     | UI の枠・回送の線や矢印      | `--color-rule-strong`                | 白地 3.65:1                                                          |
     | 区切り線・補助線             | `--color-rule`                       | 装飾なので 3:1 の対象外                                              |
     | 沈める面・灰の地             | `--color-paper-2`・`--color-paper-3` | muted on paper-3 4.63:1                                              |
-    | 種別色の無い列車の塗り       | `--color-trip-class-fallback`        | 字は白（5.74:1）                                                     |
+    | 種別色の無い列車の塗り       | `--color-trip-class-fallback`        | DB の回送の色と同じ。白い字は 3.44:1 で、色の掟 4 の縁取りで読ませる |
     | 札などの暗い字               | `--color-ink`                        | 色の掟 5                                                             |
     | アイコンボタンの色           | 各トークン                           | `mat.icon-button-overrides((icon-color: …))` で付ける                |
     | トグル・チェックボックス     | Material の primary（紺）            | `color="accent"` を付けない                                          |
