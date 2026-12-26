@@ -35,6 +35,7 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
 @Component({
     selector: 'app-train-location-station-panel',
     templateUrl: './train-location-station-panel.component.html',
+    styleUrl: './train-location-station-panel.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         FormationNumberLinkComponent,

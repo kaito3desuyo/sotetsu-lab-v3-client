@@ -7,7 +7,7 @@ import {
 import { baseTripClassName } from '../trip-class-base-name.util';
 
 const BASE_CLASS =
-    'trip-class-chip-label tw-inline-block tw-shrink-0 tw-rounded tw-font-bold tw-text-white';
+    'trip-class-chip-label tw-inline-block tw-shrink-0 tw-rounded tw-font-bold tw-text-paper';
 
 /**
  * 種別の共通表現（ユーザー指示 2026-08-22）。
@@ -50,7 +50,7 @@ export class TripClassChipComponent {
             this.size() === 'sm'
                 ? 'tw-px-1 tw-py-px tw-text-[10px] tw-leading-tight'
                 : 'tw-h-5 tw-px-1.5 tw-text-xs tw-leading-5';
-        const fallback = this.color() ? '' : ' tw-bg-[#8a8a8a]';
+        const fallback = this.color() ? '' : ' tw-bg-trip-class-fallback';
         return `${BASE_CLASS} ${size}${fallback}`;
     });
 }

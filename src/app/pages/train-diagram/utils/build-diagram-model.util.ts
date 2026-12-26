@@ -38,6 +38,7 @@ import {
 } from './fit-station-axis.util';
 import { TurnbackLink } from './layout-turnback-links.util';
 import { mergeSameDirectionContinuations } from './merge-same-direction-continuations.util';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 const BODY_TOP_PADDING = 12;
 const BODY_BOTTOM_PADDING = 24;
@@ -593,7 +594,8 @@ export function buildSelectedTripInfo(
         tripId,
         tripNumber: trip.tripNumber ?? '',
         tripClassName: trip.tripClass?.tripClassName ?? '',
-        tripClassColor: trip.tripClass?.tripClassColor ?? '#8a8a8a',
+        tripClassColor:
+            trip.tripClass?.tripClassColor ?? DRAWING_COLORS.tripClassFallback,
         destinationName,
         operationId,
         operationNumber,

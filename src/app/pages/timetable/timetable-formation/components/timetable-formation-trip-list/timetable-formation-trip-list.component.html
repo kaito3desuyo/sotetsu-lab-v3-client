@@ -11,7 +11,7 @@
                 <li
                     class="tw-grid tw-grid-cols-subgrid tw-border-0 tw-border-t tw-border-solid tw-border-rule"
                     [class.tw-text-muted]="states()[i] === 'past'"
-                    [class.tw-bg-accent-50]="states()[i] === 'running'"
+                    [class.tw-bg-accent-wash]="states()[i] === 'running'"
                     [class.tw-bg-paper-2]="
                         wide() && isSelected(row) && states()[i] !== 'running'
                     "
@@ -103,7 +103,7 @@
                             type="button"
                             mat-icon-button
                             data-testid="trip-toggle"
-                            class="tw-col-start-4 -tw-m-2 !tw-h-10 !tw-w-10 !tw-p-2 tw-text-muted"
+                            class="tw-col-start-4 -tw-m-2 !tw-h-10 !tw-w-10 !tw-p-2"
                             [attr.aria-label]="toggleLabel(row)"
                             [attr.aria-expanded]="isOpen(row)"
                             (click)="toggle(row)"
@@ -221,7 +221,7 @@
                     </p>
                     <button
                         type="button"
-                        class="tw-w-fit tw-cursor-pointer tw-border-0 tw-p-0 tw-text-sm tw-text-accent-ink tw-underline [background-color:transparent] [font-family:inherit]"
+                        class="tw-w-fit tw-cursor-pointer tw-border-0 tw-p-0 tw-text-sm app-link [background-color:transparent] [font-family:inherit]"
                         data-testid="post-link"
                         (click)="
                             postRequested.emit(

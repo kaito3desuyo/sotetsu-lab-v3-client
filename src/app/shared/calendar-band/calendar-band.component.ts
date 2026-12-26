@@ -16,7 +16,7 @@ import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-
     selector: 'app-calendar-band',
     template: `
         <h2
-            class="tw-m-0 tw-text-base tw-font-normal tw-leading-5 tw-text-white"
+            class="tw-m-0 tw-text-base tw-font-normal tw-leading-5 tw-text-paper"
         >
             {{ revisionLabel() }}<br />
             {{ calendar().calendarName }} {{ suffix() }}

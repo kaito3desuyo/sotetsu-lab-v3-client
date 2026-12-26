@@ -134,7 +134,7 @@
                 [attr.x2]="col.x"
                 [attr.y1]="offset"
                 [attr.y2]="offset + height"
-                stroke="black"
+                [attr.stroke]="COLORS.ink"
                 stroke-dasharray="4 4"
                 stroke-opacity="0.1"
             ></line>
@@ -195,8 +195,8 @@
                     [attr.y]="row.labelY + offset"
                     [attr.font-size]="CHIP_FONT_SIZE"
                     font-weight="700"
-                    fill="white"
-                    stroke="black"
+                    [attr.fill]="COLORS.surface"
+                    [attr.stroke]="COLORS.ink"
                     stroke-width="0.96"
                     paint-order="stroke fill"
                 >{{ row.tripClassName }}</text>
@@ -211,7 +211,7 @@
                     [attr.x]="row.tripNumberX"
                     [attr.y]="row.labelY + offset"
                     [attr.font-size]="TRIP_NUMBER_FONT_SIZE"
-                    fill="#212121"
+                    [attr.fill]="COLORS.ink"
                 >{{ row.tripNumber }}</text>
 
                 <!-- 図の外の端は「大宮 0740」のように時刻の前に本当の駅名を書く。
@@ -224,7 +224,7 @@
                         [attr.x]="row.leftTimeX"
                         [attr.y]="row.centerY + offset"
                         [attr.font-size]="TIME_FONT_SIZE"
-                        fill="#212121"
+                        [attr.fill]="COLORS.ink"
                     >{{ row.leftLabel }}</text>
                 }
                 @if (row.rightLabel) {
@@ -235,7 +235,7 @@
                         [attr.x]="row.rightTimeX"
                         [attr.y]="row.centerY + offset"
                         [attr.font-size]="TIME_FONT_SIZE"
-                        fill="#212121"
+                        [attr.fill]="COLORS.ink"
                     >{{ row.rightLabel }}</text>
                 }
 
@@ -248,8 +248,8 @@
                             [attr.y]="row.centerY + offset - 5.5"
                             width="11"
                             height="11"
-                            stroke="#001556"
-                            fill="white"
+                            [attr.stroke]="COLORS.structure"
+                            [attr.fill]="COLORS.surface"
                             stroke-width="2"
                         >
                             <title>別の運用から</title>
@@ -259,8 +259,8 @@
                             [attr.cx]="row.depotOutX"
                             [attr.cy]="row.centerY + offset"
                             r="6"
-                            stroke="#001556"
-                            fill="white"
+                            [attr.stroke]="COLORS.structure"
+                            [attr.fill]="COLORS.surface"
                             stroke-width="2"
                         ></circle>
                     }
@@ -274,8 +274,8 @@
                             [attr.y]="row.centerY + offset - 5.5"
                             width="11"
                             height="11"
-                            stroke="#001556"
-                            fill="white"
+                            [attr.stroke]="COLORS.structure"
+                            [attr.fill]="COLORS.surface"
                             stroke-width="2"
                         >
                             <title>別の運用へ</title>
@@ -295,8 +295,8 @@
                                 ',' +
                                 (row.centerY + offset + 6.5)
                             "
-                            stroke="black"
-                            fill="white"
+                            [attr.stroke]="COLORS.ink"
+                            [attr.fill]="COLORS.surface"
                             stroke-width="2"
                         ></polygon>
                     }
@@ -348,7 +348,7 @@
                 [attr.y]="p.y + offset"
                 [attr.text-anchor]="p.anchor"
                 [attr.font-size]="LINK_LABEL_FONT_SIZE"
-                fill="#212121"
+                [attr.fill]="COLORS.ink"
             >{{ p.text }}</text>
         }
     </svg>

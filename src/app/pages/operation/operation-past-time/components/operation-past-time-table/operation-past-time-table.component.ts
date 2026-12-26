@@ -28,7 +28,7 @@ import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/use
 import { FormationDetailsDto } from 'src/app/libs/formation/usecase/dtos/formation-details.dto';
 import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-link/formation-number-link.component';
 
-const INVALIDATED_BORDER_COLOR = 'rgb(183, 28, 28)';
+const INVALIDATED_BORDER_COLOR = 'var(--color-danger)';
 
 @Component({
     selector: 'app-operation-past-time-table',

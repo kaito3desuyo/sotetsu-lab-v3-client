@@ -55,10 +55,10 @@ import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggl
             width: 4px;
         }
         .marker-weekday ::ng-deep [data-testid='control-band-bar']::before {
-            background: rgb(66, 139, 202);
+            background: var(--color-band-weekday);
         }
         .marker-holiday ::ng-deep [data-testid='control-band-bar']::before {
-            background: rgb(217, 83, 79);
+            background: var(--color-band-holiday);
         }
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,

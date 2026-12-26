@@ -47,8 +47,8 @@ const STATUS_LABEL: Record<RevisionStatus, string> = {
 };
 
 const STATUS_CLASS: Record<RevisionStatus, string> = {
-    planned: 'tw-border-blue-700 tw-text-blue-700',
-    running: 'tw-border-orange-800 tw-text-orange-800',
+    planned: 'tw-border-structure tw-text-structure',
+    running: 'tw-border-accent-deep tw-text-accent-deep',
     ended: 'tw-border-muted tw-text-muted',
 };
 
@@ -115,7 +115,7 @@ export class AdminRegularTimetableComponent {
 
     protected cellClass(on: boolean): string {
         return on
-            ? 'tw-bg-structure tw-text-white tw-border-structure'
+            ? 'tw-bg-structure tw-text-paper tw-border-structure'
             : 'tw-border-rule tw-bg-white tw-text-muted tw-opacity-50';
     }
 

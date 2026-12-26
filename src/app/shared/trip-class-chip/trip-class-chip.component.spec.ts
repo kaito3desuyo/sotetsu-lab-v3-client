@@ -57,12 +57,12 @@ describe('TripClassChipComponent', () => {
     it('色が無いときはグレーで塗る', () => {
         fixture.componentInstance.color.set(null);
         fixture.detectChanges();
-        expect(chip().className).toContain('tw-bg-[#8a8a8a]');
+        expect(chip().className).toContain('tw-bg-trip-class-fallback');
         expect(chip()).toHaveStyle({ backgroundColor: '' });
     });
 
     it('白文字と縁取り用クラスを常に持つ', () => {
-        expect(chip().className).toContain('tw-text-white');
+        expect(chip().className).toContain('tw-text-paper');
         expect(chip().className).toContain('trip-class-chip-label');
     });
 

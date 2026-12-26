@@ -9,10 +9,11 @@ import {
 import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { baseTripClassName } from 'src/app/shared/trip-class-base-name.util';
 import { PickableTrain, PickerDirection } from './pickable-train.interface';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 /** 休車（運用番号 100）は列車を持たない */
 const IDLE_OPERATION_NUMBER = '100';
-const DEFAULT_CLASS_COLOR = '#8a8a8a';
+const DEFAULT_CLASS_COLOR = DRAWING_COLORS.tripClassFallback;
 const MINUTE_MS = 60 * 1000;
 const DEADHEAD_CLASS_NAME = '回送';
 

@@ -17,6 +17,7 @@ import {
     StationArrival,
     StationArrivals,
 } from '../interfaces/station-arrival.interface';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 /** 駅の欄に方向ごとに出す本数（spec: 各方向 6 本まで） */
 export const STATION_ARRIVALS_LIMIT = 6;
@@ -238,7 +239,7 @@ function buildArrival(
                       tripClassColor:
                           continuationCard?.tripClassColor ??
                           continuation.tripClass?.tripClassColor ??
-                          '#8a8a8a',
+                          DRAWING_COLORS.tripClassFallback,
                   }
                 : undefined,
         isStopped,
@@ -247,7 +248,9 @@ function buildArrival(
             card?.tripClassName ??
             baseTripClassName(trip.tripClass?.tripClassName),
         tripClassColor:
-            card?.tripClassColor ?? trip.tripClass?.tripClassColor ?? '#8a8a8a',
+            card?.tripClassColor ??
+            trip.tripClass?.tripClassColor ??
+            DRAWING_COLORS.tripClassFallback,
         destinationName:
             card?.destinationName ??
             (lastStop?.stationId

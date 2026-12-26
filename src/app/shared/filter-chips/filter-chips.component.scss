@@ -64,11 +64,11 @@
     }
 
     .mdc-evolution-chip--disabled {
-        background-color: #e0e0e0 !important;
+        background-color: var(--color-paper-3) !important;
         opacity: 1 !important;
 
         .mdc-evolution-chip__text-label {
-            color: rgba(0, 0, 0, 0.38) !important;
+            color: var(--color-rule-strong) !important;
         }
     }
 }

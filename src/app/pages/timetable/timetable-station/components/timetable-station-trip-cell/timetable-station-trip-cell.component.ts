@@ -50,6 +50,7 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
     // eslint-disable-next-line @angular-eslint/component-selector
     selector: 'li[app-timetable-station-trip-cell]',
     templateUrl: './timetable-station-trip-cell.component.html',
+    styleUrl: './timetable-station-trip-cell.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         FormationNumberLinkComponent,

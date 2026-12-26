@@ -1,3 +1,5 @@
+import { MAT_CHECKBOX_DEFAULT_OPTIONS } from '@angular/material/checkbox';
+import { MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS } from '@angular/material/slide-toggle';
 import {
     HTTP_INTERCEPTORS,
     provideHttpClient,
@@ -43,6 +45,25 @@ import { WebVitalsReporter } from './core/web-vitals/web-vitals-reporter';
 
 export const appConfig: ApplicationConfig = {
     providers: [
+        // トグルとチェックボックスは紺（docs/design.md 色の掟 7）。Material の既定は accent（オレンジ）で、
+        // color を外すだけでは紺にならない。チェックボックスはほかの既定も同じ値から読むので、全部を渡す
+        {
+            provide: MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
+            useValue: {
+                color: 'primary',
+                disableToggleValue: false,
+                hideIcon: false,
+                disabledInteractive: false,
+            },
+        },
+        {
+            provide: MAT_CHECKBOX_DEFAULT_OPTIONS,
+            useValue: {
+                color: 'primary',
+                clickAction: 'check-indeterminate',
+                disabledInteractive: false,
+            },
+        },
         provideRouter(
             APP_ROUTES,
             withEnabledBlockingInitialNavigation(),

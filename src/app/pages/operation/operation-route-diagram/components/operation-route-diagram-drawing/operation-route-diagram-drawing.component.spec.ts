@@ -247,6 +247,15 @@ describe('OperationRouteDiagramDrawingComponent', () => {
             expect(nonRevenue?.getAttribute('stroke-dasharray')).toBe('5 3');
         });
 
+        it('書き出す SVG の文字列に CSS の変数が残らない（画像の中では効かない）', () => {
+            const svg = fixture.nativeElement.querySelector(
+                'svg',
+            ) as SVGElement;
+            const text = new XMLSerializer().serializeToString(svg);
+            expect(text).not.toContain('var(');
+            expect(text).toContain('#0c172f');
+        });
+
         it('種別チップと列番は線の上、区間の中央に置く（行先は出さない）', () => {
             component.availableWidth.set(1312);
             fixture.detectChanges();
@@ -361,7 +370,7 @@ describe('OperationRouteDiagramDrawingComponent', () => {
             const [, rapid] = component.bandRows();
 
             expect(
-                svg.querySelector('circle[stroke="#001556"][fill="white"]'),
+                svg.querySelector('circle[stroke="#001556"][fill="#ffffff"]'),
             ).toBeTruthy();
 
             const points = svg
@@ -600,8 +609,8 @@ describe('OperationRouteDiagramDrawingComponent', () => {
 
         it('「図外」の見出しは灰で書く', () => {
             const columns = component.stationColumns();
-            expect(columns[0].fill).toBe('#9e9e9e');
-            expect(columns[1].fill).toBe('#212121');
+            expect(columns[0].fill).toBe('#60697a');
+            expect(columns[1].fill).toBe('#0c172f');
         });
     });
 
@@ -644,7 +653,7 @@ describe('OperationRouteDiagramDrawingComponent', () => {
             expect((row.leftX + row.rightX) / 2).toBeCloseTo(columns[2].x);
             expect(row.rightLabel).toBe('西谷 0442→0445');
             expect(row.leftLabel).toBeUndefined();
-            expect(columns[2].fill).toBe('#9e9e9e');
+            expect(columns[2].fill).toBe('#60697a');
         });
     });
 });

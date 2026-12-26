@@ -6,8 +6,8 @@
     box-sizing: border-box;
     background-image: repeating-linear-gradient(
         45deg,
-        #e0e0e0 0,
-        #e0e0e0 1px,
+        var(--color-rule) 0,
+        var(--color-rule) 1px,
         transparent 1px,
         transparent 10px
     );

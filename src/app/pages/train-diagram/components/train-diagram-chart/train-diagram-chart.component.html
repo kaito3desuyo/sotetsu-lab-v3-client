@@ -84,7 +84,7 @@
                     y="0"
                     [attr.width]="svgWidth()"
                     [attr.height]="bodyHeight()"
-                    fill="white"
+                    class="tw-fill-white"
                     (click)="onBackgroundClick()"
                 ></rect>
 
@@ -94,7 +94,8 @@
                         y1="0"
                         [attr.x2]="tick.x"
                         [attr.y2]="bodyHeight()"
-                        [attr.stroke]="tick.isHour ? '#bdbdbd' : '#eeeeee'"
+                        [class.tw-stroke-rule]="tick.isHour"
+                        [class.tw-stroke-paper-3]="!tick.isHour"
                         stroke-width="1"
                     ></line>
                 }
@@ -104,7 +105,7 @@
                         [attr.y1]="row.y"
                         [attr.x2]="svgWidth()"
                         [attr.y2]="row.y"
-                        stroke="#eeeeee"
+                        class="tw-stroke-paper-3"
                         stroke-width="1"
                     ></line>
                 }
@@ -164,7 +165,7 @@
                             <polyline
                                 [attr.points]="pointsAttr(segment)"
                                 fill="none"
-                                stroke="#ffffff"
+                                class="tw-stroke-paper"
                                 stroke-width="9"
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
@@ -203,7 +204,7 @@
                                 [attr.y]="point.y - 6"
                                 text-anchor="end"
                                 style="font-size: 11px; font-weight: bold"
-                                class="tw-fill-primary-700"
+                                class="tw-fill-structure"
                             >
                                 {{ line.tripNumber }}
                             </text>
@@ -242,7 +243,7 @@
                                     [attr.y]="mark.y - 3.5"
                                     width="7"
                                     height="7"
-                                    fill="white"
+                                    class="tw-fill-white"
                                     [attr.stroke]="line.tripClassColor"
                                     stroke-width="1.5"
                                 ></rect>
@@ -253,7 +254,7 @@
                                 [attr.cx]="x(mark.minute)"
                                 [attr.cy]="mark.y"
                                 r="3.5"
-                                fill="white"
+                                class="tw-fill-white"
                                 [attr.stroke]="line.tripClassColor"
                                 stroke-width="1.5"
                                 [attr.opacity]="lineOpacity(line.tripId)"
@@ -262,7 +263,7 @@
                             <polygon
                                 data-depot-mark="in"
                                 [attr.points]="depotTrianglePoints(mark)"
-                                fill="white"
+                                class="tw-fill-white"
                                 [attr.stroke]="line.tripClassColor"
                                 stroke-width="1.5"
                                 stroke-linejoin="round"
@@ -294,7 +295,7 @@
                         y1="0"
                         [attr.x2]="x(nowMinute()!)"
                         [attr.y2]="bodyHeight()"
-                        stroke="rgb(217, 83, 79)"
+                        class="tw-stroke-danger"
                         stroke-width="2"
                     ></line>
                 }

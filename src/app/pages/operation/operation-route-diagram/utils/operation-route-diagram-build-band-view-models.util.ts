@@ -7,6 +7,7 @@ import {
     OperationRouteDiagramBandStyle,
 } from './operation-route-diagram-classify-band-style.util';
 import { OperationRouteDiagramTripOperationList } from './operation-route-diagram-reconnect-trip-operation-lists.util';
+import { DRAWING_COLORS } from 'src/app/core/constants/drawing-colors';
 
 export interface OperationRouteDiagramBandViewModel {
     tripOperationListId: string;
@@ -57,7 +58,7 @@ export interface OperationRouteDiagramBandViewModel {
     depotInTime?: string | null;
 }
 
-const FALLBACK_COLOR = '#666666';
+const FALLBACK_COLOR = DRAWING_COLORS.tripClassFallback;
 
 /**
  * G6（モック04）: 行路帯 1 本分の描画に必要な値を純関数として組み立てる。

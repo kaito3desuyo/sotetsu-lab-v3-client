@@ -51,13 +51,13 @@
                 </p>
             }
             @if (p.tooLong.length > 0) {
-                <p class="tw-m-0 tw-text-red-800" role="alert">
+                <p class="tw-m-0 tw-text-danger" role="alert">
                     {{ maxLength }} 文字を超える番号があります:
                     {{ p.tooLong.join('・') }}
                 </p>
             }
             @if (overLimit()) {
-                <p class="tw-m-0 tw-text-red-800" role="alert">
+                <p class="tw-m-0 tw-text-danger" role="alert">
                     一度に追加できるのは {{ maxCount }} 件までです
                 </p>
             }

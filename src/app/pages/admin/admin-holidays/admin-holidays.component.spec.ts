@@ -109,9 +109,9 @@ describe('AdminHolidaysComponent', () => {
         expect(week(0).textContent?.trim()).toBe('木曜');
         expect(week(0).className).toContain('tw-text-muted');
         expect(week(1).textContent?.trim()).toBe('土曜');
-        expect(week(1).className).toContain('tw-text-blue-700');
+        expect(week(1).className).toContain('tw-text-saturday');
         expect(week(3).textContent?.trim()).toBe('日曜');
-        expect(week(3).className).toContain('tw-text-red-700');
+        expect(week(3).className).toContain('tw-text-sunday');
         expect(week(0).querySelector('.tw-sr-only')).not.toBeNull();
     });
 

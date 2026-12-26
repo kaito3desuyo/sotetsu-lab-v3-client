@@ -158,7 +158,7 @@ describe('buildBandViewModels', () => {
             ],
             stations,
         );
-        expect(vm.color).toBe('#666666');
+        expect(vm.color).toBe('#8a8a8a');
         expect(vm.style).toBe('standard');
     });
 

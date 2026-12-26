@@ -246,7 +246,7 @@ describe('buildPickableTrains', () => {
         });
     });
 
-    it('種別の色が無ければ #8a8a8a', () => {
+    it('種別の色が無ければ種別色なしの灰（DB の回送と同じ #8a8a8a）', () => {
         const t = departing('1', '07:12:00');
         (t as unknown as { tripClass: object }).tripClass = {
             tripClassName: '各停',

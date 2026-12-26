@@ -14,7 +14,7 @@
             }}</span>
         }
         <a
-            class="tw-ml-auto tw-text-sm tw-text-accent-ink tw-underline"
+            class="tw-ml-auto tw-text-sm app-link"
             data-testid="summary-link"
             [routerLink]="timetableLink()"
             >編成別時刻表</a
@@ -43,7 +43,7 @@
             }
             @if (latest.showMonthLink) {
                 <a
-                    class="app-hit-area tw-text-accent-ink tw-underline tw-underline-offset-2"
+                    class="app-hit-area app-link"
                     data-testid="month-link"
                     [routerLink]="latest.monthLink"
                     >この月の記録</a

@@ -404,7 +404,7 @@ describe('TrainLocationStationPanelComponent', () => {
         });
         fixture.detectChanges();
 
-        const row = el().querySelector('.tw-bg-accent-50') as HTMLElement;
+        const row = el().querySelector('.tw-bg-accent-wash') as HTMLElement;
         expect(row).not.toBeNull();
         expect(row).toHaveTextContent(/2分/);
     });

@@ -51,7 +51,8 @@ describe('ボタンの見た目（docs/design.md CTA voice）', () => {
         }
     });
 
-    // 行ごとの投稿ボタン（docs/design.md 操作カード）: アイコンだけのボタンで、どのページも muted・アイコン 24px
+    // 行ごとの投稿ボタン（docs/design.md 操作カード）: アイコンだけのボタンで、どのページも muted・アイコン 24px。
+    // 色は部品の scss の icon-button-overrides で付ける（docs/design.md 色の掟 7）
     it('行ごとの投稿ボタン（edit_note のアイコンだけのボタン）は muted で、アイコンを縮めない', () => {
         const buttons = templateFiles(APP_DIR).flatMap((file) =>
             Array.from(
@@ -67,7 +68,14 @@ describe('ボタンの見た目（docs/design.md CTA voice）', () => {
 
         expect(buttons.length).toBeGreaterThanOrEqual(4);
         for (const { where, button, icon } of buttons) {
-            expect(`${where}: ${button}`).toContain('!tw-text-muted');
+            const scss = readFileSync(
+                join(APP_DIR, where.replace(/\.html$/, '.scss')),
+                'utf8',
+            );
+            expect(`${where}: ${scss}`).toMatch(
+                /icon-button-overrides\(\s*\([^;]*icon-color:\s*var\(--color-muted\)/,
+            );
+            expect(`${where}: ${button}`).not.toContain('tw-text-');
             expect(`${where}: ${icon}`).not.toMatch(/18px/);
         }
     });

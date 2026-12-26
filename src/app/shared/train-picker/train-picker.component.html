@@ -52,6 +52,7 @@
     @if (store.isLoading()) {
         <mat-progress-bar
             aria-label="読み込み中"
+            color="accent"
             mode="indeterminate"
         ></mat-progress-bar>
     }
@@ -91,7 +92,7 @@
                         <button
                             type="button"
                             data-train-row
-                            class="tw-flex tw-w-full tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-border-0 tw-border-b tw-border-solid tw-border-grey-300 tw-px-2 tw-py-2 tw-text-left [background-color:transparent] [font-family:inherit]"
+                            class="tw-flex tw-w-full tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-border-0 tw-border-b tw-border-solid tw-border-rule tw-px-2 tw-py-2 tw-text-left [background-color:transparent] [font-family:inherit]"
                             [class]="train.isPast ? 'tw-text-muted' : ''"
                             [attr.data-past]="train.isPast"
                             (click)="picked.emit(train)"
@@ -108,7 +109,7 @@
                             ></app-trip-label>
                             <span>{{ train.destinationName }}</span>
                             <span
-                                class="tw-ml-auto tw-rounded tw-px-2 tw-py-0.5 tw-text-sm tw-font-bold tw-text-black"
+                                class="tw-ml-auto tw-rounded tw-px-2 tw-py-0.5 tw-text-sm tw-font-bold tw-text-ink"
                                 [style.background-color]="
                                     train.operationNumber | operationNumberColor
                                 "

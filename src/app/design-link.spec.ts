@@ -65,4 +65,25 @@ describe('リンクの見た目（docs/design.md CTA voice Tertiary）', () => {
         expect(source).toMatch(/<a\b[^>]*class="[^"]*\bapp-link\b/);
         expect(source).not.toMatch(/<a\b[^>]*\smat-button\b/);
     });
+
+    // 下線の付いたリンクの字を、塗りの上の字の accent-ink や primary-500 で付けない（docs/design.md「色の掟 7」）
+
+    it('下線の付いた文字の色に accent-ink と primary-500 を使わない（.app-link にする）', () => {
+        const found = templateFiles(APP_DIR).flatMap((file) => {
+            const where = file.replace(APP_DIR + '/', '');
+            const source = readFileSync(file, 'utf8').replace(
+                /<!--[\s\S]*?-->/g,
+                '',
+            );
+            return Array.from(source.matchAll(/\sclass="([^"]*)"/g))
+                .filter(
+                    (m) =>
+                        /\btw-underline\b/.test(m[1]) &&
+                        /\btw-text-(?:accent-ink|primary-500)\b/.test(m[1]),
+                )
+                .map(() => where);
+        });
+
+        expect(found).toEqual([]);
+    });
 });

@@ -273,7 +273,7 @@ describe('OperationTableCardComponent', () => {
 
     it('groupName 未指定時はヘッダに群バッジを表示しない（モック03）', () => {
         const badge = fixture.nativeElement.querySelector(
-            'header .tw-bg-black\\/10',
+            '[data-testid="operation-group-name"]',
         );
         expect(badge).toBeNull();
     });
@@ -283,7 +283,7 @@ describe('OperationTableCardComponent', () => {
         fixture.detectChanges();
 
         const badge = fixture.nativeElement.querySelector(
-            'header .tw-bg-black\\/10',
+            '[data-testid="operation-group-name"]',
         );
         expect(badge?.textContent.trim()).toBe('G群（東横線）');
     });
