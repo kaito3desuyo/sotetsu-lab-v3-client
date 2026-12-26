@@ -1356,6 +1356,26 @@ describe('AdminRevisionComparisonService', () => {
             ).toHaveBeenCalledTimes(1);
         });
 
+        it('待つ間にダイヤが変わっていても、時刻表のキャッシュは捨てる。照合は取り直さず、失敗を流す', () => {
+            load('gA');
+            const request = new Subject<void>();
+            tripBlockService.copyToRevision.mockReturnValue(request);
+            const failure = new FetchError(0, 'x');
+            let error: unknown;
+            service
+                .copyAsSame(row('gA'), new Map())
+                .subscribe({ error: (e: unknown) => (error = e) });
+            store.setCondition({ calendarId: 'c2', tripDirection: 0 });
+            request.error(failure);
+
+            expect(invalidate).toHaveBeenCalledWith('timetable');
+            expect(
+                tripBlockService.findRevisionComparison,
+            ).not.toHaveBeenCalled();
+            expect(error).toBe(failure);
+            expect(store.saving()).toBe(false);
+        });
+
         it('422 など、書かれていないと分かる失敗では取り直さない', () => {
             load('gA');
             tripBlockService.copyToRevision.mockReturnValue(

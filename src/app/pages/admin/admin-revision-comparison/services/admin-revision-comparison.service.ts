@@ -441,6 +441,10 @@ export class AdminRevisionComparisonService {
                         });
                     },
                     error: (error: unknown) => {
+                        // 書かれたかもしれない。別のダイヤに移っていても、古い時刻表は捨てる
+                        if (isUncertain(error)) {
+                            this.#queryInvalidator.invalidate('timetable');
+                        }
                         if (isUncertain(error) && isSameCondition()) {
                             this.#settleUncertain(
                                 row,
@@ -473,7 +477,7 @@ export class AdminRevisionComparisonService {
     }
 
     /**
-     * 応答が届かなかった書き込み。書かれたかもしれないので、時刻表のキャッシュを捨て、照合を取り直す。
+     * 応答が届かなかった書き込み。書かれたかもしれないので、照合を取り直す。
      * 取り直した行が書き込みの結果になっていれば、成功として扱う。そうでなければ、もとの失敗を流す。
      * 取り直しが済むまで saving は終えない（もう一度押されないように）
      */
@@ -486,7 +490,6 @@ export class AdminRevisionComparisonService {
         result: AsyncSubject<void>,
         done: () => void,
     ): void {
-        this.#queryInvalidator.invalidate('timetable');
         const next =
             kind === 'restore'
                 ? null

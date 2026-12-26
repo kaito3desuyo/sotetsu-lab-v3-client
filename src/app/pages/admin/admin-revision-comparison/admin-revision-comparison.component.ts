@@ -545,25 +545,32 @@ export class AdminRevisionComparisonComponent {
         if (row.status === 'added' || !calendarId) return;
         const tripDirection = row.group.trips[0]?.previous.tripDirection;
         if (tripDirection === undefined) return;
-        this.#service.checkBeforeEntering(row, target).subscribe((result) => {
-            if (result === 'go') {
-                this.#go(
-                    target === 'copy'
-                        ? copyTripCommands(row.group.tripBlockId, calendarId)
-                        : addTripCommands(calendarId, tripDirection),
-                );
-                return;
-            }
-            if (result === 'changed') {
-                this.#notification.open(CONFLICT_TEXT, 'OK');
-            } else if (result === 'failed') {
-                this.#notification.open(STALE_TEXT, 'OK');
-            }
-            // 押したボタンが無くなったり押せなくなったりしても、フォーカスを文書の先頭へ落とさない
-            if (result === 'changed' || result === 'failed') {
-                this.#keepFocus(row.key);
-            }
-        });
+        // 待つ間にページを離れたら、移った先の画面から引き離さない
+        this.#service
+            .checkBeforeEntering(row, target)
+            .pipe(takeUntilDestroyed(this.#destroyRef))
+            .subscribe((result) => {
+                if (result === 'go') {
+                    this.#go(
+                        target === 'copy'
+                            ? copyTripCommands(
+                                  row.group.tripBlockId,
+                                  calendarId,
+                              )
+                            : addTripCommands(calendarId, tripDirection),
+                    );
+                    return;
+                }
+                if (result === 'changed') {
+                    this.#notification.open(CONFLICT_TEXT, 'OK');
+                } else if (result === 'failed') {
+                    this.#notification.open(STALE_TEXT, 'OK');
+                }
+                // 押したボタンが無くなったり押せなくなったりしても、フォーカスを文書の先頭へ落とさない
+                if (result === 'changed' || result === 'failed') {
+                    this.#keepFocus(row.key);
+                }
+            });
     }
 
     #go(commands: unknown[]): void {
@@ -606,9 +613,9 @@ export class AdminRevisionComparisonComponent {
 
     #notifyWriteError(error: unknown, kind: WriteKind, key: string): void {
         if (error instanceof FetchError && error.statusCode === 409) {
-            this.#keepFocus(key);
             // サービスが一覧を取り直してから、この失敗を流す。取り直しに失敗していれば画面に出る行が伝える
             this.#notification.open(CONFLICT_TEXT, 'OK');
+            this.#keepFocus(key);
             return;
         }
         this.#notification.open(
@@ -619,6 +626,8 @@ export class AdminRevisionComparisonComponent {
 
     /** 押したボタンが消えた（行が変わった・直した一覧に無い）とき、フォーカスが文書の先頭に落ちないようにする */
     #keepFocus(key: string | null): void {
+        // 書き込みの応答は、ページを離れたあとにも届く
+        if (this.#destroyRef.destroyed) return;
         afterNextRender(
             () => {
                 const active =

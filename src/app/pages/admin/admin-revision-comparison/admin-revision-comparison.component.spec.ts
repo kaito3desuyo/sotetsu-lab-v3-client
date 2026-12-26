@@ -1143,6 +1143,50 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(document.body).not.toHaveFocus();
         });
 
+        it.each([
+            ['まだ「残り」でも', comparison],
+            ['ほかの人が先に入れていても', enteredGR1],
+        ])(
+            '「直して入力」: 取り直す間にページを離れたら、%s、移動も通知もせず、書き込みの止めも解く',
+            async (_, answer) => {
+                const el = await setup();
+                await open(el, 'gR1');
+                const pending = new Subject<RevisionComparisonDto>();
+                tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                    pending,
+                );
+                inRow(el, 'gR1', 'comparison-copy').click();
+                fixture.detectChanges();
+                const store = TestBed.inject(AdminRevisionComparisonStore);
+                expect(store.saving()).toBe(true);
+
+                fixture.destroy();
+                pending.next(answer());
+                pending.complete();
+
+                expect(router.navigate).not.toHaveBeenCalled();
+                expect(notification.open).not.toHaveBeenCalled();
+                expect(store.saving()).toBe(false);
+            },
+        );
+
+        it('書き込みを待つ間にページを離れても、409 の通知は出る', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            const pending = new Subject<void>();
+            tripBlockService.copyToRevision.mockReturnValue(pending);
+            inRow(el, 'gR1', 'comparison-same').click();
+            fixture.detectChanges();
+
+            fixture.destroy();
+            pending.error(http(409));
+
+            expect(notification.open).toHaveBeenCalledWith(
+                'ほかの人が入力しました',
+                'OK',
+            );
+        });
+
         it('「直して入力」: 取り直せなかったら進まず、「再読み込み」の行を出す', async () => {
             const el = await setup();
             await open(el, 'gR1');
