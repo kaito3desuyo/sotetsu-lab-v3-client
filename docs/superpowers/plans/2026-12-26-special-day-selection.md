@@ -229,7 +229,37 @@ Expected: PASS
 
 ---
 
-### Task 7: ADR と全体の確かめ
+### Task 7: 運用別時刻表をダイヤで開いたときに臨時ダイヤを選ぶ
+
+2026-12-26 にユーザーが足すと決めた（「入れて」）。列車位置情報などの運用番号の札は、臨時を選んでいれば `calendar_id=P;special_id=S` を付けて運用別時刻表へ飛ぶ（Task 6）。今の運用別時刻表は `special_id` を読まない。
+
+**Files:**
+- Modify: `src/app/pages/timetable/timetable-operation/` の component・route・store・service・`components/timetable-operation-controls/`・`components/timetable-operation-header/`（題名・要約）・それぞれの spec
+
+**Interfaces:**
+- Consumes: `buildCalendarOptions`・`readCalendarSelectionParams`・`calendarSelectionUrlParams`、Task 5 の `findSpecialOfCalendar`
+- Produces: store に `specialId`
+
+挙動:
+- `date` で開いたとき・URL に何も無いとき（今日の日付へ移る）は今のまま。`special_id` は `date` が無く `calendar_id` があるときだけ読む。`special_id` だけ・UUID でないは「見つからない」。
+- ダイヤの欄（controls の `calendar-select`）を `buildCalendarOptions` にする。臨時の行は `tw-pl-4`、値は encode した文字列。選ぶと URL に `special_id` が付き外れる。
+- S のとき: 運用の一覧は `findManyByCalendarId({ calendarId: P, asSpecial: S })`、列車は `findOneWithTrips({ operationId, asSpecial: S })`、つながりは `findManyItineraryLinks({ calendarId: P, asSpecial: S })`、時刻は P と S のダイヤの分を取る。運用番号が S の日の運用に無ければ、今の「運用が無い」表示。
+- 臨時の一覧が取れていて `findSpecialOfCalendar` が null（S が無い・親に P が無い）なら「見つからない」。一覧が取れていないときは `asSpecial` を付けたまま取る（api が組を確かめ、合わなければ 422）。
+- S の列車に ◆（今の `specialCalendarIds` の判定に S を入れる）。題名と要約に S の名前。CDN のタグに S。圏外用の保存の条件に、S のときだけ `specialId`。route の resolve に `specialCalendarListResolver`。
+
+- [ ] **Step 1: 試験を書く**
+  - URL `operation_number=16K;calendar_id=P;special_id=S` で、運用の一覧・列車・つながりを `asSpecial: S` で取る。
+  - `special_id` だけ・親子でない組で「見つからない」。`date` があると `special_id` を読まない。
+  - 欄に臨時の行が字下げで並び、選ぶと URL に `special_id` が付く。定期へ戻すと外れる。
+  - 題名に S の名前が入る。圏外用の保存の条件に S のときだけ `specialId`。
+- [ ] **Step 2: 流して落ちるのを見る** — Run: `npx jest --testPathPatterns='src/app/pages/timetable/timetable-operation/'` / Expected: FAIL
+- [ ] **Step 3: 実装する**
+- [ ] **Step 4: 流して通るのを見る**（`TZ=UTC` でも）
+- [ ] **Step 5: コミット** `feat: :sparkles: 運用別時刻表で臨時ダイヤを選べるようにする`
+
+---
+
+### Task 8: ADR と全体の確かめ
 
 **Files:**
 - Create: `docs/adr/0033-special-day-selection-on-timetables.md`（ADR-0030 と同じ形。決定・退けた案 B・結果）
