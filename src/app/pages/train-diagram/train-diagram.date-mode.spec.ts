@@ -181,6 +181,19 @@ describe('TrainDiagramComponent の日付モード', () => {
         expect(component.hasSpecial()).toBe(true);
     });
 
+    it('日付モードでは、列車を選ばなくても、その日の定期のダイヤで駅名のリンクを出す（special_id は付けない）', async () => {
+        const component = await create({ date: '2027-03-19' });
+        store.setActiveCalendars([
+            activeCalendar(CAL_SPECIAL, 'special'),
+            activeCalendar(CAL_REGULAR, 'regular'),
+        ]);
+
+        expect(store.selectedTripId()).toBeNull();
+        const link = component.stationTimetableLink();
+        expect(link?.calendarId).toBe(CAL_REGULAR);
+        expect(link?.specialId).toBeNull();
+    });
+
     it('臨時の列車が無ければ、凡例の条件は立たない', async () => {
         const component = await create({ date: '2027-03-19' });
         store.setActiveCalendars([activeCalendar(CAL_REGULAR, 'regular')]);

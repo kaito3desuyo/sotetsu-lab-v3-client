@@ -10,6 +10,7 @@ import {
     signal,
     TransferState,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isPlatformServer, Location } from '@angular/common';
@@ -181,6 +182,7 @@ export class TrainDiagramComponent {
     readonly jumpRequest = signal<DiagramJumpRequest | null>(null);
     /** 列車番号・運用番号の検索で見つからなかった直後か */
     readonly searchNotFound = signal(false);
+    private readonly controlBand = viewChild(ControlBandComponent);
     #jumpSeq = 0;
 
     /**
@@ -274,14 +276,26 @@ export class TrainDiagramComponent {
     /** 駅名から駅別時刻表へ移るリンクの元。下りだけ絞っているときは下り、それ以外は上り */
     readonly stationTimetableLink = computed<StationTimetableLink | null>(
         () => {
-            const calendarId = this.infoCalendarId();
+            // ダイヤで開いたときはそのダイヤ。日付モードはその日の定期のダイヤ（臨時は付けない）
+            const byCalendar = this.calendarId();
+            const calendarId = byCalendar ?? this.#regularCalendarIdOfDay();
             if (!calendarId) return null;
             return {
                 calendarId,
-                specialId: this.specialId(),
+                specialId: byCalendar ? this.specialId() : null,
                 tripDirection: this.directionFilter() === 'down' ? 1 : 0,
             };
         },
+    );
+    /** その日の定期のダイヤ（日付モードからダイヤへ切り替えるときにも使う） */
+    readonly #regularCalendarIdOfDay = computed(
+        () =>
+            this.#store
+                .activeCalendars()
+                .find((calendar) => calendar.kind === 'regular')?.calendarId ??
+            this.#todaysCalendarListState.todaysCalendarId() ??
+            this.#calendars()[0]?.calendarId ??
+            null,
     );
     /** 情報カードの運用表リンクに使うダイヤ。日付モードは選んだ列車のダイヤ */
     readonly infoCalendarId = computed(
@@ -556,6 +570,8 @@ export class TrainDiagramComponent {
         // URL の trip_id の列車は、取得が済んでから選ぶ。上の effect の「start」の跳びより
         // あとに動かすため、あとに宣言する（開いたときの位置は trip_id → time → 今の時刻）
         effect(() => {
+            // サーバーでは選ばない（今日の目撃をサーバーから取って、長く置く HTML に焼き込まないため）
+            if (this.#isServer) return;
             const tripId = this.#pendingTripId();
             if (!tripId || this.notFound() || !this.hasFetchedTrainDiagram()) {
                 return;
@@ -807,12 +823,7 @@ export class TrainDiagramComponent {
             this.onTodayClick();
             return;
         }
-        const calendarId =
-            this.#store
-                .activeCalendars()
-                .find((calendar) => calendar.kind === 'regular')?.calendarId ??
-            this.#todaysCalendarListState.todaysCalendarId() ??
-            this.#calendars()[0]?.calendarId;
+        const calendarId = this.#regularCalendarIdOfDay();
         if (calendarId) {
             this.#navigate({ calendar_id: calendarId }, ['date', 'special_id']);
         }
@@ -863,6 +874,10 @@ export class TrainDiagramComponent {
      * 見つからない扱い）。当たれば選んで、その線の始まりが画面の真ん中に来るよう跳ぶ。
      */
     onTripSearch(query: string): void {
+        // 図を読み込んでいる間は、探しても「見つかりません」を出さない
+        if (!this.hasFetchedTrainDiagram()) {
+            return;
+        }
         const operationByTripId = this.#tripOperationIndex();
         const lines = this.diagramLines();
         const tripId = findTripByQuery(
@@ -881,6 +896,8 @@ export class TrainDiagramComponent {
             return;
         }
         this.searchNotFound.set(false);
+        // 当たったら操作帯を閉じ、図を見せる（外れたときは開けたまま「見つかりません」を見せる）
+        this.controlBand()?.close();
     }
 
     /** 情報のカードから、同じ運用の前（-1）・次（1）の列車へ移る */
@@ -932,6 +949,7 @@ export class TrainDiagramComponent {
     }
 
     async onTripSelected(tripId: string | null): Promise<void> {
+        this.searchNotFound.set(false);
         this.#store.setSelectedTripId(tripId);
         this.#writeTripIdToUrl();
 
@@ -1074,6 +1092,7 @@ export class TrainDiagramComponent {
                 delete params[key];
             }
         }
+        this.searchNotFound.set(false);
         // ダイヤ・日付が変わると別の列車の集まりになる。選んだ列車は URL に持ち越さない
         delete params['trip_id'];
         this.#pendingTripId.set(null);
@@ -1128,6 +1147,7 @@ export class TrainDiagramComponent {
         route_ids?: string;
         direction?: DiagramDirectionFilter;
     }): void {
+        this.searchNotFound.set(false);
         // 見つからない表示のときは Router を通し、URL の値を確かめ直す（replaceState では paramMap が動かない）
         if (this.notFound()) {
             this.#navigate(overrides);

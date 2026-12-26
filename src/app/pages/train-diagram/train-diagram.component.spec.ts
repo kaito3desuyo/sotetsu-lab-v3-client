@@ -502,8 +502,10 @@ describe('TrainDiagramComponent', () => {
         expect(component.stationTimetableLink()?.tripDirection).toBe(0);
     });
 
-    it('Task 8: infoCalendarId が null なら stationTimetableLink も null', () => {
+    it('Task 8: ダイヤも日付の定期のダイヤも決まらなければ stationTimetableLink は null', () => {
         store.setCalendarId(null);
+        store.setActiveCalendars([]);
+        setTodaysCalendars([]);
         expect(component.infoCalendarId()).toBeNull();
         expect(component.stationTimetableLink()).toBeNull();
     });

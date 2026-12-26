@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA, PLATFORM_ID, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY, of } from 'rxjs';
@@ -55,7 +55,10 @@ describe('TrainDiagramComponent 選んだ列車の URL（trip_id）', () => {
     };
 
     /** 図の取得が済んだ状態にする（取得はスタブなので、列車はここで入れる） */
-    async function create(params: Record<string, string>): Promise<void> {
+    async function create(
+        params: Record<string, string>,
+        extraProviders: Provider[] = [],
+    ): Promise<void> {
         paramMap$ = new BehaviorSubject(convertToParamMap(params));
         router = {
             navigate: jest.fn(),
@@ -78,6 +81,7 @@ describe('TrainDiagramComponent 選んだ列車の URL（trip_id）', () => {
         await TestBed.configureTestingModule({
             imports: [TrainDiagramComponent],
             providers: [
+                ...extraProviders,
                 { provide: Router, useValue: router },
                 { provide: Location, useValue: location },
                 {
@@ -223,6 +227,14 @@ describe('TrainDiagramComponent 選んだ列車の URL（trip_id）', () => {
             expect(jump?.y).toBe(line?.segments[0][0].y);
             // 選べたので URL の trip_id は消さない
             expect(lastUrl() ?? `trip_id=${TRIP}`).toContain(`trip_id=${TRIP}`);
+        });
+
+        it('サーバーでは trip_id の列車を選ばない（目撃をサーバーから取って HTML に焼き込まない）', async () => {
+            await create({ ...baseParams, trip_id: TRIP }, [
+                { provide: PLATFORM_ID, useValue: 'server' },
+            ]);
+
+            expect(store.selectedTripId()).toBeNull();
         });
 
         it('図に無い id は選ばず、URL から消し、見つからない表示にしない', async () => {

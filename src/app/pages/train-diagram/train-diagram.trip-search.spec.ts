@@ -1,9 +1,11 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { setRouteStations } from 'src/app/global-states/testing/set-route-stations';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
+import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { TrainDiagramService } from './services/train-diagram.service';
 import { TrainDiagramStore } from './stores/train-diagram.store';
 import { TrainDiagramComponent } from './train-diagram.component';
@@ -44,7 +46,10 @@ describe('TrainDiagramComponent 列車番号・運用番号の検索', () => {
             ],
         })
             .overrideComponent(TrainDiagramComponent, {
-                set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
+                set: {
+                    imports: [ControlBandComponent],
+                    schemas: [NO_ERRORS_SCHEMA],
+                },
             })
             .compileComponents();
         setTodaysCalendars([]);
@@ -60,6 +65,7 @@ describe('TrainDiagramComponent 列車番号・運用番号の検索', () => {
         store.setTripClasses(FIXTURE_TRIP_CLASSES);
         store.setTripBlocksByDirection(FIXTURE_TRIP_BLOCKS_BY_DIRECTION);
         store.setItineraryLinks(FIXTURE_ITINERARY_LINKS);
+        store.setHasFetchedTrainDiagram(true);
     });
 
     afterEach(() => {
@@ -102,6 +108,44 @@ describe('TrainDiagramComponent 列車番号・運用番号の検索', () => {
 
         component.onTripSearch('2301K');
         expect(component.searchNotFound()).toBe(false);
+    });
+
+    it('図の取得が済む前は探さず、見つかりませんも出さない', () => {
+        store.setHasFetchedTrainDiagram(false);
+        component.onTripSearch('9999');
+        expect(component.searchNotFound()).toBe(false);
+    });
+
+    it('外れたあと、線を押して選ぶと見つかりませんを消す', () => {
+        component.onTripSearch('9999');
+        expect(component.searchNotFound()).toBe(true);
+        void component.onTripSelected('D2');
+        expect(component.searchNotFound()).toBe(false);
+    });
+
+    it('外れたあと、方向を替えると見つかりませんを消す', () => {
+        component.onTripSearch('9999');
+        expect(component.searchNotFound()).toBe(true);
+        component.onDirectionFilterChange('up');
+        expect(component.searchNotFound()).toBe(false);
+    });
+
+    it('当たると操作帯を閉じ、外れると閉じない', async () => {
+        const fixture = TestBed.createComponent(TrainDiagramComponent);
+        // 作り直すと「取り終えた」が外れる
+        store.setHasFetchedTrainDiagram(true);
+        fixture.detectChanges();
+        const band = fixture.debugElement.query(
+            By.directive(ControlBandComponent),
+        ).componentInstance as ControlBandComponent;
+        const page = fixture.componentInstance;
+
+        band.open.set(true);
+        page.onTripSearch('9999');
+        expect(band.open()).toBe(true);
+
+        page.onTripSearch('2301K');
+        expect(band.open()).toBe(false);
     });
 
     it('運用の列車が今の絞り込みで描かれていなければ、見つからない扱いにする', () => {
