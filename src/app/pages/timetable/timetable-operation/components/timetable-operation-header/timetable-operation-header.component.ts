@@ -12,6 +12,7 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { TripPositionComponent } from 'src/app/shared/trip-position/trip-position.component';
 import { OperationViewKind } from '../../stores/timetable-operation.store';
+import { FavoriteToggleComponent } from 'src/app/shared/favorite-toggle/favorite-toggle.component';
 
 export interface OperationHeaderSighting {
     /** 'HH:mm' */
@@ -23,7 +24,6 @@ export interface OperationHeaderSighting {
  * 運用別時刻表の操作帯の下のカード。運用番号・ダイヤの名前・いまの編成・いまの位置・その日の目撃・運用行路図へのリンク。
  * 日付の形の今日だけ、いまの編成と位置を出す。ダイヤの形では編成と目撃を出さない。値は親から受ける
  */
-import { FavoriteToggleComponent } from 'src/app/shared/favorite-toggle/favorite-toggle.component';
 @Component({
     selector: 'app-timetable-operation-header',
     templateUrl: './timetable-operation-header.component.html',
