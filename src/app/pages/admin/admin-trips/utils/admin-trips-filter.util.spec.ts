@@ -3,6 +3,7 @@ import {
     EMPTY_ADMIN_TRIPS_FILTER,
     adminTripsFilterLabels,
     filterAdminTrips,
+    hourRangeLabel,
     isAdminTripsFilterActive,
     operationNumbersOf,
     stationIdOptions,
@@ -352,5 +353,14 @@ describe('adminTripsFilterLabels', () => {
         expect(
             adminTripsFilterLabels({ ...f, fromHour: 7, toHour: 7 }, name),
         ).toEqual(['始発 7時台']);
+    });
+});
+
+describe('hourRangeLabel', () => {
+    it('上下がそろえば範囲、同じ時なら 1 つ、片方だけなら以降・以前', () => {
+        expect(hourRangeLabel(7, 9)).toBe('7〜9時台');
+        expect(hourRangeLabel(7, 7)).toBe('7時台');
+        expect(hourRangeLabel(7, null)).toBe('7時台以降');
+        expect(hourRangeLabel(null, 9)).toBe('9時台以前');
     });
 });

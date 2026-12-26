@@ -3,10 +3,15 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
+    Injector,
     PLATFORM_ID,
+    afterNextRender,
     computed,
+    effect,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -37,7 +42,11 @@ import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggl
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.util';
 import { parseUuid, readUrlParam } from 'src/app/shared/url-params/url-param';
-import { ADMIN_TRIPS_HOUR_OPTIONS } from '../admin-trips/utils/admin-trips-filter.util';
+import {
+    ADMIN_TRIPS_HOUR_OPTIONS,
+    hourRangeLabel,
+} from '../admin-trips/utils/admin-trips-filter.util';
+import { formatClock, stationNameOf } from '../utils/admin-time-label.util';
 import { AdminRevisionComparisonService } from './services/admin-revision-comparison.service';
 import { AdminRevisionComparisonStore } from './stores/admin-revision-comparison.store';
 import {
@@ -49,8 +58,6 @@ import {
     RevisionRowStatus,
 } from './utils/revision-rows.util';
 
-const EMPTY_TIME = '—';
-
 /** 状態のチップの並び。画面の文言は REVISION_STATUS_LABELS に任せる */
 const STATUS_ORDER: readonly RevisionRowStatus[] = [
     'remaining',
@@ -60,15 +67,6 @@ const STATUS_ORDER: readonly RevisionRowStatus[] = [
     'dismissed',
     'added',
 ];
-
-/** 時の上下の欄の表記（管理の列車のページと同じ） */
-function hourRangeLabel(from: number | null, to: number | null): string {
-    if (from !== null && to !== null) {
-        return from === to ? `${from}時台` : `${from}〜${to}時台`;
-    }
-    if (from !== null) return `${from}時台以降`;
-    return `${to}時台以前`;
-}
 
 /** 絞り込みが、開いたときの状態（残りと一部・ほかは空）のままか */
 function isDefaultFilter(filter: RevisionFilter): boolean {
@@ -128,6 +126,7 @@ export class AdminRevisionComparisonComponent {
     readonly #notification = inject(NotificationService);
     readonly #stations = inject(RouteStationListState);
     readonly #destroyRef = inject(DestroyRef);
+    readonly #injector = inject(Injector);
 
     protected readonly calendarId = this.#store.calendarId;
     protected readonly tripDirection = this.#store.tripDirection;
@@ -244,9 +243,20 @@ export class AdminRevisionComparisonComponent {
             ),
     );
 
+    protected readonly band = viewChild(ControlBandComponent);
+    protected readonly queryInput =
+        viewChild<ElementRef<HTMLInputElement>>('queryInput');
+
     constructor() {
         // 管理のページはサーバーで描かない（ブラウザで取る）
         if (isPlatformServer(inject(PLATFORM_ID))) return;
+        // 帯が開いたら列車番号の欄に入力の印（フォーカス）を置く（管理の列車と同じ）
+        effect(() => {
+            if (!this.band()?.open()) return;
+            afterNextRender(() => this.queryInput()?.nativeElement.focus(), {
+                injector: this.#injector,
+            });
+        });
         this.#route.paramMap
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((paramMap) => {
@@ -370,12 +380,10 @@ export class AdminRevisionComparisonComponent {
 
     /** 駅名。駅が無ければ「—」 */
     protected stationName(stationId: string | null): string {
-        if (stationId === null) return EMPTY_TIME;
-        return this.#stationNames().get(stationId) ?? EMPTY_TIME;
+        return stationNameOf(this.#stationNames(), stationId);
     }
 
-    /** "HH:mm:ss" の先頭 5 文字。日をまたぐ列車も、そのまま出す */
     protected formatTime(time: string | null): string {
-        return time === null ? EMPTY_TIME : time.slice(0, 5);
+        return formatClock(time);
     }
 }

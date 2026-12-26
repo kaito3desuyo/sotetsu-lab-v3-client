@@ -2,7 +2,7 @@ import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -742,6 +742,74 @@ describe('AdminRevisionComparisonComponent', () => {
                 'このダイヤと方向に、照合するグループはありません',
             );
         });
+    });
+
+    describe('条件の変わり方', () => {
+        it('ダイヤを続けて 2 回変え、最初の応答があとに届いても、2 つ目のダイヤの行が残る', async () => {
+            const el = await setup();
+            const first = new Subject<RevisionComparisonDto>();
+            const second: RevisionComparisonDto = {
+                calendarId: OLD_ID,
+                previousCalendar: {
+                    calendarId: HOLIDAY_ID,
+                    startDate: '2025-03-15',
+                },
+                groups: [
+                    group('gX', 'remaining', [
+                        pair(summary('B100', 'gX', '05:00:00')),
+                    ]),
+                ],
+                addedTrips: [],
+            };
+            tripBlockService.findRevisionComparison
+                .mockReturnValueOnce(first)
+                .mockReturnValueOnce(of(second));
+
+            params.next(
+                convertToParamMap({
+                    calendarId: HOLIDAY_ID,
+                    trip_direction: '0',
+                }),
+            );
+            params.next(
+                convertToParamMap({ calendarId: OLD_ID, trip_direction: '0' }),
+            );
+            fixture.detectChanges();
+            first.next(comparison());
+            first.complete();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(rowKeys(el)).toEqual(['gX']);
+            expect(text(el)).not.toContain('6001');
+        });
+
+        it('開けるダイヤのあとに uuid でない id が来たら、一覧は消えて「見つかりません」を出す', async () => {
+            const el = await setup();
+            expect(rows(el)).toHaveLength(3);
+
+            params.next(
+                convertToParamMap({ calendarId: 'abc', trip_direction: '0' }),
+            );
+            fixture.detectChanges();
+
+            expect(rows(el)).toHaveLength(0);
+            expect(byId(el, 'comparison-counts')).toBeNull();
+            expect(text(el)).toContain('見つかりません');
+        });
+    });
+
+    it('帯を開くと列車番号の欄にフォーカスが移る', async () => {
+        const el = await setup();
+        const input = byId(el, 'comparison-query') as HTMLInputElement;
+        expect(input).not.toHaveFocus();
+
+        byId(el, 'control-band-toggle').click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(input).toHaveFocus();
     });
 
     it('サーバーでは取得しない', async () => {
