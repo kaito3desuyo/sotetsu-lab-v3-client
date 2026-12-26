@@ -55,6 +55,9 @@ const TIME_HEADER_HEIGHT = 32;
 const SCROLL_IDLE_MS = 300;
 const ZOOM_STEP = 1.1;
 
+/** マウスでつかんで動かすとき、これ以上動いたら「つかんだ」とみなす距離（px）。 */
+export const DRAG_THRESHOLD_PX = 4;
+
 /** highlightedTripIds の既定値（未指定時）。参照を使い回して余計な再計算を避ける。 */
 const EMPTY_TRIP_ID_SET: ReadonlySet<string> = new Set();
 
@@ -259,6 +262,11 @@ export class TrainDiagramChartComponent {
      * 座標は svg の左上からの差。スクロールは getBoundingClientRect に含まれる。
      */
     onChartClick(event: MouseEvent): void {
+        // つかんで動かしたあとに離した click は、選ぶ操作ではないので 1 回だけ捨てる
+        if (this.#suppressNextClick) {
+            this.#suppressNextClick = false;
+            return;
+        }
         const svg = event.currentTarget as SVGSVGElement;
         const rect = svg.getBoundingClientRect();
         const tripId = pickNearestTripLine(
@@ -424,6 +432,73 @@ export class TrainDiagramChartComponent {
                 AXIS_PX_PER_MINUTE_MAX,
             ),
         );
+    }
+
+    /** マウスでつかんでいる間の起点。つかんでいなければ null。 */
+    #grab: {
+        pointerId: number;
+        x: number;
+        y: number;
+        scrollLeft: number;
+        scrollTop: number;
+        moved: boolean;
+    } | null = null;
+
+    /** つかんで動かしたあとの click を 1 回だけ捨てる旗。 */
+    #suppressNextClick = false;
+
+    /** つかんでいる間 true（cursor: grabbing 用）。 */
+    protected readonly grabbing = signal(false);
+
+    onPointerDown(event: PointerEvent): void {
+        if (event.pointerType !== 'mouse' || event.button !== 0) {
+            return;
+        }
+        const host = this.scrollHost().nativeElement;
+        this.#grab = {
+            pointerId: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            scrollLeft: host.scrollLeft,
+            scrollTop: host.scrollTop,
+            moved: false,
+        };
+        this.grabbing.set(true);
+        host.setPointerCapture?.(event.pointerId);
+    }
+
+    onPointerMove(event: PointerEvent): void {
+        const grab = this.#grab;
+        if (!grab || event.pointerId !== grab.pointerId) {
+            return;
+        }
+        const dx = event.clientX - grab.x;
+        const dy = event.clientY - grab.y;
+        if (!grab.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) {
+            return;
+        }
+        grab.moved = true;
+        const host = this.scrollHost().nativeElement;
+        host.scrollLeft = grab.scrollLeft - dx;
+        host.scrollTop = grab.scrollTop - dy;
+    }
+
+    onPointerUp(event: PointerEvent): void {
+        const grab = this.#grab;
+        if (!grab || event.pointerId !== grab.pointerId) {
+            return;
+        }
+        this.#grab = null;
+        this.grabbing.set(false);
+        const host = this.scrollHost().nativeElement;
+        if (host.hasPointerCapture?.(event.pointerId)) {
+            host.releasePointerCapture(event.pointerId);
+        }
+        if (grab.moved) {
+            this.#suppressNextClick = true;
+            // 図の外で離して click が図に届かないときに、旗が残らないようにする
+            setTimeout(() => (this.#suppressNextClick = false));
+        }
     }
 
     /** ピンチ操作（2 本指）開始時の指間距離と縮尺を記録する。 */

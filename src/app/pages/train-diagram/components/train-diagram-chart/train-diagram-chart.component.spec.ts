@@ -587,6 +587,119 @@ describe('TrainDiagramChartComponent', () => {
         });
     });
 
+    describe('マウスでつかんで動かす', () => {
+        const hostOf = (): HTMLDivElement =>
+            fixture.nativeElement.querySelector('[data-scroll-host]');
+        const svgOf = (): SVGSVGElement =>
+            fixture.nativeElement.querySelector('svg[data-diagram-body]');
+
+        function pointer(
+            type: string,
+            x: number,
+            y: number,
+            init: { pointerType?: string; button?: number } = {},
+        ): void {
+            const ev = new MouseEvent(type, {
+                clientX: x,
+                clientY: y,
+                button: init.button ?? 0,
+                bubbles: true,
+            });
+            Object.defineProperty(ev, 'pointerType', {
+                value: init.pointerType ?? 'mouse',
+            });
+            Object.defineProperty(ev, 'pointerId', { value: 1 });
+            hostOf().dispatchEvent(ev);
+        }
+
+        function clickSvgAt(x: number, y: number): void {
+            const svg = svgOf();
+            jest.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+                left: 0,
+                top: 0,
+                right: 1000,
+                bottom: 400,
+                width: 1000,
+                height: 400,
+                x: 0,
+                y: 0,
+                toJSON: () => ({}),
+            });
+            svg.dispatchEvent(
+                new MouseEvent('click', {
+                    clientX: x,
+                    clientY: y,
+                    bubbles: true,
+                }),
+            );
+        }
+
+        beforeEach(async () => {
+            fixture.componentRef.setInput('lines', [makeLine('t1', 0, 50)]);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            hostOf().scrollLeft = 200;
+            hostOf().scrollTop = 100;
+        });
+
+        it('マウスで 50px 左へ動かすと scrollLeft が 50 増える', () => {
+            pointer('pointerdown', 300, 200);
+            pointer('pointermove', 250, 200);
+            expect(hostOf().scrollLeft).toBe(250);
+            expect(hostOf().scrollTop).toBe(100);
+        });
+
+        it('10px 動かして離したあとの click では tripSelected が出ない', () => {
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            pointer('pointerdown', 250, 45);
+            pointer('pointermove', 240, 45);
+            pointer('pointerup', 240, 45);
+            clickSvgAt(250, 45);
+            expect(spy).not.toHaveBeenCalled();
+        });
+
+        it('捨てるのは次の click の 1 回だけ', () => {
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            pointer('pointerdown', 250, 45);
+            pointer('pointermove', 240, 45);
+            pointer('pointerup', 240, 45);
+            clickSvgAt(250, 45);
+            clickSvgAt(250, 45);
+            expect(spy).toHaveBeenCalledTimes(1);
+        });
+
+        it('3px だけ動かして離したあとの click では選ぶ', () => {
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            pointer('pointerdown', 250, 45);
+            pointer('pointermove', 247, 45);
+            pointer('pointerup', 247, 45);
+            clickSvgAt(250, 45);
+            expect(spy).toHaveBeenCalledWith('t1');
+        });
+
+        it('touch では scrollLeft を動かさない', () => {
+            pointer('pointerdown', 300, 200, { pointerType: 'touch' });
+            pointer('pointermove', 250, 200, { pointerType: 'touch' });
+            expect(hostOf().scrollLeft).toBe(200);
+        });
+
+        it('左ボタン以外では動かさない', () => {
+            pointer('pointerdown', 300, 200, { button: 2 });
+            pointer('pointermove', 250, 200);
+            expect(hostOf().scrollLeft).toBe(200);
+        });
+
+        it('つかんでいる間は cursor: grabbing、離すと戻る', () => {
+            expect(hostOf().classList).not.toContain('tw-cursor-grabbing');
+            pointer('pointerdown', 300, 200);
+            fixture.detectChanges();
+            expect(hostOf().classList).toContain('tw-cursor-grabbing');
+            pointer('pointerup', 300, 200);
+            fixture.detectChanges();
+            expect(hostOf().classList).not.toContain('tw-cursor-grabbing');
+        });
+    });
+
     describe('Task 14: turnbackLinks（折り返しの⊐字リンク）', () => {
         function makeLink(
             arrivingTripId: string,
