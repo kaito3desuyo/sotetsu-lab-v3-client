@@ -65,6 +65,21 @@
     --color-sunday: #b7191c;
     --color-saturday: #1d4ed8;
 
+    /* --- 役目（エラー・帯・行の地・種別色なし）。docs/design.md「色の掟 7」 --- */
+    /* エラー・失敗・削除の字と線。--color-sunday・--color-recency-today と同じ値だが意味が違うので別名にした。
+       参照し合わないのは、片方を変えたときに意味の違う色が一緒に動かないようにするため（白地 6.63:1） */
+    --color-danger: #b7191c;
+    /* エラーの帯の地。字は --color-danger（5.80:1） */
+    --color-danger-wash: #fdecec;
+    /* 平日の帯の地。--color-saturday と同じ値。字は paper（6.70:1） */
+    --color-band-weekday: #1d4ed8;
+    /* 土休日の帯の地。--color-sunday と同じ値。字は paper（6.63:1） */
+    --color-band-holiday: #b7191c;
+    /* 走行中・まもなくの行の地。以前の Tailwind の accent-50 と同じ値（ink 15.84:1・muted 4.92:1） */
+    --color-accent-wash: #fdefe7;
+    /* 種別色の無い列車の塗り。字は白（5.74:1）。muted は字の色なので塗りには使わない */
+    --color-trip-class-fallback: #666666;
+
     /* --- フォーカス ---------------------------------------------------- */
     /* 面の明度で使い分ける。単色運用はどちらかの面で必ず消える */
     --color-focus: oklch(52% 0.2 48.5);

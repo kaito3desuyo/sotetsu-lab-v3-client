@@ -43,6 +43,12 @@ module.exports = {
             corroborated: 'var(--color-corroborated)',
             sunday: 'var(--color-sunday)',
             saturday: 'var(--color-saturday)',
+            danger: 'var(--color-danger)',
+            'danger-wash': 'var(--color-danger-wash)',
+            'band-weekday': 'var(--color-band-weekday)',
+            'band-holiday': 'var(--color-band-holiday)',
+            'accent-wash': 'var(--color-accent-wash)',
+            'trip-class-fallback': 'var(--color-trip-class-fallback)',
             accent: {
                 50: '#fdefe7',
                 100: '#fad7c2',
