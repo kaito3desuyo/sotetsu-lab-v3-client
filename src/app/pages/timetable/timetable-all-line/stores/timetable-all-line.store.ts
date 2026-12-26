@@ -36,12 +36,22 @@ import {
 } from 'src/app/shared/filter-chips/filter-chip-option.type';
 import { buildRouteChipOptions } from 'src/app/shared/route-chip-options.util';
 import { ownAgencyRouteIds } from 'src/app/shared/own-agency-route-ids.util';
+import { CalendarSelection } from 'src/app/shared/calendar-selection/calendar-selection.util';
+import {
+    filterTripBlocksForSpecialDay,
+    specialDayFilterOf,
+} from 'src/app/shared/special-day/special-day-trips.util';
+import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { hasVisibleStop, tripEndpoints } from '../utils/trip-endpoints.util';
 import { traversedRouteIds } from '../utils/traversed-route-ids.util';
 import { TimetableAllLineUtil } from '../utils/timetable-all-line.util';
 
 type StoreProps = {
     calendarId: CalendarDetailsDto['calendarId'] | null;
+    /** 選んでいる臨時ダイヤ（定期なら null）。S を選ぶと、S の日の姿で列車を絞る */
+    specialId: string | null;
+    /** 開いた定期ダイヤに結んだ臨時の運転日（◆ と、S の日に走る列車の絞り込みの元）。取れていないときは null */
+    specialTripContext: SpecialTripContext | null;
     tripDirection: TripDetailsDto['tripDirection'] | null;
     tripBlockId: TripBlockDetailsDto['tripBlockId'] | null;
     stations: StationDetailsDto[];
@@ -76,6 +86,8 @@ export type TimetableAllLineSnapshot = Pick<
 
 const initialState: StoreProps = {
     calendarId: null,
+    specialId: null,
+    specialTripContext: null,
     tripDirection: null,
     tripBlockId: null,
     stations: [],
@@ -203,6 +215,8 @@ export const TimetableAllLineStore = signalStore(
             pageSettings,
             loadingQueue,
             calendarId,
+            specialId,
+            specialTripContext,
             hasFetchedTripBlocks,
             isPartial,
             partialPageSize,
@@ -221,8 +235,16 @@ export const TimetableAllLineStore = signalStore(
             // サーバーで並べた順を TransferState で渡し、ブラウザの最初の 1 回は並べ替えない。
             // computed の中で TransferState を書く・消すのは副作用だが、SSR から hydration への
             // 1 回きりの受け渡しなので許す（使い終わりはキーの remove で表し、旗は持たない）
+            // 臨時 S の日に走る列車の絞り込み。定期のときは null のまま変わらないので、
+            // 文脈が届いても下の並べ替えをやり直さない
+            const specialDayFilter = computed(() =>
+                specialDayFilterOf(specialTripContext(), specialId()),
+            );
             const sortedBlocks = computed(() => {
-                const blocks = tripBlocks();
+                const blocks = filterTripBlocksForSpecialDay(
+                    tripBlocks(),
+                    specialDayFilter(),
+                );
                 if (blocks.length === 0) {
                     return blocks;
                 }
@@ -428,10 +450,28 @@ export const TimetableAllLineStore = signalStore(
             isLatestFetch(seq: number): boolean {
                 return seq === fetchSeq;
             },
+            /** 定期ダイヤだけを選ぶ（臨時は外す） */
             setCalendarId(
                 calendarId: CalendarDetailsDto['calendarId'] | null,
             ): void {
-                patchState(store, { calendarId });
+                patchState(store, { calendarId, specialId: null });
+            },
+            /** 親の定期ダイヤと臨時ダイヤを一度に書く。臨時が替わったら 1 ページ目に戻す */
+            setCalendarSelection(selection: CalendarSelection | null): void {
+                const specialId = selection?.specialId ?? null;
+                const changed = store.specialId() !== specialId;
+                patchState(store, {
+                    calendarId: selection?.calendarId ?? null,
+                    specialId,
+                });
+                if (changed) {
+                    patchState(store, (state) => ({
+                        pageSettings: { ...state.pageSettings, pageIndex: 0 },
+                    }));
+                }
+            },
+            setSpecialTripContext(context: SpecialTripContext | null): void {
+                patchState(store, { specialTripContext: context });
             },
             setTripDirection(
                 tripDirection: TripDetailsDto['tripDirection'] | null,

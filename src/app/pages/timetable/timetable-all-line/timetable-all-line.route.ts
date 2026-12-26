@@ -3,6 +3,7 @@ import {
     PageRouteData,
     pageResolver,
 } from 'src/app/core/resolvers/page.resolver';
+import { specialCalendarListResolver } from 'src/app/core/resolvers/special-calendar-list.resolver';
 import { todaysCalendarOnServerResolver } from 'src/app/core/resolvers/todays-calendar-on-server.resolver';
 import { TimetableAllLineService } from './services/timetable-all-line.service';
 
@@ -17,6 +18,7 @@ export const TIMETABLE_ALL_LINE_ROUTES: Routes = [
         resolve: {
             from: pageResolver(),
             todaysCalendar: todaysCalendarOnServerResolver,
+            specialCalendars: specialCalendarListResolver,
         },
         data: {
             title: '全線時刻表',

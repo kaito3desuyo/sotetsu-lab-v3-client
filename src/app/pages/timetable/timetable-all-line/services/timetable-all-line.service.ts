@@ -14,7 +14,6 @@ import { skipTransferCacheContext } from 'src/app/core/ssr/skip-transfer-cache';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { CalendarOperationScope } from 'src/app/shared/pick-trip-operation-list.util';
 import { SpecialTripNoteService } from 'src/app/shared/special-trip-note/special-trip-note.service';
-import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 import { ServiceListState } from 'src/app/global-states/service-list.state';
 import { ServiceService } from 'src/app/libs/service/usecase/service.service';
 import { TripBlockWithTripsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
@@ -31,6 +30,7 @@ import { pruneAllLineTripBlocks } from '../utils/prune-all-line-trip-blocks.util
  */
 type AllLinePayload = {
     calendarId: string;
+    specialId: string | null;
     tripDirection: number;
     pageSize: number;
     listedCount: number;
@@ -79,11 +79,17 @@ export class TimetableAllLineService {
     readonly #specialTripNoteService = inject(SpecialTripNoteService);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
 
-    /** 臨時の運転日と運休日の文言（◆ と注記の元）。取れていないときは null */
-    readonly specialTripContext = signal<SpecialTripContext | null>(null);
+    /**
+     * 臨時の運転日と運休日の文言（◆ と注記の元）。取れていないときは null。
+     * 臨時 S を選んだときの列車の絞り込みにも使うので、ストアが持つ
+     */
+    readonly specialTripContext = this.#store.specialTripContext;
 
     /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。取れていないときは null */
     readonly operationScope = signal<CalendarOperationScope | null>(null);
+
+    /** `operationScope` を取った臨時ダイヤ（定期なら null）。S が替わったら前の範囲は使わない */
+    #operationScopeSpecialId: string | null = null;
 
     /** 今回の `fetchTripBlocks` が、サーバーの削った配列で埋めたか（全量は未取得） */
     #usedTransferredTrips = false;
@@ -109,9 +115,13 @@ export class TimetableAllLineService {
         if (
             this.specialTripContext()?.openCalendarId !== calendar?.calendarId
         ) {
-            this.specialTripContext.set(null);
+            this.#store.setSpecialTripContext(null);
         }
-        if (this.operationScope()?.openCalendarId !== calendar?.calendarId) {
+        const specialId = this.#store.specialId();
+        if (
+            this.operationScope()?.openCalendarId !== calendar?.calendarId ||
+            this.#operationScopeSpecialId !== specialId
+        ) {
             this.operationScope.set(null);
         }
         if (!calendar) return of(undefined);
@@ -120,7 +130,7 @@ export class TimetableAllLineService {
             .pipe(
                 tap((context) => {
                     if (calendar.calendarId === this.#store.calendarId()) {
-                        this.specialTripContext.set(context);
+                        this.#store.setSpecialTripContext(context);
                     }
                 }),
                 shareReplay(1),
@@ -128,11 +138,15 @@ export class TimetableAllLineService {
         // 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。
         // 開いたダイヤの運用は臨時の一覧を待たずに取り始める。取れなくても失敗にはしない
         return this.#specialTripNoteService
-            .fetchOperationScope(calendar.calendarId, context$)
+            .fetchOperationScope(calendar.calendarId, context$, specialId)
             .pipe(
                 tap((scope) => {
-                    if (calendar.calendarId === this.#store.calendarId()) {
+                    if (
+                        calendar.calendarId === this.#store.calendarId() &&
+                        specialId === this.#store.specialId()
+                    ) {
                         this.operationScope.set(scope);
+                        this.#operationScopeSpecialId = specialId;
                     }
                 }),
                 map(() => undefined),
@@ -214,6 +228,7 @@ export class TimetableAllLineService {
         const listedIds = new Set(listed.map((trip) => trip.tripId));
         this.#transferState.set(ALL_LINE_PAYLOAD_KEY, {
             calendarId,
+            specialId: this.#store.specialId(),
             tripDirection,
             pageSize,
             listedCount: listed.length,
@@ -241,6 +256,7 @@ export class TimetableAllLineService {
             !payload ||
             this.#queryInvalidator.requestCache('timetable') === 'reload' ||
             payload.calendarId !== this.#store.calendarId() ||
+            payload.specialId !== this.#store.specialId() ||
             payload.tripDirection !== this.#store.tripDirection() ||
             payload.pageSize !== pageSize ||
             pageIndex !== 0 ||

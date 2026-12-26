@@ -167,6 +167,7 @@ describe('Service: TimetableAllLine 1 ページ目だけの受け渡し', () => 
 
     const payload = () => ({
         calendarId: 'cal-1',
+        specialId: null as string | null,
         tripDirection: 1,
         pageSize: 10,
         listedCount: 25,
@@ -278,6 +279,34 @@ describe('Service: TimetableAllLine 1 ページ目だけの受け渡し', () => 
         expect(service.usedTransferredTrips()).toBe(false);
     });
 
+    it('受け渡しの鍵の specialId が今の URL と違えば使わず、全量を取る', async () => {
+        const { service, store, transferState, findManyByFilter } = setup({
+            platform: 'browser',
+        });
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        transferState.set(KEY, payload());
+
+        await lastValueFrom(service.fetchTripBlocks());
+
+        expect(findManyByFilter).toHaveBeenCalledTimes(1);
+        expect(store.isPartial()).toBe(false);
+        expect(transferState.hasKey(KEY)).toBe(false);
+    });
+
+    it('サーバーは specialId を鍵に積む', async () => {
+        const { service, store, transferState } = setup({
+            platform: 'server',
+        });
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+        await lastValueFrom(service.fetchTripBlocks());
+        service.publishFirstPage();
+
+        expect(
+            (transferState.get(KEY, null) as ReturnType<typeof payload>)
+                .specialId,
+        ).toBe('sp-1');
+    });
+
     it.each([
         ['ダイヤ', { calendarId: 'cal-2' }, undefined],
         ['書き込みの後（reload）', {}, 'reload' as RequestCache],
@@ -383,7 +412,7 @@ describe('Service: TimetableAllLineService の臨時の文脈の取り直し', (
         const service = TestBed.inject(TimetableAllLineService);
         const store = TestBed.inject(TimetableAllLineStore);
         store.setCalendarId('cal-1');
-        service.specialTripContext.set(context('cal-1'));
+        store.setSpecialTripContext(context('cal-1'));
         const calendar = (calendarId: string) =>
             ({ calendarId }) as CalendarDetailsDto;
 
@@ -393,5 +422,45 @@ describe('Service: TimetableAllLineService の臨時の文脈の取り直し', (
         store.setCalendarId('cal-2');
         service.fetchSpecialTripContext(calendar('cal-2')).subscribe();
         expect(service.specialTripContext()).toBeNull();
+    });
+
+    it('臨時ダイヤ S を選んでいるときは、運用の範囲を S の日（asSpecial）で取る', () => {
+        const fetchOperationScope = jest.fn(
+            (_id: string, _context$: Observable<unknown>, _special: unknown) =>
+                of(null as never),
+        );
+        TestBed.configureTestingModule({
+            providers: [
+                TimetableAllLineService,
+                { provide: ServiceService, useValue: {} },
+                { provide: TripBlockService, useValue: {} },
+                { provide: ServiceListState, useValue: {} },
+                {
+                    provide: SpecialTripNoteService,
+                    useValue: {
+                        fetchContext: () => of(null),
+                        fetchOperationScope,
+                    },
+                },
+            ],
+        });
+        const service = TestBed.inject(TimetableAllLineService);
+        const store = TestBed.inject(TimetableAllLineStore);
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+
+        service
+            .fetchSpecialTripContext({
+                calendarId: 'cal-1',
+            } as CalendarDetailsDto)
+            .subscribe();
+        expect(fetchOperationScope.mock.calls[0][2]).toBe('sp-1');
+
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: null });
+        service
+            .fetchSpecialTripContext({
+                calendarId: 'cal-1',
+            } as CalendarDetailsDto)
+            .subscribe();
+        expect(fetchOperationScope.mock.calls[1][2]).toBeNull();
     });
 });
