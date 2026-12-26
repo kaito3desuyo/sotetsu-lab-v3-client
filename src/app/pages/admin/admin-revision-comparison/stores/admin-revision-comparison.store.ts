@@ -62,7 +62,7 @@ const initialState: StoreProps = {
     loadingQueue: [],
 };
 
-/** 前のダイヤとの照合ページ。条件は URL に持つので、設定も圏外用の控えも保存しない */
+/** 前のダイヤとの照合ページ。ダイヤと向きは URL、状態・列車番号・時間帯はここに持つ。設定も圏外用の控えも保存しない */
 export const AdminRevisionComparisonStore = signalStore(
     { providedIn: 'root' },
     withState<StoreProps>(initialState),
