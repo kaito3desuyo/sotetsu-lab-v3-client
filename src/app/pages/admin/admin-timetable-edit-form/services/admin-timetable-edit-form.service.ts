@@ -312,8 +312,11 @@ export class AdminTimetableEditFormService {
         }
 
         if (calendar.kind === 'cancellable') {
+            const parentIds = calendar.parentCalendarIds ?? [];
+            // forkJoin([]) は値を出さずに終わり、lastValueFrom が EmptyError になる
+            if (parentIds.length === 0) return of([]);
             return forkJoin(
-                (calendar.parentCalendarIds ?? []).map((id) =>
+                parentIds.map((id) =>
                     this.#calendarService
                         .findOne({ calendarId: id })
                         .pipe(

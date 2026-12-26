@@ -572,6 +572,17 @@ describe('AdminTimetableEditFormService', () => {
             ]);
         });
 
+        it('運休日つきで親が無くても、空のまとまりを出して終わる（止まらない）', async () => {
+            calendarService.findOne.mockReturnValue(
+                of({ ...calendars['cancellable-1'], parentCalendarIds: [] }),
+            );
+            store.setCalendarId('cancellable-1');
+
+            await lastValueFrom(service.fetchOperations());
+
+            expect(groupSummary()).toEqual([]);
+        });
+
         it('臨時（append）: 臨時自身、続けて親の定期。親の臨時のまとまりは作らない', async () => {
             store.setCalendarId('special-1');
 
