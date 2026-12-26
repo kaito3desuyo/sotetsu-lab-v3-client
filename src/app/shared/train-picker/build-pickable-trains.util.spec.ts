@@ -246,13 +246,13 @@ describe('buildPickableTrains', () => {
         });
     });
 
-    it('種別の色が無ければ種別色なしの灰（#666666）', () => {
+    it('種別の色が無ければ種別色なしの灰（DB の回送と同じ #8a8a8a）', () => {
         const t = departing('1', '07:12:00');
         (t as unknown as { tripClass: object }).tripClass = {
             tripClassName: '各停',
         };
 
-        expect(run(blocks(t), AT)[0].tripClassColor).toBe('#666666');
+        expect(run(blocks(t), AT)[0].tripClassColor).toBe('#8a8a8a');
     });
 
     it('displayTime は days=1 の 07:12:00 で 07:12、days=2 の 00:30:00 で 24:30', () => {

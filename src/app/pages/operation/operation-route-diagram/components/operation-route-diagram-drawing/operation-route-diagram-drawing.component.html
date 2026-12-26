@@ -137,7 +137,7 @@
                 [attr.x2]="col.x"
                 [attr.y1]="offset"
                 [attr.y2]="offset + height"
-                stroke="black"
+                [attr.stroke]="COLORS.ink"
                 stroke-dasharray="4 4"
                 stroke-opacity="0.1"
             ></line>
@@ -202,8 +202,8 @@
                     [attr.y]="row.labelY + offset"
                     [attr.font-size]="CHIP_FONT_SIZE"
                     font-weight="700"
-                    fill="white"
-                    stroke="black"
+                    [attr.fill]="COLORS.surface"
+                    [attr.stroke]="COLORS.ink"
                     stroke-width="0.96"
                     paint-order="stroke fill"
                 >
@@ -264,7 +264,7 @@
                             width="11"
                             height="11"
                             [attr.stroke]="COLORS.structure"
-                            fill="white"
+                            [attr.fill]="COLORS.surface"
                             stroke-width="2"
                         >
                             <title>別の運用から</title>
@@ -275,7 +275,7 @@
                             [attr.cy]="row.centerY + offset"
                             r="6"
                             [attr.stroke]="COLORS.structure"
-                            fill="white"
+                            [attr.fill]="COLORS.surface"
                             stroke-width="2"
                         ></circle>
                     }
@@ -290,7 +290,7 @@
                             width="11"
                             height="11"
                             [attr.stroke]="COLORS.structure"
-                            fill="white"
+                            [attr.fill]="COLORS.surface"
                             stroke-width="2"
                         >
                             <title>別の運用へ</title>
@@ -310,8 +310,8 @@
                                 ',' +
                                 (row.centerY + offset + 6.5)
                             "
-                            stroke="black"
-                            fill="white"
+                            [attr.stroke]="COLORS.ink"
+                            [attr.fill]="COLORS.surface"
                             stroke-width="2"
                         ></polygon>
                     }

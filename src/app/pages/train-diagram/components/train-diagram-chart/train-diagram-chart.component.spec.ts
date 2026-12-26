@@ -434,14 +434,14 @@ describe('TrainDiagramChartComponent', () => {
         expect(outMark).toHaveAttribute('cx', '0');
         expect(outMark).toHaveAttribute('cy', '40');
         expect(outMark).toHaveAttribute('stroke', '#8a8a8a');
-        expect(outMark).toHaveAttribute('fill', 'white');
+        expect(outMark).toHaveClass('tw-fill-white');
 
         const inMark: SVGPolygonElement = fixture.nativeElement.querySelector(
             'polygon[data-depot-mark="in"]',
         );
         expect(inMark).toBeTruthy();
         expect(inMark).toHaveAttribute('stroke', '#8a8a8a');
-        expect(inMark).toHaveAttribute('fill', 'white');
+        expect(inMark).toHaveClass('tw-fill-white');
     });
 
     it('Task 14: depotMarks も強調の薄め表示（lineOpacity）に従う', async () => {

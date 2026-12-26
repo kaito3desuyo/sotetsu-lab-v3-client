@@ -22,7 +22,7 @@ describe('役目のトークン', () => {
         ['--color-band-weekday', '#1d4ed8'],
         ['--color-band-holiday', '#b7191c'],
         ['--color-accent-wash', '#fdefe7'],
-        ['--color-trip-class-fallback', '#666666'],
+        ['--color-trip-class-fallback', '#8a8a8a'],
     ];
 
     it.each(TOKENS)('tokens.css に %s: %s がある', (name, value) => {
@@ -66,13 +66,18 @@ function stripComments(source: string): string {
 }
 
 const RULES: Record<string, RegExp> = {
+    // material-ui-colors の色の名前すべて（tailwind.config.js が丸ごと広げている）。段は数字と A100〜A700
     palette:
-        /tw-(?:[a-z-]+:)?!?(?:text|bg|border|fill|stroke|ring|outline|decoration)-(?:grey|gray|red|blue|orange|green|yellow)-\d+/g,
+        /tw-(?:[a-z-]+:)?!?(?:text|bg|border|fill|stroke|ring|outline|decoration|from|via|to)-(?:red|pink|purple|deepPurple|indigo|blue|lightBlue|cyan|teal|green|lightGreen|lime|yellow|amber|orange|deepOrange|brown|grey|gray|blueGrey)-(?:\d+|A\d+)\b/g,
     whiteBlack: /\btw-(?:text-white|text-black|bg-black)\b/g,
-    literal: /#[0-9a-fA-F]{3,8}\b(?![\w-])|\brgba?\(|\bhsla?\(/g,
+    literal:
+        /#[0-9a-fA-F]{3,8}\b(?![\w-])|\brgba?\(|\bhsla?\(|\boklch\(|\boklab\(|\blch\(|\bhwb\(/g,
+    // SVG の塗りと線に色の名前を書かない（書き出す行路図は DRAWING_COLORS から取る）
+    namedSvgColor:
+        /\s(?:fill|stroke)="(?!none\b|transparent\b|currentColor\b)[a-zA-Z]+"/g,
     accentAttr: /<(?!mat-progress-bar\b)[a-z][\w-]*\b[^>]*\scolor="accent"/g,
     brandStep:
-        /tw-(?:[a-z-]+:)?!?(?:text|bg|border)-(?:accent|primary)-(?:50|100|200|300|400|600|700|800|900)\b/g,
+        /tw-(?:[a-z-]+:)?!?(?:text|bg|border|fill|stroke|ring|outline|decoration|from|via|to)-(?:accent|primary)-(?:50|100|200|300|400|600|700|800|900|A\d+)\b/g,
 };
 
 /**
@@ -223,6 +228,24 @@ describe('Material の部品と選択中の印', () => {
         );
         expect(html).toContain("'3px solid var(--color-accent-deep)'");
         expect(html).not.toContain("'3px solid var(--color-accent)'");
+    });
+});
+
+describe('ダイヤグラムの格子', () => {
+    // 列車の線が何百本も重なる図なので、格子は「区切り線・補助線」の濃さに留める（UI の枠の rule-strong にしない）。
+    // 以前の #bdbdbd（正時）と #eeeeee（分・駅）の 2 段の差を保つ
+    const chart = () =>
+        read(
+            join(
+                APP_DIR,
+                'pages/train-diagram/components/train-diagram-chart/train-diagram-chart.component.html',
+            ),
+        );
+
+    it('正時の目盛りは rule、分の目盛りと駅の横線は paper-3', () => {
+        expect(chart()).toMatch(/\[class\.tw-stroke-rule\]="tick\.isHour"/);
+        expect(chart()).toMatch(/\[class\.tw-stroke-paper-3\]="!tick\.isHour"/);
+        expect(chart()).not.toContain('tw-stroke-rule-strong');
     });
 });
 

@@ -17,6 +17,10 @@ export const DRAWING_COLORS = {
     bandWeekday: '#1d4ed8',
     /** --color-band-holiday */
     bandHoliday: '#b7191c',
-    /** --color-trip-class-fallback。種別色の無い列車と回送の塗り（白い字で 5.74:1） */
-    tripClassFallback: '#666666',
+    /** --color-trip-class-fallback。種別色の無い列車と回送の塗り。DB の回送・試運転・不明と同じ値 */
+    tripClassFallback: '#8a8a8a',
+    /** --color-accent-deep（oklch(52% 0.2 48.5)）。臨時の列車の ◆ */
+    accentDeep: '#bc2f00',
+    /** カードの面（tw-bg-white・docs/design.md 面の掟）。線や印の下を抜く塗り */
+    surface: '#ffffff',
 } as const;

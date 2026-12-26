@@ -73,7 +73,7 @@ const OUTPUT_COLUMN_WIDTH = 64;
 /** 「図外」の列の見出しの色（grey-500） */
 const OUTSIDE_HEADER_COLOR = DRAWING_COLORS.muted;
 /** 臨時列車の ◆ の色（tokens.css の --color-accent-deep と同じ。画像にも出すので変数でなく実色） */
-const SPECIAL_MARK_COLOR = 'oklch(52% 0.2 48.5)';
+const SPECIAL_MARK_COLOR = DRAWING_COLORS.accentDeep;
 /** ◆ を上げる量（px）。実測で種別チップの中心より 1px 下に見えたため（2026-12-22） */
 const SPECIAL_MARK_DY = 1;
 
