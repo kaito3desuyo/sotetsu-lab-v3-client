@@ -352,7 +352,6 @@
                                                 [row]="item.row"
                                                 [detail]="detail()"
                                                 [detailError]="detailError()"
-                                                [calendarId]="calendarId()"
                                                 [operations]="operations()"
                                                 [previousOperationNumbers]="
                                                     previousOperationNumbers()
@@ -363,6 +362,8 @@
                                                 "
                                                 (dismiss)="onDismiss(item.row)"
                                                 (restore)="onRestore(item.row)"
+                                                (fixAndEnter)="onCopy(item.row)"
+                                                (addTrip)="onAdd(item.row)"
                                                 (reload)="
                                                     reloadDetail(item.key)
                                                 "

@@ -49,6 +49,10 @@ import {
     ADMIN_TRIPS_HOUR_OPTIONS,
     hourRangeLabel,
 } from '../admin-trips/utils/admin-trips-filter.util';
+import {
+    addTripCommands,
+    copyTripCommands,
+} from '../admin-trips/utils/admin-trips-navigation.util';
 import { adminErrorMessage } from '../utils/admin-error-message.util';
 import { formatClock, stationNameOf } from '../utils/admin-time-label.util';
 import { AdminRevisionComparisonDetailComponent } from './components/admin-revision-comparison-detail/admin-revision-comparison-detail.component';
@@ -377,7 +381,8 @@ export class AdminRevisionComparisonComponent {
         this.notFound.set(true);
     }
 
-    #fetch(): void {
+    /** keepFocus: 「再読み込み」から取り直したとき、押したボタンが消えてもフォーカスを失わないようにする */
+    #fetch(keepFocus = false): void {
         const calendarId = this.calendarId();
         if (!calendarId) return;
         // 同じ条件の照合がストアに残っていれば、取り直す間も出しておく
@@ -400,6 +405,7 @@ export class AdminRevisionComparisonComponent {
                 }
                 this.loaded.set(true);
                 this.#restorePosition();
+                if (keepFocus) this.#keepFocus(this.openKey());
             });
     }
 
@@ -451,7 +457,7 @@ export class AdminRevisionComparisonComponent {
     }
 
     protected reload(): void {
-        this.#fetch();
+        this.#fetch(true);
     }
 
     #navigate(calendarId: string, tripDirection: number): void {
@@ -525,6 +531,48 @@ export class AdminRevisionComparisonComponent {
         this.#write(row, 'restore', this.#service.restore(row));
     }
 
+    /** 「直して入力」。古い一覧のまま進むと、ほかの人が先に入れた列車を二重に入れるので、取り直してから進む */
+    protected onCopy(row: RevisionRow): void {
+        this.#enter(row, 'copy');
+    }
+
+    protected onAdd(row: RevisionRow): void {
+        this.#enter(row, 'add');
+    }
+
+    #enter(row: RevisionRow, target: 'copy' | 'add'): void {
+        const calendarId = this.calendarId();
+        if (row.status === 'added' || !calendarId) return;
+        const tripDirection = row.group.trips[0]?.previous.tripDirection;
+        if (tripDirection === undefined) return;
+        this.#service.checkBeforeEntering(row, target).subscribe((result) => {
+            if (result === 'go') {
+                this.#go(
+                    target === 'copy'
+                        ? copyTripCommands(row.group.tripBlockId, calendarId)
+                        : addTripCommands(calendarId, tripDirection),
+                );
+                return;
+            }
+            if (result === 'changed') {
+                this.#notification.open(CONFLICT_TEXT, 'OK');
+            } else if (result === 'failed') {
+                this.#notification.open(STALE_TEXT, 'OK');
+            }
+            // 押したボタンが無くなったり押せなくなったりしても、フォーカスを文書の先頭へ落とさない
+            if (result === 'changed' || result === 'failed') {
+                this.#keepFocus(row.key);
+            }
+        });
+    }
+
+    #go(commands: unknown[]): void {
+        notifyNavigationFailure(
+            this.#router.navigate(commands),
+            this.#notification,
+        );
+    }
+
     protected reloadDetail(key: string): void {
         this.#service.open(key).subscribe();
     }
@@ -541,7 +589,7 @@ export class AdminRevisionComparisonComponent {
                 if (this.#store.stale()) {
                     this.#notification.open(STALE_TEXT, 'OK');
                 }
-                if (kind === 'restore') this.#keepFocusAfterRestore(row.key);
+                if (kind === 'restore') this.#keepFocus(row.key);
             },
             error: (error: unknown) => {
                 // 開く行が動かなかった失敗では、フォーカスの移し先の印を残さない
@@ -551,13 +599,14 @@ export class AdminRevisionComparisonComponent {
                 ) {
                     this.#writtenKey = null;
                 }
-                this.#notifyWriteError(error, kind);
+                this.#notifyWriteError(error, kind, row.key);
             },
         });
     }
 
-    #notifyWriteError(error: unknown, kind: WriteKind): void {
+    #notifyWriteError(error: unknown, kind: WriteKind, key: string): void {
         if (error instanceof FetchError && error.statusCode === 409) {
+            this.#keepFocus(key);
             // サービスが一覧を取り直してから、この失敗を流す。取り直しに失敗していれば画面に出る行が伝える
             this.#notification.open(CONFLICT_TEXT, 'OK');
             return;
@@ -568,8 +617,8 @@ export class AdminRevisionComparisonComponent {
         );
     }
 
-    /** 「残りに戻す」で押したボタンごと行が消えたとき、フォーカスが文書の先頭に落ちないようにする */
-    #keepFocusAfterRestore(key: string): void {
+    /** 押したボタンが消えた（行が変わった・直した一覧に無い）とき、フォーカスが文書の先頭に落ちないようにする */
+    #keepFocus(key: string | null): void {
         afterNextRender(
             () => {
                 const active =

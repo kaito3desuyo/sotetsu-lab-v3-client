@@ -315,7 +315,7 @@
                             type="button"
                             data-testid="comparison-copy"
                             [disabled]="disabled()"
-                            (click)="onCopy()"
+                            (click)="fixAndEnter.emit()"
                         >
                             直して入力
                         </button>
@@ -327,7 +327,7 @@
                             type="button"
                             data-testid="comparison-add"
                             [disabled]="disabled()"
-                            (click)="onAdd()"
+                            (click)="addTrip.emit()"
                         >
                             列車を追加
                         </button>

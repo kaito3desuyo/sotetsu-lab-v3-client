@@ -201,7 +201,6 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         fixture = TestBed.createComponent(
             AdminRevisionComparisonDetailComponent,
         );
-        fixture.componentRef.setInput('calendarId', NEW_ID);
         fixture.componentRef.setInput('operations', OPERATIONS);
         fixture.componentRef.setInput('row', inputs.row);
         fixture.componentRef.setInput('detail', inputs.detail ?? null);
@@ -1340,20 +1339,19 @@ describe('AdminRevisionComparisonDetailComponent', () => {
     });
 
     describe('移動', () => {
-        it('「直して入力」はコピー画面へ（新しいダイヤがコピー先、前のグループがコピー元）', () => {
+        it('「直して入力」は fixAndEnter を流す。画面は移らない（進む前の確かめはページがする）', () => {
             const { row, detail } = remainingRow();
             const el = setup({ row, detail });
+            const copy = jest.fn();
+            fixture.componentInstance.fixAndEnter.subscribe(copy);
 
             one(el, 'comparison-copy').click();
 
-            expect(router.navigate).toHaveBeenCalledWith([
-                '/admin/timetable',
-                'copy',
-                { calendar_id: NEW_ID, trip_block_id: 'gR' },
-            ]);
+            expect(copy).toHaveBeenCalledTimes(1);
+            expect(router.navigate).not.toHaveBeenCalled();
         });
 
-        it('「列車を追加」は追加画面へ（行の向きで）', () => {
+        it('「列車を追加」は addTrip を流す。画面は移らない', () => {
             const entered = summary('7001', 'gP', { tripDirection: 1 });
             const open = summary('7003', 'gP', { tripDirection: 1 });
             const g = group('gP', 'partial', [
@@ -1370,14 +1368,13 @@ describe('AdminRevisionComparisonDetailComponent', () => {
                     block('gP', [trip(entered), trip(open)]),
                 ),
             });
+            const add = jest.fn();
+            fixture.componentInstance.addTrip.subscribe(add);
 
             one(el, 'comparison-add').click();
 
-            expect(router.navigate).toHaveBeenCalledWith([
-                '/admin/timetable',
-                'add',
-                { calendar_id: NEW_ID, trip_direction: 1 },
-            ]);
+            expect(add).toHaveBeenCalledTimes(1);
+            expect(router.navigate).not.toHaveBeenCalled();
         });
 
         it('編集へのリンクは、新しいダイヤの列車の編集画面へ', () => {
@@ -1400,11 +1397,16 @@ describe('AdminRevisionComparisonDetailComponent', () => {
 
         it('移動に失敗したら通知する', async () => {
             router.navigate.mockResolvedValue(false);
-            const { row, detail } = remainingRow();
-            const el = setup({ row, detail });
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const a = summary('8001', 'gS');
+            const cur = summary('8001', 'cur-gS', { calendarId: NEW_ID });
+            const g = group('gS', 'same', [pair(a, cur)]);
+            const el = setup({
+                row: rowOf(g),
+                detail: detailOf('gS', block('gS', [trip(a)])),
+            });
 
-            one(el, 'comparison-copy').click();
+            one(el, 'comparison-edit').click();
             await fixture.whenStable();
 
             expect(notification.open).toHaveBeenCalledWith(

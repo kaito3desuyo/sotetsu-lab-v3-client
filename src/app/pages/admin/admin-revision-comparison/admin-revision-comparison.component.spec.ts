@@ -252,7 +252,10 @@ describe('AdminRevisionComparisonComponent', () => {
         updateDismissedTrips: jest.fn(),
     };
     const scrollIntoView = jest.fn();
-    const operationService = { findManyByCalendarId: jest.fn() };
+    const operationService = {
+        findManyByCalendarId: jest.fn(),
+        findManyByCalendarIdFresh: jest.fn(),
+    };
     const tripBlockService = {
         findRevisionComparison: jest.fn(),
         findOneByIdFresh: jest.fn(),
@@ -289,6 +292,14 @@ describe('AdminRevisionComparisonComponent', () => {
             (params: { calendarId: string }) =>
                 of(
                     (params.calendarId === NEW_ID
+                        ? options.operations?.current
+                        : options.operations?.previous) ?? [],
+                ),
+        );
+        operationService.findManyByCalendarIdFresh.mockImplementation(
+            (calendarId: string) =>
+                of(
+                    (calendarId === NEW_ID
                         ? options.operations?.current
                         : options.operations?.previous) ?? [],
                 ),
@@ -1050,6 +1061,252 @@ describe('AdminRevisionComparisonComponent', () => {
             await settle();
 
             expect(notification.open).not.toHaveBeenCalled();
+        });
+
+        /** 取り直しで、gR1 が入力済みに変わった一覧 */
+        function enteredGR1(): RevisionComparisonDto {
+            const data = comparison();
+            data.groups = data.groups.map((g) =>
+                g.tripBlockId === 'gR1'
+                    ? entered('gR1', 'same', '6001', '06:05:00')
+                    : g,
+            );
+            return data;
+        }
+        const COPY_COMMANDS = [
+            '/admin/timetable',
+            'copy',
+            { calendar_id: NEW_ID, trip_block_id: 'gR1' },
+        ];
+
+        it('「直して入力」は、照合を取り直し、まだ「残り」ならコピー画面へ進む', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            const before =
+                tripBlockService.findRevisionComparison.mock.calls.length;
+
+            inRow(el, 'gR1', 'comparison-copy').click();
+            await settle();
+
+            expect(
+                tripBlockService.findRevisionComparison.mock.calls.length,
+            ).toBe(before + 1);
+            expect(router.navigate).toHaveBeenCalledWith(COPY_COMMANDS);
+        });
+
+        it('「直して入力」: ほかの人が先に入れていたら、進まず「ほかの人が入力しました」と出し、取り直した一覧にする', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            inRow(el, 'gR1', 'comparison-copy').focus();
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                of(enteredGR1()),
+            );
+
+            inRow(el, 'gR1', 'comparison-copy').click();
+            await settle();
+
+            expect(router.navigate).not.toHaveBeenCalled();
+            expect(notification.open).toHaveBeenCalledWith(
+                'ほかの人が入力しました',
+                'OK',
+            );
+            expect(
+                TestBed.inject(AdminRevisionComparisonStore)
+                    .rows()
+                    .find((r) => r.key === 'gR1')?.status,
+            ).toBe('same');
+            // 押したボタンが消えても、フォーカスは文書の先頭に落ちない
+            expect(document.body).not.toHaveFocus();
+        });
+
+        it('「直して入力」: 取り直せなかったら進まず、「再読み込み」の行を出す', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                throwError(() => new Error('offline')),
+            );
+
+            inRow(el, 'gR1', 'comparison-copy').click();
+            await settle();
+
+            expect(router.navigate).not.toHaveBeenCalled();
+            expect(byId(el, 'comparison-stale')).not.toBeNull();
+            expect(notification.open).toHaveBeenCalledWith(
+                '一覧の更新に失敗しました。再読み込みしてください',
+                'OK',
+            );
+        });
+
+        it('「直して入力」: 取り直す間にもう一度押しても、取り直しは 1 回で、押せない', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            const pending = new Subject<RevisionComparisonDto>();
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                pending,
+            );
+            const before =
+                tripBlockService.findRevisionComparison.mock.calls.length;
+
+            inRow(el, 'gR1', 'comparison-copy').click();
+            fixture.detectChanges();
+            expect(inRow(el, 'gR1', 'comparison-copy')).toBeDisabled();
+            inRow(el, 'gR1', 'comparison-copy').click();
+
+            expect(
+                tripBlockService.findRevisionComparison.mock.calls.length,
+            ).toBe(before + 1);
+            pending.next(comparison());
+            pending.complete();
+            await settle();
+            expect(router.navigate).toHaveBeenCalledTimes(1);
+        });
+
+        it('「直して入力」: 取り直す間にダイヤか向きが変わったら、進まない', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            const pending = new Subject<RevisionComparisonDto>();
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                pending,
+            );
+            inRow(el, 'gR1', 'comparison-copy').click();
+            fixture.detectChanges();
+
+            params.next(
+                convertToParamMap({ calendarId: NEW_ID, trip_direction: '1' }),
+            );
+            await settle();
+            pending.next(comparison());
+            pending.complete();
+            await settle();
+
+            expect(router.navigate).not.toHaveBeenCalledWith(COPY_COMMANDS);
+        });
+
+        it('「直して入力」: 取り直す間に別の行を開いたら、進まない', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            const pending = new Subject<RevisionComparisonDto>();
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                pending,
+            );
+            inRow(el, 'gR1', 'comparison-copy').click();
+            fixture.detectChanges();
+
+            await open(el, 'gP');
+            pending.next(comparison());
+            pending.complete();
+            await settle();
+
+            expect(router.navigate).not.toHaveBeenCalled();
+            expect(TestBed.inject(AdminRevisionComparisonStore).openKey()).toBe(
+                'gP',
+            );
+        });
+
+        it('「列車を追加」: 足りない列車が同じなら追加画面へ、ほかの人が入れていたら進まない', async () => {
+            const el = await setup();
+            await open(el, 'gP');
+
+            inRow(el, 'gP', 'comparison-add').click();
+            await settle();
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/admin/timetable',
+                'add',
+                { calendar_id: NEW_ID, trip_direction: 0 },
+            ]);
+
+            router.navigate.mockClear();
+            const data = comparison();
+            data.groups = data.groups.map((g) =>
+                g.tripBlockId === 'gP'
+                    ? entered('gP', 'same', '7001', '07:00:00')
+                    : g,
+            );
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                of(data),
+            );
+            inRow(el, 'gP', 'comparison-add').click();
+            await settle();
+
+            expect(router.navigate).not.toHaveBeenCalled();
+            expect(notification.open).toHaveBeenCalledWith(
+                'ほかの人が入力しました',
+                'OK',
+            );
+        });
+
+        it('409 のあと、押したボタンが消えても、フォーカスは文書の先頭に落ちない', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.copyToRevision.mockReturnValue(
+                throwError(() => http(409)),
+            );
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                of(enteredGR1()),
+            );
+            inRow(el, 'gR1', 'comparison-same').focus();
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(document.body).not.toHaveFocus();
+            expect(byId(el, 'comparison-counts')).toHaveFocus();
+        });
+
+        it('一覧が古い行の「再読み込み」が成功したら、ボタンが消えても、フォーカスは文書の先頭に落ちない', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                throwError(() => new Error('offline')),
+            );
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+            const reload = byId(el, 'comparison-stale-reload');
+            reload.focus();
+
+            reload.click();
+            await settle();
+
+            expect(byId(el, 'comparison-stale')).toBeNull();
+            expect(document.body).not.toHaveFocus();
+        });
+
+        it('応答が届かなかった書き込みは、照合を取り直し、入っていれば成功として扱う', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.copyToRevision.mockReturnValue(
+                throwError(() => http(0)),
+            );
+            tripBlockService.findRevisionComparison.mockReturnValueOnce(
+                of(enteredGR1()),
+            );
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(notification.open).not.toHaveBeenCalled();
+            expect(
+                TestBed.inject(AdminRevisionComparisonStore)
+                    .rows()
+                    .find((r) => r.key === 'gR1')?.status,
+            ).toBe('same');
+        });
+
+        it('応答が届かなかった書き込みで、まだ「残り」なら、失敗の文を出す', async () => {
+            const el = await setup();
+            await open(el, 'gR1');
+            tripBlockService.copyToRevision.mockReturnValue(
+                throwError(() => http(503)),
+            );
+
+            inRow(el, 'gR1', 'comparison-same').click();
+            await settle();
+
+            expect(notification.open).toHaveBeenCalledWith(
+                '入力できませんでした',
+                'OK',
+            );
+            expect(inRow(el, 'gR1', 'comparison-same')).toBeEnabled();
         });
 
         it('「対象外にする」で、そのグループの未入力の列車を対象外にし、次の「残り」へフォーカスが移る', async () => {

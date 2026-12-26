@@ -21,10 +21,6 @@ import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dt
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
 import { editTripCommands } from 'src/app/shared/trip-edit/trip-edit-commands';
 import {
-    addTripCommands,
-    copyTripCommands,
-} from '../../../admin-trips/utils/admin-trips-navigation.util';
-import {
     EMPTY_TIME,
     formatClock,
     stationNameOf,
@@ -234,8 +230,7 @@ export class AdminRevisionComparisonDetailComponent {
     readonly detail = input<RevisionDetail | null>(null);
     /** 時刻を取れなかった。detail が残っていても、時刻は出さない */
     readonly detailError = input(false);
-    /** 新しいダイヤ。「直して入力」「列車を追加」の行き先 */
-    readonly calendarId = input<string | null>(null);
+    /** 新しいダイヤの運用 */
     readonly operations = input<OperationDetailsDto[]>([]);
     readonly previousOperationNumbers = input<Record<string, string>>({});
     /** 保存中か、見えている一覧が古い間は書き込みにつながる操作を止める */
@@ -245,6 +240,9 @@ export class AdminRevisionComparisonDetailComponent {
     readonly dismiss = output<void>();
     readonly restore = output<void>();
     readonly reload = output<void>();
+    /** 「直して入力」「列車を追加」。進む前の確かめと移動は、ページがする */
+    readonly fixAndEnter = output<void>();
+    readonly addTrip = output<void>();
 
     readonly #rowKey = computed(() => this.row().key);
     /**
@@ -434,22 +432,6 @@ export class AdminRevisionComparisonDetailComponent {
             this.#router.navigate(commands),
             this.#notification,
         );
-    }
-
-    protected onCopy(): void {
-        const row = this.row();
-        const calendarId = this.calendarId();
-        if (row.status === 'added' || !calendarId) return;
-        this.#go(copyTripCommands(row.group.tripBlockId, calendarId));
-    }
-
-    protected onAdd(): void {
-        const row = this.row();
-        const calendarId = this.calendarId();
-        if (row.status === 'added' || !calendarId) return;
-        const tripDirection = row.group.trips[0]?.previous.tripDirection;
-        if (tripDirection === undefined) return;
-        this.#go(addTripCommands(calendarId, tripDirection));
     }
 
     protected onEdit(commands: unknown[]): void {
