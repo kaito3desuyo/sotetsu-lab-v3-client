@@ -44,7 +44,7 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
         OperationNumberTagComponent,
     ],
     host: {
-        class: 'tw-fixed tw-inset-x-0 tw-bottom-0 tw-z-30 tw-block tw-rounded-t-xl tw-border tw-border-solid tw-border-grey-200 tw-bg-white tw-shadow-lg lg:tw-inset-x-auto lg:tw-bottom-4 lg:tw-right-4 lg:tw-w-[22rem] lg:tw-rounded-card',
+        class: 'tw-fixed tw-inset-x-0 tw-bottom-0 tw-z-30 tw-block tw-rounded-t-xl tw-border tw-border-solid tw-border-rule tw-bg-white tw-shadow-lg lg:tw-inset-x-auto lg:tw-bottom-4 lg:tw-right-4 lg:tw-w-[22rem] lg:tw-rounded-card',
     },
 })
 export class TrainDiagramInfoPanelComponent {
