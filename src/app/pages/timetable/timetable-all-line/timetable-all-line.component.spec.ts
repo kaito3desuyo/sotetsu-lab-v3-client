@@ -1412,7 +1412,6 @@ describe('TimetableAllLineComponent の圏外の保存', () => {
     const conditions = {
         calendarId: '00000000-0000-4000-8000-000000000001',
         tripDirection: 0,
-        specialId: null,
     };
 
     const flush = () => new Promise((resolve) => setTimeout(resolve, 10));

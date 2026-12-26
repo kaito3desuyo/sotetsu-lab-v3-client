@@ -374,10 +374,12 @@ export class TimetableAllLineComponent {
         const seq = this.#store.nextFetchSeq();
         this.#store.enableLoading();
         this.#store.setHasFetchedTripBlocks(false);
+        const requestedSpecialId = this.#store.specialId();
+        // 圏外用の保存の鍵。定期のときは前と同じ形にする（S のときだけ specialId を足す）
         const conditions = {
             calendarId: this.#store.calendarId(),
             tripDirection: this.#store.tripDirection(),
-            specialId: this.#store.specialId(),
+            ...(requestedSpecialId ? { specialId: requestedSpecialId } : {}),
         };
         // 取得を始めたときの値で決める（待っている間に URL が替わっても、新しい URL を巻き込まない）
         const requestedTripBlockId = this.#store.tripBlockId();
@@ -422,7 +424,6 @@ export class TimetableAllLineComponent {
             }
             // 臨時 S を指す URL で、文脈が届いたのに S が一覧に無いときは、見つからない表示にする
             // （文脈が取れなかった null は親の定期の姿で出す）
-            const requestedSpecialId = conditions.specialId;
             const context = this.#store.specialTripContext();
             if (
                 this.#store.isLatestFetch(seq) &&
@@ -477,7 +478,7 @@ export class TimetableAllLineComponent {
         conditions: {
             calendarId: string | null;
             tripDirection: number | null;
-            specialId: string | null;
+            specialId?: string;
         },
     ): void {
         afterNextRender(() => void this.#refetchFullTrips(seq, conditions), {
@@ -490,7 +491,7 @@ export class TimetableAllLineComponent {
         conditions: {
             calendarId: string | null;
             tripDirection: number | null;
-            specialId: string | null;
+            specialId?: string;
         },
     ): Promise<void> {
         // 取り直しの前に条件を替えたら（世代が進む）、新しい取得が全量を取るので何もしない

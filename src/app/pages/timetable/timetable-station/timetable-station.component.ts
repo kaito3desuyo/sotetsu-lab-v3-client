@@ -450,9 +450,13 @@ export class TimetableStationComponent {
         this.#store.setHasFetchedTimetable(false);
 
         try {
+            const requestedSpecialId = this.#store.specialId();
+            // 圏外用の保存の鍵。定期のときは前と同じ形にする（S のときだけ specialId を足す）
             const conditions = {
                 calendarId: this.#store.calendarId(),
-                specialId: this.#store.specialId(),
+                ...(requestedSpecialId
+                    ? { specialId: requestedSpecialId }
+                    : {}),
                 stationId: this.#store.stationId(),
                 tripDirection: this.#store.tripDirection(),
             };
@@ -499,7 +503,6 @@ export class TimetableStationComponent {
             }
             // 臨時 S を指す URL で、文脈が届いたのに S が一覧に無いときは、見つからない表示にする
             // （文脈が取れなかった null は親の定期の姿で出す）
-            const requestedSpecialId = conditions.specialId;
             const context = this.#store.specialTripContext();
             if (
                 this.#store.isLatestFetch(seq) &&
@@ -611,7 +614,9 @@ export class TimetableStationComponent {
         const seq = this.#store.currentFetchSeq();
         const conditions = {
             calendarId: this.#store.calendarId(),
-            specialId: this.#store.specialId(),
+            ...(this.#store.specialId()
+                ? { specialId: this.#store.specialId() }
+                : {}),
             stationId: this.#store.stationId(),
             tripDirection: this.#store.tripDirection(),
             date: railwayDateKey(),

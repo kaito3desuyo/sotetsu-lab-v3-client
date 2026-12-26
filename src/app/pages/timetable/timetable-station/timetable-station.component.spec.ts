@@ -812,7 +812,6 @@ describe('TimetableStationComponent の圏外の保存', () => {
     const operations = [{ operationId: 'op-1' }] as never;
     const conditions = {
         calendarId: '00000000-0000-4000-8000-000000000001',
-        specialId: null,
         stationId: '00000000-0000-4000-8000-0000000000a1',
         tripDirection: 0,
     };
