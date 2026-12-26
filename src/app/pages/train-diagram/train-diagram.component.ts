@@ -9,6 +9,7 @@ import {
     PLATFORM_ID,
     signal,
     TransferState,
+    untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isPlatformServer, Location } from '@angular/common';
@@ -494,6 +495,11 @@ export class TrainDiagramComponent {
      * URL に載ったら空に戻す。
      */
     #viewParamOverrides: Record<string, string> = {};
+    /**
+     * URL の trip_id で開いたとき、取得が済んでから選ぶ列車（選ぶか捨てるまで入っている）。
+     * 入っている間は、URL の trip_id を選びの変更で書き換えない。
+     */
+    readonly #pendingTripId = signal<string | null>(null);
     /** I3: chart が隠れていたかの直前値（隠れた→見えるの立ち上がりだけを検出するため） */
     #wasChartHidden = false;
 
@@ -534,6 +540,22 @@ export class TrainDiagramComponent {
             }
         });
 
+        // URL の trip_id の列車は、取得が済んでから選ぶ。上の effect の「start」の跳びより
+        // あとに動かすため、あとに宣言する（開いたときの位置は trip_id → time → 今の時刻）
+        effect(() => {
+            const tripId = this.#pendingTripId();
+            if (!tripId || this.notFound() || !this.hasFetchedTrainDiagram()) {
+                return;
+            }
+            untracked(() => {
+                this.#pendingTripId.set(null);
+                // 図に無い・今の絞り込みで描いていない列車は、黙って捨てて URL から消す
+                if (!this.#selectAndCenter(tripId)) {
+                    this.#writeTripIdToUrl();
+                }
+            });
+        });
+
         this.#route.paramMap
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((paramMap) => {
@@ -559,6 +581,15 @@ export class TrainDiagramComponent {
                 if (this.notFound()) {
                     this.notFound.set(false);
                     this.#pageNotFound.clear();
+                }
+                // 読めない trip_id は見つからない表示にせず、URL から消す
+                if (
+                    params.tripIdParam.kind === 'invalid' &&
+                    !needsReplace &&
+                    !this.#isServer
+                ) {
+                    this.#pendingTripId.set(null);
+                    this.#writeTripIdToUrl();
                 }
 
                 const {
@@ -628,6 +659,11 @@ export class TrainDiagramComponent {
                 this.#store.setSelectedRouteIds(resolvedRouteIds);
                 this.#store.setDirectionFilter(directionFilter);
                 this.#store.setSelectedTripId(null);
+                this.#pendingTripId.set(
+                    params.tripIdParam.kind === 'ok'
+                        ? params.tripIdParam.value
+                        : null,
+                );
 
                 if (!this.#firstLoadDone()) {
                     // M2: 正規化を素通りした（=parseTimeParam が有効値を返す）はずの経路だが、
@@ -884,6 +920,7 @@ export class TrainDiagramComponent {
 
     async onTripSelected(tripId: string | null): Promise<void> {
         this.#store.setSelectedTripId(tripId);
+        this.#writeTripIdToUrl();
 
         if (!tripId) {
             // 背景クリック等でカードが閉じるときも高さを 0 に戻す（onInfoPanelClosed と同様）。
@@ -1000,6 +1037,7 @@ export class TrainDiagramComponent {
 
     onInfoPanelClosed(): void {
         this.#store.setSelectedTripId(null);
+        this.#writeTripIdToUrl();
         this.infoPanelHeight.set(0);
     }
 
@@ -1023,6 +1061,9 @@ export class TrainDiagramComponent {
                 delete params[key];
             }
         }
+        // ダイヤ・日付が変わると別の列車の集まりになる。選んだ列車は URL に持ち越さない
+        delete params['trip_id'];
+        this.#pendingTripId.set(null);
         this.#viewParamOverrides = {};
         this.#router.navigate(['/train-diagram', params]);
     }
@@ -1039,7 +1080,24 @@ export class TrainDiagramComponent {
         if (this.#leftMinute !== null) {
             params['time'] = formatTimeParam(this.#leftMinute);
         }
+        // 選んだ列車（開くときに URL にあって、まだ選べていない列車を含む）。URL の古い値は使わない
+        delete params['trip_id'];
+        const tripId = this.#pendingTripId() ?? this.selectedTripId();
+        if (tripId) {
+            params['trip_id'] = tripId;
+        }
         return params;
+    }
+
+    /**
+     * 選んだ列車を URL の trip_id に書く（無ければ消す）。time と同じく Location.replaceState で、
+     * 履歴は積まない。URL の trip_id で開いて、まだ選べていない間は書き換えない。
+     */
+    #writeTripIdToUrl(): void {
+        if (this.#pendingTripId() !== null || this.#isServer) {
+            return;
+        }
+        this.#replaceUrl(this.#currentParams());
     }
 
     #replaceUrl(params: Record<string, string>): void {
@@ -1077,6 +1135,9 @@ export class TrainDiagramComponent {
         }
         this.#store.setDirectionFilter(directionFilter);
         this.#store.setSelectedTripId(null);
+        // 選びを外したので、trip_id も URL から消す
+        this.#pendingTripId.set(null);
+        delete params['trip_id'];
         this.#lastParamsKey = this.#paramsKey(
             this.#store.calendarId(),
             this.#store.specialId(),

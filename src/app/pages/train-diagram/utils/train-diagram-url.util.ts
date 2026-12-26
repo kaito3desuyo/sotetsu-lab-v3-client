@@ -3,6 +3,7 @@ import {
     parseDateKey,
     parseUuid,
     readUrlParam,
+    type UrlParam,
 } from 'src/app/shared/url-params/url-param';
 import type { DiagramDirectionFilter } from '../stores/train-diagram.store';
 import {
@@ -41,7 +42,12 @@ export interface TrainDiagramParams {
     startMinute: number;
     /** route_ids・time が無い、または古い window がある（URL に補って書き換える対象） */
     hasMissing: boolean;
-    /** matrix param のうち window 以外（書き換えるときに落とさない。順も保つ） */
+    /**
+     * 選んだ列車。読めなくても notFound にしない（図に無い列車と同じく、黙って無視して URL から消す）。
+     * rest には入れない（書き戻すときは ok の値だけ足す）
+     */
+    tripIdParam: UrlParam<string>;
+    /** matrix param のうち window・trip_id 以外（書き換えるときに落とさない。順も保つ） */
     rest: Record<string, string>;
 }
 
@@ -101,9 +107,11 @@ export function parseTrainDiagramParams(
         opts,
     );
 
+    const tripIdParam = readUrlParam(paramMap.get('trip_id'), parseUuid, opts);
+
     const rest: Record<string, string> = {};
     for (const key of paramMap.keys) {
-        if (key === 'window') {
+        if (key === 'window' || key === 'trip_id') {
             continue;
         }
         rest[key] = paramMap.get(key) ?? '';
@@ -173,6 +181,7 @@ export function parseTrainDiagramParams(
             direction,
             startMinute,
             hasMissing,
+            tripIdParam,
             rest,
         },
         // 引数なし（今日の日付モード）は URL を書き換えない。日付を書くと翌日も同じ日のままになる
@@ -201,5 +210,8 @@ export function formatTrainDiagramParams(params: TrainDiagramParams): Params {
     }
     result['route_ids'] = params.routeIds.join(',');
     result['time'] = formatTimeParam(params.startMinute);
+    if (params.tripIdParam.kind === 'ok') {
+        result['trip_id'] = params.tripIdParam.value;
+    }
     return result;
 }

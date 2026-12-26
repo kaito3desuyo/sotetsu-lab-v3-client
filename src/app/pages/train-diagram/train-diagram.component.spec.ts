@@ -1984,7 +1984,13 @@ describe('TrainDiagramComponent の圏外の保存', () => {
                 // 実際の Router だとコンストラクタの補正の navigate が後から失敗して他のテストへ漏れる
                 {
                     provide: Router,
-                    useValue: { navigate: jest.fn(), events: EMPTY },
+                    useValue: {
+                        navigate: jest.fn(),
+                        events: EMPTY,
+                        // 列車を選ぶと URL（trip_id）を書き換える
+                        createUrlTree: jest.fn(() => ({})),
+                        serializeUrl: jest.fn(() => '/train-diagram'),
+                    },
                 },
                 { provide: Location, useValue: { replaceState: jest.fn() } },
                 {
