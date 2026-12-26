@@ -241,6 +241,44 @@ describe('SpecialTripNoteService', () => {
             ]);
         });
 
+        it('specialId を渡すと asSpecial の 1 回だけ取り、開いたダイヤと S を同じ運用に結ぶ', async () => {
+            const findManyByCalendarId = jest.fn(() =>
+                of([ops('op-1', '95G'), ops('op-2', '91K')]),
+            );
+            const { service } = setup(
+                () => of([special({ calendarId: 's1' })]),
+                jest.fn(() => of([] as never[])),
+                [
+                    {
+                        provide: OperationService,
+                        useValue: { findManyByCalendarId },
+                    },
+                ],
+            );
+
+            const scope = await firstValueFrom(
+                service.fetchOperationScope(
+                    'p',
+                    service.fetchContext(weekdayCalendar),
+                    's1',
+                ),
+            );
+
+            expect(findManyByCalendarId).toHaveBeenCalledTimes(1);
+            expect(findManyByCalendarId).toHaveBeenCalledWith({
+                calendarId: 'p',
+                asSpecial: 's1',
+            });
+            expect([...(scope.idsByCalendarId.get('p') ?? [])]).toEqual([
+                'op-1',
+                'op-2',
+            ]);
+            expect(scope.idsByCalendarId.get('s1')).toBe(
+                scope.idsByCalendarId.get('p'),
+            );
+            expect(scope.operations).toHaveLength(2);
+        });
+
         it('臨時が無い・一覧が取れない（null）ときは、定期の運用だけを返す', async () => {
             const findManyByCalendarId = jest.fn(() =>
                 of([ops('op-reg', '95G')]),
