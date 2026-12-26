@@ -100,6 +100,19 @@ describe('DashboardComponent', () => {
         expect((ad as unknown as { adSlot: number }).adSlot).toBe(AD_SLOTS.top);
     });
 
+    it('お気に入りは今日の状況のカードの下、タイルの上に置く', () => {
+        fixture.detectChanges();
+        const favorites: HTMLElement = fixture.nativeElement.querySelector(
+            'app-dashboard-favorites',
+        );
+        expect(favorites.previousElementSibling?.tagName).toBe(
+            'APP-DASHBOARD-STATUS-CARD',
+        );
+        expect(favorites.nextElementSibling?.tagName).toBe(
+            'APP-DASHBOARD-QUICK-TILES',
+        );
+    });
+
     it('4 枚のタイルと同じ列には置かない', () => {
         fixture.detectChanges();
         const tiles: HTMLElement = fixture.nativeElement.querySelector(

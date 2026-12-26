@@ -21,6 +21,7 @@ import {
     selector: 'app-favorite-toggle',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MatIconButton, MatIcon],
+    styleUrl: './favorite-toggle.component.scss',
     template: `
         @if (number()) {
             <!-- 時刻表の行の矢羽根と同じく 40px 四方。-m-2 で並びの高さは星の 24px のままにする -->
@@ -28,8 +29,7 @@ import {
                 type="button"
                 mat-icon-button
                 class="-tw-m-2 !tw-h-10 !tw-w-10 !tw-p-2"
-                [class.!tw-text-accent-deep]="isFavorite()"
-                [class.!tw-text-muted]="!isFavorite()"
+                [class.app-favorite-toggle-on]="isFavorite()"
                 [disabled]="!ready()"
                 [attr.aria-pressed]="isFavorite()"
                 aria-label="お気に入り"

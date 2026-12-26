@@ -28,6 +28,7 @@ import {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [RouterLink, MatIconButton, MatIcon, OperationNumberTagComponent],
     templateUrl: './dashboard-favorites.component.html',
+    styleUrl: './dashboard-favorites.component.scss',
     // 描かないとき（読み込み前・サーバー）に、並びの gap を 1 つ余分に作らない
     host: { class: 'tw-contents' },
 })

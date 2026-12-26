@@ -33,7 +33,7 @@
 ## 決めたこと（Ruling）
 
 - Ruling: spec の図の「07:12 海老名で目撃（2 件）」の駅と件数は出さない — 時刻断面の DTO（`OperationSightingDetailsDto`）に駅も今日の件数も無く、出すには API か取得を足すことになるため。最後の目撃が今日なら「07:12 に目撃」だけを出す — 外れなら、②の設計のときに API を足して足す。
-- Ruling: トップのお気に入りのカードは、左の列の先頭（今日の状況のカードの上）に置く — 自分で選んだものが最初に見えるほうが常連に効くため — 外れなら置き場を 1 行動かすだけ。
+- Ruling: トップのお気に入りのカードは、左の列の先頭（今日の状況のカードの上）に置く — 自分で選んだものが最初に見えるほうが常連に効くため — 外れなら置き場を 1 行動かすだけ。→ 2026-12-26 にユーザーの指示で、今日の状況のカードの下（タイルの上）へ一段下げた。
 
 ---
 
@@ -179,7 +179,7 @@ it('保存から戻した items を読み、items だけを書く', async () => 
   - `favoritesFailed()` が true なら「今日の割り当てを取れませんでした」を 1 行出す
 - [ ] **Step 2: 流して落ちるのを見る**
 - [ ] **Step 3: 部品を書く** — 札は `app-operation-number-tag`（`[inferred]`）を使う。「?」と太字・下線はリアルタイム運用のカードと同じ見せ方にする
-- [ ] **Step 4: トップに置く** — 左の列の先頭（Ruling）。`dashboard.component.ts` では、ブラウザでだけ、`settingsReady()` が true になり `items()` が変わるたびに `fetchFavorites(items)` を呼ぶ（`effect` か `toObservable`＋`switchMap`）。サーバーでは呼ばない。既存の `fetchData` と圏外用の保存には混ぜない
+- [ ] **Step 4: トップに置く** — 左の列の今日の状況のカードの下（Ruling。当初は先頭）。`dashboard.component.ts` では、ブラウザでだけ、`settingsReady()` が true になり `items()` が変わるたびに `fetchFavorites(items)` を呼ぶ（`effect` か `toObservable`＋`switchMap`）。サーバーでは呼ばない。既存の `fetchData` と圏外用の保存には混ぜない
 - [ ] **Step 5: dashboard の spec に足す** — サーバー（`PLATFORM_ID = 'server'`）では `fetchFavorites` を呼ばず、お気に入りのカードも描かない
 - [ ] **Step 6: 流して通るのを見る**（触った spec をファイルごと・`TZ=UTC` でも・`npm run lint`・`npx tsc --noEmit -p tsconfig.app.json`）
 - [ ] **Step 7: 文言を推敲する** — 画面の文を natural-japanese（`docs/style-profile.md`）と yomiyasu にかけ、変えたら試験も合わせる
