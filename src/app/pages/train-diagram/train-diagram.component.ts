@@ -422,11 +422,16 @@ export class TrainDiagramComponent {
     /** 選んだ列車の、同じ運用の前・次の列車が今の図にあるか */
     protected readonly neighborAvailability = computed(() => {
         const current = this.selectedTripId();
-        if (!current || !this.#tripOperationIndex().has(current)) {
-            return { prev: null, next: null };
-        }
         const index = this.#tripOperationIndex();
         const lines = this.diagramLines();
+        // 運用の無い列車・今の絞り込みで描かれていない列車は、ボタンを出さない
+        if (
+            !current ||
+            !index.has(current) ||
+            !lines.some((line) => line.tripId === current)
+        ) {
+            return { prev: null, next: null };
+        }
         return {
             prev: neighborTripInOperation(current, -1, index, lines) !== null,
             next: neighborTripInOperation(current, 1, index, lines) !== null,

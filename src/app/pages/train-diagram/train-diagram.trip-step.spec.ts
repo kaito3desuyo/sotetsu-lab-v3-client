@@ -15,6 +15,7 @@ import {
     FIXTURE_STATIONS,
     FIXTURE_TRIP_BLOCKS_BY_DIRECTION,
     FIXTURE_TRIP_CLASSES,
+    makeTrip,
 } from './testing/diagram-fixture';
 
 describe('TrainDiagramComponent 前後の列車へ移る', () => {
@@ -66,10 +67,6 @@ describe('TrainDiagramComponent 前後の列車へ移る', () => {
         jest.useRealTimers();
     });
 
-    afterEach(() => {
-        jest.restoreAllMocks();
-    });
-
     it('「次の列車」で同じ運用の次の列車を選び、中央へ跳ぶ要求を出す', () => {
         store.setSelectedTripId('D1');
         component.onStepTrip(1);
@@ -80,6 +77,7 @@ describe('TrainDiagramComponent 前後の列車へ移る', () => {
         expect(jump?.align).toBe('center');
         expect(jump?.minute).toBe(line?.minMinute);
         expect(jump?.y).toBe(line?.segments[0][0].y);
+        expect(typeof jump?.y).toBe('number');
     });
 
     it('「前の列車」で 1 つ前に戻り、端では何もしない', () => {
@@ -89,5 +87,77 @@ describe('TrainDiagramComponent 前後の列車へ移る', () => {
 
         component.onStepTrip(-1);
         expect(store.selectedTripId()).toBe('D1');
+    });
+
+    describe('neighborAvailability（カードの前後ボタンの出し分け）', () => {
+        const availability = (tripId: string | null) => {
+            store.setSelectedTripId(tripId);
+            return component['neighborAvailability']();
+        };
+
+        // 運用 10A を D1（08:00）・D1m（08:12）・U1（08:30）の 3 本にし、運用の無い N1 も足す
+        beforeEach(() => {
+            const D1m = makeTrip({
+                tripId: 'D1m',
+                tripNumber: '803K',
+                tripDirection: 1,
+                tripClass: FIXTURE_TRIP_CLASSES[0],
+                operationId: 'op-10A',
+                operationNumber: '10A',
+                stops: [
+                    ['s1', '08:12:00', 1],
+                    ['s2', '08:18:00', 1],
+                    ['s3', '08:24:00', 1],
+                ],
+            });
+            const N1 = {
+                ...makeTrip({
+                    tripId: 'N1',
+                    tripNumber: '899K',
+                    tripDirection: 1,
+                    tripClass: FIXTURE_TRIP_CLASSES[0],
+                    operationId: 'op-none',
+                    operationNumber: 'none',
+                    stops: [
+                        ['s1', '09:00:00', 1],
+                        ['s2', '09:10:00', 1],
+                        ['s3', '09:20:00', 1],
+                    ],
+                }),
+                tripOperationLists: [],
+            };
+            const base = FIXTURE_TRIP_BLOCKS_BY_DIRECTION;
+            store.setTripBlocksByDirection({
+                ...base,
+                1: [
+                    ...base[1],
+                    ...[D1m, N1].map((trip) => ({
+                        tripBlockId: trip.tripBlockId,
+                        trips: [trip],
+                    })),
+                ],
+            });
+        });
+
+        it('最初の列車は前が無く、次がある', () => {
+            expect(availability('D1')).toEqual({ prev: false, next: true });
+        });
+
+        it('真ん中の列車は前も次もある', () => {
+            expect(availability('D1m')).toEqual({ prev: true, next: true });
+        });
+
+        it('最後の列車は前があり、次が無い', () => {
+            expect(availability('U1')).toEqual({ prev: true, next: false });
+        });
+
+        it('運用の無い列車は null', () => {
+            expect(availability('N1')).toEqual({ prev: null, next: null });
+        });
+
+        it('選んだ列車が今の絞り込みで描かれていなければ null', () => {
+            store.setDirectionFilter('up');
+            expect(availability('D1')).toEqual({ prev: null, next: null });
+        });
     });
 });
