@@ -357,7 +357,24 @@ describe('TrainDiagramChartComponent', () => {
         expect(polylineOf('t3')).toHaveAttribute('opacity', '0.15');
 
         const activateSpy = jest.spyOn(component.tripActivated, 'emit');
-        polylineOf('t2').dispatchEvent(new MouseEvent('click'));
+        const svg: SVGSVGElement = fixture.nativeElement.querySelector(
+            'svg[data-diagram-body]',
+        );
+        jest.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+            left: 0,
+            top: 0,
+            right: 1000,
+            bottom: 400,
+            width: 1000,
+            height: 400,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+        });
+        // t2 は (600,40)-(1000,50)
+        svg.dispatchEvent(
+            new MouseEvent('click', { clientX: 800, clientY: 45 }),
+        );
         expect(activateSpy).toHaveBeenCalledWith('t2');
     });
 
@@ -467,38 +484,107 @@ describe('TrainDiagramChartComponent', () => {
         expect(inMark).toHaveAttribute('opacity', '0.15');
     });
 
-    it('線をクリックすると tripSelected にその id、選択中の線をクリックすると tripActivated', async () => {
-        fixture.componentRef.setInput('lines', [makeLine('t1', 0, 50)]);
-        fixture.detectChanges();
-        await fixture.whenStable();
+    describe('onChartClick（押した点から最も近い線を選ぶ）', () => {
+        const svgOf = (): SVGSVGElement =>
+            fixture.nativeElement.querySelector('svg[data-diagram-body]');
 
-        const selectSpy = jest.spyOn(component.tripSelected, 'emit');
-        const polyline: SVGPolylineElement =
-            fixture.nativeElement.querySelector('polyline[data-trip-line]');
-        polyline.dispatchEvent(new MouseEvent('click'));
-        expect(selectSpy).toHaveBeenCalledWith('t1');
+        /** svg の左上が画面の (left, top) にあるものとして、図の座標 (x, y) を押す */
+        function clickAt(
+            x: number,
+            y: number,
+            origin: { left: number; top: number } = { left: 100, top: 50 },
+        ): void {
+            const svg = svgOf();
+            jest.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+                left: origin.left,
+                top: origin.top,
+                right: origin.left + 1000,
+                bottom: origin.top + 400,
+                width: 1000,
+                height: 400,
+                x: origin.left,
+                y: origin.top,
+                toJSON: () => ({}),
+            });
+            svg.dispatchEvent(
+                new MouseEvent('click', {
+                    clientX: origin.left + x,
+                    clientY: origin.top + y,
+                }),
+            );
+        }
 
-        fixture.componentRef.setInput('highlightedTripIds', new Set(['t1']));
-        fixture.detectChanges();
-        await fixture.whenStable();
+        async function setup(highlighted: string[] = []): Promise<void> {
+            fixture.componentRef.setInput('lines', [
+                makeLine('t1', 0, 50),
+                makeLine('t2', 0, 50, {
+                    segments: [
+                        [
+                            { minute: 0, y: 200 },
+                            { minute: 10, y: 210 },
+                        ],
+                        [
+                            { minute: 11, y: 211 },
+                            { minute: 20, y: 220 },
+                        ],
+                    ],
+                    isDeadhead: true,
+                }),
+            ]);
+            fixture.componentRef.setInput(
+                'highlightedTripIds',
+                new Set(highlighted),
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
 
-        const activateSpy = jest.spyOn(component.tripActivated, 'emit');
-        const polyline2: SVGPolylineElement =
-            fixture.nativeElement.querySelector('polyline[data-trip-line]');
-        polyline2.dispatchEvent(new MouseEvent('click'));
-        expect(activateSpy).toHaveBeenCalledWith('t1');
-    });
+        it('線から 6px 離れた点を押すと、その線を tripSelected に出す', async () => {
+            await setup();
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            // t1 は (0,40)-(500,50)。x=250 で y=45 の 6px 下
+            clickAt(250, 51);
+            expect(spy).toHaveBeenCalledWith('t1');
+        });
 
-    it('背景（rect）のクリックで、選択中なら tripSelected に null', () => {
-        fixture.componentRef.setInput('highlightedTripIds', new Set(['t1']));
-        fixture.detectChanges();
+        it('何も無い所を押すと、選んでいれば tripSelected に null', async () => {
+            await setup(['t1']);
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            clickAt(800, 380);
+            expect(spy).toHaveBeenCalledWith(null);
+        });
 
-        const spy = jest.spyOn(component.tripSelected, 'emit');
-        const rect: SVGRectElement = fixture.nativeElement.querySelector(
-            'svg[data-diagram-body] rect',
-        );
-        rect.dispatchEvent(new MouseEvent('click'));
-        expect(spy).toHaveBeenCalledWith(null);
+        it('何も無い所を押しても、何も選んでいなければ何も出ない', async () => {
+            await setup();
+            const selectSpy = jest.spyOn(component.tripSelected, 'emit');
+            const activateSpy = jest.spyOn(component.tripActivated, 'emit');
+            clickAt(800, 380);
+            expect(selectSpy).not.toHaveBeenCalled();
+            expect(activateSpy).not.toHaveBeenCalled();
+        });
+
+        it('選んでいる線の 6px 横を押すと tripActivated', async () => {
+            await setup(['t1']);
+            const spy = jest.spyOn(component.tripActivated, 'emit');
+            clickAt(250, 51);
+            expect(spy).toHaveBeenCalledWith('t1');
+        });
+
+        it('図を横 300px・縦 100px スクロールした状態でも、正しい線を選ぶ', async () => {
+            await setup();
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            // スクロールで svg の左上が画面の (100-300, 50-100) にずれる
+            clickAt(250, 51, { left: -200, top: -50 });
+            expect(spy).toHaveBeenCalledWith('t1');
+        });
+
+        it('回送（破線）の切れ目に当たる座標でも、その線を選ぶ', async () => {
+            await setup();
+            const spy = jest.spyOn(component.tripSelected, 'emit');
+            // t2 の 2 つの区間（x=100 と x=110 の間）の切れ目
+            clickAt(105, 210);
+            expect(spy).toHaveBeenCalledWith('t2');
+        });
     });
 
     describe('Task 14: turnbackLinks（折り返しの⊐字リンク）', () => {

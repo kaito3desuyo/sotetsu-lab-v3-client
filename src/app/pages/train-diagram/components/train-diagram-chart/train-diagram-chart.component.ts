@@ -35,6 +35,7 @@ import {
     PlacedThroughLabel,
     placeThroughLabels,
 } from '../../utils/place-through-labels.util';
+import { pickNearestTripLine } from '../../utils/pick-nearest-trip-line.util';
 import { selectVisibleLines } from '../../utils/select-visible-lines.util';
 
 export type DiagramStationRow = {
@@ -251,6 +252,26 @@ export class TrainDiagramChartComponent {
             return 1;
         }
         return this.isTurnbackHighlighted(link) ? 1 : 0.15;
+    }
+
+    /**
+     * 図を押したとき、押した点から最も近い線（半径 TAP_RADIUS_PX 以内）を選ぶ。
+     * 座標は svg の左上からの差。スクロールは getBoundingClientRect に含まれる。
+     */
+    onChartClick(event: MouseEvent): void {
+        const svg = event.currentTarget as SVGSVGElement;
+        const rect = svg.getBoundingClientRect();
+        const tripId = pickNearestTripLine(
+            this.visibleLines(),
+            { x: event.clientX - rect.left, y: event.clientY - rect.top },
+            this.pxPerMinute(),
+            this.highlightedTripIds(),
+        );
+        if (tripId === null) {
+            this.onBackgroundClick();
+            return;
+        }
+        this.onLineClick(tripId);
     }
 
     onLineClick(tripId: string): void {

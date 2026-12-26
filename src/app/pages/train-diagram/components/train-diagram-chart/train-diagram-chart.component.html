@@ -78,6 +78,7 @@
                 class="tw-block tw-max-w-none tw-shrink-0"
                 [attr.width]="svgWidth()"
                 [attr.height]="bodyHeight()"
+                (click)="onChartClick($event)"
             >
                 <rect
                     x="0"
@@ -85,7 +86,6 @@
                     [attr.width]="svgWidth()"
                     [attr.height]="bodyHeight()"
                     class="tw-fill-white"
-                    (click)="onBackgroundClick()"
                 ></rect>
 
                 @for (tick of minuteTicks(); track tick.minute) {
@@ -190,7 +190,6 @@
                             "
                             [attr.opacity]="lineOpacity(line.tripId)"
                             style="cursor: pointer"
-                            (click)="onLineClick(line.tripId)"
                         ></polyline>
                     }
                     @if (isSelected(line.tripId)) {
