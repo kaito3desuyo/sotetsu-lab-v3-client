@@ -86,6 +86,23 @@ export class TimetableStationTripCellComponent {
     /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。無いときは先頭の行 */
     readonly operationScope = input<CalendarOperationScope | null>(null);
 
+    /** 列車番号から全線時刻表の 1 本を開くリンク。臨時ダイヤ S を選んでいれば引き継ぐ */
+    protected allLineLink(
+        trip: Pick<TripWithTimesDto, 'tripDirection' | 'tripBlockId'>,
+    ): readonly unknown[] {
+        const specialId = this.specialId();
+        return [
+            '/timetable',
+            'all-line',
+            {
+                calendar_id: this.calendarId(),
+                ...(specialId ? { special_id: specialId } : {}),
+                trip_direction: trip.tripDirection,
+                trip_block_id: trip.tripBlockId,
+            },
+        ];
+    }
+
     /**
      * 運用番号のリンクが指すダイヤ。定期ダイヤを見ているときは臨時の列車はその臨時、
      * 臨時ダイヤ S を選んでいるときは列車のダイヤにかかわらず親の定期と S の組

@@ -1361,6 +1361,26 @@ describe('TimetableAllLineComponent の帯の操作', () => {
         ]);
     });
 
+    it('臨時ダイヤ S を選んでいるときは、駅別時刻表へも special_id を引き継ぐ', () => {
+        const store = TestBed.inject(TimetableAllLineStore);
+        store.setCalendarSelection({
+            calendarId: '00000000-0000-4000-8000-000000000001',
+            specialId: '00000000-0000-4000-8000-0000000000a1',
+        });
+        store.setTripDirection(1);
+        component.onStationSelect('st-9');
+        expect(navigate).toHaveBeenCalledWith([
+            'timetable',
+            'station',
+            {
+                calendar_id: '00000000-0000-4000-8000-000000000001',
+                special_id: '00000000-0000-4000-8000-0000000000a1',
+                station_id: 'st-9',
+                trip_direction: 1,
+            },
+        ]);
+    });
+
     it('上り下りの切替は、押した向きへ移る', () => {
         component.onDirectionChange(0);
         expect(navigate).toHaveBeenCalledWith([

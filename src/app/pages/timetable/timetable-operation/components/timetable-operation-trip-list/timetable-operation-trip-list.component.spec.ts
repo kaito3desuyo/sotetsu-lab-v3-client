@@ -178,6 +178,24 @@ describe('TimetableOperationTripListComponent', () => {
         );
     });
 
+    it('臨時ダイヤ S を見ているときは、列車の行の全線時刻表のリンクに special_id を付ける', () => {
+        const f = create([trip('t1')]);
+        f.componentRef.setInput('date', null);
+        f.componentRef.setInput('calendarId', 'cal-1');
+        f.componentRef.setInput('specialId', 'sp-1');
+        f.detectChanges();
+        const hrefs = Array.from(
+            el(f).querySelectorAll<HTMLAnchorElement>(
+                'a[href*="/timetable/all-line"]',
+            ),
+        ).map((a) => a.getAttribute('href') ?? '');
+        expect(hrefs.length).toBeGreaterThan(0);
+        for (const href of hrefs) {
+            expect(href).toContain('calendar_id=cal-1');
+            expect(href).toContain('special_id=sp-1');
+        }
+    });
+
     it('目撃のある列車に「目撃 HH:mm」を出す', () => {
         const f = create([
             trip('t1', { sightingTimes: ['2026-11-17T00:46:00+09:00'] }),

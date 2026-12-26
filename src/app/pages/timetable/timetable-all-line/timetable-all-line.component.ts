@@ -548,6 +548,7 @@ export class TimetableAllLineComponent {
                 omitNullishParams([
                     {
                         calendar_id: this.calendarId(),
+                        special_id: this.specialId(),
                         station_id: stationId,
                         trip_direction: this.tripDirection(),
                     },

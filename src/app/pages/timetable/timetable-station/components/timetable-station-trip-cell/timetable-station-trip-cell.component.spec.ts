@@ -451,6 +451,22 @@ describe('TimetableStationTripCellComponent', () => {
             );
         });
 
+        it('臨時ダイヤ S を選んでいるときは、列車番号の全線時刻表のリンクに special_id を付ける', async () => {
+            const fixture = await createFixture({});
+            fixture.componentRef.setInput('specialId', 'special-1');
+            fixture.detectChanges();
+
+            const hrefs = Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    'a[href*="/timetable/all-line"]',
+                ),
+            ).map((a) => a.getAttribute('href') ?? '');
+            expect(hrefs.length).toBeGreaterThan(0);
+            for (const href of hrefs) {
+                expect(href).toContain('special_id=special-1');
+            }
+        });
+
         it('番号が引けないときは「undefined」と出さず「不明」にする', async () => {
             const text = await render(withLists('cal-1', ['op-missing']));
             expect(text).not.toContain('undefined');

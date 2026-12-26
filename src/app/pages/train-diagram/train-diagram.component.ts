@@ -442,6 +442,7 @@ export class TrainDiagramComponent {
                         this.operationSightingTimeCrossSections(),
                     isTodaySelected: this.isTodaySelected(),
                     calendarId: this.calendarId(),
+                    specialId: this.specialId(),
                     allowedOperationIds: this.#allowedOperationIds(),
                 },
             ),

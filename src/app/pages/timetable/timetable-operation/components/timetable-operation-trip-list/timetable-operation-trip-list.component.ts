@@ -195,6 +195,7 @@ export class TimetableOperationTripListComponent {
             'all-line',
             {
                 calendar_id: this.calendarId(),
+                ...(this.specialId() ? { special_id: this.specialId() } : {}),
                 trip_direction: row.trip.trip?.tripDirection,
                 trip_block_id: row.trip.trip?.tripBlockId,
             },
