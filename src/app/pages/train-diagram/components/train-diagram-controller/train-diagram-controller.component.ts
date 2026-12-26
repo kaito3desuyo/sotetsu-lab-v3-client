@@ -99,6 +99,8 @@ export class TrainDiagramControllerComponent {
     readonly selectedRouteIds = input<string[]>([]);
     readonly directionFilter = input<DiagramDirectionFilter>('both');
     readonly showNowButton = input<boolean>(false);
+    /** 列車番号・運用番号の検索で見つからなかった直後か */
+    readonly searchNotFound = input<boolean>(false);
 
     /** 選んだ行の値（定期は `P`、臨時は `P:S`。`encodeCalendarSelection`） */
     readonly calendarIdChange = output<string>();
@@ -112,6 +114,10 @@ export class TrainDiagramControllerComponent {
     readonly jumpToHour = output<number>();
     readonly jumpToNow = output<void>();
     readonly zoomStep = output<1 | -1>();
+    /** 列車番号・運用番号の検索（打った文字列） */
+    readonly tripSearch = output<string>();
+    /** 検索の欄を打ち直した */
+    readonly tripSearchEdit = output<void>();
 
     readonly jumpHours = DIAGRAM_JUMP_HOURS;
 

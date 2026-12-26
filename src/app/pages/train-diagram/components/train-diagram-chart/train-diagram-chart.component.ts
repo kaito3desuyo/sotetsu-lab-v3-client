@@ -46,8 +46,10 @@ export type DiagramStationRow = {
 
 export type DiagramJumpRequest = {
     minute: number;
-    align: 'start' | 'quarter';
+    align: 'start' | 'quarter' | 'center';
     seq: number;
+    /** あれば、この y が箱の縦の真ん中に来るよう scrollTop も動かす */
+    y?: number;
 };
 
 const STATION_LABEL_WIDTH = 88;
@@ -352,7 +354,16 @@ export class TrainDiagramChartComponent {
             }
             untracked(() =>
                 afterNextRender(
-                    () => this.#scrollToMinute(request.minute, request.align),
+                    () => {
+                        this.#scrollToMinute(request.minute, request.align);
+                        if (request.y !== undefined) {
+                            const host = this.scrollHost().nativeElement;
+                            host.scrollTop = Math.max(
+                                0,
+                                request.y - host.clientHeight / 2,
+                            );
+                        }
+                    },
                     { injector: this.#injector },
                 ),
             );

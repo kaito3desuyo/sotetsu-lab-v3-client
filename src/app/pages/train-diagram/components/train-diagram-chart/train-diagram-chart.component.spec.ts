@@ -930,6 +930,24 @@ describe('TrainDiagramChartComponent', () => {
             expect(host.scrollLeft).toBe(30 * 10); // pxPerMinute(10)
         });
 
+        it('jumpRequest に y があれば、その y が箱の縦の真ん中に来るよう scrollTop も動く', async () => {
+            const host: HTMLDivElement =
+                fixture.nativeElement.querySelector('[data-scroll-host]');
+            Object.defineProperty(host, 'clientHeight', {
+                configurable: true,
+                value: 200,
+            });
+            fixture.componentRef.setInput('jumpRequest', {
+                minute: 30,
+                align: 'center',
+                seq: 1,
+                y: 300,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(host.scrollTop).toBe(200); // 300 - 200 / 2
+        });
+
         it('M3: pxPerMinute を変えても画面中央の時刻を保つ（センターキープ）', async () => {
             const host: HTMLDivElement =
                 fixture.nativeElement.querySelector('[data-scroll-host]');

@@ -335,4 +335,44 @@ describe('TrainDiagramControllerComponent', () => {
             expect(options[1].querySelector('.tw-pl-4')).not.toBeNull();
         });
     });
+
+    describe('列車番号・運用番号で探す', () => {
+        it('Enter で、打った文字列を tripSearch に出す', () => {
+            const spy = jest.spyOn(component.tripSearch, 'emit');
+            const input: HTMLInputElement =
+                fixture.nativeElement.querySelector('[data-trip-search]');
+            input.value = '54K';
+            input.dispatchEvent(new Event('input'));
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+            expect(spy).toHaveBeenCalledWith('54K');
+        });
+
+        it('検索のボタンでも tripSearch を出す', () => {
+            const spy = jest.spyOn(component.tripSearch, 'emit');
+            const input: HTMLInputElement =
+                fixture.nativeElement.querySelector('[data-trip-search]');
+            input.value = '1530';
+            input.dispatchEvent(new Event('input'));
+            fixture.nativeElement.querySelector('[aria-label="探す"]').click();
+            expect(spy).toHaveBeenCalledWith('1530');
+        });
+
+        it('searchNotFound が true なら「見つかりません」を出す', () => {
+            expect(fixture.nativeElement).not.toHaveTextContent(
+                /見つかりません/,
+            );
+            fixture.componentRef.setInput('searchNotFound', true);
+            fixture.detectChanges();
+            expect(fixture.nativeElement).toHaveTextContent(/見つかりません/);
+        });
+
+        it('打ち直すと tripSearchEdit を出す', () => {
+            const spy = jest.spyOn(component.tripSearchEdit, 'emit');
+            const input: HTMLInputElement =
+                fixture.nativeElement.querySelector('[data-trip-search]');
+            input.value = '5';
+            input.dispatchEvent(new Event('input'));
+            expect(spy).toHaveBeenCalled();
+        });
+    });
 });

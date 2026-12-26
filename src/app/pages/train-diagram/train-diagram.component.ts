@@ -38,6 +38,8 @@ import {
     calendarSelectionUrlParams,
     decodeCalendarSelection,
 } from 'src/app/shared/calendar-selection/calendar-selection.util';
+import { buildTripOperationIndex } from './utils/build-trip-operation-index.util';
+import { findTripByQuery } from './utils/find-trip-by-query.util';
 import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { formatRouteFilterPart } from 'src/app/shared/control-band/control-band-summary.util';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
@@ -174,6 +176,8 @@ export class TrainDiagramComponent {
      */
     readonly axisPxPerMinute = this.#store.axisPxPerMinute;
     readonly jumpRequest = signal<DiagramJumpRequest | null>(null);
+    /** 列車番号・運用番号の検索で見つからなかった直後か */
+    readonly searchNotFound = signal(false);
     #jumpSeq = 0;
 
     /**
@@ -692,8 +696,12 @@ export class TrainDiagramComponent {
         return value === 'up' || value === 'down' ? value : 'both';
     }
 
-    #requestJump(minute: number, align: DiagramJumpRequest['align']): void {
-        this.jumpRequest.set({ minute, align, seq: ++this.#jumpSeq });
+    #requestJump(
+        minute: number,
+        align: DiagramJumpRequest['align'],
+        y?: number,
+    ): void {
+        this.jumpRequest.set({ minute, align, seq: ++this.#jumpSeq, y });
     }
 
     fetchData(flags: { refetchTripBlocks: boolean }): Promise<void> {
@@ -774,6 +782,43 @@ export class TrainDiagramComponent {
 
     onJumpToHour(hour: number): void {
         this.#requestJump((hour - DIAGRAM_START_HOUR) * 60, 'start');
+    }
+
+    /**
+     * 列車番号・運用番号で探す。候補は今描いている線だけ（絞り込みで描かれていない列車は
+     * 見つからない扱い）。当たれば選んで、その線の始まりが画面の真ん中に来るよう跳ぶ。
+     */
+    onTripSearch(query: string): void {
+        const operationByTripId = buildTripOperationIndex(
+            this.#allTrips(),
+            this.#allowedOperationIds(),
+        );
+        const lines = this.diagramLines();
+        const tripId = findTripByQuery(
+            query,
+            lines.map((line) => ({
+                tripId: line.tripId,
+                tripNumber: line.tripNumber,
+                operationNumber: operationByTripId.get(line.tripId)
+                    ?.operationNumber,
+                minMinute: line.minMinute,
+            })),
+            this.#leftMinute ?? 0,
+        );
+        const line = tripId
+            ? lines.find((l) => l.tripId === tripId)
+            : undefined;
+        if (!tripId || !line) {
+            this.searchNotFound.set(true);
+            return;
+        }
+        this.searchNotFound.set(false);
+        void this.onTripSelected(tripId);
+        this.#requestJump(line.minMinute, 'center', line.segments[0]?.[0]?.y);
+    }
+
+    onTripSearchEdit(): void {
+        this.searchNotFound.set(false);
     }
 
     onJumpToNow(): void {
