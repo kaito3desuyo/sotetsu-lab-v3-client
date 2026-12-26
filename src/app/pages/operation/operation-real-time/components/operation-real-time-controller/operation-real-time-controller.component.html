@@ -4,21 +4,18 @@
     class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 sm:tw-gap-x-4"
 >
     <mat-slide-toggle
-        color="accent"
         [checked]="isEnableAutoReload()"
         (change)="toggleAutoReload($event.checked)"
     >
         自動更新
     </mat-slide-toggle>
     <mat-slide-toggle
-        color="accent"
         [checked]="isVisibleSightingHistories()"
         (change)="toggleVisibleSightingHistories($event.checked)"
     >
         履歴
     </mat-slide-toggle>
     <mat-slide-toggle
-        color="accent"
         [checked]="isVisibleCurrentPosition()"
         (change)="toggleVisibleCurrentPosition($event.checked)"
     >

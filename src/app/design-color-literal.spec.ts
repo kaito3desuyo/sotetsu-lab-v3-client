@@ -159,12 +159,7 @@ function countViolations(): Record<string, number> {
  * まだ書き換えていない違反（パス → 数）。役目ごとの書き換え（計画の Task 3〜8）で減らし、0 になった行を消す。
  * 最後に一覧ごと消し、違反が無いことを見る。ここに無いファイルに違反を足すと落ちる
  */
-const PENDING: Record<string, number> = {
-    'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-grid/admin-timetable-edit-form-grid.component.html': 1,
-    'pages/operation/operation-past-time/components/operation-past-time-search-form/operation-past-time-search-form.component.html': 1,
-    'pages/operation/operation-real-time/components/operation-real-time-controller/operation-real-time-controller.component.html': 3,
-    'shared/timetable-search-card/timetable-search-card.component.html': 1,
-};
+const PENDING: Record<string, number> = {};
 
 describe('平日と土休日の帯', () => {
     const bandSources: [string, string][] = [
@@ -197,6 +192,43 @@ describe('平日と土休日の帯', () => {
             join(APP_DIR, 'shared/calendar-band/calendar-band.component.ts'),
         );
         expect(band).toContain('tw-text-paper');
+    });
+});
+
+describe('Material の部品と選択中の印', () => {
+    const htmlFiles = () =>
+        sourceFiles(APP_DIR).filter((path) => path.endsWith('.html'));
+
+    it('読み込み中の線（mat-progress-bar）はすべて color="accent"（オレンジ）', () => {
+        const missing = htmlFiles().flatMap((path) =>
+            Array.from(read(path).matchAll(/<mat-progress-bar\b[^>]*>/g))
+                .filter((m) => !/\scolor="accent"/.test(m[0]))
+                .map(() => path.replace(APP_DIR + '/', '')),
+        );
+        expect(missing).toEqual([]);
+    });
+
+    it.each([
+        'pages/timetable/timetable-formation/components/timetable-formation-trip-list/timetable-formation-trip-list.component',
+        'pages/timetable/timetable-operation/components/timetable-operation-trip-list/timetable-operation-trip-list.component',
+    ])('%s の矢羽根の灰は icon-button-overrides で付ける', (base) => {
+        const scss = read(join(APP_DIR, `${base}.scss`));
+        const html = read(join(APP_DIR, `${base}.html`));
+        expect(scss).toMatch(
+            /icon-button-overrides\(\s*\([^;]*icon-color:\s*var\(--color-muted\)/,
+        );
+        expect(html).not.toMatch(/mat-icon-button[^>]*tw-text-muted/);
+    });
+
+    it('列車位置情報の選んだ駅の丸の輪郭は accent-deep（accent は塗り専用）', () => {
+        const html = read(
+            join(
+                APP_DIR,
+                'pages/train-location/components/train-location-line/train-location-line.component.html',
+            ),
+        );
+        expect(html).toContain("'3px solid var(--color-accent-deep)'");
+        expect(html).not.toContain("'3px solid var(--color-accent)'");
     });
 });
 
