@@ -68,28 +68,34 @@ modern-minimal は白基調・細く見える枠・小さい角丸・計器盤�
 カタログの21テーマは使わない（**custom**）。既存ブランド色が確立しており、カタログを当てるのは
 実態に対する嘘になるため。**ブランド2色は数値を1ミリも変えずに温存**し、その周囲を OKLCH で組む。
 
-| トークン                    | 値                                  | 用途                                                                                  |
-| --------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
-| `--color-structure`         | `oklch(23.8% 0.12 263)` `#001556`   | **既存 primary-500・無改変**。トップバー・サイドレール・時刻表の時間軸・主要塗り      |
-| `--color-accent`            | `oklch(70.3% 0.163 48.5)` `#ee7b35` | **既存 accent-500・無改変**。信号色。**塗り専用**                                     |
-| `--color-accent-ink`        | `= --color-ink`                     | accent 塗りの上に載る文字色                                                           |
-| `--color-accent-deep`       | `oklch(52% 0.2 48.5)` `#bc2f00`     | **紙の上に置く** accent 系の前景（アイコン・下線・指標）                              |
-| `--color-paper`             | `oklch(99% 0.004 263)` `#fafcff`    | 基底面                                                                                |
-| `--color-paper-2`           | `oklch(96.8% 0.006 263)` `#f2f4f9`  | カード面・縞                                                                          |
-| `--color-paper-3`           | `oklch(93.8% 0.008 263)` `#e8ebf0`  | 沈める面・操作行                                                                      |
-| `--color-control`           | `#ffffff`                           | **操作部品の地**（入力欄・セグメント切替・絞り込みチップ・副ボタン）                  |
-| `--color-ink`               | `oklch(21% 0.05 263)` `#0c172f`     | 本文                                                                                  |
-| `--color-ink-2`             | `oklch(42% 0.035 263)` `#434d61`    | 副次テキスト                                                                          |
-| `--color-muted`             | `oklch(52% 0.028 263)` `#60697a`    | 減衰テキスト（**これより薄い文字色を作らない**）                                      |
-| `--color-rule`              | `oklch(84% 0.01 263)` `#c7cbd1`     | 装飾罫（行区切り）                                                                    |
-| `--color-rule-strong`       | `oklch(62% 0.02 263)` `#808693`     | **UI部品の枠線**（入力欄・チップ・ボタン枠）                                          |
-| `--color-recency-today`     | `oklch(50% 0.19 27)` `#b7191c`      | 本日中の目撃・更新時刻                                                                |
-| `--color-recency-yesterday` | `oklch(50% 0.13 150)` `#137738`     | 昨日の目撃・更新時刻                                                                  |
-| `--color-corroborated`      | `oklch(50% 0.13 150)` `#137738`     | マイページの目撃の「裏付けあり」の字（紙の上で 5.49:1。鮮度とは別の意味で流用しない） |
-| `--color-sunday`            | `#b7191c`                           | 暦の日曜・祝日                                                                        |
-| `--color-saturday`          | `#1d4ed8`                           | 暦の土曜                                                                              |
-| `--color-focus`             | `oklch(52% 0.2 48.5)` `#bc2f00`     | 明面のフォーカスリング                                                                |
-| `--color-focus-on-dark`     | `oklch(86% 0.15 48.5)` `#ffb175`    | navy 面のフォーカスリング                                                             |
+| トークン                      | 値                                  | 用途                                                                                  |
+| ----------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `--color-structure`           | `oklch(23.8% 0.12 263)` `#001556`   | **既存 primary-500・無改変**。トップバー・サイドレール・時刻表の時間軸・主要塗り      |
+| `--color-accent`              | `oklch(70.3% 0.163 48.5)` `#ee7b35` | **既存 accent-500・無改変**。信号色。**塗り専用**                                     |
+| `--color-accent-ink`          | `= --color-ink`                     | accent 塗りの上に載る文字色                                                           |
+| `--color-accent-deep`         | `oklch(52% 0.2 48.5)` `#bc2f00`     | **紙の上に置く** accent 系の前景（アイコン・下線・指標）                              |
+| `--color-paper`               | `oklch(99% 0.004 263)` `#fafcff`    | 基底面                                                                                |
+| `--color-paper-2`             | `oklch(96.8% 0.006 263)` `#f2f4f9`  | カード面・縞                                                                          |
+| `--color-paper-3`             | `oklch(93.8% 0.008 263)` `#e8ebf0`  | 沈める面・操作行                                                                      |
+| `--color-control`             | `#ffffff`                           | **操作部品の地**（入力欄・セグメント切替・絞り込みチップ・副ボタン）                  |
+| `--color-ink`                 | `oklch(21% 0.05 263)` `#0c172f`     | 本文                                                                                  |
+| `--color-ink-2`               | `oklch(42% 0.035 263)` `#434d61`    | 副次テキスト                                                                          |
+| `--color-muted`               | `oklch(52% 0.028 263)` `#60697a`    | 減衰テキスト（**これより薄い文字色を作らない**）                                      |
+| `--color-rule`                | `oklch(84% 0.01 263)` `#c7cbd1`     | 装飾罫（行区切り）                                                                    |
+| `--color-rule-strong`         | `oklch(62% 0.02 263)` `#808693`     | **UI部品の枠線**（入力欄・チップ・ボタン枠）                                          |
+| `--color-recency-today`       | `oklch(50% 0.19 27)` `#b7191c`      | 本日中の目撃・更新時刻                                                                |
+| `--color-recency-yesterday`   | `oklch(50% 0.13 150)` `#137738`     | 昨日の目撃・更新時刻                                                                  |
+| `--color-corroborated`        | `oklch(50% 0.13 150)` `#137738`     | マイページの目撃の「裏付けあり」の字（紙の上で 5.49:1。鮮度とは別の意味で流用しない） |
+| `--color-sunday`              | `#b7191c`                           | 暦の日曜・祝日                                                                        |
+| `--color-saturday`            | `#1d4ed8`                           | 暦の土曜                                                                              |
+| `--color-danger`              | `#b7191c`                           | エラー・失敗・削除の字と線（色の掟 7）                                                |
+| `--color-danger-wash`         | `#fdecec`                           | エラーの帯の地                                                                        |
+| `--color-band-weekday`        | `#1d4ed8`                           | 平日の帯の地                                                                          |
+| `--color-band-holiday`        | `#b7191c`                           | 土休日の帯の地                                                                        |
+| `--color-accent-wash`         | `#fdefe7`                           | 走行中・まもなくの行の地                                                              |
+| `--color-trip-class-fallback` | `#666666`                           | 種別色の無い列車の塗り                                                                |
+| `--color-focus`               | `oklch(52% 0.2 48.5)` `#bc2f00`     | 明面のフォーカスリング                                                                |
+| `--color-focus-on-dark`       | `oklch(86% 0.15 48.5)` `#ffb175`    | navy 面のフォーカスリング                                                             |
 
 ### 色の掟（audit から直接導かれた恒久ルール）
 
@@ -184,6 +190,40 @@ modern-minimal は白基調・細く見える枠・小さい角丸・計器盤�
 
     色覚の単一手掛かりにはなっていない。凡例が同じ情報を
     太字（本日）／下線（昨日）でも与えているため、色は補助である。
+
+7. **色は役目ごとのトークンで付ける**（ユーザー指示 2026-12-26）。
+   以前はトークン・Tailwind の段（`tw-text-red-800`・`tw-bg-grey-100` など）・16 進の直書き・
+   Material の `color` 属性の 4 通りで色を付けていて、エラーの赤だけで 6 種類あった。
+   下の表の役目に当たる色は、表のトークンで付ける。Tailwind のパレットの段・`tw-text-white`・
+   `tw-text-black`・16 進の直書き・`color="accent"`（mat-progress-bar を除く）は使わない。
+   `src/app/design-color-literal.spec.ts` が見張り、例外は理由とともにその中に並べる。
+   運用の群の色・種別の色・鮮度の赤と緑・裏付けの緑・車両の絵の色は、この掟の外で今のまま扱う。
+
+    | 役目                         | トークン                             | 使い方                                                               |
+    | ---------------------------- | ------------------------------------ | -------------------------------------------------------------------- |
+    | エラー・失敗・削除の字と線   | `--color-danger`                     | mat-error・warn のボタン・誤りの文・削除の印（白地 6.63:1）          |
+    | エラーの帯の地               | `--color-danger-wash`                | 字は `--color-danger`（5.80:1）                                      |
+    | 平日の帯                     | `--color-band-weekday`               | 地。字は `--color-paper`（6.70:1）                                   |
+    | 土休日の帯                   | `--color-band-holiday`               | 地。字は `--color-paper`（6.63:1）                                   |
+    | 日曜・祝日・土曜の字         | `--color-sunday`・`--color-saturday` | admin の祝日も同じ                                                   |
+    | 注意（admin の注意書きなど） | `--color-accent-deep`                | 白地 5.92:1                                                          |
+    | 走行中・まもなくの行の地     | `--color-accent-wash`                | ink 15.84:1・muted 4.92:1                                            |
+    | リンク                       | `.app-link`                          | 紺の字に下線。種別や札の中で親の色に従うリンクだけ `[color:inherit]` |
+    | 紺や暗い塗りの上の字         | `--color-paper`                      | 紺の上で 16.46:1                                                     |
+    | オレンジの塗りの上の字       | `--color-accent-ink`                 | 色の掟 2                                                             |
+    | 選択中の印（紙の上）         | `--color-accent-deep`                | 白地 5.92:1                                                          |
+    | UI の枠・回送の線や矢印      | `--color-rule-strong`                | 白地 3.65:1                                                          |
+    | 区切り線・補助線             | `--color-rule`                       | 装飾なので 3:1 の対象外                                              |
+    | 沈める面・灰の地             | `--color-paper-2`・`--color-paper-3` | muted on paper-3 4.63:1                                              |
+    | 種別色の無い列車の塗り       | `--color-trip-class-fallback`        | 字は白（5.74:1）                                                     |
+    | 札などの暗い字               | `--color-ink`                        | 色の掟 5                                                             |
+    | アイコンボタンの色           | 各トークン                           | `mat.icon-button-overrides((icon-color: …))` で付ける                |
+    | トグル・チェックボックス     | Material の primary（紺）            | `color="accent"` を付けない                                          |
+    | 読み込み中の線               | Material の accent（オレンジ）       | `color="accent"`。飾りなのでコントラストの対象外                     |
+
+    値が同じトークン（`--color-danger`・`--color-band-holiday`・`--color-sunday`・`--color-recency-today`）は
+    `var()` で参照し合わず、それぞれに値を書く。意味の違う色を一緒に動かさないため。
+    画像に書き出す行路図は CSS の変数が効かないので、色の値を `src/app/core/constants/drawing-colors.ts` に集める。
 
 ### 面の掟（カードの境界の作り方）
 
