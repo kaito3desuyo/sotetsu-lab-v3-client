@@ -96,6 +96,14 @@ describe('TrainDiagramComponent 列車番号・運用番号の検索', () => {
         expect(component.searchNotFound()).toBe(false);
     });
 
+    it('外れたあと、当たる列車番号で探すと searchNotFound が false に戻る', () => {
+        component.onTripSearch('9999');
+        expect(component.searchNotFound()).toBe(true);
+
+        component.onTripSearch('2301K');
+        expect(component.searchNotFound()).toBe(false);
+    });
+
     it('運用の列車が今の絞り込みで描かれていなければ、見つからない扱いにする', () => {
         store.setDirectionFilter('up');
         component.onTripSearch('20A');

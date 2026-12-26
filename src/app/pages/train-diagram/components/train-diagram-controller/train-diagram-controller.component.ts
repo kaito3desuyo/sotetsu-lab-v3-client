@@ -141,6 +141,15 @@ export class TrainDiagramControllerComponent {
         return date ? parse(date, 'yyyy-MM-dd', new Date()) : null;
     });
 
+    /** IME の変換確定の Enter では探さない */
+    onTripSearchEnter(event: Event, value: string): void {
+        const key = event as KeyboardEvent;
+        if (key.isComposing || key.keyCode === 229) {
+            return;
+        }
+        this.tripSearch.emit(value);
+    }
+
     onModeChange(value: FilterChipValue): void {
         this.modeChange.emit(value as 'calendar' | 'date');
     }

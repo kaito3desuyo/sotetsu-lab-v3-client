@@ -347,6 +347,24 @@ describe('TrainDiagramControllerComponent', () => {
             expect(spy).toHaveBeenCalledWith('54K');
         });
 
+        it('IME の変換確定の Enter では tripSearch を出さない', () => {
+            const spy = jest.spyOn(component.tripSearch, 'emit');
+            const input: HTMLInputElement =
+                fixture.nativeElement.querySelector('[data-trip-search]');
+            input.value = '５４Ｋ';
+            input.dispatchEvent(new Event('input'));
+            input.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    isComposing: true,
+                }),
+            );
+            input.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229 }),
+            );
+            expect(spy).not.toHaveBeenCalled();
+        });
+
         it('検索のボタンでも tripSearch を出す', () => {
             const spy = jest.spyOn(component.tripSearch, 'emit');
             const input: HTMLInputElement =
