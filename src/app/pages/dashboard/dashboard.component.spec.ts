@@ -2,10 +2,11 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA, PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, switchMap, throwError, timer } from 'rxjs';
+import { Observable, of, switchMap, throwError, timer } from 'rxjs';
 import { OfflineSnapshots } from 'src/app/core/offline/offline-snapshots';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { DeviceStorage } from 'src/app/core/storage/device-storage';
+import { FavoritesState } from 'src/app/global-states/favorites.state';
 import { AD_SLOTS } from 'src/app/shared/ad-placeholder/ad-slots';
 import { DashboardComponent } from './dashboard.component';
 import { DashboardService } from './services/dashboard.service';
@@ -50,6 +51,7 @@ describe('DashboardComponent', () => {
                         fetchTodaysSightings: () => of(undefined),
                         fetchLatestSightingPositions: () => of(undefined),
                         fetchTripClasses: () => of(undefined),
+                        fetchFavorites: () => of(undefined),
                     },
                 },
             ],
@@ -98,6 +100,19 @@ describe('DashboardComponent', () => {
         expect((ad as unknown as { adSlot: number }).adSlot).toBe(AD_SLOTS.top);
     });
 
+    it('お気に入りは今日の状況のカードの下、タイルの上に置く', () => {
+        fixture.detectChanges();
+        const favorites: HTMLElement = fixture.nativeElement.querySelector(
+            'app-dashboard-favorites',
+        );
+        expect(favorites.previousElementSibling?.tagName).toBe(
+            'APP-DASHBOARD-STATUS-CARD',
+        );
+        expect(favorites.nextElementSibling?.tagName).toBe(
+            'APP-DASHBOARD-QUICK-TILES',
+        );
+    });
+
     it('4 枚のタイルと同じ列には置かない', () => {
         fixture.detectChanges();
         const tiles: HTMLElement = fixture.nativeElement.querySelector(
@@ -127,6 +142,7 @@ describe('DashboardComponent', () => {
 describe('DashboardComponent をサーバーで描くとき', () => {
     it('中身を取らない（枠だけ描く）', async () => {
         const fetchTodaysCalendar = jest.fn(() => of(undefined));
+        const fetchFavorites = jest.fn(() => of(undefined));
         await TestBed.configureTestingModule({
             imports: [DashboardComponent],
             providers: [
@@ -141,6 +157,7 @@ describe('DashboardComponent をサーバーで描くとき', () => {
                         fetchTodaysSightings: () => of(undefined),
                         fetchLatestSightingPositions: () => of(undefined),
                         fetchTripClasses: () => of(undefined),
+                        fetchFavorites,
                     },
                 },
             ],
@@ -150,9 +167,10 @@ describe('DashboardComponent をサーバーで描くとき', () => {
             })
             .compileComponents();
 
-        TestBed.createComponent(DashboardComponent);
+        TestBed.createComponent(DashboardComponent).detectChanges();
 
         expect(fetchTodaysCalendar).not.toHaveBeenCalled();
+        expect(fetchFavorites).not.toHaveBeenCalled();
     });
 
     it('サーバーの HTML をブラウザで引き継がない（ngSkipHydration）', async () => {
@@ -214,6 +232,7 @@ describe('DashboardComponent の圏外の保存', () => {
             fetchTodaysDayName: ok(),
             fetchTodaysSightings: ok(),
             fetchTripClasses: ok(),
+            fetchFavorites: ok(),
             fetchRunningTripCount: ok(),
             fetchLatestSightingPositions: ok(),
         };
@@ -415,5 +434,132 @@ describe('DashboardComponent の圏外の保存', () => {
         await expect(component.fetchData()).rejects.toThrow('offline');
 
         expect(store.isLoading()).toBe(false);
+    });
+});
+
+describe('DashboardComponent（お気に入り）', () => {
+    let fetchFavorites: jest.Mock;
+    const setUp = async () => {
+        const ok = () => of(undefined);
+        fetchFavorites = jest.fn(() => of(undefined));
+        await TestBed.configureTestingModule({
+            imports: [DashboardComponent],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: DeviceStorage,
+                    useValue: {
+                        getItem: (key: string) =>
+                            Promise.resolve(
+                                key === 'FavoritesState'
+                                    ? {
+                                          items: [
+                                              {
+                                                  kind: 'formation',
+                                                  number: '10707',
+                                              },
+                                          ],
+                                      }
+                                    : null,
+                            ),
+                        setItem: () => Promise.resolve(),
+                        removeItem: () => Promise.resolve(),
+                    },
+                },
+                {
+                    provide: OfflineSnapshots,
+                    useValue: {
+                        save: () => Promise.resolve(),
+                        restore: () => Promise.resolve(null),
+                    },
+                },
+                { provide: NotificationService, useValue: { open: () => {} } },
+                {
+                    provide: DashboardService,
+                    useValue: {
+                        fetchTodaysCalendar: ok,
+                        fetchTodaysDayName: ok,
+                        fetchRunningTripCount: ok,
+                        fetchTodaysSightings: ok,
+                        fetchLatestSightingPositions: ok,
+                        fetchTripClasses: ok,
+                        fetchFavorites,
+                    },
+                },
+            ],
+        })
+            .overrideComponent(DashboardComponent, {
+                set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
+            })
+            .compileComponents();
+    };
+
+    it('保存を読み込んだら、お気に入りの今日の割り当てを取り、足したら取り直す', async () => {
+        await setUp();
+
+        const fixture = TestBed.createComponent(DashboardComponent);
+        fixture.detectChanges();
+        expect(fetchFavorites).not.toHaveBeenCalled();
+
+        await new Promise((r) => setTimeout(r, 0));
+        fixture.detectChanges();
+        expect(fetchFavorites).toHaveBeenLastCalledWith([
+            { kind: 'formation', number: '10707' },
+        ]);
+
+        TestBed.inject(FavoritesState).toggle({
+            kind: 'operation',
+            number: '16K',
+        });
+        fixture.detectChanges();
+        expect(fetchFavorites).toHaveBeenLastCalledWith([
+            { kind: 'formation', number: '10707' },
+            { kind: 'operation', number: '16K' },
+        ]);
+    });
+
+    it('外したときは取り直さない（取ってある分から行を組む）', async () => {
+        await setUp();
+        const fixture = TestBed.createComponent(DashboardComponent);
+        fixture.detectChanges();
+        await new Promise((r) => setTimeout(r, 0));
+        fixture.detectChanges();
+        // 取れたことにする
+        TestBed.inject(DashboardStore).setFavoriteCrossSections(
+            TestBed.inject(FavoritesState).items(),
+            {},
+            {},
+        );
+        expect(fetchFavorites).toHaveBeenCalledTimes(1);
+
+        TestBed.inject(FavoritesState).remove({
+            kind: 'formation',
+            number: '10707',
+        });
+        fixture.detectChanges();
+
+        expect(fetchFavorites).toHaveBeenCalledTimes(1);
+    });
+
+    it('取得の途中で足したら、前の取得を捨てて取り直す', async () => {
+        await setUp();
+        const teardown = jest.fn();
+        fetchFavorites.mockImplementationOnce(
+            () => new Observable<void>(() => teardown),
+        );
+        const fixture = TestBed.createComponent(DashboardComponent);
+        fixture.detectChanges();
+        await new Promise((r) => setTimeout(r, 0));
+        fixture.detectChanges();
+        expect(fetchFavorites).toHaveBeenCalledTimes(1);
+
+        TestBed.inject(FavoritesState).toggle({
+            kind: 'operation',
+            number: '16K',
+        });
+        fixture.detectChanges();
+
+        expect(teardown).toHaveBeenCalled();
+        expect(fetchFavorites).toHaveBeenCalledTimes(2);
     });
 });

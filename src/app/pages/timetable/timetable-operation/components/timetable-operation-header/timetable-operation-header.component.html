@@ -9,6 +9,10 @@
             class="!tw-text-base"
             [operationNumber]="operationNumber()"
         ></app-operation-number-tag>
+        <app-favorite-toggle
+            kind="operation"
+            [number]="operationNumber()"
+        ></app-favorite-toggle>
         <span class="tw-text-sm tw-text-muted">{{ calendarLabel() }}</span>
         @if (operationId() || recordsLink()) {
             <span

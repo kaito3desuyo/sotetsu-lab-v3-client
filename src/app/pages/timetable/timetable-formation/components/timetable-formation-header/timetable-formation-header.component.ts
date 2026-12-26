@@ -19,6 +19,7 @@ import { RouterLink } from '@angular/router';
 import { FormationDateKind } from '../../stores/timetable-formation.store';
 import { FormationOperationChainItem } from '../../utils/formation-day.util';
 import { routeDiagramLink } from '../../utils/formation-display.util';
+import { FavoriteToggleComponent } from 'src/app/shared/favorite-toggle/favorite-toggle.component';
 
 export interface FormationHeaderSighting {
     /** 'HH:mm' */
@@ -34,7 +35,12 @@ export interface FormationHeaderSighting {
     selector: 'app-timetable-formation-header',
     templateUrl: './timetable-formation-header.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [OperationNumberTagComponent, RouterLink, TripPositionComponent],
+    imports: [
+        FavoriteToggleComponent,
+        OperationNumberTagComponent,
+        RouterLink,
+        TripPositionComponent,
+    ],
     host: { class: 'tw-block' },
 })
 export class TimetableFormationHeaderComponent {

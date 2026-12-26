@@ -3,6 +3,7 @@ import { defer, forkJoin, Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
+import { FavoriteItem } from 'src/app/global-states/favorites.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
 import { TodaysOperationListState } from 'src/app/global-states/todays-operation-list.state';
@@ -178,6 +179,48 @@ export class DashboardService {
                 this.#store.setTripClasses(tripClasses);
             }),
             map(() => undefined),
+        );
+    }
+
+    /**
+     * お気に入りの今日の割り当てを取る。番号はお気に入りの分だけを時刻断面の API に渡す。
+     * 失敗しても Observable はエラーにしない（トップのほかの取得と圏外用の保存に響かせない）
+     */
+    fetchFavorites(items: readonly FavoriteItem[]): Observable<void> {
+        if (items.length === 0) return of(undefined);
+        // subscribe するまで API を呼ばない（取り直しで捨てた分を投げない）
+        return defer(() => {
+            const formationNumbers = items
+                .filter((i) => i.kind === 'formation')
+                .map((i) => i.number);
+            const operationNumbers = items
+                .filter((i) => i.kind === 'operation')
+                .map((i) => i.number);
+            return forkJoin([
+                formationNumbers.length > 0
+                    ? this.#operationSightingService.findManyTimeCrossSectionsByFormationNumbers(
+                          { formationNumbers },
+                      )
+                    : of({}),
+                operationNumbers.length > 0
+                    ? this.#operationSightingService.findManyTimeCrossSectionsByOperationNumbers(
+                          { operationNumbers },
+                      )
+                    : of({}),
+            ]);
+        }).pipe(
+            tap(([byFormation, byOperation]) => {
+                this.#store.setFavoriteCrossSections(
+                    items,
+                    byFormation,
+                    byOperation,
+                );
+            }),
+            map(() => undefined),
+            catchError(() => {
+                this.#store.setFavoritesFailed();
+                return of(undefined);
+            }),
         );
     }
 }

@@ -1,0 +1,11 @@
+@use '@angular/material' as mat;
+
+// 行の削除ボタン（×）は灰。tw-text-* は mat-icon-button の color に負けるので、
+// icon-button の icon-color トークンで付ける
+:host {
+    @include mat.icon-button-overrides(
+        (
+            icon-color: var(--color-muted),
+        )
+    );
+}

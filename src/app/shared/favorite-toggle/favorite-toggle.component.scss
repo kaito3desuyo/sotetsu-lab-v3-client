@@ -1,0 +1,20 @@
+@use '@angular/material' as mat;
+
+// 星の色は icon-button の icon-color トークンで付ける。tw-text-* は mat-icon-button の
+// color（var(--mat-icon-button-icon-color, inherit)）に負ける。入っていなければ灰、
+// 入っていれば紙の上のオレンジの印（docs/design.md の --color-accent-deep）
+:host {
+    @include mat.icon-button-overrides(
+        (
+            icon-color: var(--color-muted),
+        )
+    );
+}
+
+.app-favorite-toggle-on {
+    @include mat.icon-button-overrides(
+        (
+            icon-color: var(--color-accent-deep),
+        )
+    );
+}

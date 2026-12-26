@@ -12,6 +12,7 @@ import { FormationNumberLinkComponent } from 'src/app/shared/formation-number-li
 import { OperationNumberTagComponent } from 'src/app/shared/operation-number-tag/operation-number-tag.component';
 import { TripPositionComponent } from 'src/app/shared/trip-position/trip-position.component';
 import { OperationViewKind } from '../../stores/timetable-operation.store';
+import { FavoriteToggleComponent } from 'src/app/shared/favorite-toggle/favorite-toggle.component';
 
 export interface OperationHeaderSighting {
     /** 'HH:mm' */
@@ -28,6 +29,7 @@ export interface OperationHeaderSighting {
     templateUrl: './timetable-operation-header.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        FavoriteToggleComponent,
         FormationNumberLinkComponent,
         OperationNumberTagComponent,
         RouterLink,

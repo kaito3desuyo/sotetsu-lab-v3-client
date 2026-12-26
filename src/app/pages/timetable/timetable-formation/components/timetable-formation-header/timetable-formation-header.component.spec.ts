@@ -196,4 +196,13 @@ describe('TimetableFormationHeaderComponent', () => {
             ),
         ).toBeNull();
     });
+
+    it('編成番号の右に、その編成のお気に入りの星を置く', () => {
+        const fixture = create({ formationNumber: '8713' });
+        const star = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-favorite-toggle button',
+        );
+        expect(star).toHaveAttribute('aria-label', 'お気に入り');
+        expect(star).toHaveAttribute('aria-pressed', 'false');
+    });
 });

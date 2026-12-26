@@ -15,6 +15,9 @@ import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/use
 import { OperationCurrentPositionDto } from 'src/app/libs/operation/usecase/dtos/operation-current-position.dto';
 import { OperationItineraryLinkDto } from 'src/app/libs/operation/usecase/dtos/operation-itinerary-link.dto';
 import { TripClassDetailsDto } from 'src/app/libs/trip-class/usecase/dtos/trip-class-details.dto';
+import { FavoriteItem } from 'src/app/global-states/favorites.state';
+import { OperationSightingTimeCrossSectionDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-time-cross-section.dto';
+import { FavoriteCrossSections } from '../utils/build-favorite-rows.util';
 
 type StoreProps = {
     todaysCalendar: CalendarDetailsDto | null;
@@ -31,6 +34,10 @@ type StoreProps = {
     /** 「サイト説明」パネルを初回訪問時のみ自動展開するための既訪問フラグ */
     hasVisitedBefore: boolean;
     loadingQueue: boolean[];
+    /** お気に入りの今日の割り当て（取った時刻断面）。端末ごとの中身なので圏外用の保存（DashboardSnapshot）には入れない */
+    favoriteCrossSections: FavoriteCrossSections | null;
+    /** お気に入りの割り当てを取れなかったか */
+    favoritesFailed: boolean;
 };
 
 /**
@@ -59,6 +66,8 @@ const initialState: StoreProps = {
     tripClasses: [],
     hasVisitedBefore: false,
     loadingQueue: [],
+    favoriteCrossSections: null,
+    favoritesFailed: false,
 };
 
 export const DashboardStore = signalStore(
@@ -68,6 +77,19 @@ export const DashboardStore = signalStore(
         isLoading: computed(() => loadingQueue().length > 0),
     })),
     withMethods((store) => ({
+        setFavoriteCrossSections(
+            items: readonly FavoriteItem[],
+            byFormation: Record<string, OperationSightingTimeCrossSectionDto>,
+            byOperation: Record<string, OperationSightingTimeCrossSectionDto>,
+        ): void {
+            patchState(store, {
+                favoriteCrossSections: { items, byFormation, byOperation },
+                favoritesFailed: false,
+            });
+        },
+        setFavoritesFailed(): void {
+            patchState(store, { favoritesFailed: true });
+        },
         setTodaysCalendar(calendar: CalendarDetailsDto | null): void {
             patchState(store, { todaysCalendar: calendar });
         },
