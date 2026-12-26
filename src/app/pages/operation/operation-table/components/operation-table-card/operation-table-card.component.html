@@ -7,7 +7,7 @@
     >
         <div class="tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-2">
             <a
-                class="tw-text-lg tw-font-bold tw-leading-tight tw-text-black tw-no-underline"
+                class="tw-text-lg tw-font-bold tw-leading-tight tw-text-ink tw-no-underline"
                 [routerLink]="[
                     '/operation/route-diagram',
                     routeDiagramParams(),
@@ -18,7 +18,8 @@
             </a>
             @if (groupName()) {
                 <span
-                    class="tw-rounded tw-bg-black/10 tw-px-1.5 tw-py-0.5 tw-text-xs tw-font-bold tw-text-black"
+                    class="tw-rounded tw-bg-[color-mix(in_oklch,var(--color-ink)_10%,transparent)] tw-px-1.5 tw-py-0.5 tw-text-xs tw-font-bold tw-text-ink"
+                    data-testid="operation-group-name"
                 >
                     {{ groupName() }}
                 </span>

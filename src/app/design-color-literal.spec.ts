@@ -160,8 +160,6 @@ function countViolations(): Record<string, number> {
  * 最後に一覧ごと消し、違反が無いことを見る。ここに無いファイルに違反を足すと落ちる
  */
 const PENDING: Record<string, number> = {
-    'layout/components/header/header.component.html': 1,
-    'pages/admin/admin-regular-timetable/admin-regular-timetable.component.ts': 1,
     'pages/admin/admin-timetable-edit-form/components/admin-timetable-edit-form-grid/admin-timetable-edit-form-grid.component.html': 1,
     'pages/admin/admin-trips/admin-trips.component.html': 1,
     'pages/operation/operation-past-time/components/operation-past-time-search-form/operation-past-time-search-form.component.html': 1,
@@ -174,15 +172,12 @@ const PENDING: Record<string, number> = {
     'pages/operation/operation-route-diagram/components/operation-route-diagram-drawing/operation-route-diagram-drawing.component.ts': 4,
     'pages/operation/operation-route-diagram/utils/operation-route-diagram-build-band-rows.util.ts': 1,
     'pages/operation/operation-route-diagram/utils/operation-route-diagram-build-band-view-models.util.ts': 1,
-    'pages/operation/operation-table/components/operation-table-card/operation-table-card.component.html': 6,
+    'pages/operation/operation-table/components/operation-table-card/operation-table-card.component.html': 3,
     'pages/operation/operation-table/components/operation-table-card/operation-table-card.component.ts': 1,
     'pages/operation/operation-table/components/operation-table-filter/operation-table-filter.component.scss': 4,
-    'pages/records/records-formation/components/records-formation-calendar/records-formation-calendar.component.html': 1,
     'pages/records/records-formation/components/records-formation-group-days/records-formation-group-days.component.html': 1,
-    'pages/records/records-operation/components/records-operation-calendar/records-operation-calendar.component.html': 1,
     'pages/timetable/timetable-formation/components/timetable-formation-trip-list/timetable-formation-trip-list.component.html': 1,
     'pages/timetable/timetable-operation/components/timetable-operation-trip-list/timetable-operation-trip-list.component.html': 1,
-    'pages/timetable/timetable-station/components/timetable-station-table/timetable-station-table.component.html': 1,
     'pages/train-diagram/components/train-diagram-chart/train-diagram-chart.component.html': 5,
     'pages/train-diagram/components/train-diagram-info-panel/train-diagram-info-panel.component.ts': 1,
     'pages/train-diagram/components/train-diagram-legend/train-diagram-legend.component.html': 6,
@@ -195,11 +190,10 @@ const PENDING: Record<string, number> = {
     'shared/ad-placeholder/ad-placeholder.component.html': 1,
     'shared/ad-placeholder/ad-placeholder.component.scss': 2,
     'shared/filter-chips/filter-chips.component.scss': 2,
-    'shared/operation-number-tag/operation-number-tag.component.html': 2,
     'shared/timetable-search-card/timetable-search-card.component.html': 1,
     'shared/train-picker/build-pickable-trains.util.ts': 1,
-    'shared/train-picker/train-picker.component.html': 2,
-    'shared/trip-class-chip/trip-class-chip.component.ts': 2,
+    'shared/train-picker/train-picker.component.html': 1,
+    'shared/trip-class-chip/trip-class-chip.component.ts': 1,
 };
 
 describe('平日と土休日の帯', () => {

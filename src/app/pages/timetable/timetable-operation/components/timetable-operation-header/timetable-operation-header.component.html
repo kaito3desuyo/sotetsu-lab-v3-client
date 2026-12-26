@@ -17,7 +17,7 @@
             >
                 @if (operationId(); as id) {
                     <a
-                        class="tw-text-sm tw-text-accent-ink tw-underline"
+                        class="tw-text-sm app-link"
                         data-testid="route-diagram-link"
                         [routerLink]="[
                             '/operation',
@@ -29,7 +29,7 @@
                 }
                 @if (recordsLink(); as link) {
                     <a
-                        class="tw-text-sm tw-text-accent-ink tw-underline"
+                        class="tw-text-sm app-link"
                         data-testid="records-link"
                         [routerLink]="link"
                         >この運用の記録</a

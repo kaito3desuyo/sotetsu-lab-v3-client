@@ -62,7 +62,7 @@ describe('TripClassChipComponent', () => {
     });
 
     it('白文字と縁取り用クラスを常に持つ', () => {
-        expect(chip().className).toContain('tw-text-white');
+        expect(chip().className).toContain('tw-text-paper');
         expect(chip().className).toContain('trip-class-chip-label');
     });
 

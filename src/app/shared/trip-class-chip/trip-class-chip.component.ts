@@ -7,7 +7,7 @@ import {
 import { baseTripClassName } from '../trip-class-base-name.util';
 
 const BASE_CLASS =
-    'trip-class-chip-label tw-inline-block tw-shrink-0 tw-rounded tw-font-bold tw-text-white';
+    'trip-class-chip-label tw-inline-block tw-shrink-0 tw-rounded tw-font-bold tw-text-paper';
 
 /**
  * 種別の共通表現（ユーザー指示 2026-08-22）。

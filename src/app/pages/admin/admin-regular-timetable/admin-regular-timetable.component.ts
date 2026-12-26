@@ -115,7 +115,7 @@ export class AdminRegularTimetableComponent {
 
     protected cellClass(on: boolean): string {
         return on
-            ? 'tw-bg-structure tw-text-white tw-border-structure'
+            ? 'tw-bg-structure tw-text-paper tw-border-structure'
             : 'tw-border-rule tw-bg-white tw-text-muted tw-opacity-50';
     }
 

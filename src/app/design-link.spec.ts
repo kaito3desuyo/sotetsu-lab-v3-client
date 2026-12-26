@@ -70,23 +70,7 @@ describe('リンクの見た目（docs/design.md CTA voice Tertiary）', () => {
      * 下線の付いたリンクの字を、塗りの上の字の accent-ink や primary-500 で付けない（docs/design.md「色の掟 7」）。
      * まだ書き換えていない所（計画の Task 5 で .app-link にして減らし、最後は空にする）
      */
-    const LINK_PENDING: string[] = [
-        'pages/admin/admin-moderation-user/admin-moderation-user.component.html',
-        'pages/admin/admin-moderation-user/admin-moderation-user.component.html',
-        'pages/admin/admin-moderation/admin-moderation.component.html',
-        'pages/my-page/my-page.component.html',
-        'pages/records/records-formation/components/records-formation-info/records-formation-info.component.html',
-        'pages/records/records-formation/components/records-formation-summary/records-formation-summary.component.html',
-        'pages/records/records-formation/components/records-formation-summary/records-formation-summary.component.html',
-        'pages/records/records-operation/components/records-operation-route/records-operation-route.component.html',
-        'pages/records/records-operation/components/records-operation-summary/records-operation-summary.component.html',
-        'pages/records/records-operation/components/records-operation-summary/records-operation-summary.component.html',
-        'pages/records/records-operation/components/records-operation-summary/records-operation-summary.component.html',
-        'pages/timetable/timetable-formation/components/timetable-formation-header/timetable-formation-header.component.html',
-        'pages/timetable/timetable-formation/components/timetable-formation-trip-list/timetable-formation-trip-list.component.html',
-        'pages/timetable/timetable-operation/components/timetable-operation-header/timetable-operation-header.component.html',
-        'pages/timetable/timetable-operation/components/timetable-operation-header/timetable-operation-header.component.html',
-    ];
+    const LINK_PENDING: string[] = [];
 
     it('下線の付いた文字の色に accent-ink と primary-500 を使わない（.app-link にする）', () => {
         const found = templateFiles(APP_DIR).flatMap((file) => {
