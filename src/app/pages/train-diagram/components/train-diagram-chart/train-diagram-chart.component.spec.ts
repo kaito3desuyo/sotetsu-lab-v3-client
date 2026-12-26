@@ -689,6 +689,32 @@ describe('TrainDiagramChartComponent', () => {
             expect(hostOf().scrollLeft).toBe(200);
         });
 
+        it('pointerdown だけでは setPointerCapture を呼ばない', () => {
+            const capture = jest.fn();
+            hostOf().setPointerCapture = capture;
+            pointer('pointerdown', 300, 200);
+            pointer('pointermove', 298, 200);
+            expect(capture).not.toHaveBeenCalled();
+        });
+
+        it('4px 以上動いたら setPointerCapture を呼ぶ', () => {
+            const capture = jest.fn();
+            hostOf().setPointerCapture = capture;
+            pointer('pointerdown', 300, 200);
+            pointer('pointermove', 290, 200);
+            expect(capture).toHaveBeenCalledTimes(1);
+            pointer('pointermove', 280, 200);
+            expect(capture).toHaveBeenCalledTimes(1);
+        });
+
+        it('ちょうど 4px で動き出す', () => {
+            pointer('pointerdown', 300, 200);
+            pointer('pointermove', 297, 200);
+            expect(hostOf().scrollLeft).toBe(200);
+            pointer('pointermove', 296, 200);
+            expect(hostOf().scrollLeft).toBe(204);
+        });
+
         it('つかんでいる間は cursor: grabbing、離すと戻る', () => {
             expect(hostOf().classList).not.toContain('tw-cursor-grabbing');
             pointer('pointerdown', 300, 200);

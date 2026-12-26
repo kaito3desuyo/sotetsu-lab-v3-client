@@ -464,7 +464,6 @@ export class TrainDiagramChartComponent {
             moved: false,
         };
         this.grabbing.set(true);
-        host.setPointerCapture?.(event.pointerId);
     }
 
     onPointerMove(event: PointerEvent): void {
@@ -477,8 +476,12 @@ export class TrainDiagramChartComponent {
         if (!grab.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) {
             return;
         }
-        grab.moved = true;
         const host = this.scrollHost().nativeElement;
+        if (!grab.moved) {
+            // 動かないクリックでは捕まえない（click が図に届かなくなる）
+            grab.moved = true;
+            host.setPointerCapture?.(event.pointerId);
+        }
         host.scrollLeft = grab.scrollLeft - dx;
         host.scrollTop = grab.scrollTop - dy;
     }
