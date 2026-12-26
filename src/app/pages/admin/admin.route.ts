@@ -65,6 +65,14 @@ export const ADMIN_ROUTES: Routes = [
                     ),
             },
             {
+                // 詳細のページ（regular-timetable/:calendarId）より前に置く
+                path: 'regular-timetable/:calendarId/comparison',
+                loadChildren: () =>
+                    import('./admin-revision-comparison/admin-revision-comparison.route').then(
+                        (mod) => mod.ADMIN_REVISION_COMPARISON_ROUTES,
+                    ),
+            },
+            {
                 path: 'regular-timetable/:calendarId',
                 loadChildren: () =>
                     import('./admin-regular-timetable-detail/admin-regular-timetable-detail.route').then(

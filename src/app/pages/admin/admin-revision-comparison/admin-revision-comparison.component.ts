@@ -1,0 +1,381 @@
+import { isPlatformServer } from '@angular/common';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    PLATFORM_ID,
+    computed,
+    inject,
+    signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NotificationService } from 'src/app/core/services/notification.service';
+import {
+    formatCalendarSummaryLabel,
+    formatCalendarSummaryPart,
+} from 'src/app/core/utils/format-calendar-summary-label.util';
+import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
+import { tripDirectionLabel } from 'src/app/libs/trip/usecase/constants/trip.constant';
+import { ETripDirection } from 'src/app/libs/trip/usecase/enums/trip.enum';
+import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
+import { joinSummaryParts } from 'src/app/shared/control-band/control-band-summary.util';
+import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
+import { FilterChipValue } from 'src/app/shared/filter-chips/filter-chip-option.type';
+import { FilterChipsComponent } from 'src/app/shared/filter-chips/filter-chips.component';
+import { NotFoundContentComponent } from 'src/app/shared/not-found-content/not-found-content.component';
+import { SegmentToggleComponent } from 'src/app/shared/segment-toggle/segment-toggle.component';
+import { SegmentToggleOption } from 'src/app/shared/segment-toggle/segment-toggle-option.type';
+import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
+import { parseTripDirectionParam } from 'src/app/shared/trip-direction-param.util';
+import { parseUuid, readUrlParam } from 'src/app/shared/url-params/url-param';
+import { ADMIN_TRIPS_HOUR_OPTIONS } from '../admin-trips/utils/admin-trips-filter.util';
+import { AdminRevisionComparisonService } from './services/admin-revision-comparison.service';
+import { AdminRevisionComparisonStore } from './stores/admin-revision-comparison.store';
+import {
+    buildRevisionListItems,
+    DEFAULT_REVISION_FILTER,
+    REVISION_STATUS_LABELS,
+    RevisionFilter,
+    RevisionRow,
+    RevisionRowStatus,
+} from './utils/revision-rows.util';
+
+const EMPTY_TIME = '—';
+
+/** 状態のチップの並び。画面の文言は REVISION_STATUS_LABELS に任せる */
+const STATUS_ORDER: readonly RevisionRowStatus[] = [
+    'remaining',
+    'partial',
+    'same',
+    'changed',
+    'dismissed',
+    'added',
+];
+
+/** 時の上下の欄の表記（管理の列車のページと同じ） */
+function hourRangeLabel(from: number | null, to: number | null): string {
+    if (from !== null && to !== null) {
+        return from === to ? `${from}時台` : `${from}〜${to}時台`;
+    }
+    if (from !== null) return `${from}時台以降`;
+    return `${to}時台以前`;
+}
+
+/** 絞り込みが、開いたときの状態（残りと一部・ほかは空）のままか */
+function isDefaultFilter(filter: RevisionFilter): boolean {
+    const statuses = new Set(filter.statuses);
+    return (
+        statuses.size === DEFAULT_REVISION_FILTER.statuses.length &&
+        DEFAULT_REVISION_FILTER.statuses.every((s) => statuses.has(s)) &&
+        filter.tripNumber.trim() === '' &&
+        filter.fromHour === null &&
+        filter.toHour === null
+    );
+}
+
+/** 一覧の 1 項目。見出しか、行（グループの列車を縦に並べる） */
+type ComparisonViewItem =
+    | { kind: 'heading'; key: string; hour: number }
+    | {
+          kind: 'row';
+          key: string;
+          statusLabel: string;
+          trips: TripSummaryDto[];
+          /** 矢羽根の読み上げ。開閉の状態は aria-expanded が伝える */
+          toggleLabel: string;
+      };
+
+function rowTrips(row: RevisionRow): TripSummaryDto[] {
+    return row.status === 'added'
+        ? [row.trip]
+        : row.group.trips.map((pair) => pair.previous);
+}
+
+/** 前のダイヤとの照合ページ（編集者・管理者向け）。前のダイヤの列車をグループごとに並べる */
+@Component({
+    selector: 'app-admin-revision-comparison',
+    templateUrl: './admin-revision-comparison.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        MatButtonModule,
+        MatFormFieldModule,
+        MatIconModule,
+        MatInputModule,
+        MatProgressBarModule,
+        MatSelectModule,
+        ControlBandComponent,
+        EmptyStateComponent,
+        FilterChipsComponent,
+        NotFoundContentComponent,
+        SegmentToggleComponent,
+        TripClassChipComponent,
+    ],
+})
+export class AdminRevisionComparisonComponent {
+    readonly #store = inject(AdminRevisionComparisonStore);
+    readonly #service = inject(AdminRevisionComparisonService);
+    readonly #route = inject(ActivatedRoute);
+    readonly #router = inject(Router);
+    readonly #notification = inject(NotificationService);
+    readonly #stations = inject(RouteStationListState);
+    readonly #destroyRef = inject(DestroyRef);
+
+    protected readonly calendarId = this.#store.calendarId;
+    protected readonly tripDirection = this.#store.tripDirection;
+    protected readonly filter = this.#store.filter;
+    protected readonly openKey = this.#store.openKey;
+    protected readonly isLoading = this.#store.isLoading;
+
+    protected readonly notFound = signal(false);
+    /** 照合が取れていて、一覧を出せる */
+    protected readonly loaded = signal(false);
+    protected readonly loadError = signal(false);
+
+    protected readonly directionOptions: readonly SegmentToggleOption[] = [
+        { value: ETripDirection.INBOUND, label: '上り' },
+        { value: ETripDirection.OUTBOUND, label: '下り' },
+    ];
+    protected readonly hourOptions = ADMIN_TRIPS_HOUR_OPTIONS;
+    protected readonly statusOptions = STATUS_ORDER.map((status) => ({
+        value: status,
+        label: REVISION_STATUS_LABELS[status],
+    }));
+
+    /** 取得に失敗してダイヤの一覧が空でも、欄は空のまま出す */
+    protected readonly calendarOptions = computed(() =>
+        this.#store.calendars().map((calendar) => ({
+            calendarId: calendar.calendarId,
+            label: formatCalendarSummaryLabel(calendar),
+        })),
+    );
+    protected readonly selectedLabel = computed(
+        () =>
+            this.calendarOptions().find(
+                (option) => option.calendarId === this.calendarId(),
+            )?.label ?? '',
+    );
+
+    /** 前のダイヤが無いとき。一覧と件数は出さない */
+    protected readonly noPrevious = computed(() => {
+        const comparison = this.#store.comparison();
+        return comparison !== null && comparison.previousCalendar === null;
+    });
+
+    /** 件数は絞り込みに関わらず、全グループの数 */
+    protected readonly countsText = computed(() => {
+        const counts = this.#store.counts();
+        return `残り ${counts.remaining} ・ 一部 ${counts.partial} ・ 入力済み ${counts.entered} ・ 対象外 ${counts.dismissed}`;
+    });
+
+    protected readonly viewItems = computed<ComparisonViewItem[]>(() =>
+        buildRevisionListItems(this.#store.visibleRows()).map(
+            (item): ComparisonViewItem => {
+                if (item.kind === 'heading') return item;
+                const trips = rowTrips(item.row);
+                return {
+                    kind: 'row',
+                    key: item.key,
+                    statusLabel: REVISION_STATUS_LABELS[item.row.status],
+                    trips,
+                    toggleLabel: `${trips.map((t) => t.tripNumber).join('・')} の時刻`,
+                };
+            },
+        ),
+    );
+
+    protected readonly hasRows = computed(() => this.#store.rows().length > 0);
+    protected readonly visibleCount = computed(
+        () => this.#store.visibleRows().length,
+    );
+    /** 開いたときと違う絞り込みか。0 件の理由の分かれ目にも使う */
+    protected readonly filterActive = computed(
+        () => !isDefaultFilter(this.filter()),
+    );
+
+    readonly #directionText = computed(
+        () =>
+            tripDirectionLabel.get(this.tripDirection() as ETripDirection) ??
+            '',
+    );
+
+    /** 操作帯の要約の行。「ダイヤ｜向き｜状態｜そのほかの絞り込み」 */
+    protected readonly bandSummary = computed(() => {
+        const calendar = this.#store
+            .calendars()
+            .find((c) => c.calendarId === this.calendarId());
+        const filter = this.filter();
+        const statuses =
+            filter.statuses.length === 0
+                ? 'すべて'
+                : STATUS_ORDER.filter((s) => filter.statuses.includes(s))
+                      .map((s) => REVISION_STATUS_LABELS[s])
+                      .join('・');
+        const labels: string[] = [];
+        const tripNumber = filter.tripNumber.trim();
+        if (tripNumber !== '') labels.push(tripNumber);
+        if (filter.fromHour !== null || filter.toHour !== null) {
+            labels.push(hourRangeLabel(filter.fromHour, filter.toHour));
+        }
+        return joinSummaryParts([
+            calendar ? formatCalendarSummaryPart(calendar) : null,
+            calendar ? this.#directionText() : null,
+            calendar ? `状態：${statuses}` : null,
+            calendar && labels.length > 0
+                ? `絞り込み中：${labels.join('・')}`
+                : null,
+        ]);
+    });
+
+    readonly #stationNames = computed(
+        () =>
+            new Map(
+                this.#stations
+                    .stations()
+                    .map((s) => [s.stationId, s.stationName] as const),
+            ),
+    );
+
+    constructor() {
+        // 管理のページはサーバーで描かない（ブラウザで取る）
+        if (isPlatformServer(inject(PLATFORM_ID))) return;
+        this.#route.paramMap
+            .pipe(takeUntilDestroyed(this.#destroyRef))
+            .subscribe((paramMap) => {
+                const calendarParam = readUrlParam(
+                    paramMap.get('calendarId'),
+                    parseUuid,
+                );
+                const directionParam = readUrlParam(
+                    paramMap.get('trip_direction'),
+                    parseTripDirectionParam,
+                );
+                if (
+                    calendarParam.kind !== 'ok' ||
+                    directionParam.kind === 'invalid'
+                ) {
+                    this.#markNotFound();
+                    return;
+                }
+                this.notFound.set(false);
+                // 向きが無い URL は上りとして開く。移り直さない
+                // 絞り込みと開いた行は、戻ってきたときのためにストアに残すので、ここでは触らない
+                this.#store.setCondition({
+                    calendarId: calendarParam.value,
+                    tripDirection:
+                        directionParam.kind === 'ok'
+                            ? directionParam.value
+                            : ETripDirection.INBOUND,
+                });
+                this.#fetch();
+            });
+    }
+
+    #markNotFound(): void {
+        // 取得中の応答が、見つからない表示のあとで何かを書かないようにする
+        this.#store.nextFetchSeq();
+        this.notFound.set(true);
+    }
+
+    #fetch(): void {
+        const calendarId = this.calendarId();
+        if (!calendarId) return;
+        // 同じ条件の照合がストアに残っていれば、取り直す間も出しておく
+        this.loaded.set(this.#store.comparison() !== null);
+        this.loadError.set(false);
+        this.#service
+            .fetch(calendarId, this.tripDirection())
+            .pipe(takeUntilDestroyed(this.#destroyRef))
+            .subscribe((result) => {
+                if (result === 'stale') return;
+                if (result === 'notFound') {
+                    this.notFound.set(true);
+                    return;
+                }
+                if (result === 'failed') {
+                    this.loaded.set(false);
+                    this.loadError.set(true);
+                    this.#notification.open('データの取得に失敗しました', 'OK');
+                    return;
+                }
+                this.loaded.set(true);
+            });
+    }
+
+    protected reload(): void {
+        this.#fetch();
+    }
+
+    #navigate(calendarId: string, tripDirection: number): void {
+        notifyNavigationFailure(
+            this.#router.navigate(
+                [
+                    '/admin/regular-timetable',
+                    calendarId,
+                    'comparison',
+                    { trip_direction: tripDirection },
+                ],
+                { replaceUrl: false },
+            ),
+            this.#notification,
+        );
+    }
+
+    protected onCalendarChange(calendarId: string): void {
+        this.#navigate(calendarId, this.tripDirection());
+    }
+
+    protected onDirectionChange(value: string | number): void {
+        const calendarId = this.calendarId();
+        if (!calendarId) return;
+        this.#navigate(calendarId, Number(value));
+    }
+
+    /** 操作帯の「解除」。ダイヤと向きは動かさず、絞り込みを開いたときの状態に戻す */
+    protected onClearFilter(): void {
+        this.#store.setFilter(DEFAULT_REVISION_FILTER);
+    }
+
+    protected onFilterChange(patch: Partial<RevisionFilter>): void {
+        this.#store.setFilter({ ...this.filter(), ...patch });
+    }
+
+    protected onStatusChange(values: FilterChipValue[]): void {
+        this.onFilterChange({ statuses: values as RevisionRowStatus[] });
+    }
+
+    protected onQueryInput(event: Event): void {
+        this.onFilterChange({
+            tripNumber: (event.target as HTMLInputElement).value,
+        });
+    }
+
+    /** 行を開く。開いている行を押したら閉じる。開けるのは 1 行だけ */
+    protected toggle(key: string): void {
+        if (this.openKey() === key) {
+            this.#service.close();
+            return;
+        }
+        // 離れても購読は切らない。切ると、開いたまま時刻が届かない行がストアに残る
+        this.#service.open(key).subscribe();
+    }
+
+    /** 駅名。駅が無ければ「—」 */
+    protected stationName(stationId: string | null): string {
+        if (stationId === null) return EMPTY_TIME;
+        return this.#stationNames().get(stationId) ?? EMPTY_TIME;
+    }
+
+    /** "HH:mm:ss" の先頭 5 文字。日をまたぐ列車も、そのまま出す */
+    protected formatTime(time: string | null): string {
+        return time === null ? EMPTY_TIME : time.slice(0, 5);
+    }
+}

@@ -94,6 +94,20 @@
                     >
                         このダイヤの列車
                     </a>
+                    @if (previous()) {
+                        <a
+                            mat-stroked-button
+                            class="app-button app-button-secondary"
+                            data-testid="comparison-link"
+                            [routerLink]="[
+                                '/admin/regular-timetable',
+                                c.calendarId,
+                                'comparison',
+                            ]"
+                        >
+                            前のダイヤとの照合
+                        </a>
+                    }
                     <button
                         mat-stroked-button
                         class="app-button app-button-secondary"

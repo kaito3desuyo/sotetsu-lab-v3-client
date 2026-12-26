@@ -131,6 +131,21 @@ describe('AdminRegularTimetableDetailComponent', () => {
         );
     });
 
+    it('前のダイヤがあれば「前のダイヤとの照合」が照合のページを指す', async () => {
+        const el = await setup(ID_NEW, ROWS);
+        const link = el.querySelector('[data-testid="comparison-link"]');
+        expect(link).toHaveAttribute(
+            'href',
+            `/admin/regular-timetable/${ID_NEW}/comparison`,
+        );
+        expect(link).toHaveTextContent('前のダイヤとの照合');
+    });
+
+    it('前のダイヤが無ければ「前のダイヤとの照合」を出さない', async () => {
+        const el = await setup(ID_OLD, ROWS);
+        expect(el.querySelector('[data-testid="comparison-link"]')).toBeNull();
+    });
+
     it('見出しに改正の日とダイヤの名前を出す', async () => {
         const el = await setup(ID_NEW, ROWS);
         expect(el.querySelector('h2')).toHaveTextContent(

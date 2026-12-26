@@ -41,6 +41,15 @@ const REGULAR_TIMETABLE_DETAIL: PageHelp = {
     ],
 };
 
+const REVISION_COMPARISON: PageHelp = {
+    lines: [
+        '前のダイヤの列車を 1 グループずつ照合して、新しいダイヤに入れるページです。編集の権限を持つ利用者が開けます。',
+        'グループは、直通で列車番号が変わる 1 本の列車のまとまりです。比べる相手は、同じ形（平日か土休日）の 1 つ前の定期ダイヤです。前のダイヤが無いときは、その旨だけを表示します。',
+        '上部の帯で、ダイヤ・方向・状態・列車番号・時間帯を指定します。最初は「残り」と「一部」の行だけを表示します。前のダイヤに無い列車は「新しい列車」に表示します。',
+        '行の右の矢羽根を選択すると、その行を開閉します。',
+    ],
+};
+
 /** パスの型 → 説明。キーは toHelpPath を通した形 */
 export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
     '/': {
@@ -222,6 +231,9 @@ export const PAGE_HELP_TABLE: Readonly<Record<string, PageHelp>> = {
     },
 };
 
+const REVISION_COMPARISON_PATH =
+    /^\/admin\/regular-timetable\/[^/]+\/comparison$/;
+
 /** URL からパスの型を作る。`;` `?` `#` 以降と末尾の `/` を取り除く（`/` だけは残す） */
 export function toHelpPath(url: string): string {
     const path = url.split(/[;?#]/)[0];
@@ -237,6 +249,10 @@ export function findPageHelp(path: string): PageHelp | null {
     }
     if (path.startsWith('/admin/moderation/users/')) {
         return MODERATION_USER;
+    }
+    // 詳細のページより前に判定する（どちらも /admin/regular-timetable/ で始まる）
+    if (REVISION_COMPARISON_PATH.test(path)) {
+        return REVISION_COMPARISON;
     }
     if (path.startsWith('/admin/regular-timetable/')) {
         return REGULAR_TIMETABLE_DETAIL;
@@ -261,6 +277,9 @@ export function toHelpPage(path: string): string {
     }
     if (path.startsWith('/admin/moderation/users/')) {
         return '/admin/moderation/users/:userId';
+    }
+    if (REVISION_COMPARISON_PATH.test(path)) {
+        return '/admin/regular-timetable/:calendarId/comparison';
     }
     if (path.startsWith('/admin/regular-timetable/')) {
         return '/admin/regular-timetable/:calendarId';
