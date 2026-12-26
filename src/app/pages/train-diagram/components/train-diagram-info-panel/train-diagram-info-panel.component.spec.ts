@@ -195,4 +195,38 @@ describe('TrainDiagramInfoPanelComponent', () => {
             expect(closed).toHaveBeenCalled();
         });
     });
+
+    describe('同じ運用の前後の列車', () => {
+        const buttons = (): HTMLButtonElement[] =>
+            Array.from(
+                fixture.nativeElement.querySelectorAll('[data-step-trip]'),
+            );
+
+        it('両方 null なら 2 つとも出さない', () => {
+            expect(buttons()).toHaveLength(0);
+        });
+
+        it('false のボタンは disabled、true は押せる', () => {
+            fixture.componentRef.setInput('prevTripAvailable', false);
+            fixture.componentRef.setInput('nextTripAvailable', true);
+            fixture.detectChanges();
+            const [prev, next] = buttons();
+            expect(prev).toHaveTextContent('前の列車');
+            expect(next).toHaveTextContent('次の列車');
+            expect(prev.disabled).toBe(true);
+            expect(next.disabled).toBe(false);
+        });
+
+        it('押すと stepTrip に -1 / 1 を出す', () => {
+            fixture.componentRef.setInput('prevTripAvailable', true);
+            fixture.componentRef.setInput('nextTripAvailable', true);
+            fixture.detectChanges();
+            const emitted: (-1 | 1)[] = [];
+            component.stepTrip.subscribe((v) => emitted.push(v));
+            const [prev, next] = buttons();
+            prev.click();
+            next.click();
+            expect(emitted).toEqual([-1, 1]);
+        });
+    });
 });

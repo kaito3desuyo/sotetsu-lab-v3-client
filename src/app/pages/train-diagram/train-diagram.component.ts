@@ -39,6 +39,7 @@ import {
     decodeCalendarSelection,
 } from 'src/app/shared/calendar-selection/calendar-selection.util';
 import { buildTripOperationIndex } from './utils/build-trip-operation-index.util';
+import { neighborTripInOperation } from './utils/neighbor-trip-in-operation.util';
 import { findTripByQuery } from './utils/find-trip-by-query.util';
 import { pickTripOperationList } from 'src/app/shared/pick-trip-operation-list.util';
 import { formatRouteFilterPart } from 'src/app/shared/control-band/control-band-summary.util';
@@ -412,6 +413,25 @@ export class TrainDiagramComponent {
     readonly bodyHeight = computed(() => this.#layout().bodyHeight);
     /** 列車の線（隣の行・折り返しリンクとの衝突を避けるため y を移し替え済み）。 */
     readonly diagramLines = computed(() => this.#layout().diagramLines);
+
+    /** tripId → 運用。検索と、情報のカードの前後の列車で使う */
+    readonly #tripOperationIndex = computed(() =>
+        buildTripOperationIndex(this.#allTrips(), this.#allowedOperationIds()),
+    );
+
+    /** 選んだ列車の、同じ運用の前・次の列車が今の図にあるか */
+    protected readonly neighborAvailability = computed(() => {
+        const current = this.selectedTripId();
+        if (!current || !this.#tripOperationIndex().has(current)) {
+            return { prev: null, next: null };
+        }
+        const index = this.#tripOperationIndex();
+        const lines = this.diagramLines();
+        return {
+            prev: neighborTripInOperation(current, -1, index, lines) !== null,
+            next: neighborTripInOperation(current, 1, index, lines) !== null,
+        };
+    });
     /** 折り返しの⊐字リンク（重ならないよう段組み・隙間確保済み）。chart が線より前に描く。 */
     readonly turnbackLinks = computed(() => this.#layout().turnbackLinks);
     /** 凡例の回送見本の表示条件。 */
@@ -789,10 +809,7 @@ export class TrainDiagramComponent {
      * 見つからない扱い）。当たれば選んで、その線の始まりが画面の真ん中に来るよう跳ぶ。
      */
     onTripSearch(query: string): void {
-        const operationByTripId = buildTripOperationIndex(
-            this.#allTrips(),
-            this.#allowedOperationIds(),
-        );
+        const operationByTripId = this.#tripOperationIndex();
         const lines = this.diagramLines();
         const tripId = findTripByQuery(
             query,
@@ -805,16 +822,39 @@ export class TrainDiagramComponent {
             })),
             this.#leftMinute ?? 0,
         );
-        const line = tripId
-            ? lines.find((l) => l.tripId === tripId)
-            : undefined;
-        if (!tripId || !line) {
+        if (!tripId || !this.#selectAndCenter(tripId)) {
             this.searchNotFound.set(true);
             return;
         }
         this.searchNotFound.set(false);
+    }
+
+    /** 情報のカードから、同じ運用の前（-1）・次（1）の列車へ移る */
+    onStepTrip(step: -1 | 1): void {
+        const current = this.selectedTripId();
+        if (!current) {
+            return;
+        }
+        const next = neighborTripInOperation(
+            current,
+            step,
+            this.#tripOperationIndex(),
+            this.diagramLines(),
+        );
+        if (next) {
+            this.#selectAndCenter(next);
+        }
+    }
+
+    /** 列車を選び、その線の始まりが画面の真ん中に来るよう跳ぶ。描かれていなければ false */
+    #selectAndCenter(tripId: string): boolean {
+        const line = this.diagramLines().find((l) => l.tripId === tripId);
+        if (!line) {
+            return false;
+        }
         void this.onTripSelected(tripId);
         this.#requestJump(line.minMinute, 'center', line.segments[0]?.[0]?.y);
+        return true;
     }
 
     onTripSearchEdit(): void {

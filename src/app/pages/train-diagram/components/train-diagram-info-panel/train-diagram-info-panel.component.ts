@@ -62,7 +62,13 @@ export class TrainDiagramInfoPanelComponent {
     /** 投稿ボタンを出すか（今日のダイヤのときだけ。M30） */
     readonly canPost = input(false);
 
+    /** 同じ運用の前の列車があるか。null は運用が無い（ボタンを出さない） */
+    readonly prevTripAvailable = input<boolean | null>(null);
+    /** 同じ運用の次の列車があるか。null は運用が無い（ボタンを出さない） */
+    readonly nextTripAvailable = input<boolean | null>(null);
+
     readonly closed = output<void>();
+    readonly stepTrip = output<-1 | 1>();
     readonly heightChange = output<number>();
 
     constructor() {

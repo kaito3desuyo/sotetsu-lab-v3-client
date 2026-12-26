@@ -135,6 +135,9 @@
                 [calendarId]="infoCalendarId()"
                 [specialId]="specialId()"
                 [canPost]="showTodayParts()"
+                [prevTripAvailable]="neighborAvailability().prev"
+                [nextTripAvailable]="neighborAvailability().next"
+                (stepTrip)="onStepTrip($event)"
                 (closed)="onInfoPanelClosed()"
                 (heightChange)="onInfoPanelHeightChange($event)"
             ></app-train-diagram-info-panel>
