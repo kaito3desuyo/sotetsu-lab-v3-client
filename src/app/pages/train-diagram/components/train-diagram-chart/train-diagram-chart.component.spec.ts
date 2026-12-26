@@ -1027,8 +1027,7 @@ describe('TrainDiagramChartComponent', () => {
             await fixture.whenStable();
 
             const a = labels()[0].querySelector('a') as HTMLElement;
-            expect(a.classList.contains('tw-no-underline')).toBe(true);
-            expect(a.classList.contains('[color:inherit]')).toBe(true);
+            expect(a).toHaveClass('tw-no-underline', '[color:inherit]');
         });
 
         it('リンクが null なら a にしない', () => {
