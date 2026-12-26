@@ -46,7 +46,7 @@
                     </h2>
                     @if (s.banned) {
                         <span
-                            class="tw-whitespace-nowrap tw-rounded-chip tw-bg-red-100 tw-px-2 tw-text-sm tw-font-bold tw-text-red-700"
+                            class="tw-whitespace-nowrap tw-rounded-chip tw-bg-danger-wash tw-px-2 tw-text-sm tw-font-bold tw-text-danger"
                         >
                             BAN 中
                         </span>
@@ -112,7 +112,7 @@
                         } @else {
                             <button
                                 mat-stroked-button
-                                class="app-button app-button-secondary !tw-border-red-700 !tw-text-red-700"
+                                class="app-button app-button-secondary !tw-border-danger !tw-text-danger"
                                 type="button"
                                 data-testid="ban-button"
                                 [disabled]="isLoading()"
@@ -283,7 +283,7 @@
                                                 </a>
                                                 @if (account.banned) {
                                                     <span
-                                                        class="tw-whitespace-nowrap tw-rounded-chip tw-bg-red-100 tw-px-2 tw-text-xs tw-font-bold tw-text-red-700"
+                                                        class="tw-whitespace-nowrap tw-rounded-chip tw-bg-danger-wash tw-px-2 tw-text-xs tw-font-bold tw-text-danger"
                                                     >
                                                         BAN 中
                                                     </span>
@@ -341,7 +341,7 @@
                     まだ有効なものをすべて選択する
                 </mat-checkbox>
                 @if (overSelectionLimit()) {
-                    <span class="tw-text-sm tw-text-red-700">
+                    <span class="tw-text-sm tw-text-danger">
                         一度に {{ maxIds }} 件まで（現在
                         {{ selectedCount() }} 件）
                     </span>

@@ -42,7 +42,7 @@
         </mat-form-field>
         @if (replaceNeedsOneParent()) {
             <p
-                class="tw-m-0 tw-text-sm tw-text-red-800"
+                class="tw-m-0 tw-text-sm tw-text-danger"
                 data-testid="parent-error"
             >
                 置き換えの親ダイヤは 1 つのみ指定できます
@@ -126,7 +126,7 @@
     </form>
     @if (errorMessage(); as message) {
         <p
-            class="tw-m-0 tw-mt-4 tw-text-sm tw-text-red-800"
+            class="tw-m-0 tw-mt-4 tw-text-sm tw-text-danger"
             role="alert"
             data-testid="special-form-error"
         >

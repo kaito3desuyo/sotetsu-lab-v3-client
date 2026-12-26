@@ -292,7 +292,7 @@ describe('AdminTimetableEditFormGridComponent', () => {
         expect(component.messages()).toEqual([
             '3040: 大和の着（12:10）が海老名（12:15）より早くなっています',
         ]);
-        expect(input('3040 大和 着').parentElement).toHaveClass('tw-bg-red-50');
+        expect(input('3040 大和 着').parentElement).toHaveClass('tw-bg-danger-wash');
         expect(tripsForm.invalid).toBe(true);
     });
 
@@ -536,7 +536,7 @@ describe('AdminTimetableEditFormGridComponent', () => {
             fixture.nativeElement.querySelector(
                 'button[aria-label="1234 厚木 停車種別 停"]',
             ),
-        ).toHaveClass('tw-text-red-800');
+        ).toHaveClass('tw-text-danger');
         expect(times().valid).toBe(true);
     });
 

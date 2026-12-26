@@ -47,8 +47,8 @@ const STATUS_LABEL: Record<RevisionStatus, string> = {
 };
 
 const STATUS_CLASS: Record<RevisionStatus, string> = {
-    planned: 'tw-border-blue-700 tw-text-blue-700',
-    running: 'tw-border-orange-800 tw-text-orange-800',
+    planned: 'tw-border-structure tw-text-structure',
+    running: 'tw-border-accent-deep tw-text-accent-deep',
     ended: 'tw-border-muted tw-text-muted',
 };
 

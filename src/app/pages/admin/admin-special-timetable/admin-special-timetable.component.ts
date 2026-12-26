@@ -106,9 +106,9 @@ export class AdminSpecialTimetableComponent {
     protected modeClass(special: SpecialCalendarDetailsDto): string {
         switch (special.operationMode) {
             case 'append':
-                return 'tw-border-blue-700 tw-text-blue-700';
+                return 'tw-border-structure tw-text-structure';
             case 'replace':
-                return 'tw-border-orange-800 tw-text-orange-800';
+                return 'tw-border-accent-deep tw-text-accent-deep';
             default:
                 return 'tw-border-muted tw-text-muted';
         }

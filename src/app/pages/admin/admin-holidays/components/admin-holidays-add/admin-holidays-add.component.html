@@ -33,12 +33,12 @@
         >
             @let p = detail();
             @if (previewFailed()) {
-                <p class="tw-m-0 tw-text-red-800" role="alert">
+                <p class="tw-m-0 tw-text-danger" role="alert">
                     確認に失敗しました。もう一度お試しください
                 </p>
             }
             @if (preview() === 'range-too-wide') {
-                <p class="tw-m-0 tw-text-red-800" role="alert">
+                <p class="tw-m-0 tw-text-danger" role="alert">
                     貼り付けた日付の範囲が広すぎます。3 年以内にしてください
                 </p>
             }
@@ -63,13 +63,13 @@
                     </p>
                 }
                 @if (p.overLimit) {
-                    <p class="tw-m-0 tw-text-red-800" role="alert">
+                    <p class="tw-m-0 tw-text-danger" role="alert">
                         1 つのダイヤに登録できる日付は 1000 日までです
                     </p>
                 }
             }
             @if (parsed().invalidLines.length > 0) {
-                <p class="tw-m-0 tw-text-red-800" role="alert">
+                <p class="tw-m-0 tw-text-danger" role="alert">
                     読み取れない行 {{ parsed().invalidLines.length }} 件:
                     {{ parsed().invalidLines.join('・') }}
                 </p>

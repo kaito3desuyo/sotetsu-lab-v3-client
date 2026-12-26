@@ -217,8 +217,8 @@ describe('AdminModerationUserComponent', () => {
         const button = byId('ban-button') as HTMLElement;
         expect(button).toHaveClass('mat-mdc-outlined-button');
         expect(button).not.toHaveClass('mat-mdc-unelevated-button');
-        expect(button.className).toContain('tw-text-red-700');
-        expect(button.className).toContain('tw-border-red-700');
+        expect(button.className).toContain('tw-text-danger');
+        expect(button.className).toContain('tw-border-danger');
     });
 
     it('目撃は app-operation-number-tag で出し、md 未満は 2 段の一覧に出す', async () => {

@@ -340,7 +340,7 @@
                         <td
                             class="tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-p-0 [outline-offset:-2px] focus-within:[outline:2px_solid_var(--color-focus)]"
                             [class.tw-bg-white]="!cell.routeError"
-                            [class.tw-bg-red-50]="cell.routeError"
+                            [class.tw-bg-danger-wash]="cell.routeError"
                             [class.tw-w-10]="!compact()"
                             [class.tw-w-11]="compact()"
                         >
@@ -355,7 +355,7 @@
                                     cell.stopType !== stopTypeEnum.STOP &&
                                     !cell.routeError
                                 "
-                                [class.tw-text-red-800]="cell.routeError"
+                                [class.tw-text-danger]="cell.routeError"
                                 [attr.data-row]="r"
                                 [attr.data-col]="c * 3"
                                 [attr.aria-label]="cell.label"
@@ -384,8 +384,8 @@
                                 class="tw-min-w-16 tw-border-0 tw-border-b tw-border-r tw-border-solid tw-border-rule tw-p-0 [outline-offset:-2px] focus-within:[outline:2px_solid_var(--color-focus)]"
                                 [class.tw-border-r-rule-strong]="k === 1"
                                 [class.tw-bg-paper-3]="t.muted"
-                                [class.tw-bg-red-50]="t.error && !t.muted"
-                                [class.tw-text-red-800]="t.error && !t.muted"
+                                [class.tw-bg-danger-wash]="t.error && !t.muted"
+                                [class.tw-text-danger]="t.error && !t.muted"
                                 [class.tw-bg-white]="!t.muted && !t.error"
                             >
                                 <input
@@ -430,7 +430,7 @@
 @if (messages().length) {
     <ul
         role="alert"
-        class="tw-m-0 tw-mt-2 tw-flex tw-list-none tw-flex-col tw-gap-1 tw-p-0 tw-text-sm tw-text-red-800"
+        class="tw-m-0 tw-mt-2 tw-flex tw-list-none tw-flex-col tw-gap-1 tw-p-0 tw-text-sm tw-text-danger"
     >
         @for (message of messages(); track $index) {
             <li>{{ message }}</li>
