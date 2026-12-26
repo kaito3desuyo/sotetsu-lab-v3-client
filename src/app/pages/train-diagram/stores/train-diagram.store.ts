@@ -41,6 +41,8 @@ export type DiagramDirectionFilter = 'up' | 'down' | 'both';
 type StoreProps = {
     /** ダイヤで開いたときのダイヤ。日付モードでは null */
     calendarId: string | null;
+    /** 選んだ臨時ダイヤ（定期なら null）。S を選ぶと、S の日の姿（置き換わる列車と別の臨時の列車を外す）で描く。日付モードでは null */
+    specialId: string | null;
     /** 日付モードで開いた日（yyyy-MM-dd）。ダイヤで開いたときは null */
     date: string | null;
     /** 日付モードのその日に有効な全ダイヤ（定期・運休日つき・臨時）。臨時の線を破線にするために使う。ダイヤで開いたときは空 */
@@ -98,6 +100,7 @@ export type TrainDiagramSightingsSnapshot =
 
 const initialState: StoreProps = {
     calendarId: null,
+    specialId: null,
     date: null,
     activeCalendars: [],
     selectedRouteIds: [],
@@ -264,6 +267,9 @@ export const TrainDiagramStore = signalStore(
             },
             setCalendarId(calendarId: string | null): void {
                 patchState(store, { calendarId });
+            },
+            setSpecialId(specialId: string | null): void {
+                patchState(store, { specialId });
             },
             setDate(date: string | null): void {
                 patchState(store, { date });

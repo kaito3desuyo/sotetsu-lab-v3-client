@@ -16,10 +16,13 @@ const DIRECTION_LABEL = {
 export function formatTrainDiagramSummary(params: {
     routes: ControlBandSummaryPart;
     calendar: ControlBandSummaryPart | string | null | undefined;
+    /** 選んだ臨時ダイヤの名前。ダイヤのあと、向きの前に置く */
+    special?: string | null;
     direction: 'up' | 'down' | 'both';
 }): ControlBandSummaryPart[] {
     return joinSummaryParts([
         params.calendar,
+        params.special,
         DIRECTION_LABEL[params.direction],
         params.routes,
     ]);

@@ -279,4 +279,60 @@ describe('TrainDiagramControllerComponent', () => {
             expect(spy).toHaveBeenCalledWith('2027-03-19');
         });
     });
+
+    describe('ダイヤの欄の臨時', () => {
+        const special = {
+            calendarId: 'special-1',
+            calendarName: '花博臨',
+            startDate: '2027-03-01',
+            parentCalendarIds: ['calendar-1'],
+        };
+
+        it('定期の直後に、その臨時が並ぶ', () => {
+            fixture.componentRef.setInput('specials', [special]);
+            fixture.detectChanges();
+
+            expect(component.calendarOptions().map((o) => o.value)).toEqual([
+                'calendar-1',
+                'calendar-1:special-1',
+            ]);
+        });
+
+        it('臨時を選ぶと「P:S」を emit する', () => {
+            const spy = jest.spyOn(component.calendarIdChange, 'emit');
+            component.onCalendarChange('calendar-1:special-1');
+            expect(spy).toHaveBeenCalledWith('calendar-1:special-1');
+        });
+
+        it('臨時を選んでいるとき、欄の値と表示は臨時の行', () => {
+            fixture.componentRef.setInput('specials', [special]);
+            fixture.componentRef.setInput('calendarId', 'calendar-1');
+            fixture.componentRef.setInput('specialId', 'special-1');
+            fixture.detectChanges();
+
+            expect(component.selectedCalendarValue()).toBe(
+                'calendar-1:special-1',
+            );
+            expect(component.calendarLabel()).toContain('花博臨');
+        });
+
+        it('欄を開くと、臨時の行は字下げして名前だけを出す', async () => {
+            fixture.componentRef.setInput('specials', [special]);
+            fixture.componentRef.setInput('calendarId', 'calendar-1');
+            fixture.detectChanges();
+            const trigger: HTMLElement =
+                fixture.nativeElement.querySelectorAll('mat-select')[0];
+            trigger.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const options = document.querySelectorAll(
+                '.cdk-overlay-container mat-option',
+            );
+            expect(options.length).toBe(2);
+            expect(options[1].textContent?.trim()).toBe('花博臨');
+            expect(options[1].querySelector('.tw-pl-4')).not.toBeNull();
+        });
+    });
 });

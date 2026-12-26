@@ -10,6 +10,8 @@ import { ServiceService } from 'src/app/libs/service/usecase/service.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
 import { TRIP_BLOCK_TIMELINE_FIELDS } from 'src/app/libs/trip-block/usecase/trip-block-fields';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
+import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { SsrResponse } from 'src/app/core/ssr/ssr-response';
 import { stationToY } from 'src/app/shared/diagram-scale';
 import { TrainDiagramStore } from '../stores/train-diagram.store';
@@ -49,6 +51,8 @@ describe('Service: TrainDiagram', () => {
     };
     let calendarServiceMock: { findOne: jest.Mock; findManyActive: jest.Mock };
     let addCacheTags: jest.Mock;
+    const specialList = signal<SpecialCalendarDetailsDto[]>([]);
+    const specialListLoaded = signal(false);
     let operationServiceMock: {
         findManyItineraryLinks: jest.Mock;
         findManyByCalendarId: jest.Mock;
@@ -84,9 +88,18 @@ describe('Service: TrainDiagram', () => {
             findManyActive: jest.fn().mockReturnValue(of([])),
         };
 
+        specialList.set([]);
+        specialListLoaded.set(false);
         TestBed.configureTestingModule({
             providers: [
                 TrainDiagramService,
+                {
+                    provide: SpecialCalendarListState,
+                    useValue: {
+                        specials: specialList,
+                        loaded: specialListLoaded,
+                    },
+                },
                 { provide: CalendarService, useValue: calendarServiceMock },
                 { provide: OperationService, useValue: operationServiceMock },
                 { provide: ServiceService, useValue: serviceServiceMock },
@@ -428,6 +441,109 @@ describe('Service: TrainDiagram', () => {
             operationServiceMock.findManyItineraryLinks,
         ).toHaveBeenCalledWith({ calendarId: 'cal-1' });
         expect(addCacheTags).not.toHaveBeenCalled();
+    });
+
+    describe('臨時ダイヤ S を選んだとき', () => {
+        const special = (
+            calendarId: string,
+            replacedTripIds: string[] = [],
+        ): SpecialCalendarDetailsDto =>
+            ({
+                calendarId,
+                calendarName: calendarId,
+                parentCalendarIds: ['cal-1'],
+                replacedTripIds,
+            }) as unknown as SpecialCalendarDetailsDto;
+
+        beforeEach(() => {
+            store.setCalendarId('cal-1');
+            store.setSpecialId('s1');
+            specialList.set([special('s1', ['rep']), special('s2')]);
+            specialListLoaded.set(true);
+        });
+
+        it('fetchTripBlocks: 臨時込みで取り、S が置き換える列車と別の臨時の列車を外す', async () => {
+            tripBlockServiceMock.findManyByCalendarId.mockReturnValueOnce(
+                of({
+                    0: [
+                        {
+                            tripBlockId: 'b1',
+                            trips: [
+                                { tripId: 'keep', calendarId: 'cal-1' },
+                                { tripId: 'rep', calendarId: 'cal-1' },
+                                { tripId: 'mine', calendarId: 's1' },
+                                { tripId: 'other', calendarId: 's2' },
+                            ],
+                        },
+                        {
+                            tripBlockId: 'b2',
+                            trips: [{ tripId: 'other2', calendarId: 's2' }],
+                        },
+                    ],
+                    1: [],
+                }),
+            );
+
+            await firstValueFrom(service.fetchTripBlocks());
+
+            const call =
+                tripBlockServiceMock.findManyByCalendarId.mock.calls[0][0];
+            expect(call.calendarId).toBe('cal-1');
+            expect(call.includeSpecials).toBe(true);
+            expect(call.fields.trip).toContain('calendarId');
+            const blocks = store.tripBlocksByDirection()[0];
+            expect(blocks).toHaveLength(1);
+            expect(blocks[0].trips?.map((t) => t.tripId)).toEqual([
+                'keep',
+                'mine',
+            ]);
+        });
+
+        it('fetchTripBlocks: 一覧が取れていなければ、親の定期の姿で取る', async () => {
+            specialListLoaded.set(false);
+            specialList.set([]);
+
+            await firstValueFrom(service.fetchTripBlocks());
+
+            expect(
+                tripBlockServiceMock.findManyByCalendarId,
+            ).toHaveBeenCalledWith({
+                calendarId: 'cal-1',
+                fields: TRIP_BLOCK_TIMELINE_FIELDS,
+            });
+        });
+
+        it('fetchItineraryLinks・fetchOperationIds: asSpecial を付けて取る', async () => {
+            await firstValueFrom(service.fetchItineraryLinks());
+            await firstValueFrom(service.fetchOperationIds());
+
+            expect(
+                operationServiceMock.findManyItineraryLinks,
+            ).toHaveBeenCalledWith({ calendarId: 'cal-1', asSpecial: 's1' });
+            expect(
+                operationServiceMock.findManyByCalendarId,
+            ).toHaveBeenCalledWith({ calendarId: 'cal-1', asSpecial: 's1' });
+        });
+
+        it('fetchCalendar: S が一覧に無ければ false', async () => {
+            calendarServiceMock.findOne.mockReturnValue(
+                of({ calendarId: 'cal-1' }),
+            );
+            expect(await firstValueFrom(service.fetchCalendar())).toBe(true);
+
+            specialList.set([special('s2')]);
+            expect(await firstValueFrom(service.fetchCalendar())).toBe(false);
+        });
+
+        it('fetchCalendar: 一覧が取れていなければ S の有無は問わない', async () => {
+            specialListLoaded.set(false);
+            specialList.set([]);
+            calendarServiceMock.findOne.mockReturnValue(
+                of({ calendarId: 'cal-1' }),
+            );
+
+            expect(await firstValueFrom(service.fetchCalendar())).toBe(true);
+        });
     });
 
     it('fetchNetworkStations: serviceId で網羅駅を取得してストアへ設定する', (done) => {

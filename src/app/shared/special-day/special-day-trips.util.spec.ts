@@ -1,3 +1,4 @@
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import {
     buildSpecialTripMarks,
     SpecialTripContext,
@@ -6,6 +7,7 @@ import {
     filterTripBlocksForSpecialDay,
     isTripOnSpecialDay,
     narrowContextToSpecial,
+    specialDayFilterFromList,
     specialDayFilterOf,
 } from './special-day-trips.util';
 
@@ -107,5 +109,35 @@ describe('special-day-trips.util', () => {
             expect(marks.has('r2')).toBe(false);
             expect(marks.has('a')).toBe(false);
         });
+    });
+});
+
+describe('specialDayFilterFromList', () => {
+    const detail = (
+        calendarId: string,
+        parentCalendarIds: string[],
+        replacedTripIds: string[] = [],
+    ) =>
+        ({
+            calendarId,
+            parentCalendarIds,
+            replacedTripIds,
+        }) as unknown as SpecialCalendarDetailsDto;
+    const list = [
+        detail('s1', ['p'], ['r1']),
+        detail('s2', ['p', 'q'], ['r2']),
+        detail('s3', ['q'], ['r3']),
+    ];
+
+    it('親に P を持つ臨時の id と、S の置き換える列車を持つ', () => {
+        const filter = specialDayFilterFromList(list, 'p', 's1');
+        expect(filter?.specialId).toBe('s1');
+        expect([...(filter?.specialCalendarIds ?? [])]).toEqual(['s1', 's2']);
+        expect([...(filter?.replacedTripIds ?? [])]).toEqual(['r1']);
+    });
+
+    it('一覧に無い S・specialId が null は null', () => {
+        expect(specialDayFilterFromList(list, 'p', 'zz')).toBeNull();
+        expect(specialDayFilterFromList(list, 'p', null)).toBeNull();
     });
 });

@@ -42,6 +42,21 @@ describe('formatTrainDiagramSummary', () => {
     });
 });
 
+describe('formatTrainDiagramSummary の臨時', () => {
+    it('臨時の名前はダイヤのあと、向きの前に置く', () => {
+        expect(
+            summaryPartsText(
+                formatTrainDiagramSummary({
+                    routes: { text: '全路線' },
+                    calendar: { text: '土休日' },
+                    special: '花博臨',
+                    direction: 'down',
+                }),
+            ),
+        ).toBe('土休日 花博臨 下り 全路線');
+    });
+});
+
 describe('formatDiagramDateLabel', () => {
     it('年月日と曜日で書く', () => {
         expect(formatDiagramDateLabel('2027-03-19')).toBe('2027/3/19（金）');

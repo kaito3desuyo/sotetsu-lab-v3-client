@@ -24,6 +24,12 @@ import { formatCalendarSummaryLabel } from 'src/app/core/utils/format-calendar-s
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import type { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
+import {
+    buildCalendarOptions,
+    CalendarOption,
+    encodeCalendarSelection,
+} from 'src/app/shared/calendar-selection/calendar-selection.util';
 import type { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import {
     FilterChipOption,
@@ -84,12 +90,17 @@ export class TrainDiagramControllerComponent {
     readonly #agencyListState = inject(AgencyListState);
 
     readonly calendarId = input<string | null>(null);
+    /** 選んでいる臨時ダイヤ（定期なら null） */
+    readonly specialId = input<string | null>(null);
+    /** ダイヤの欄に定期の下に並べる臨時ダイヤ */
+    readonly specials = input<SpecialCalendarDetailsDto[]>([]);
     /** 日付モードで開いている日（yyyy-MM-dd）。ダイヤで開いているときは null */
     readonly date = input<string | null>(null);
     readonly selectedRouteIds = input<string[]>([]);
     readonly directionFilter = input<DiagramDirectionFilter>('both');
     readonly showNowButton = input<boolean>(false);
 
+    /** 選んだ行の値（定期は `P`、臨時は `P:S`。`encodeCalendarSelection`） */
     readonly calendarIdChange = output<string>();
     readonly modeChange = output<'calendar' | 'date'>();
     /** 選んだ日（yyyy-MM-dd） */
@@ -146,13 +157,32 @@ export class TrainDiagramControllerComponent {
         buildRouteOptions(this.routes(), this.agencies()),
     );
 
-    /** 選んでいるダイヤ。選択肢を作る前（lazy-options）の select の表示にも使う。 */
-    readonly selectedCalendar = computed(() =>
-        this.calendars().find((c) => c.calendarId === this.calendarId()),
+    /** 欄の並び（定期の直後にその臨時）。運用表と同じ */
+    readonly calendarOptions = computed(() =>
+        buildCalendarOptions(this.calendars(), this.specials()),
     );
+    /** 欄の値（`encodeCalendarSelection`） */
+    readonly selectedCalendarValue = computed(() => {
+        const calendarId = this.calendarId();
+        return calendarId === null
+            ? null
+            : encodeCalendarSelection({
+                  calendarId,
+                  specialId: this.specialId(),
+              });
+    });
+    /** 選んでいる行。選択肢を作る前（lazy-options）の select の表示にも使う。 */
+    readonly selectedOption = computed(() => {
+        const value = this.selectedCalendarValue();
+        return this.calendarOptions().find((option) => option.value === value);
+    });
     readonly calendarLabel = computed(() => {
-        const calendar = this.selectedCalendar();
-        return calendar ? formatCalendarSummaryLabel(calendar) : 'ダイヤ未選択';
+        const option = this.selectedOption();
+        if (!option) return 'ダイヤ未選択';
+        const label = formatCalendarSummaryLabel(option.calendar);
+        return option.special
+            ? `${label} ${option.special.calendarName}`
+            : label;
     });
 
     /**
@@ -167,8 +197,15 @@ export class TrainDiagramControllerComponent {
         return formatHourLabel((hour - DIAGRAM_START_HOUR) * 60);
     }
 
-    onCalendarChange(calendarId: string): void {
-        this.calendarIdChange.emit(calendarId);
+    onCalendarChange(value: string): void {
+        this.calendarIdChange.emit(value);
+    }
+
+    /** select の各行の文言。臨時は名前だけ（字下げは html） */
+    optionLabel(option: CalendarOption): string {
+        return option.special
+            ? option.special.calendarName
+            : this.calendarSummaryLabel(option.calendar);
     }
 
     onRouteChange(values: FilterChipValue[]): void {

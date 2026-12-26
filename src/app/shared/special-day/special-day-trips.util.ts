@@ -1,3 +1,4 @@
+import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
 import { SpecialTripContext } from '../special-trip-note/special-trip-note.util';
 
 /** 臨時ダイヤ S の日に走る列車を選ぶための、S と開いた定期ダイヤに結んだ臨時の情報 */
@@ -20,6 +21,33 @@ export function specialDayFilterOf(
     return {
         specialId,
         specialCalendarIds: new Set(context.specials.map((s) => s.calendarId)),
+        replacedTripIds: new Set(special.replacedTripIds),
+    };
+}
+
+/**
+ * 臨時ダイヤの一覧から作る。文脈（SpecialTripContext）を持たないページ用。
+ * specialCalendarIds は親に calendarId を持つ臨時の id（S を含む）。S が一覧に無い・specialId が null なら null
+ */
+export function specialDayFilterFromList(
+    specials: readonly SpecialCalendarDetailsDto[],
+    calendarId: string,
+    specialId: string | null,
+): SpecialDayFilter | null {
+    if (!specialId) return null;
+    const special = specials.find((s) => s.calendarId === specialId);
+    if (!special) return null;
+    return {
+        specialId,
+        specialCalendarIds: new Set(
+            specials
+                .filter(
+                    (s) =>
+                        s.calendarId === specialId ||
+                        s.parentCalendarIds.includes(calendarId),
+                )
+                .map((s) => s.calendarId),
+        ),
         replacedTripIds: new Set(special.replacedTripIds),
     };
 }

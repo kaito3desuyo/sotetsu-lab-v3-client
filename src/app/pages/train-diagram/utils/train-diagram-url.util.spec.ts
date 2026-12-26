@@ -9,6 +9,7 @@ const CAL = '11111111-1111-4111-8111-111111111111';
 const TODAY = '2026-11-16';
 const ROUTE_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ROUTE_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const SPECIAL = '33333333-3333-4333-8333-333333333333';
 const ROUTE_UNKNOWN = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 /** 12:00 の今。defaultStartMinute は 11:30 の位置（04:00 起点で 450 分） */
@@ -376,5 +377,67 @@ describe('formatTrainDiagramParams', () => {
         expect(formatTrainDiagramParams(params)['route_ids']).toBe(
             `${ROUTE_A},${ROUTE_B}`,
         );
+    });
+});
+
+describe('special_id（臨時ダイヤ）', () => {
+    it('calendar_id と special_id を読み、書き換えない', () => {
+        const { params, needsReplace } = parse({
+            ...full,
+            special_id: SPECIAL,
+        });
+
+        expect(needsReplace).toBe(false);
+        expect(params).toMatchObject({
+            notFound: false,
+            calendarId: CAL,
+            specialId: SPECIAL,
+            date: null,
+        });
+    });
+
+    it('special_id が無ければ null', () => {
+        expect(parse(full).params.specialId).toBeNull();
+    });
+
+    it('special_id だけ（calendar_id が無い）は見つからない', () => {
+        expect(
+            parse({ ...full, calendar_id: '', special_id: SPECIAL }).params
+                .notFound,
+        ).toBe(true);
+        expect(
+            parse({ route_ids: ROUTE_A, time: '0600', special_id: SPECIAL })
+                .params.notFound,
+        ).toBe(true);
+    });
+
+    it('special_id と date が両方あれば見つからない', () => {
+        expect(
+            parse({ ...full, special_id: SPECIAL, date: '2027-03-19' }).params
+                .notFound,
+        ).toBe(true);
+    });
+
+    it('UUID でない special_id は見つからない', () => {
+        expect(parse({ ...full, special_id: 'abc' }).params.notFound).toBe(
+            true,
+        );
+    });
+
+    it('空の special_id は取り除く対象で、定期として読む', () => {
+        const { params, needsReplace } = parse({ ...full, special_id: '' });
+
+        expect(params.specialId).toBeNull();
+        expect(needsReplace).toBe(true);
+        expect(formatTrainDiagramParams(params)['special_id']).toBeUndefined();
+    });
+
+    it('書き戻すとき special_id を残す', () => {
+        const { params } = parse({ calendar_id: CAL, special_id: SPECIAL });
+
+        expect(formatTrainDiagramParams(params)).toMatchObject({
+            calendar_id: CAL,
+            special_id: SPECIAL,
+        });
     });
 });

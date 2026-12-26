@@ -29,6 +29,8 @@ export interface TrainDiagramParams {
     notFound: boolean;
     /** ダイヤで開くときのダイヤ。日付モードでは null */
     calendarId: string | null;
+    /** 選んだ臨時ダイヤ（定期なら null）。calendar_id（親の定期ダイヤ）と一緒に使う */
+    specialId: string | null;
     /** 日付モードで開く日（yyyy-MM-dd）。ダイヤで開くときは null（calendar_id があれば date は使わない） */
     date: string | null;
     /** calendar_id も date も無い（今日の日付モード。URL には日付を書き戻さない） */
@@ -77,6 +79,11 @@ export function parseTrainDiagramParams(
         opts,
     );
     const dateParam = readUrlParam(paramMap.get('date'), parseDateKey, opts);
+    const specialIdParam = readUrlParam(
+        paramMap.get('special_id'),
+        parseUuid,
+        opts,
+    );
     const routeIdsParam = readUrlParam(
         paramMap.get('route_ids'),
         parseRouteIds,
@@ -106,11 +113,15 @@ export function parseTrainDiagramParams(
         [
             calendarIdParam,
             dateParam,
+            specialIdParam,
             routeIdsParam,
             directionParam,
             timeParam,
             windowParam,
         ].some((param) => param.kind === 'invalid') ||
+        // 臨時は親の定期ダイヤと一緒に指す。date とは一緒に使わない
+        (specialIdParam.kind === 'ok' &&
+            (calendarIdParam.kind !== 'ok' || dateParam.kind === 'ok')) ||
         (routeIdsParam.kind === 'ok' &&
             defaults.knownRouteIds.size > 0 &&
             routeIdsParam.value.some((id) => !defaults.knownRouteIds.has(id)));
@@ -119,6 +130,10 @@ export function parseTrainDiagramParams(
     // どちらも無ければ今日の日付モード
     const calendarId =
         calendarIdParam.kind === 'ok' ? calendarIdParam.value : null;
+    const specialId =
+        calendarId && specialIdParam.kind === 'ok'
+            ? specialIdParam.value
+            : null;
     const implicitToday =
         calendarIdParam.kind !== 'ok' && dateParam.kind !== 'ok';
     const date = calendarId
@@ -139,7 +154,8 @@ export function parseTrainDiagramParams(
     // calendar_id= や date= のように、値が空で書かれている（取り除く対象）
     const hasBlankSelector =
         (calendarIdParam.kind === 'missing' && paramMap.has('calendar_id')) ||
-        (dateParam.kind === 'missing' && paramMap.has('date'));
+        (dateParam.kind === 'missing' && paramMap.has('date')) ||
+        (specialIdParam.kind === 'missing' && paramMap.has('special_id'));
     const hasMissing =
         hasBlankSelector ||
         routeIdsParam.kind === 'missing' ||
@@ -150,6 +166,7 @@ export function parseTrainDiagramParams(
         params: {
             notFound,
             calendarId,
+            specialId,
             date,
             implicitToday,
             routeIds,
@@ -172,11 +189,15 @@ export function formatTrainDiagramParams(params: TrainDiagramParams): Params {
     // 開くときの指定（calendar_id・date）は、書かれていたとおりに残す。無いものは補わない
     const result: Params = { ...params.rest };
     delete result['calendar_id'];
+    delete result['special_id'];
     if (params.implicitToday) {
         delete result['date'];
     }
     if (params.calendarId) {
         result['calendar_id'] = params.calendarId;
+        if (params.specialId) {
+            result['special_id'] = params.specialId;
+        }
     }
     result['route_ids'] = params.routeIds.join(',');
     result['time'] = formatTimeParam(params.startMinute);
