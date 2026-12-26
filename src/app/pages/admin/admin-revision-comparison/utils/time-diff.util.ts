@@ -46,6 +46,8 @@ export function buildTimeDiffRows(
 
     const rows: TimeDiffRow[] = [];
     const rowOfCurrent = new Map<number, TimeDiffRow>();
+    // 新しい側での位置が、これまでの対応した駅より前なら順が入れ替わっている
+    let furthest = -1;
     occurrenceKeys(prev).forEach((key, i) => {
         const j = currByKey.get(key);
         const cur = j === undefined ? null : curr[j];
@@ -53,16 +55,20 @@ export function buildTimeDiffRows(
             stationId: prev[i].stationId,
             previous: prev[i],
             current: cur,
-            differs: cur === null || !sameTime(prev[i], cur),
+            differs:
+                cur === null ||
+                j === undefined ||
+                j < furthest ||
+                !sameTime(prev[i], cur),
         };
         rows.push(row);
         if (j !== undefined) {
             matched.add(j);
             rowOfCurrent.set(j, row);
+            furthest = Math.max(furthest, j);
         }
     });
 
-    let leading = 0;
     curr.forEach((cur, j) => {
         if (matched.has(j)) return;
         const row: TimeDiffRow = {
@@ -72,7 +78,8 @@ export function buildTimeDiffRows(
             differs: true,
         };
         const before = j === 0 ? undefined : rowOfCurrent.get(j - 1);
-        const at = before === undefined ? leading++ : rows.indexOf(before) + 1;
+        // 先頭より前の駅は j = 0 のときだけ。続く駅は直前に入れた行の後ろへ付く
+        const at = before === undefined ? 0 : rows.indexOf(before) + 1;
         rows.splice(at, 0, row);
         rowOfCurrent.set(j, row);
     });

@@ -119,6 +119,32 @@ describe('buildTimeDiffRows', () => {
         expect(rows[2].current?.arrivalTime).toBe('06:30:00');
     });
 
+    it('停車順だけが違えば、順が入れ替わった駅に印が付く', () => {
+        const rows = buildTimeDiffRows(
+            [time('A', 1), time('B', 2), time('C', 3)],
+            [time('A', 1), time('C', 2), time('B', 3)],
+        );
+        expect(rows.map((r) => r.stationId)).toEqual(['A', 'B', 'C']);
+        expect(rows.map((r) => r.differs)).toEqual([false, false, true]);
+    });
+
+    it('順が違う組に新しい側だけの駅が混ざっても、その直前の駅の直後に入る', () => {
+        const rows = buildTimeDiffRows(
+            [time('A', 1), time('B', 2), time('C', 3)],
+            [time('A', 1), time('X', 2), time('C', 3), time('B', 4)],
+        );
+        expect(rows.map((r) => r.stationId)).toEqual(['A', 'X', 'B', 'C']);
+        expect(rows.map((r) => r.differs)).toEqual([false, true, false, true]);
+    });
+
+    it('順が同じで途中の駅が抜けても、後ろの駅には印が付かない', () => {
+        const rows = buildTimeDiffRows(
+            [time('A', 1), time('B', 2), time('C', 3)],
+            [time('A', 1), time('C', 2)],
+        );
+        expect(rows.map((r) => r.differs)).toEqual([false, true, false]);
+    });
+
     it('入力を書き換えない', () => {
         const prev = [time('B', 2), time('A', 1)];
         buildTimeDiffRows(prev, [time('A', 1)]);
