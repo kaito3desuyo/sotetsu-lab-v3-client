@@ -1,7 +1,7 @@
 <!-- 駅 1 つぶんの着・発と、通過・乗車なしなどの扱い。何も無い駅も「—」で残す -->
 <ng-template #sideTemplate let-side>
     <span
-        class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-2 tw-tabular-nums"
+        class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-2 tw-tabular-nums"
     >
         @if (
             side.arrival === null &&
@@ -27,10 +27,10 @@
 <!-- 前か新の 1 側。駅が無い側は「なし」 -->
 <ng-template #labelledSide let-label="label" let-side="side">
     <span
-        class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-1"
+        class="tw-flex tw-min-w-0 tw-flex-row tw-items-baseline tw-gap-x-1"
         data-testid="comparison-side"
     >
-        <span class="tw-text-xs tw-text-muted">{{ label }}</span>
+        <span class="tw-shrink-0 tw-text-xs tw-text-muted">{{ label }}</span>
         @if (side !== null) {
             <ng-container
                 *ngTemplateOutlet="sideTemplate; context: { $implicit: side }"
@@ -208,7 +208,7 @@
                                     <!-- 狭い幅は、1 行目に駅と印、2 行目に前と新（同じ幅の 2 列）。
                                          広い幅は、駅・前・新・印の固定の列で、行ごとに揃える -->
                                     <li
-                                        class="tw-m-0 tw-grid tw-min-w-0 tw-grid-cols-2 tw-items-baseline tw-gap-x-3 tw-gap-y-0 tw-border-0 tw-border-l-2 tw-border-solid tw-pl-2 tw-text-sm tw-leading-6 md:tw-grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)_14rem]"
+                                        class="tw-m-0 tw-grid tw-min-w-0 tw-grid-cols-2 tw-items-baseline tw-gap-x-3 tw-gap-y-0 tw-border-0 tw-border-l-2 tw-border-solid tw-pl-2 tw-text-sm tw-leading-6 md:tw-grid-cols-[7rem_12rem_12rem_14rem]"
                                         [class]="
                                             line.differs
                                                 ? 'tw-border-accent-deep'

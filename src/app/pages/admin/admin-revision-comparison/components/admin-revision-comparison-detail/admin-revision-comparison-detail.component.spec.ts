@@ -726,6 +726,41 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             ).toBeNull();
         });
 
+        it('広い幅は、前と新の列を 12rem の固定にして、駅・前・新・印を左に寄せる', () => {
+            const el = changed([
+                time('t-8005', ST_EBINA, 1, null, '06:05:00'),
+                time('t-8005', ST_FUTAMATA, 2, null, '06:20:00'),
+                time('t-8005', ST_YOKOHAMA, 3, '06:41:00', null),
+            ]);
+
+            for (const line of all(el, 'comparison-time')) {
+                expect(line.className).toContain(
+                    'md:tw-grid-cols-[7rem_12rem_12rem_14rem]',
+                );
+                expect(line.className).not.toContain('1fr');
+            }
+        });
+
+        it('前・新の字と時刻は 2 つの要素で、時刻は字の横で折り返す（字だけが 1 行に残らない）', () => {
+            const el = changed([
+                time('t-8005', ST_EBINA, 1, null, '06:05:00'),
+                time('t-8005', ST_FUTAMATA, 2, '06:20:00', '06:21:00'),
+                time('t-8005', ST_YOKOHAMA, 3, '06:41:00', null),
+            ]);
+
+            for (const side of all(el, 'comparison-side')) {
+                expect(side).not.toHaveClass('tw-flex-wrap');
+                expect(side).toHaveClass('tw-flex-row');
+                const [label, times] = Array.from(
+                    side.children,
+                ) as HTMLElement[];
+                expect(label).toHaveClass('tw-shrink-0');
+                expect(times).toHaveClass('tw-min-w-0');
+                expect(times).toHaveClass('tw-flex-1');
+                expect(times).toHaveClass('tw-flex-wrap');
+            }
+        });
+
         it('違う駅の印は、色のほかに読み上げられる字を持つ', () => {
             const el = changed([
                 time('t-8005', ST_EBINA, 1, null, '06:06:00'),

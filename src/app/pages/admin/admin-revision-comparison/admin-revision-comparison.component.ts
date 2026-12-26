@@ -129,12 +129,13 @@ function rowTrips(row: RevisionRow): TripSummaryDto[] {
         : row.group.trips.map((pair) => pair.previous);
 }
 
-/** 前のダイヤとの照合ページ（編集者・管理者向け）。前のダイヤの列車をグループごとに並べる */
+/** 状態の札の字を、「（」の前で分ける。折り返す場所をそこだけにするため */
 function splitBeforeParen(label: string): string[] {
     const at = label.indexOf('（');
     return at <= 0 ? [label] : [label.slice(0, at), label.slice(at)];
 }
 
+/** 前のダイヤとの照合ページ（編集者・管理者向け）。前のダイヤの列車をグループごとに並べる */
 @Component({
     selector: 'app-admin-revision-comparison',
     templateUrl: './admin-revision-comparison.component.html',
