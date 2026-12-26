@@ -407,11 +407,10 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         it('運用の欄は、列車番号を含む名前を持つ（列車が 1 本でも 2 本以上でも）', () => {
             const one1 = singleRemaining();
             let el = setup({ row: one1.row, detail: one1.detail });
-            expect(
-                (one(el, 'comparison-operation') as HTMLElement).getAttribute(
-                    'aria-label',
-                ),
-            ).toBe('6002 の運用番号');
+            expect(one(el, 'comparison-operation')).toHaveAttribute(
+                'aria-label',
+                '6002 の運用番号',
+            );
             fixture.destroy();
             TestBed.resetTestingModule();
 
