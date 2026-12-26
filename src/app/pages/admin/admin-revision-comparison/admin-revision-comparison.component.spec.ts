@@ -1,9 +1,9 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -663,7 +663,7 @@ describe('AdminRevisionComparisonComponent', () => {
             await fixture.whenStable();
         }
         const http = (status: number, error: unknown = null) =>
-            new HttpErrorResponse({ status, error });
+            new FetchError(status, 'x', {}, null, error);
 
         beforeEach(() => {
             jest.spyOn(console, 'error').mockImplementation(() => undefined);

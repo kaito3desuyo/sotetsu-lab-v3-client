@@ -6,6 +6,7 @@ import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Subject, of, throwError } from 'rxjs';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
@@ -453,11 +454,8 @@ describe('AdminSpecialTimetableComponent', () => {
     });
 
     describe('編集の保存', () => {
-        const unprocessable = (message: string): HttpErrorResponse =>
-            new HttpErrorResponse({
-                status: 422,
-                error: { message, statusCode: 422 },
-            });
+        const unprocessable = (message: string): FetchError =>
+            new FetchError(422, 'x', {}, null, { message, statusCode: 422 });
         const openEdit =
             async (): Promise<AdminSpecialTimetableFormComponent> => {
                 click('special-edit', fixture.nativeElement);
@@ -723,11 +721,8 @@ describe('AdminSpecialTimetableComponent', () => {
             createdAt: '',
             updatedAt: '',
         };
-        const unprocessable = (message: string): HttpErrorResponse =>
-            new HttpErrorResponse({
-                status: 422,
-                error: { message, statusCode: 422 },
-            });
+        const unprocessable = (message: string): FetchError =>
+            new FetchError(422, 'x', {}, null, { message, statusCode: 422 });
 
         beforeEach(async () => {
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -839,9 +834,8 @@ describe('AdminSpecialTimetableComponent', () => {
             calendarService.createSpecial.mockReturnValue(
                 throwError(
                     () =>
-                        new HttpErrorResponse({
-                            status: 422,
-                            error: { message: '日付が親の期間の外です' },
+                        new FetchError(422, 'x', {}, null, {
+                            message: '日付が親の期間の外です',
                         }),
                 ),
             );
@@ -867,9 +861,8 @@ describe('AdminSpecialTimetableComponent', () => {
             calendarService.setReplacedTrips.mockReturnValue(
                 throwError(
                     () =>
-                        new HttpErrorResponse({
-                            status: 422,
-                            error: { message: '列車が運用で使われています' },
+                        new FetchError(422, 'x', {}, null, {
+                            message: '列車が運用で使われています',
                         }),
                 ),
             );
@@ -926,12 +919,9 @@ describe('AdminSpecialTimetableComponent', () => {
         calendarService.deleteSpecial.mockReturnValue(
             throwError(
                 () =>
-                    new HttpErrorResponse({
-                        status: 422,
-                        error: {
-                            message: '臨時ダイヤの列車が残っています',
-                            statusCode: 422,
-                        },
+                    new FetchError(422, 'x', {}, null, {
+                        message: '臨時ダイヤの列車が残っています',
+                        statusCode: 422,
                     }),
             ),
         );

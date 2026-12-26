@@ -1,8 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { RegularTimetableDto } from 'src/app/libs/calendar/usecase/dtos/regular-timetable.dto';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
@@ -150,9 +150,8 @@ describe('AdminHolidaysAddComponent', () => {
             of({
                 ok: false,
                 partial: true,
-                error: new HttpErrorResponse({
-                    status: 422,
-                    error: { message: '祝日を足せません' },
+                error: new FetchError(422, 'x', {}, null, {
+                    message: '祝日を足せません',
                 }),
             }),
         );

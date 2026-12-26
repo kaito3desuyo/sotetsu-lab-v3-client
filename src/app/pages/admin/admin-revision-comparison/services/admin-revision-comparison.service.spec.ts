@@ -1,6 +1,17 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import {
+    HTTP_INTERCEPTORS,
+    HttpClient,
+    provideHttpClient,
+    withInterceptorsFromDi,
+} from '@angular/common/http';
+import {
+    HttpTestingController,
+    provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
+import { FetchError } from 'src/app/core/classes/custom-error';
+import { FetchErrorInterceptor } from 'src/app/core/interceptors/fetch-error.interceptor';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { RegularTimetableDto } from 'src/app/libs/calendar/usecase/dtos/regular-timetable.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -1072,7 +1083,7 @@ describe('AdminRevisionComparisonService', () => {
 
         it('失敗した書き込みは、エラーをそのまま流し、行を開いたままにする。取り直しはしない', () => {
             load('gA');
-            const failure = new HttpErrorResponse({ status: 500 });
+            const failure = new FetchError(500, 'x');
             tripBlockService.copyToRevision.mockReturnValue(
                 throwError(() => failure),
             );
@@ -1091,7 +1102,7 @@ describe('AdminRevisionComparisonService', () => {
 
         it('409 は、照合を取り直してからエラーをそのまま流す', () => {
             load('gA');
-            const conflict = new HttpErrorResponse({ status: 409 });
+            const conflict = new FetchError(409, 'x');
             const refetch = new Subject<RevisionComparisonDto>();
             tripBlockService.copyToRevision.mockReturnValue(
                 throwError(() => conflict),
@@ -1118,7 +1129,7 @@ describe('AdminRevisionComparisonService', () => {
 
         it('409 でも、待つ間に条件が変わっていたら、照合は取り直さずエラーだけ流す', () => {
             load('gA');
-            const conflict = new HttpErrorResponse({ status: 409 });
+            const conflict = new FetchError(409, 'x');
             const request = new Subject<void>();
             tripBlockService.copyToRevision.mockReturnValue(request);
             let error: unknown;
@@ -1186,7 +1197,7 @@ describe('AdminRevisionComparisonService', () => {
 
         it('失敗したらエラーをそのまま流し、行を開いたままにする', () => {
             load('gA');
-            const failure = new HttpErrorResponse({ status: 500 });
+            const failure = new FetchError(500, 'x');
             calendarService.updateDismissedTrips.mockReturnValue(
                 throwError(() => failure),
             );
@@ -1266,6 +1277,67 @@ describe('AdminRevisionComparisonService', () => {
         const result: Observable<void> = service.dismiss(row('gA'));
         expect(result).toBeDefined();
         expect(calendarService.updateDismissedTrips).not.toHaveBeenCalled();
+        expect(store.saving()).toBe(false);
+    });
+});
+
+describe('AdminRevisionComparisonService（HttpClient と FetchErrorInterceptor を通す）', () => {
+    it('409 は FetchError で届き、照合を取り直してからそのエラーを流す', () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(withInterceptorsFromDi()),
+                provideHttpClientTesting(),
+                // app.config.ts と同じく、FetchErrorInterceptor を登録する
+                {
+                    provide: HTTP_INTERCEPTORS,
+                    useClass: FetchErrorInterceptor,
+                    multi: true,
+                },
+                AdminRevisionComparisonService,
+                {
+                    provide: CalendarService,
+                    useValue: { findManyRegular: jest.fn() },
+                },
+                {
+                    provide: OperationService,
+                    useValue: { findManyByCalendarId: jest.fn() },
+                },
+            ],
+        });
+        const service = TestBed.inject(AdminRevisionComparisonService);
+        const store = TestBed.inject(AdminRevisionComparisonStore);
+        const controller = TestBed.inject(HttpTestingController);
+        expect(TestBed.inject(HttpClient)).toBeDefined();
+        store.setCondition({ calendarId: 'c1', tripDirection: 0 });
+        store.setComparison(BEFORE);
+        store.startOpen('gA', []);
+        store.setDetail(
+            { key: 'gA', previous: block('gA'), current: [] },
+            false,
+        );
+        const gA = store.rows().find((r) => r.key === 'gA') as RevisionRow;
+        let error: unknown;
+
+        service
+            .copyAsSame(gA, new Map())
+            .subscribe({ error: (e: unknown) => (error = e) });
+        controller
+            .expectOne((r) => r.url.endsWith('/gA/copy-to-revision'))
+            .flush(
+                { message: 'ほかの人が入力しました', statusCode: 409 },
+                { status: 409, statusText: 'Conflict' },
+            );
+
+        // 照合を取り直してから、エラーを流す
+        expect(error).toBeUndefined();
+        const refetch = controller.expectOne((r) =>
+            r.url.endsWith('/revision-comparison'),
+        );
+        refetch.flush(comparison({ gA: entered('gA', '06:00:00') }));
+        expect(error).toBeInstanceOf(FetchError);
+        expect((error as FetchError).statusCode).toBe(409);
+        expect(store.rows().find((r) => r.key === 'gA')?.status).toBe('same');
         expect(store.saving()).toBe(false);
     });
 });

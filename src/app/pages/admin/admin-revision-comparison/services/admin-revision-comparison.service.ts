@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
     AsyncSubject,
@@ -16,6 +15,7 @@ import {
     switchMap,
     take,
 } from 'rxjs/operators';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
 import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
@@ -363,8 +363,8 @@ export class AdminRevisionComparisonService {
                     error: (error: unknown) => {
                         this.#store.setSaving(false);
                         if (
-                            error instanceof HttpErrorResponse &&
-                            error.status === 409 &&
+                            error instanceof FetchError &&
+                            error.statusCode === 409 &&
                             isSameCondition()
                         ) {
                             // ほかの人が先に入れた。見えている一覧を直してから知らせる

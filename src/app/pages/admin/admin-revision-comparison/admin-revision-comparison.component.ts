@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { isPlatformServer } from '@angular/common';
 import {
     ChangeDetectionStrategy,
@@ -24,6 +23,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import {
     formatCalendarSummaryLabel,
@@ -543,7 +543,7 @@ export class AdminRevisionComparisonComponent {
     }
 
     #notifyWriteError(error: unknown, kind: WriteKind): void {
-        if (error instanceof HttpErrorResponse && error.status === 409) {
+        if (error instanceof FetchError && error.statusCode === 409) {
             // サービスが一覧を取り直してから、この失敗を流す。取り直しに失敗していれば画面に出る行が伝える
             this.#notification.open(CONFLICT_TEXT, 'OK');
             return;
