@@ -5,7 +5,7 @@ import {
     makeStateKey,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject, firstValueFrom, of, throwError } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
@@ -277,6 +277,37 @@ describe('SpecialTripNoteService', () => {
                 scope.idsByCalendarId.get('p'),
             );
             expect(scope.operations).toHaveLength(2);
+        });
+
+        it('specialId を渡したときも、文脈（context$）を購読する', async () => {
+            let subscribed = 0;
+            const { service } = setup(
+                () =>
+                    new Observable((subscriber) => {
+                        subscribed++;
+                        subscriber.next([special({ calendarId: 's1' })]);
+                        subscriber.complete();
+                    }),
+                jest.fn(() => of([] as never[])),
+                [
+                    {
+                        provide: OperationService,
+                        useValue: {
+                            findManyByCalendarId: jest.fn(() => of([])),
+                        },
+                    },
+                ],
+            );
+
+            await firstValueFrom(
+                service.fetchOperationScope(
+                    'reg',
+                    service.fetchContext(weekdayCalendar),
+                    's1',
+                ),
+            );
+
+            expect(subscribed).toBe(1);
         });
 
         it('臨時が無い・一覧が取れない（null）ときは、定期の運用だけを返す', async () => {

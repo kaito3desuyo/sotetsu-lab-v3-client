@@ -11,6 +11,9 @@ import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.ser
 import { TimetableAllLineStore } from '../stores/timetable-all-line.store';
 import { TimetableAllLineService } from './timetable-all-line.service';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
+import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
+import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
+import { OperationService } from 'src/app/libs/operation/usecase/operation.service';
 import { SpecialTripNoteService } from 'src/app/shared/special-trip-note/special-trip-note.service';
 import { SpecialTripContext } from 'src/app/shared/special-trip-note/special-trip-note.util';
 
@@ -462,5 +465,58 @@ describe('Service: TimetableAllLineService の臨時の文脈の取り直し', (
             } as CalendarDetailsDto)
             .subscribe();
         expect(fetchOperationScope.mock.calls[1][2]).toBeNull();
+    });
+});
+
+describe('TimetableAllLineService の文脈の取得（S）', () => {
+    it('S を選ぶと、文脈を store に入れずとも fetchContext を通して臨時の一覧を取り、store に入る', async () => {
+        const findManySpecial = jest.fn(() =>
+            of([
+                {
+                    calendarId: 'sp-1',
+                    serviceId: 's',
+                    calendarName: '埼スタ臨',
+                    startDate: '2026-01-01',
+                    endDate: null,
+                    parentCalendarIds: ['cal-1'],
+                    operationMode: 'replace',
+                    operatingDates: [],
+                    replacedTripIds: [],
+                },
+            ]),
+        );
+        TestBed.configureTestingModule({
+            providers: [
+                TimetableAllLineService,
+                { provide: ServiceService, useValue: {} },
+                { provide: TripBlockService, useValue: {} },
+                { provide: ServiceListState, useValue: {} },
+                { provide: CalendarService, useValue: { findManySpecial } },
+                {
+                    provide: CalendarDateService,
+                    useValue: { findMany: jest.fn(() => of([])) },
+                },
+                {
+                    provide: OperationService,
+                    useValue: { findManyByCalendarId: jest.fn(() => of([])) },
+                },
+            ],
+        });
+        const service = TestBed.inject(TimetableAllLineService);
+        const store = TestBed.inject(TimetableAllLineStore);
+        store.setCalendarSelection({ calendarId: 'cal-1', specialId: 'sp-1' });
+
+        await lastValueFrom(
+            service.fetchSpecialTripContext({
+                calendarId: 'cal-1',
+                startDate: '2026-01-01',
+                endDate: null,
+            } as CalendarDetailsDto),
+        );
+
+        expect(findManySpecial).toHaveBeenCalledWith({
+            parentCalendarId: 'cal-1',
+        });
+        expect(store.specialTripContext()?.openCalendarId).toBe('cal-1');
     });
 });
