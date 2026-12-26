@@ -28,8 +28,8 @@ import {
                 type="button"
                 mat-icon-button
                 class="-tw-m-2 !tw-h-10 !tw-w-10 !tw-p-2"
-                [class.tw-text-accent-deep]="isFavorite()"
-                [class.tw-text-muted]="!isFavorite()"
+                [class.!tw-text-accent-deep]="isFavorite()"
+                [class.!tw-text-muted]="!isFavorite()"
                 [disabled]="!ready()"
                 [attr.aria-pressed]="isFavorite()"
                 aria-label="お気に入り"

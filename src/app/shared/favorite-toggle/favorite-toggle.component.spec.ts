@@ -47,14 +47,16 @@ describe('FavoriteToggleComponent', () => {
         expect(button()?.getAttribute('aria-pressed')).toBe('false');
         expect(button()?.getAttribute('aria-label')).toBe('お気に入り');
         expect(button()?.textContent).toContain('star_border');
+        expect(button()?.classList).toContain('!tw-text-muted');
 
         button()?.click();
         fixture.detectChanges();
 
         expect(state.has('formation', '10707')).toBe(true);
         expect(button()?.getAttribute('aria-pressed')).toBe('true');
-        // 紙の上のオレンジの印は accent-deep（docs/design.md。tw-text-accent は段だけで DEFAULT が無く、効かない）
-        expect(button()?.classList).toContain('tw-text-accent-deep');
+        // 紙の上のオレンジの印は accent-deep（docs/design.md）。
+        // mat-icon-button の color が後から勝つので important を付ける（ほかのアイコンボタンと同じ）
+        expect(button()?.classList).toContain('!tw-text-accent-deep');
         expect(button()?.getAttribute('aria-label')).toBe('お気に入り');
         expect(button()?.textContent?.trim()).toBe('star');
 

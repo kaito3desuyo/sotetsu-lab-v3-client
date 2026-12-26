@@ -180,6 +180,8 @@ describe('DashboardFavoritesComponent', () => {
         const remove = el().querySelector<HTMLButtonElement>(
             'button[aria-label="10707 編成をお気に入りから削除"]',
         );
+        // mat-icon-button の color に負けないよう important で灰にする
+        expect(remove?.classList).toContain('!tw-text-muted');
         remove?.click();
         fixture.detectChanges();
 
