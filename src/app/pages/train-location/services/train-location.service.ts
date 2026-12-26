@@ -8,7 +8,10 @@ import { OperationService } from 'src/app/libs/operation/usecase/operation.servi
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
 import { RouteService } from 'src/app/libs/route/usecase/route.service';
 import { TripClassService } from 'src/app/libs/trip-class/usecase/trip-class.service';
-import { TRIP_BLOCK_TIMELINE_FIELDS } from 'src/app/libs/trip-block/usecase/trip-block-fields';
+import {
+    TRIP_BLOCK_TIMELINE_FIELDS,
+    TripBlockFields,
+} from 'src/app/libs/trip-block/usecase/trip-block-fields';
 import { TripBlockDetailsDto } from 'src/app/libs/trip-block/usecase/dtos/trip-block-details.dto';
 import { TripBlockService } from 'src/app/libs/trip-block/usecase/trip-block.service';
 import { SpecialCalendarListState } from 'src/app/global-states/special-calendar-list.state';
@@ -17,7 +20,6 @@ import {
     SpecialDayFilter,
     specialDayFilterFromList,
 } from 'src/app/shared/special-day/special-day-trips.util';
-import { TripBlockFields } from 'src/app/libs/trip-block/usecase/trip-block-fields';
 import { TrainLocationStore } from '../stores/train-location.store';
 import { attachTripClasses } from 'src/app/shared/attach-trip-classes.util';
 

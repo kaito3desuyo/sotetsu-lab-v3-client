@@ -170,7 +170,13 @@ export class TrainLocationComponent {
     });
     /** 運用番号のチップの開き方。今日のダイヤでなければ、見ているダイヤの形で開く */
     readonly operationLinkAt = computed<OperationTimetableLinkAt>(() =>
-        this.isTodaySelected() ? 'today' : { calendarId: this.calendarId() },
+        this.isTodaySelected()
+            ? 'today'
+            : {
+                  calendarId: this.calendarId(),
+                  // 臨時 S を選んでいるときだけ（定期の形は今までどおり）
+                  ...(this.specialId() ? { specialId: this.specialId() } : {}),
+              },
     );
 
     /** 現在時刻モードの 10 秒周期追従用。時刻指定モードでは参照しない。 */
@@ -599,6 +605,16 @@ export class TrainLocationComponent {
             });
     }
 
+    /** 圏外用の保存の条件。臨時を選んだときだけ specialId を足す（定期の保存の鍵は今までどおり） */
+    #offlineConditions(): Record<string, string | null> {
+        const specialId = this.#store.specialId();
+        return {
+            calendarId: this.#store.calendarId(),
+            ...(specialId ? { specialId } : {}),
+            routeId: this.#store.selectedRouteId(),
+        };
+    }
+
     #markNotFound(): void {
         // 取得を始めない遷移でも世代を進め、前の URL の遅れた取得の結果を捨てる
         this.#store.nextFetchSeq();
@@ -638,14 +654,7 @@ export class TrainLocationComponent {
         verifyCalendar?: boolean;
     }): Promise<void> {
         const seq = this.#store.nextFetchSeq();
-        const conditions = {
-            calendarId: this.#store.calendarId(),
-            // 臨時を選んだときだけ足す（定期の保存の鍵は今までどおり）
-            ...(this.#store.specialId()
-                ? { specialId: this.#store.specialId() }
-                : {}),
-            routeId: this.#store.selectedRouteId(),
-        };
+        const conditions = this.#offlineConditions();
         this.#store.enableLoading();
         this.#store.setHasFetchedTrainLocation(false);
         // 取れて「無い」と分かったときだけ true（確認の失敗は図の失敗にしない）
@@ -779,8 +788,7 @@ export class TrainLocationComponent {
         operationNumbers: readonly string[],
     ): Promise<void> {
         const conditions = {
-            calendarId: this.#store.calendarId(),
-            routeId: this.#store.selectedRouteId(),
+            ...this.#offlineConditions(),
             date: railwayDateKey(),
         };
         let fetched: boolean;
@@ -824,8 +832,7 @@ export class TrainLocationComponent {
         if (!operationNumbers.length) return;
 
         const conditions = {
-            calendarId: this.#store.calendarId(),
-            routeId: this.#store.selectedRouteId(),
+            ...this.#offlineConditions(),
             date: railwayDateKey(),
         };
         this.#store.enableLoading();

@@ -14,6 +14,10 @@ import { PageNotFound } from 'src/app/core/page-not-found/page-not-found';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { OperationPostCardService } from 'src/app/shared/operation-post-card/operation-post-card.service';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
+import { patchState } from '@ngrx/signals';
+import { unprotected } from '@ngrx/signals/testing';
+import { TodaysCalendarListState } from 'src/app/global-states/todays-calendar-list.state';
+import { ActiveCalendarDto } from 'src/app/libs/calendar/usecase/dtos/active-calendar.dto';
 import { setSpecialCalendars } from 'src/app/global-states/testing/set-special-calendars';
 import { setTodaysCalendars } from 'src/app/global-states/testing/set-todays-calendars';
 import { SpecialCalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/special-calendar-details.dto';
@@ -297,6 +301,19 @@ describe('TrainLocationComponent', () => {
         store.setCalendarId('cal-today');
         expect(component.operationLinkAt()).toBe('today');
         store.setCalendarId('cal-other');
+        expect(component.operationLinkAt()).toEqual({
+            calendarId: 'cal-other',
+        });
+    });
+
+    it('operationLinkAt: 臨時 S を選んでいるときは special_id も付け、定期の時刻指定には付けない', () => {
+        store.setCalendarId('cal-other');
+        store.setSpecialId('sp-1');
+        expect(component.operationLinkAt()).toEqual({
+            calendarId: 'cal-other',
+            specialId: 'sp-1',
+        });
+        store.setSpecialId(null);
         expect(component.operationLinkAt()).toEqual({
             calendarId: 'cal-other',
         });
@@ -874,6 +891,30 @@ describe('TrainLocationComponent の投稿後の取り直し', () => {
         expect(refetch).toHaveBeenCalledWith(['11']);
         expect(fetchTripBlocks).not.toHaveBeenCalled();
         expect(open).not.toHaveBeenCalled();
+    });
+
+    it('臨時 S を選んでいるときだけ、取り直した目撃の保存の条件に specialId を足す', async () => {
+        await setup(['cal-today']);
+        const injected = TestBed.inject(TrainLocationStore);
+        const save = jest.spyOn(injected, 'saveOfflineSnapshot');
+
+        TestBed.inject(OperationPostCardService).emitSubmitEvent();
+        await flush();
+        expect(save).toHaveBeenLastCalledWith(
+            'sightings',
+            expect.not.objectContaining({ specialId: expect.anything() }),
+        );
+
+        patchState(unprotected(TestBed.inject(TodaysCalendarListState)), {
+            todaysSpecials: [{ calendarId: 'sp-1' } as ActiveCalendarDto],
+        });
+        injected.setSpecialId('sp-1');
+        TestBed.inject(OperationPostCardService).emitSubmitEvent();
+        await flush();
+        expect(save).toHaveBeenLastCalledWith(
+            'sightings',
+            expect.objectContaining({ specialId: 'sp-1' }),
+        );
     });
 
     it('今日のダイヤでなければ何も取らない', async () => {

@@ -17,6 +17,23 @@ describe('operationTimetableLink', () => {
         ]);
     });
 
+    it('臨時 S を見ているダイヤの形は special_id を付ける。定期は付けない', () => {
+        expect(
+            operationTimetableLink('63', { calendarId: 'c1', specialId: 's1' }),
+        ).toEqual([
+            '/timetable',
+            'operation',
+            { operation_number: '63', calendar_id: 'c1', special_id: 's1' },
+        ]);
+        expect(
+            operationTimetableLink('63', { calendarId: 'c1', specialId: null }),
+        ).toEqual([
+            '/timetable',
+            'operation',
+            { operation_number: '63', calendar_id: 'c1' },
+        ]);
+    });
+
     it('今日の形は日付を付けず、ページが今日を補う（SSR の HTML に日付を焼き込まない）', () => {
         expect(operationTimetableLink('63', 'today')).toEqual([
             '/timetable',
