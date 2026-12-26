@@ -72,9 +72,10 @@
                 <app-operation-number-tag
                     [operationNumber]="operationNumber"
                     [link]="
-                        operationTimetableLink(operationNumber, {
-                            calendarId: operationLinkCalendar(),
-                        })
+                        operationTimetableLink(
+                            operationNumber,
+                            operationLinkAt()
+                        )
                     "
                 ></app-operation-number-tag>
             } @else {

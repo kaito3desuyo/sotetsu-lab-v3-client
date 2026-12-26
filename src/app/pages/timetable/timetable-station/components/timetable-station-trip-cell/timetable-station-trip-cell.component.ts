@@ -77,6 +77,8 @@ export class TimetableStationTripCellComponent {
 
     readonly trip = input.required<TripWithTimesDto>();
     readonly calendarId = input.required<CalendarDetailsDto['calendarId']>();
+    /** 見ている臨時ダイヤ S（無ければ null）。運用番号のリンクを親の定期と S の組にする */
+    readonly specialId = input<string | null>(null);
     readonly stationId = input.required<StationDetailsDto['stationId']>();
     readonly tripClasses = input.required<TripClassDetailsDto[]>();
     readonly stations = input.required<StationDetailsDto[]>();
@@ -84,14 +86,23 @@ export class TimetableStationTripCellComponent {
     /** 列車ごとに運用の行を選ぶ範囲（開いたダイヤと臨時ダイヤの運用）。無いときは先頭の行 */
     readonly operationScope = input<CalendarOperationScope | null>(null);
 
-    /** 運用番号のリンクが指すダイヤ（臨時の列車はその臨時） */
-    protected readonly operationLinkCalendar = computed(() =>
-        operationLinkCalendarId(
-            this.trip(),
-            this.operationScope(),
-            this.calendarId(),
-        ),
-    );
+    /**
+     * 運用番号のリンクが指すダイヤ。定期ダイヤを見ているときは臨時の列車はその臨時、
+     * 臨時ダイヤ S を選んでいるときは列車のダイヤにかかわらず親の定期と S の組
+     */
+    protected readonly operationLinkAt = computed(() => {
+        const specialId = this.specialId();
+        return specialId
+            ? { calendarId: this.calendarId(), specialId }
+            : {
+                  calendarId: operationLinkCalendarId(
+                      this.trip(),
+                      this.operationScope(),
+                      this.calendarId(),
+                  ),
+                  specialId: null,
+              };
+    });
 
     /**
      * 運用番号。列車のダイヤに合う運用の行から、番号を引く（臨時ダイヤの運用は範囲の運用から）。

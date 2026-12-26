@@ -66,6 +66,8 @@ export class TimetableOperationTripListComponent {
     readonly states = input<FormationRowProgress[]>([]);
     readonly stationNames = input<Record<string, string>>({});
     readonly calendarId = input<string | undefined>(undefined);
+    /** 見ている臨時ダイヤ S。calendarId（親の定期）と一緒にリンクへ引き継ぐ。無ければ null */
+    readonly specialId = input<string | null>(null);
     /** その日の臨時のダイヤの id。列車がこの中のダイヤなら、種別の左隣に ◆ を出す */
     readonly specialCalendarIds = input<ReadonlySet<string>>(new Set());
     /** 見ている日 'yyyy-MM-dd'。編成番号をその日の編成別時刻表へのリンクにする。ダイヤの形では null */
@@ -75,7 +77,12 @@ export class TimetableOperationTripListComponent {
     protected readonly operationLinkAt = computed<OperationTimetableLinkAt>(
         () => {
             const date = this.date();
-            return date ? { date } : { calendarId: this.calendarId() };
+            return date
+                ? { date }
+                : {
+                      calendarId: this.calendarId(),
+                      specialId: this.specialId(),
+                  };
         },
     );
     protected readonly operationTimetableLink = operationTimetableLink;
