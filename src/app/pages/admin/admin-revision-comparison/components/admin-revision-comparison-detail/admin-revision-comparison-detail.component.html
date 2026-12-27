@@ -296,6 +296,21 @@
             }
 
             @if (actions(); as a) {
+                @if (cautions().length > 0) {
+                    <!-- ボタンのすぐ前に置き、押す前に目に入るようにする -->
+                    <ul
+                        class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-1 tw-p-0"
+                    >
+                        @for (caution of cautions(); track caution) {
+                            <li
+                                class="tw-m-0 tw-text-sm tw-font-bold tw-text-accent-deep"
+                                data-testid="comparison-caution"
+                            >
+                                {{ caution }}
+                            </li>
+                        }
+                    </ul>
+                }
                 <!-- ボタンはグループにつき 1 組。最後に置く -->
                 <div
                     class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-2"

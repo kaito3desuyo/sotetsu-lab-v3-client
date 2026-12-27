@@ -782,6 +782,18 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(inRow(el, 'gR1', 'comparison-same')).toBeEnabled();
         });
 
+        it('始発駅と時刻が同じ「新しい列車」があれば、開いた行に注意を出す', async () => {
+            const data = comparison();
+            data.addedTrips.push(summary('6001K', 'cur-dup', '06:05:00'));
+            const el = await setup(undefined, { data });
+
+            await open(el, 'gR1');
+
+            expect(text(inRow(el, 'gR1', 'comparison-caution'))).toContain(
+                '6001 と始発駅・時刻が同じ 6001K',
+            );
+        });
+
         it('時刻を取れなかったら「再読み込み」だけが出て、押すと取り直す', async () => {
             const el = await setup();
             tripBlockService.findOneByIdFresh.mockReturnValueOnce(

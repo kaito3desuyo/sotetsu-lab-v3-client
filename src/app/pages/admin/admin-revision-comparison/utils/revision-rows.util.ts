@@ -201,3 +201,18 @@ export function unresolvedTrips(group: RevisionGroupDto): TripSummaryDto[] {
         .filter((pair) => pair.current === null && !pair.dismissed)
         .map((pair) => pair.previous);
 }
+
+/** 始発駅と始発の時刻が同じ列車。番号の書き方が違うだけの、同じ列車かもしれない。時刻の無い列車は比べない */
+export function sameStartTrips(
+    trip: TripSummaryDto,
+    addedTrips: readonly TripSummaryDto[],
+): TripSummaryDto[] {
+    if (trip.firstStationId === null || trip.firstTime === null) return [];
+    return addedTrips.filter(
+        (added) =>
+            added.tripDirection === trip.tripDirection &&
+            added.firstStationId === trip.firstStationId &&
+            added.firstDays === trip.firstDays &&
+            added.firstTime === trip.firstTime,
+    );
+}

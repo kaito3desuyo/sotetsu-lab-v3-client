@@ -177,6 +177,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         detailError?: boolean;
         disabled?: boolean;
         previousOperationNumbers?: Record<string, string>;
+        addedTrips?: TripSummaryDto[];
     }): HTMLElement {
         TestBed.configureTestingModule({
             imports: [
@@ -213,6 +214,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             'previousOperationNumbers',
             inputs.previousOperationNumbers ?? {},
         );
+        fixture.componentRef.setInput('addedTrips', inputs.addedTrips ?? []);
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
     }
@@ -536,6 +538,86 @@ describe('AdminRevisionComparisonDetailComponent', () => {
                 '海老名 発 06:05 乗車なし',
                 '横浜 着 06:39 降車なし',
             ]);
+        });
+    });
+
+    describe('入力の前の注意', () => {
+        const cautions = (el: HTMLElement): string[] =>
+            all(el, 'comparison-caution').map(text);
+
+        it('始発駅と時刻が同じ「新しい列車」があれば、二重になりうることを、ボタンの前に出す', () => {
+            const { row, detail } = remainingRow();
+            const el = setup({
+                row,
+                detail: detail,
+                addedTrips: [
+                    summary('6002K', 'cur-1', { calendarId: NEW_ID }),
+                    summary('6102', 'cur-2', {
+                        calendarId: NEW_ID,
+                        firstTime: '06:06:00',
+                    }),
+                ],
+            });
+
+            expect(cautions(el)).toEqual([
+                '6002 と始発駅・時刻が同じ 6002K が、新しいダイヤにあります。同じ列車なら、入力すると二重になります。',
+                '6004 と始発駅・時刻が同じ 6002K が、新しいダイヤにあります。同じ列車なら、入力すると二重になります。',
+            ]);
+            expect(
+                one(el, 'comparison-caution').compareDocumentPosition(
+                    one(el, 'comparison-same'),
+                ) & Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
+            // 押せなくはしない。別の列車のこともあるため
+            expect(one(el, 'comparison-same')).toBeEnabled();
+        });
+
+        it('当てはまる列車が無い「残り」の行には出さない', () => {
+            const { row, detail } = remainingRow();
+            const el = setup({ row, detail });
+
+            expect(cautions(el)).toEqual([]);
+        });
+
+        it('入力済みの列車がある「一部」の行には、直通が分かれることを出す', () => {
+            const entered = summary('7001', 'gP');
+            const open = summary('7003', 'gP');
+            const g = group('gP', 'partial', [
+                pair(
+                    entered,
+                    summary('7001', 'cur-gP', { calendarId: NEW_ID }),
+                ),
+                pair(open),
+            ]);
+            const el = setup({
+                row: rowOf(g),
+                detail: detailOf(
+                    'gP',
+                    block('gP', [trip(entered), trip(open)]),
+                ),
+            });
+
+            expect(cautions(el)).toEqual([
+                '入力済みの列車とは別のグループになります。直通でつながる列車は、入力したあとに「列車」のページでグループに追加してください。',
+            ]);
+        });
+
+        it('「一部」でも、ほかが対象外だけなら、直通の注意は出さない', () => {
+            const dismissed = summary('7001', 'gP');
+            const open = summary('7003', 'gP');
+            const g = group('gP', 'partial', [
+                pair(dismissed, null, { dismissed: true }),
+                pair(open),
+            ]);
+            const el = setup({
+                row: rowOf(g),
+                detail: detailOf(
+                    'gP',
+                    block('gP', [trip(dismissed), trip(open)]),
+                ),
+            });
+
+            expect(cautions(el)).toEqual([]);
         });
     });
 

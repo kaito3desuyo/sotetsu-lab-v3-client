@@ -181,6 +181,9 @@ export class AdminRevisionComparisonComponent {
     protected readonly operations = this.#store.operations;
     protected readonly previousOperationNumbers =
         this.#store.previousOperationNumbers;
+    protected readonly addedTrips = computed(
+        () => this.#store.comparison()?.addedTrips ?? [],
+    );
     /** 保存中か、見えている一覧が古い間は、書き込みにつながる操作を止める */
     protected readonly writeLocked = this.#store.writeLocked;
     /** 書き込みのあとの取り直しに失敗し、見えている一覧が古い */

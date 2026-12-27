@@ -16,6 +16,7 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
+import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
@@ -29,6 +30,7 @@ import { RevisionDetail } from '../../stores/admin-revision-comparison.store';
 import {
     REVISION_STATUS_LABELS,
     RevisionRow,
+    sameStartTrips,
     unresolvedTrips,
 } from '../../utils/revision-rows.util';
 import {
@@ -233,6 +235,8 @@ export class AdminRevisionComparisonDetailComponent {
     /** 新しいダイヤの運用 */
     readonly operations = input<OperationDetailsDto[]>([]);
     readonly previousOperationNumbers = input<Record<string, string>>({});
+    /** 前のダイヤに相手の無い、新しいダイヤの列車。番号違いの二重登録に気づくために使う */
+    readonly addedTrips = input<TripSummaryDto[]>([]);
     /** 保存中か、見えている一覧が古い間は書き込みにつながる操作を止める */
     readonly disabled = input(false);
 
@@ -403,6 +407,30 @@ export class AdminRevisionComparisonDetailComponent {
             dismiss: hasUnresolved,
             restore: row.group.trips.some((pair) => pair.dismissed),
         };
+    });
+
+    /** 入力の前に知らせること。別の列車のこともあるので、ボタンは止めない */
+    protected readonly cautions = computed<string[]>(() => {
+        const row = this.row();
+        if (row.status === 'added') return [];
+        const added = this.addedTrips();
+        const cautions = unresolvedTrips(row.group).flatMap((trip) => {
+            const same = sameStartTrips(trip, added);
+            if (same.length === 0) return [];
+            const numbers = same.map((t) => t.tripNumber).join('・');
+            return [
+                `${trip.tripNumber} と始発駅・時刻が同じ ${numbers} が、新しいダイヤにあります。同じ列車なら、入力すると二重になります。`,
+            ];
+        });
+        if (
+            row.status === 'partial' &&
+            row.group.trips.some((pair) => pair.current !== null)
+        ) {
+            cautions.push(
+                '入力済みの列車とは別のグループになります。直通でつながる列車は、入力したあとに「列車」のページでグループに追加してください。',
+            );
+        }
+        return cautions;
     });
 
     protected choice(tripId: string): string | null {
