@@ -7,6 +7,7 @@ import {
     withState,
 } from '@ngrx/signals';
 import { withAppDevtools } from 'src/app/core/store-features/with-app-devtools';
+import { compareOperationNumbers } from 'src/app/core/utils/generate-operation-sort-number';
 import { CalendarDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-details.dto';
 import { OperationSightingDetailsDto } from 'src/app/libs/operation-sighting/usecase/dtos/operation-sighting-details.dto';
 import { OperationCurrentPositionDto } from 'src/app/libs/operation/usecase/dtos/operation-current-position.dto';
@@ -96,8 +97,11 @@ export const TimetableOperationStore = signalStore(
             return {
                 isLoading: computed(() => loadingQueue().length > 0),
                 operation,
+                /** 選択欄の並び（運用番号の順） */
                 operationNumbers: computed(() =>
-                    operations().map((o) => o.operationNumber),
+                    operations()
+                        .map((o) => o.operationNumber)
+                        .sort(compareOperationNumbers),
                 ),
                 rows: computed(() => {
                     const op = operation();

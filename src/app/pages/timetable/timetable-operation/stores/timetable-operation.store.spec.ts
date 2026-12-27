@@ -35,4 +35,22 @@ describe('Store: TimetableOperation', () => {
         store.setInferredFormationNumber('20105');
         expect(numbers()).toEqual(['20105', null, null, null]);
     });
+
+    it('運用番号は番号の順に並べ、12K(2) は 12K のすぐ後ろに置く', () => {
+        store.setOperations(
+            ['59', '11G', '12K', '13K', '100', '12K(2)'].map((n) => ({
+                ...TRIPS_59.operation,
+                operationId: `op${n}`,
+                operationNumber: n,
+            })),
+        );
+        expect(store.operationNumbers()).toEqual([
+            '59',
+            '11G',
+            '12K',
+            '12K(2)',
+            '13K',
+            '100',
+        ]);
+    });
 });
