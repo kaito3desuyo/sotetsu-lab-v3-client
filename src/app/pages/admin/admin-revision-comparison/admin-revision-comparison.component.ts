@@ -224,7 +224,7 @@ export class AdminRevisionComparisonComponent {
         return comparison !== null && comparison.previousCalendar === null;
     });
 
-    /** 何の一覧で、何をするページか。前のダイヤは一覧から名前を引き、無ければ改正日で書く */
+    /** 何のためのページか。前のダイヤは一覧から名前を引き、無ければ改正日で書く */
     protected readonly introText = computed(() => {
         const previous = this.#store.comparison()?.previousCalendar;
         if (!previous) return '';
@@ -232,7 +232,7 @@ export class AdminRevisionComparisonComponent {
             this.calendarOptions().find(
                 (option) => option.calendarId === previous.calendarId,
             )?.label ?? formatCalendarSummaryLabel(previous);
-        return `${label}の列車を、${this.selectedLabel()}に入力済みかどうかで分けた一覧です。変わっていない列車は行を開いて時刻を確かめると、そのまま入力できます。`;
+        return `${label}から時刻が変わっていない列車を、打ち直さずに入力できます。`;
     });
 
     /** 件数は絞り込みに関わらず、全グループの数 */

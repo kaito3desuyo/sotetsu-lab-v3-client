@@ -419,7 +419,7 @@ export class AdminRevisionComparisonDetailComponent {
             if (same.length === 0) return [];
             const numbers = same.map((t) => t.tripNumber).join('・');
             return [
-                `${trip.tripNumber} と始発駅・時刻が同じ ${numbers} が、新しいダイヤにあります。同じ列車なら、入力すると二重になります。`,
+                `${trip.tripNumber} は ${numbers} として入力済みかもしれません（始発駅と時刻が同じです）`,
             ];
         });
         if (
@@ -427,7 +427,7 @@ export class AdminRevisionComparisonDetailComponent {
             row.group.trips.some((pair) => pair.current !== null)
         ) {
             cautions.push(
-                '入力済みの列車とは別のグループになります。直通なら、入力したあとに「列車」のページでグループに追加してください。',
+                '入力済みの列車との直通は、入力後に「列車」のページでグループに追加するとつながります',
             );
         }
         return cautions;

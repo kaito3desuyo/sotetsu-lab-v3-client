@@ -381,11 +381,11 @@ describe('AdminRevisionComparisonComponent', () => {
             ).toHaveBeenCalledWith({ calendarId: NEW_ID, tripDirection: 0 });
         });
 
-        it('一覧の上に、どのダイヤの列車を並べ、何ができるかを出す', async () => {
+        it('一覧の上に、どのダイヤと比べて何ができるかを出す', async () => {
             const el = await setup();
 
             expect(text(byId(el, 'comparison-intro'))).toBe(
-                '2026/3/14改正 平日ダイヤの列車を、2027/3/13改正 平日ダイヤに入力済みかどうかで分けた一覧です。変わっていない列車は行を開いて時刻を確かめると、そのまま入力できます。',
+                '2026/3/14改正 平日ダイヤから時刻が変わっていない列車を、打ち直さずに入力できます。',
             );
         });
 
@@ -800,7 +800,7 @@ describe('AdminRevisionComparisonComponent', () => {
             await open(el, 'gR1');
 
             expect(text(inRow(el, 'gR1', 'comparison-caution'))).toContain(
-                '6001 と始発駅・時刻が同じ 6001K',
+                '6001 は 6001K として入力済みかもしれません',
             );
         });
 

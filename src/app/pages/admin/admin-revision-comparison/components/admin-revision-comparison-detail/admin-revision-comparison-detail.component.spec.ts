@@ -569,8 +569,8 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             });
 
             expect(cautions(el)).toEqual([
-                '6002 と始発駅・時刻が同じ 6002K が、新しいダイヤにあります。同じ列車なら、入力すると二重になります。',
-                '6004 と始発駅・時刻が同じ 6002K が、新しいダイヤにあります。同じ列車なら、入力すると二重になります。',
+                '6002 は 6002K として入力済みかもしれません（始発駅と時刻が同じです）',
+                '6004 は 6002K として入力済みかもしれません（始発駅と時刻が同じです）',
             ]);
             expect(
                 one(el, 'comparison-caution').compareDocumentPosition(
@@ -607,7 +607,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             });
 
             expect(cautions(el)).toEqual([
-                '入力済みの列車とは別のグループになります。直通なら、入力したあとに「列車」のページでグループに追加してください。',
+                '入力済みの列車との直通は、入力後に「列車」のページでグループに追加するとつながります',
             ]);
         });
 
