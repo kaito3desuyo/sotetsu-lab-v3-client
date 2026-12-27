@@ -15,6 +15,7 @@ import {
     RevisionFilter,
     RevisionRow,
     REVISION_STATUS_LABELS,
+    sameStartTrips,
     unresolvedTrips,
 } from './revision-rows.util';
 
@@ -89,11 +90,11 @@ function keys(rows: RevisionRow[]): string[] {
 describe('REVISION_STATUS_LABELS / DEFAULT_REVISION_FILTER', () => {
     it('ラベルと既定の絞り込み', () => {
         expect(REVISION_STATUS_LABELS).toEqual({
-            remaining: '残り',
-            partial: '一部',
+            remaining: '未入力',
+            partial: '一部未入力',
             same: '入力済み（違いなし）',
             changed: '入力済み（違いあり）',
-            dismissed: '対象外',
+            dismissed: '入力しない',
             added: '新しい列車',
         });
         expect(DEFAULT_REVISION_FILTER).toEqual({
@@ -324,5 +325,29 @@ describe('unresolvedTrips', () => {
             ],
         };
         expect(unresolvedTrips(g)).toEqual([c]);
+    });
+});
+
+describe('sameStartTrips', () => {
+    const base = trip('p', '3115', 1, '07:00:00');
+
+    it('向き・始発駅・日・時刻がすべて同じ列車だけを返す', () => {
+        const hit = trip('a', '3115K', 1, '07:00:00');
+        const added = [
+            hit,
+            trip('b', '3117', 1, '07:01:00'),
+            trip('c', '3119', 2, '07:00:00'),
+            { ...trip('d', '3121', 1, '07:00:00'), firstStationId: 's9' },
+            { ...trip('e', '3123', 1, '07:00:00'), tripDirection: 1 },
+        ];
+        expect(sameStartTrips(base, added)).toEqual([hit]);
+    });
+
+    it('時刻の無い列車どうしは、同じとみなさない', () => {
+        expect(
+            sameStartTrips(trip('p', '1', null, null), [
+                trip('a', '2', null, null),
+            ]),
+        ).toEqual([]);
     });
 });

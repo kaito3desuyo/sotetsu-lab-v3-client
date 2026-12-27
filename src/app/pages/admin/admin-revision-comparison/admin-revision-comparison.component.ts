@@ -78,7 +78,7 @@ const STATUS_ORDER: readonly RevisionRowStatus[] = [
     'added',
 ];
 
-/** 絞り込みが、開いたときの状態（残りと一部・ほかは空）のままか */
+/** 絞り込みが、開いたときの状態（未入力と一部未入力・ほかは空）のままか */
 function isDefaultFilter(filter: RevisionFilter): boolean {
     const statuses = new Set(filter.statuses);
     return (
@@ -118,12 +118,12 @@ const WRITE_ERROR_TEXT: Readonly<
         forbidden: '列車を入力する権限がありません',
     },
     dismiss: {
-        fallback: '対象外にできませんでした',
-        forbidden: '列車を対象外にする権限がありません',
+        fallback: '「入力しない」にできませんでした',
+        forbidden: '列車を「入力しない」にする権限がありません',
     },
     restore: {
-        fallback: '残りに戻せませんでした',
-        forbidden: '列車を残りに戻す権限がありません',
+        fallback: '未入力に戻せませんでした',
+        forbidden: '列車を未入力に戻す権限がありません',
     },
 };
 
@@ -181,6 +181,9 @@ export class AdminRevisionComparisonComponent {
     protected readonly operations = this.#store.operations;
     protected readonly previousOperationNumbers =
         this.#store.previousOperationNumbers;
+    protected readonly addedTrips = computed(
+        () => this.#store.comparison()?.addedTrips ?? [],
+    );
     /** 保存中か、見えている一覧が古い間は、書き込みにつながる操作を止める */
     protected readonly writeLocked = this.#store.writeLocked;
     /** 書き込みのあとの取り直しに失敗し、見えている一覧が古い */
@@ -221,14 +224,25 @@ export class AdminRevisionComparisonComponent {
         return comparison !== null && comparison.previousCalendar === null;
     });
 
+    /** 何のためのページか。前のダイヤは一覧から名前を引き、無ければ改正日で書く */
+    protected readonly introText = computed(() => {
+        const previous = this.#store.comparison()?.previousCalendar;
+        if (!previous) return '';
+        const label =
+            this.calendarOptions().find(
+                (option) => option.calendarId === previous.calendarId,
+            )?.label ?? formatCalendarSummaryLabel(previous);
+        return `${label}から時刻が変わっていない列車を、打ち直さずに入力できます。`;
+    });
+
     /** 件数は絞り込みに関わらず、全グループの数 */
     protected readonly countParts = computed(() => {
         const counts = this.#store.counts();
         return [
-            `残り ${counts.remaining}`,
-            `一部 ${counts.partial}`,
+            `未入力 ${counts.remaining}`,
+            `一部未入力 ${counts.partial}`,
             `入力済み ${counts.entered}`,
-            `対象外 ${counts.dismissed}`,
+            `入力しない ${counts.dismissed}`,
         ];
     });
 
@@ -589,7 +603,7 @@ export class AdminRevisionComparisonComponent {
      * 流れが 1 回出るのは、取り直しが済んだあと
      */
     #write(row: RevisionRow, kind: WriteKind, request: Observable<void>): void {
-        // 「残りに戻す」は開く行が動かない。それ以外は次の「残り」へ動く（無ければ閉じる）
+        // 「未入力に戻す」は開く行が動かない。それ以外は次の「未入力」へ動く（無ければ閉じる）
         this.#writtenKey = kind === 'restore' ? null : row.key;
         request.subscribe({
             next: () => {

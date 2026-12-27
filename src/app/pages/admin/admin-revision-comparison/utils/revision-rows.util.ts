@@ -30,11 +30,11 @@ export const DEFAULT_REVISION_FILTER: RevisionFilter = {
 export const REVISION_STATUS_LABELS: Readonly<
     Record<RevisionRowStatus, string>
 > = {
-    remaining: '残り',
-    partial: '一部',
+    remaining: '未入力',
+    partial: '一部未入力',
     same: '入力済み（違いなし）',
     changed: '入力済み（違いあり）',
-    dismissed: '対象外',
+    dismissed: '入力しない',
     added: '新しい列車',
 };
 
@@ -167,7 +167,7 @@ export function buildRevisionListItems(
     return items;
 }
 
-/** visible の中で key より後ろにある最初の「残り」。無ければ null */
+/** visible の中で key より後ろにある最初の「未入力」。無ければ null */
 export function nextRemainingKey(
     visible: RevisionRow[],
     key: string,
@@ -200,4 +200,19 @@ export function unresolvedTrips(group: RevisionGroupDto): TripSummaryDto[] {
     return group.trips
         .filter((pair) => pair.current === null && !pair.dismissed)
         .map((pair) => pair.previous);
+}
+
+/** 始発駅と始発の時刻が同じ列車。番号の書き方が違うだけの、同じ列車かもしれない。時刻の無い列車は比べない */
+export function sameStartTrips(
+    trip: TripSummaryDto,
+    addedTrips: readonly TripSummaryDto[],
+): TripSummaryDto[] {
+    if (trip.firstStationId === null || trip.firstTime === null) return [];
+    return addedTrips.filter(
+        (added) =>
+            added.tripDirection === trip.tripDirection &&
+            added.firstStationId === trip.firstStationId &&
+            added.firstDays === trip.firstDays &&
+            added.firstTime === trip.firstTime,
+    );
 }

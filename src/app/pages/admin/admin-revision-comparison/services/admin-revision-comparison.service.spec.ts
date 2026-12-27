@@ -686,7 +686,7 @@ describe('AdminRevisionComparisonService', () => {
             expect(store.saving()).toBe(false);
         });
 
-        it('応答の直後に次の「残り」を開き、取り直しは照合だけを取り、終わってから返す', () => {
+        it('応答の直後に次の「未入力」を開き、取り直しは照合だけを取り、終わってから返す', () => {
             load('gA');
             const refetch = new Subject<RevisionComparisonDto>();
             tripBlockService.findRevisionComparison.mockReturnValue(refetch);
@@ -724,7 +724,7 @@ describe('AdminRevisionComparisonService', () => {
             expect(completed).toBe(true);
         });
 
-        it('次の「残り」が無ければ、行を閉じる', () => {
+        it('次の「未入力」が無ければ、行を閉じる', () => {
             load('gB');
             service.copyAsSame(row('gB'), new Map()).subscribe();
             // gB の後ろに残りは無い（gC は一部）
@@ -1167,7 +1167,7 @@ describe('AdminRevisionComparisonService', () => {
     });
 
     describe('dismiss', () => {
-        it('add に未入力の列車の id を送り（remove は空）、次の「残り」を開き、照合を取り直す', () => {
+        it('add に未入力の列車の id を送り（remove は空）、次の「未入力」を開き、照合を取り直す', () => {
             load('gA');
             let completed = false;
             service
@@ -1240,7 +1240,7 @@ describe('AdminRevisionComparisonService', () => {
         });
 
         it.each([0, 500, 503])(
-            'コピーが %i で失敗したら、照合を取り直し、時刻表のキャッシュも捨てる。まだ「残り」なら失敗のまま流す',
+            'コピーが %i で失敗したら、照合を取り直し、時刻表のキャッシュも捨てる。まだ「未入力」なら失敗のまま流す',
             (statusCode) => {
                 load('gA');
                 const failure = new FetchError(statusCode, 'x');
@@ -1262,7 +1262,7 @@ describe('AdminRevisionComparisonService', () => {
             },
         );
 
-        it('取り直した行が入力済みになっていたら、成功として扱い、次の「残り」を開く', () => {
+        it('取り直した行が入力済みになっていたら、成功として扱い、次の「未入力」を開く', () => {
             load('gA');
             tripBlockService.copyToRevision.mockReturnValue(
                 throwError(() => new FetchError(0, 'x')),
@@ -1470,7 +1470,7 @@ describe('AdminRevisionComparisonService', () => {
             );
         }
 
-        it('直して入力: 照合を取り直し、まだ「残り」なら go を流す。書き込みは止めておく', () => {
+        it('直して入力: 照合を取り直し、まだ「未入力」なら go を流す。書き込みは止めておく', () => {
             load('gA');
             const refetch = new Subject<RevisionComparisonDto>();
             tripBlockService.findRevisionComparison.mockReturnValue(refetch);

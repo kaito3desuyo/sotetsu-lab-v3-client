@@ -296,70 +296,91 @@
             }
 
             @if (actions(); as a) {
-                <!-- ボタンはグループにつき 1 組。最後に置く -->
+                <!-- 注意とボタン。全駅の時刻は長いので、画面の下端に貼り付けて、開いてすぐ見えるようにする -->
                 <div
-                    class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-2"
+                    class="tw-sticky tw-bottom-0 tw-z-10 tw-flex tw-flex-col tw-gap-2 tw-border-0 tw-border-t tw-border-solid tw-border-rule tw-bg-white tw-py-2"
+                    data-testid="comparison-actions"
                 >
-                    @if (a.same) {
-                        <button
-                            mat-flat-button
-                            class="app-button app-button-primary"
-                            type="button"
-                            data-testid="comparison-same"
-                            [disabled]="disabled()"
-                            (click)="onSame()"
+                    @if (cautions().length > 0) {
+                        <!-- ボタンのすぐ前に置き、押す前に目に入るようにする -->
+                        <ul
+                            class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-1 tw-p-0"
                         >
-                            同じ
-                        </button>
+                            @for (caution of cautions(); track caution) {
+                                <li
+                                    class="tw-m-0 tw-text-sm tw-font-bold tw-text-accent-deep"
+                                    data-testid="comparison-caution"
+                                >
+                                    {{ caution }}
+                                </li>
+                            }
+                        </ul>
                     }
-                    @if (a.copy) {
-                        <button
-                            mat-stroked-button
-                            class="app-button app-button-secondary"
-                            type="button"
-                            data-testid="comparison-copy"
-                            [disabled]="disabled()"
-                            (click)="fixAndEnter.emit()"
-                        >
-                            直して入力
-                        </button>
-                    }
-                    @if (a.add) {
-                        <button
-                            mat-stroked-button
-                            class="app-button app-button-secondary"
-                            type="button"
-                            data-testid="comparison-add"
-                            [disabled]="disabled()"
-                            (click)="addTrip.emit()"
-                        >
-                            列車を追加
-                        </button>
-                    }
-                    @if (a.dismiss) {
-                        <button
-                            mat-stroked-button
-                            class="app-button app-button-secondary"
-                            type="button"
-                            data-testid="comparison-dismiss"
-                            [disabled]="disabled()"
-                            (click)="dismiss.emit()"
-                        >
-                            対象外にする
-                        </button>
-                    }
-                    @if (a.restore) {
-                        <button
-                            mat-stroked-button
-                            class="app-button app-button-secondary"
-                            type="button"
-                            data-testid="comparison-restore"
-                            [disabled]="disabled()"
-                            (click)="restore.emit()"
-                        >
-                            残りに戻す
-                        </button>
-                    }
+                    <!-- ボタンはグループにつき 1 組 -->
+                    <div
+                        class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-2"
+                    >
+                        @if (a.same) {
+                            <button
+                                mat-flat-button
+                                class="app-button app-button-primary"
+                                type="button"
+                                data-testid="comparison-same"
+                                [disabled]="disabled()"
+                                (click)="onSame()"
+                            >
+                                この時刻のまま入力
+                            </button>
+                        }
+                        @if (a.copy) {
+                            <button
+                                mat-stroked-button
+                                class="app-button app-button-secondary"
+                                type="button"
+                                data-testid="comparison-copy"
+                                [disabled]="disabled()"
+                                (click)="fixAndEnter.emit()"
+                            >
+                                直して入力
+                            </button>
+                        }
+                        @if (a.add) {
+                            <button
+                                mat-stroked-button
+                                class="app-button app-button-secondary"
+                                type="button"
+                                data-testid="comparison-add"
+                                [disabled]="disabled()"
+                                (click)="addTrip.emit()"
+                            >
+                                列車を追加
+                            </button>
+                        }
+                        @if (a.dismiss) {
+                            <button
+                                mat-stroked-button
+                                class="app-button app-button-secondary"
+                                type="button"
+                                data-testid="comparison-dismiss"
+                                [disabled]="disabled()"
+                                (click)="dismiss.emit()"
+                            >
+                                入力しない
+                            </button>
+                        }
+                        @if (a.restore) {
+                            <button
+                                mat-stroked-button
+                                class="app-button app-button-secondary"
+                                type="button"
+                                data-testid="comparison-restore"
+                                [disabled]="disabled()"
+                                (click)="restore.emit()"
+                            >
+                                未入力に戻す
+                            </button>
+                        }
+                    </div>
                 </div>
             }
         </div>

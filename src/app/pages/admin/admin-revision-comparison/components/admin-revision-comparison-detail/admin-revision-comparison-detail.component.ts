@@ -16,6 +16,7 @@ import { NotificationService } from 'src/app/core/services/notification.service'
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
+import { TripSummaryDto } from 'src/app/libs/trip-block/usecase/dtos/trip-summary.dto';
 import { TimeDetailsDto } from 'src/app/libs/trip/usecase/dtos/time-details.dto';
 import { TripWithTimesDto } from 'src/app/libs/trip/usecase/dtos/trip-details.dto';
 import { TripClassChipComponent } from 'src/app/shared/trip-class-chip/trip-class-chip.component';
@@ -29,6 +30,7 @@ import { RevisionDetail } from '../../stores/admin-revision-comparison.store';
 import {
     REVISION_STATUS_LABELS,
     RevisionRow,
+    sameStartTrips,
     unresolvedTrips,
 } from '../../utils/revision-rows.util';
 import {
@@ -206,7 +208,7 @@ function bySequence(times: TimeDetailsDto[]): TimeDetailsDto[] {
 }
 
 /**
- * 行を開いたときの中身。時刻の確認と、「同じ」などの操作を置く。
+ * 行を開いたときの中身。時刻の確認と、「この時刻のまま入力」などの操作を置く。
  * 前のグループと相手のグループは全体で届くので、列車は必ず tripId で選ぶ
  */
 @Component({
@@ -233,6 +235,8 @@ export class AdminRevisionComparisonDetailComponent {
     /** 新しいダイヤの運用 */
     readonly operations = input<OperationDetailsDto[]>([]);
     readonly previousOperationNumbers = input<Record<string, string>>({});
+    /** 前のダイヤに相手の無い、新しいダイヤの列車。番号違いの二重登録に気づくために使う */
+    readonly addedTrips = input<TripSummaryDto[]>([]);
     /** 保存中か、見えている一覧が古い間は書き込みにつながる操作を止める */
     readonly disabled = input(false);
 
@@ -315,7 +319,7 @@ export class AdminRevisionComparisonDetailComponent {
             const previous = tripsById.get(pair.previous.tripId);
             const isUnresolved = pair.current === null && !pair.dismissed;
             const isEntered = pair.current !== null;
-            // 時刻を出すのは、人が確かめる列車（残り・入力済みの行・対象外の行の対象外）
+            // 時刻を出すのは、人が確かめる列車（未入力・入力済みの行・「入力しない」の行の列車）
             const showTimes =
                 isUnresolved ||
                 (isEntered && entered) ||
@@ -403,6 +407,30 @@ export class AdminRevisionComparisonDetailComponent {
             dismiss: hasUnresolved,
             restore: row.group.trips.some((pair) => pair.dismissed),
         };
+    });
+
+    /** 入力の前に知らせること。別の列車のこともあるので、ボタンは止めない */
+    protected readonly cautions = computed<string[]>(() => {
+        const row = this.row();
+        if (row.status === 'added') return [];
+        const added = this.addedTrips();
+        const cautions = unresolvedTrips(row.group).flatMap((trip) => {
+            const same = sameStartTrips(trip, added);
+            if (same.length === 0) return [];
+            const numbers = same.map((t) => t.tripNumber).join('・');
+            return [
+                `${trip.tripNumber} は ${numbers} として入力済みかもしれません（始発駅と時刻が同じです）`,
+            ];
+        });
+        if (
+            row.status === 'partial' &&
+            row.group.trips.some((pair) => pair.current !== null)
+        ) {
+            cautions.push(
+                '入力済みの列車との直通は、入力後に「列車」のページでグループに追加するとつながります',
+            );
+        }
+        return cautions;
     });
 
     protected choice(tripId: string): string | null {

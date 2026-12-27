@@ -132,7 +132,7 @@ function entered(
     ]);
 }
 
-/** 残り 2・一部 1・入力済み 3・対象外 1。「新しい列車」が 1 本 */
+/** 未入力 2・一部未入力 1・入力済み 3・入力しない 1。「新しい列車」が 1 本 */
 function comparison(): RevisionComparisonDto {
     return {
         calendarId: NEW_ID,
@@ -372,7 +372,7 @@ describe('AdminRevisionComparisonComponent', () => {
     });
 
     describe('一覧', () => {
-        it('最初は「残り」と「一部」の行だけが、始発の早い順に出る', async () => {
+        it('最初は「未入力」と「一部未入力」の行だけが、始発の早い順に出る', async () => {
             const el = await setup();
 
             expect(rowKeys(el)).toEqual(['gR1', 'gR2', 'gP']);
@@ -381,11 +381,19 @@ describe('AdminRevisionComparisonComponent', () => {
             ).toHaveBeenCalledWith({ calendarId: NEW_ID, tripDirection: 0 });
         });
 
-        it('件数は絞り込みに関わらず「残り 2 ・ 一部 1 ・ 入力済み 3 ・ 対象外 1」', async () => {
+        it('一覧の上に、どのダイヤと比べて何ができるかを出す', async () => {
+            const el = await setup();
+
+            expect(text(byId(el, 'comparison-intro'))).toBe(
+                '2026/3/14改正 平日ダイヤから時刻が変わっていない列車を、打ち直さずに入力できます。',
+            );
+        });
+
+        it('件数は絞り込みに関わらず「未入力 2 ・ 一部未入力 1 ・ 入力済み 3 ・ 入力しない 1」', async () => {
             const el = await setup();
 
             expect(text(byId(el, 'comparison-counts'))).toBe(
-                '残り 2 ・ 一部 1 ・ 入力済み 3 ・ 対象外 1',
+                '未入力 2 ・ 一部未入力 1 ・ 入力済み 3 ・ 入力しない 1',
             );
             TestBed.inject(AdminRevisionComparisonStore).setFilter({
                 ...DEFAULT_REVISION_FILTER,
@@ -394,7 +402,7 @@ describe('AdminRevisionComparisonComponent', () => {
             fixture.detectChanges();
             expect(rowKeys(el)).toEqual(['gD']);
             expect(text(byId(el, 'comparison-counts'))).toBe(
-                '残り 2 ・ 一部 1 ・ 入力済み 3 ・ 対象外 1',
+                '未入力 2 ・ 一部未入力 1 ・ 入力済み 3 ・ 入力しない 1',
             );
         });
 
@@ -418,12 +426,12 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(text(first)).toContain('横浜 06:39');
             expect(
                 text(first.querySelector('[data-testid="comparison-status"]')!),
-            ).toBe('残り');
+            ).toBe('未入力');
             expect(
                 text(
                     partial.querySelector('[data-testid="comparison-status"]')!,
                 ),
-            ).toBe('一部');
+            ).toBe('一部未入力');
         });
 
         it('状態の札は、「（」の前でだけ折り返す（入力済み ／ （違いあり））', async () => {
@@ -448,21 +456,23 @@ describe('AdminRevisionComparisonComponent', () => {
             for (const part of parts) {
                 expect(part).toHaveClass('tw-whitespace-nowrap');
             }
-            const remaining = labels.find((l) => text(l) === '残り')!;
-            expect(Array.from(remaining.children).map(text)).toEqual(['残り']);
+            const remaining = labels.find((l) => text(l) === '未入力')!;
+            expect(Array.from(remaining.children).map(text)).toEqual([
+                '未入力',
+            ]);
         });
 
-        it('件数の行は、「対象外 1」のような組を割らない', async () => {
+        it('件数の行は、「入力しない 1」のような組を割らない', async () => {
             const el = await setup();
 
             const pairs = Array.from(
                 byId(el, 'comparison-counts').children,
             ) as HTMLElement[];
             expect(pairs.map(text)).toEqual([
-                '残り 2',
-                '一部 1',
-                '入力済み 3',
-                '対象外 1',
+                '未入力 2 ・',
+                '一部未入力 1 ・',
+                '入力済み 3 ・',
+                '入力しない 1',
             ]);
             for (const part of pairs) {
                 expect(part).toHaveClass('tw-whitespace-nowrap');
@@ -550,11 +560,11 @@ describe('AdminRevisionComparisonComponent', () => {
                 ),
             );
             expect(chips.map((c) => text(c as HTMLElement))).toEqual([
-                '残り',
-                '一部',
+                '未入力',
+                '一部未入力',
                 '入力済み（違いなし）',
                 '入力済み（違いあり）',
-                '対象外',
+                '入力しない',
                 '新しい列車',
             ]);
 
@@ -756,14 +766,14 @@ describe('AdminRevisionComparisonComponent', () => {
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
         });
 
-        it('閉じた行に「同じ」は無い', async () => {
+        it('閉じた行に「この時刻のまま入力」は無い', async () => {
             const el = await setup();
 
             expect(byId(el, 'comparison-same')).toBeNull();
             expect(byId(el, 'comparison-dismiss')).toBeNull();
         });
 
-        it('開いた行に、全駅の時刻と運用の欄と「同じ」が出る', async () => {
+        it('開いた行に、全駅の時刻と運用の欄と「この時刻のまま入力」が出る', async () => {
             const el = await setup(undefined, {
                 operations: {
                     current: [operationOf(OP_NEW, NEW_ID, '11K')],
@@ -780,6 +790,18 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(inRow(el, 'gR1', 'comparison-same')).not.toBeNull();
             expect(inRow(el, 'gR1', 'comparison-operation')).not.toBeNull();
             expect(inRow(el, 'gR1', 'comparison-same')).toBeEnabled();
+        });
+
+        it('始発駅と時刻が同じ「新しい列車」があれば、開いた行に注意を出す', async () => {
+            const data = comparison();
+            data.addedTrips.push(summary('6001K', 'cur-dup', '06:05:00'));
+            const el = await setup(undefined, { data });
+
+            await open(el, 'gR1');
+
+            expect(text(inRow(el, 'gR1', 'comparison-caution'))).toContain(
+                '6001 は 6001K として入力済みかもしれません',
+            );
         });
 
         it('時刻を取れなかったら「再読み込み」だけが出て、押すと取り直す', async () => {
@@ -800,7 +822,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(inRow(el, 'gR1', 'comparison-reload')).toBeNull();
         });
 
-        it('「同じ」を押すと確認の窓なしで送り、選んだ運用を渡す', async () => {
+        it('「この時刻のまま入力」を押すと確認の窓なしで送り、選んだ運用を渡す', async () => {
             const el = await setup(undefined, {
                 operations: {
                     current: [operationOf(OP_NEW, NEW_ID, '11K')],
@@ -838,7 +860,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(document.querySelector('mat-dialog-container')).toBeNull();
         });
 
-        it('「同じ」のあと、次の「残り」が開き、その行の comparison-toggle にフォーカスが移る', async () => {
+        it('「この時刻のまま入力」のあと、次の「未入力」が開き、その行の comparison-toggle にフォーカスが移る', async () => {
             const el = await setup();
             await open(el, 'gR1');
 
@@ -854,7 +876,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(toggleOf(el, 'gR2')).toHaveFocus();
         });
 
-        it('次の「残り」が無ければ、件数の行にフォーカスを置く', async () => {
+        it('次の「未入力」が無ければ、件数の行にフォーカスを置く', async () => {
             const el = await setup();
             await open(el, 'gR2');
 
@@ -965,7 +987,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(TestBed.inject(AdminRevisionComparisonStore).stale()).toBe(
                 true,
             );
-            // 次の行が開いていて、その「同じ」も押せない
+            // 次の行が開いていて、その「この時刻のまま入力」も押せない
             expect(inRow(el, 'gR2', 'comparison-same')).toBeDisabled();
         });
 
@@ -1103,7 +1125,7 @@ describe('AdminRevisionComparisonComponent', () => {
             { calendar_id: NEW_ID, trip_block_id: 'gR1' },
         ];
 
-        it('「直して入力」は、照合を取り直し、まだ「残り」ならコピー画面へ進む', async () => {
+        it('「直して入力」は、照合を取り直し、まだ「未入力」ならコピー画面へ進む', async () => {
             const el = await setup();
             await open(el, 'gR1');
             const before =
@@ -1144,7 +1166,7 @@ describe('AdminRevisionComparisonComponent', () => {
         });
 
         it.each([
-            ['まだ「残り」でも', comparison],
+            ['まだ「未入力」でも', comparison],
             ['ほかの人が先に入れていても', enteredGR1],
         ])(
             '「直して入力」: 取り直す間にページを離れたら、%s、移動も通知もせず、書き込みの止めも解く',
@@ -1360,7 +1382,7 @@ describe('AdminRevisionComparisonComponent', () => {
             ).toBe('same');
         });
 
-        it('応答が届かなかった書き込みで、まだ「残り」なら、失敗の文を出す', async () => {
+        it('応答が届かなかった書き込みで、まだ「未入力」なら、失敗の文を出す', async () => {
             const el = await setup();
             await open(el, 'gR1');
             tripBlockService.copyToRevision.mockReturnValue(
@@ -1377,7 +1399,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(inRow(el, 'gR1', 'comparison-same')).toBeEnabled();
         });
 
-        it('「対象外にする」で、そのグループの未入力の列車を対象外にし、次の「残り」へフォーカスが移る', async () => {
+        it('「入力しない」で、そのグループの未入力の列車を対象外にし、次の「未入力」へフォーカスが移る', async () => {
             const el = await setup();
             await open(el, 'gR1');
 
@@ -1392,7 +1414,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(toggleOf(el, 'gR2')).toHaveFocus();
         });
 
-        it('「残りに戻す」で、対象外の列車を戻す', async () => {
+        it('「未入力に戻す」で、対象外の列車を戻す', async () => {
             const el = await setup(undefined, {
                 beforeCreate: (store) =>
                     store.setFilter({
@@ -1412,7 +1434,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(inRow(el, 'gD', 'comparison-same')).toBeNull();
         });
 
-        it('「残りに戻す」で押したボタンごと行が絞り込みから外れたら、フォーカスを件数の行へ置く', async () => {
+        it('「未入力に戻す」で押したボタンごと行が絞り込みから外れたら、フォーカスを件数の行へ置く', async () => {
             const el = await setup(undefined, {
                 beforeCreate: (store) =>
                     store.setFilter({
@@ -1441,7 +1463,7 @@ describe('AdminRevisionComparisonComponent', () => {
             inRow(el, 'gD', 'comparison-restore').click();
             await settle();
 
-            // 状態が「残り」になり、「対象外」の絞り込みから外れる
+            // 状態が「未入力」になり、「入力しない」の絞り込みから外れる
             expect(rowKeys(el)).toEqual([]);
             expect(byId(el, 'comparison-counts')).toHaveFocus();
         });
@@ -1629,7 +1651,7 @@ describe('AdminRevisionComparisonComponent', () => {
             const summaryText = text(byId(el, 'control-band-summary'));
             expect(summaryText).toContain('2027/3/13改正 平日ダイヤ');
             expect(summaryText).toContain('下り');
-            expect(summaryText).toContain('状態：残り・一部');
+            expect(summaryText).toContain('状態：未入力・一部未入力');
         });
 
         it('ダイヤか向きを変えて URL が変わると、取り直す', async () => {
@@ -1748,8 +1770,10 @@ describe('AdminRevisionComparisonComponent', () => {
             });
 
             const empty = byId(el, 'comparison-empty');
-            expect(text(empty)).toContain('残りのグループはありません');
-            expect(text(empty)).toContain('すべて入力済みか、対象外です。');
+            expect(text(empty)).toContain('未入力のグループはありません');
+            expect(text(empty)).toContain(
+                'すべて「入力済み」か「入力しない」です。',
+            );
             expect(text(empty)).not.toContain('条件に合うグループ');
         });
 

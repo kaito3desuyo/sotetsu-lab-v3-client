@@ -162,6 +162,9 @@
                         </button>
                     </div>
                 }
+                <p class="tw-m-0 tw-text-sm" data-testid="comparison-intro">
+                    {{ introText() }}
+                </p>
                 <!-- 書いたあと開く行が無くなったときの、フォーカスの置き場 -->
                 <p
                     #countsLine
@@ -169,11 +172,12 @@
                     data-testid="comparison-counts"
                     tabindex="-1"
                 >
+                    <!-- 「・」は前の組に付ける。折り返しても行の頭に来ない -->
                     @for (part of countParts(); track part; let last = $last) {
-                        <span class="tw-whitespace-nowrap">{{ part }}</span>
-                        @if (!last) {
-                            {{ ' ・ ' }}
-                        }
+                        <span class="tw-whitespace-nowrap">{{
+                            last ? part : part + ' ・'
+                        }}</span>
+                        {{ ' ' }}
                     }
                 </p>
                 @if (visibleCount() === 0) {
@@ -190,8 +194,8 @@
                         <app-empty-state
                             icon="check_circle"
                             headingLevel="h2"
-                            message="残りのグループはありません"
-                            subtitle="すべて入力済みか、対象外です。"
+                            message="未入力のグループはありません"
+                            subtitle="すべて「入力済み」か「入力しない」です。"
                             data-testid="comparison-empty"
                         ></app-empty-state>
                     } @else {
@@ -361,6 +365,7 @@
                                                 [previousOperationNumbers]="
                                                     previousOperationNumbers()
                                                 "
+                                                [addedTrips]="addedTrips()"
                                                 [disabled]="writeLocked()"
                                                 (same)="
                                                     onSame(item.row, $event)
