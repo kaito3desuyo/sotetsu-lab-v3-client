@@ -21,6 +21,7 @@
   - 公開の 10 ページは `RenderMode.Server` と long。
   - `'**'` は 404 と short。
   - ページは `SsrResponse` を通して長さを短くし（短い方が勝つ）、失効用のタグを足す。
+  - ダイヤの画面は、そのダイヤが 60 分以内に書かれていれば `short` にする（ADR-0035・2026-12-27）。
 - CDN に置く長さは次の 3 つの値（`src/app/core/ssr/cache-control.ts`）。
   - long: `public, max-age=0, s-maxage=604800, stale-while-revalidate=86400, stale-if-error=604800`
   - short: `public, max-age=0, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400`
