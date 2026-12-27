@@ -85,7 +85,7 @@ export class AdminModerationComponent implements OnInit {
             if (isFirst && !this.#store.hasFetched()) {
                 this.#store.setFirstFetchFailed(true);
             }
-            this.#notification.open('投稿の一覧を取得できませんでした', 'OK');
+            this.#notification.open('投稿の一覧を読み込めませんでした', 'OK');
         } finally {
             this.#store.disableLoading();
         }

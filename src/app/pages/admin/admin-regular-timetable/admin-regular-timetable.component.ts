@@ -96,7 +96,7 @@ export class AdminRegularTimetableComponent {
     protected reload(): void {
         this.#service.fetch().subscribe((result) => {
             if (result === 'failed') {
-                this.#notification.open('データの取得に失敗しました', 'OK');
+                this.#notification.open('データを読み込めませんでした', 'OK');
             }
         });
     }

@@ -909,7 +909,7 @@ describe('AdminRevisionComparisonComponent', () => {
             await settle();
         });
 
-        it('409 なら「ほかの人が入力しました」と通知し、一覧を取り直す。行は開いたまま', async () => {
+        it('409 なら「ほかの利用者が入力しました」と通知し、一覧を取り直す。行は開いたまま', async () => {
             const el = await setup();
             await open(el, 'gR1');
             tripBlockService.copyToRevision.mockReturnValue(
@@ -922,7 +922,7 @@ describe('AdminRevisionComparisonComponent', () => {
             await settle();
 
             expect(notification.open).toHaveBeenCalledWith(
-                'ほかの人が入力しました',
+                'ほかの利用者が入力しました',
                 'OK',
             );
             expect(
@@ -981,7 +981,7 @@ describe('AdminRevisionComparisonComponent', () => {
             await settle();
 
             expect(notification.open).toHaveBeenCalledWith(
-                '一覧の更新に失敗しました。再読み込みしてください',
+                '一覧を更新できませんでした。再読み込みしてください',
                 'OK',
             );
             expect(TestBed.inject(AdminRevisionComparisonStore).stale()).toBe(
@@ -991,7 +991,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(inRow(el, 'gR2', 'comparison-same')).toBeDisabled();
         });
 
-        it('一覧が古い間は「一覧の更新に失敗しました。」と「再読み込み」を件数の近くに出し、押すと取り直して消える', async () => {
+        it('一覧が古い間は「一覧を更新できませんでした。」と「再読み込み」を件数の近くに出し、押すと取り直して消える', async () => {
             const el = await setup();
             await open(el, 'gR1');
             expect(byId(el, 'comparison-stale')).toBeNull();
@@ -1003,7 +1003,7 @@ describe('AdminRevisionComparisonComponent', () => {
 
             const line = byId(el, 'comparison-stale');
             expect(line).not.toBeNull();
-            expect(text(line)).toContain('一覧の更新に失敗しました。');
+            expect(text(line)).toContain('一覧を更新できませんでした。');
             expect(inRow(el, 'gR2', 'comparison-same')).toBeDisabled();
             const reload = byId(el, 'comparison-stale-reload');
             expect(text(reload)).toBe('再読み込み');
@@ -1019,7 +1019,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(inRow(el, 'gR2', 'comparison-same')).toBeEnabled();
         });
 
-        it('409 で取り直しも失敗したときは、通知は「ほかの人が入力しました」だけにする', async () => {
+        it('409 で取り直しも失敗したときは、通知は「ほかの利用者が入力しました」だけにする', async () => {
             const el = await setup();
             await open(el, 'gR1');
             tripBlockService.copyToRevision.mockReturnValue(
@@ -1034,7 +1034,7 @@ describe('AdminRevisionComparisonComponent', () => {
 
             expect(notification.open).toHaveBeenCalledTimes(1);
             expect(notification.open).toHaveBeenCalledWith(
-                'ほかの人が入力しました',
+                'ほかの利用者が入力しました',
                 'OK',
             );
             expect(byId(el, 'comparison-stale')).not.toBeNull();
@@ -1140,7 +1140,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(router.navigate).toHaveBeenCalledWith(COPY_COMMANDS);
         });
 
-        it('「直して入力」: ほかの人が先に入れていたら、進まず「ほかの人が入力しました」と出し、取り直した一覧にする', async () => {
+        it('「直して入力」: ほかの人が先に入れていたら、進まず「ほかの利用者が入力しました」と出し、取り直した一覧にする', async () => {
             const el = await setup();
             await open(el, 'gR1');
             inRow(el, 'gR1', 'comparison-copy').focus();
@@ -1153,7 +1153,7 @@ describe('AdminRevisionComparisonComponent', () => {
 
             expect(router.navigate).not.toHaveBeenCalled();
             expect(notification.open).toHaveBeenCalledWith(
-                'ほかの人が入力しました',
+                'ほかの利用者が入力しました',
                 'OK',
             );
             expect(
@@ -1204,7 +1204,7 @@ describe('AdminRevisionComparisonComponent', () => {
             pending.error(http(409));
 
             expect(notification.open).toHaveBeenCalledWith(
-                'ほかの人が入力しました',
+                'ほかの利用者が入力しました',
                 'OK',
             );
         });
@@ -1222,7 +1222,7 @@ describe('AdminRevisionComparisonComponent', () => {
             expect(router.navigate).not.toHaveBeenCalled();
             expect(byId(el, 'comparison-stale')).not.toBeNull();
             expect(notification.open).toHaveBeenCalledWith(
-                '一覧の更新に失敗しました。再読み込みしてください',
+                '一覧を更新できませんでした。再読み込みしてください',
                 'OK',
             );
         });
@@ -1320,7 +1320,7 @@ describe('AdminRevisionComparisonComponent', () => {
 
             expect(router.navigate).not.toHaveBeenCalled();
             expect(notification.open).toHaveBeenCalledWith(
-                'ほかの人が入力しました',
+                'ほかの利用者が入力しました',
                 'OK',
             );
         });
@@ -1504,7 +1504,7 @@ describe('AdminRevisionComparisonComponent', () => {
             await fixture.whenStable();
 
             expect(notification.open).toHaveBeenCalledWith(
-                'ページの遷移に失敗しました',
+                'ページを移動できませんでした',
                 'OK',
             );
         });
@@ -1721,7 +1721,7 @@ describe('AdminRevisionComparisonComponent', () => {
 
             expect(text(el)).toContain('再読み込み');
             expect(notification.open).toHaveBeenCalledWith(
-                'データの取得に失敗しました',
+                'データを読み込めませんでした',
                 'OK',
             );
             expect(rows(el)).toHaveLength(0);

@@ -159,7 +159,7 @@ describe('AdminHolidaysComponent', () => {
             el.querySelector('[data-testid="holiday-row"]'),
         ).toHaveTextContent('元日');
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
     });

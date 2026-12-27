@@ -324,7 +324,10 @@ describe('AdminFormationModificationsComponent', () => {
     it.each([
         [422, '入力内容に誤りがあります。日付と種類を確認してください'],
         [403, '改造の記録を編集する権限がありません'],
-        [500, '保存できませんでした。通信状態を確認して、再度保存してください'],
+        [
+            500,
+            '保存できませんでした。通信の状態を確認して、もう一度お試しください',
+        ],
     ])('保存が %s なら文言を分けて通知し、変更は残す', (status, message) => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         const { fixture, open, store } = setup({

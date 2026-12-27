@@ -367,7 +367,7 @@ export class OperationTableComponent {
             this.#notificationService.open(
                 error instanceof Error
                     ? error.message
-                    : '運用表を取得できませんでした',
+                    : '運用表を読み込めませんでした',
                 'OK',
             );
             return;
@@ -468,7 +468,7 @@ export class OperationTableComponent {
                         'operation table navigation did not complete',
                     );
                     this.#notificationService.open(
-                        'ページの遷移に失敗しました',
+                        'ページを移動できませんでした',
                         'OK',
                     );
                 }
@@ -477,7 +477,7 @@ export class OperationTableComponent {
                 this.#handoffSelection = null;
                 console.error('operation table navigation failed', error);
                 this.#notificationService.open(
-                    'ページの遷移に失敗しました',
+                    'ページを移動できませんでした',
                     'OK',
                 );
             });

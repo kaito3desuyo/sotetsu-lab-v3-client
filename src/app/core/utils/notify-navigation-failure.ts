@@ -12,11 +12,11 @@ export function notifyNavigationFailure(
         .then((succeeded) => {
             if (!succeeded) {
                 console.error('navigation did not complete');
-                notificationService.open('ページの遷移に失敗しました', 'OK');
+                notificationService.open('ページを移動できませんでした', 'OK');
             }
         })
         .catch((error) => {
             console.error('navigation failed', error);
-            notificationService.open('ページの遷移に失敗しました', 'OK');
+            notificationService.open('ページを移動できませんでした', 'OK');
         });
 }

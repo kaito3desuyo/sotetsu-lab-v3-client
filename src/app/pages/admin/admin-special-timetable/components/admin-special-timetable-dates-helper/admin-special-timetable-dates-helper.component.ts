@@ -97,7 +97,7 @@ export class AdminSpecialTimetableDatesHelperComponent {
                 error: (error: unknown) => {
                     console.error(error);
                     this.busy.set(false);
-                    this.#notification.open('祝日の取得に失敗しました', 'OK');
+                    this.#notification.open('祝日を読み込めませんでした', 'OK');
                 },
             });
     }

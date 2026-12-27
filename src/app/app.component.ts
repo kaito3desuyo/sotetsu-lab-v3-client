@@ -146,7 +146,7 @@ export class AppComponent implements OnInit, OnDestroy {
                     return;
                 }
                 this.#notificationService.open(
-                    'ページの読み込みに失敗しました',
+                    'ページを読み込めませんでした',
                     'OK',
                 );
             });

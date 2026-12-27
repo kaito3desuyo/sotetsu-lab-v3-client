@@ -347,7 +347,7 @@ describe('DashboardComponent の圏外の保存', () => {
         expect(restore).not.toHaveBeenCalled();
         expect(notificationOpen).toHaveBeenCalledTimes(1);
         expect(notificationOpen).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
     });
@@ -361,7 +361,7 @@ describe('DashboardComponent の圏外の保存', () => {
         await expect(component.fetchData()).rejects.toThrow('offline');
 
         expect(notificationOpen).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
     });
@@ -375,7 +375,7 @@ describe('DashboardComponent の圏外の保存', () => {
         await expect(component.fetchData()).rejects.toThrow('offline');
 
         expect(notificationOpen).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
     });

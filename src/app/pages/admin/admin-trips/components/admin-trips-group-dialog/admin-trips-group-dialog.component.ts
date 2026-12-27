@@ -194,7 +194,7 @@ export class AdminTripsGroupDialogComponent implements OnInit {
             if (!this.loaded()) this.loadError.set(true);
             if (notify) {
                 this.#notification.open(
-                    'グループの列車を取得できませんでした',
+                    'グループの列車を読み込めませんでした',
                     'OK',
                 );
             }
@@ -365,7 +365,7 @@ export class AdminTripsGroupDialogComponent implements OnInit {
         this.#notification.open(
             reloaded
                 ? successMessage
-                : `${successMessage}。一覧を取得できませんでした`,
+                : `${successMessage}。一覧を読み込めませんでした`,
             'OK',
         );
         return true;

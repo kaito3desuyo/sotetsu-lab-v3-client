@@ -508,7 +508,7 @@ export class TimetableAllLineComponent {
             this.#notification.open(
                 error instanceof Error
                     ? error.message
-                    : '時刻表を取得できませんでした',
+                    : '時刻表を読み込めませんでした',
                 'OK',
             );
             return;
@@ -686,7 +686,7 @@ export class TimetableAllLineComponent {
             width: '480px',
             data: {
                 title: '列車を削除する',
-                html: `<p>${trip.tripNumber}列車を削除しますか？この操作は元に戻すことができません。</p>`,
+                html: `<p>${trip.tripNumber}列車を削除しますか？この操作は元に戻せません。</p>`,
                 cancelButtonText: 'キャンセル',
                 goButtonText: '削除する',
                 goButtonColor: 'warn',

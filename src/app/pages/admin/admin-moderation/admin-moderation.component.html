@@ -5,7 +5,7 @@
         <app-empty-state
             icon="error_outline"
             message="読み込めませんでした"
-            subtitle="通信の状態を確かめて、もう一度お試しください。"
+            subtitle="通信の状態を確認して、もう一度お試しください。"
             actionLabel="再読み込み"
             (actionClick)="reload()"
         ></app-empty-state>
@@ -201,7 +201,7 @@
             class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1"
         >
             <a
-                class="tw-font-bold app-link"
+                class="app-link tw-font-bold"
                 [routerLink]="['/admin/moderation', 'users', author.userId]"
             >
                 {{ author.username }}

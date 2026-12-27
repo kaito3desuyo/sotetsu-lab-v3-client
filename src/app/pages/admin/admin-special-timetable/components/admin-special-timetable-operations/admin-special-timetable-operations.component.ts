@@ -77,7 +77,7 @@ export class AdminSpecialTimetableOperationsComponent implements OnInit {
             error: (error: unknown) => {
                 console.error(error);
                 this.loading.set(false);
-                this.#notification.open('運用の取得に失敗しました', 'OK');
+                this.#notification.open('運用を読み込めませんでした', 'OK');
             },
         });
     }

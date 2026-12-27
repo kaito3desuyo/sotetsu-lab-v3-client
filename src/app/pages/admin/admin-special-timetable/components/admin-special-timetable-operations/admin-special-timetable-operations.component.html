@@ -15,7 +15,7 @@
     <div class="tw-flex tw-flex-col tw-gap-4">
         @if (mode === 'none') {
             <p class="tw-m-0 tw-text-sm tw-text-muted">
-                運用を持たない臨時です
+                運用を持たない臨時ダイヤです
             </p>
         }
         @if (canAdd) {
@@ -29,7 +29,7 @@
                         (keydown.enter)="add()"
                     />
                     <mat-hint
-                        >空白かカンマで区切って、複数を入れられます</mat-hint
+                        >空白かカンマで区切ると、まとめて追加できます</mat-hint
                     >
                 </mat-form-field>
                 <button

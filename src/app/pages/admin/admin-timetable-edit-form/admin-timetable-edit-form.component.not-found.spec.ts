@@ -479,7 +479,7 @@ describe('AdminTimetableEditFormComponent の URL の値', () => {
                     goButtonText: '切り替える',
                 });
                 expect(config.data.html).toContain(
-                    '入力中の内容は下書きに残ります。ただし、切り替えた先で入力すると消えます。',
+                    '入力中の内容は下書きに残りますが、切り替えた先で入力すると消えます。',
                 );
                 expect(navigate).toHaveBeenCalledWith([
                     '/admin/timetable',

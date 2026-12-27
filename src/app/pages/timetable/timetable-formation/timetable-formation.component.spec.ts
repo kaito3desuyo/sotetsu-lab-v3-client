@@ -558,7 +558,7 @@ describe('TimetableFormationComponent', () => {
                 '読み込めませんでした',
             );
             expect(text(fixture)).toContain(
-                '通信の状態を確かめて、もう一度お試しください。',
+                '通信の状態を確認して、もう一度お試しください。',
             );
             service.fetchDay.mockClear();
             fixture.componentInstance.reload();

@@ -380,7 +380,7 @@ export class AdminRevisionComparisonService {
                 detail.previous === null ||
                 this.#store.detailError()
             ) {
-                return new Error('時刻が出てから押してください');
+                return new Error('時刻が表示されてから操作してください');
             }
         } else if (
             this.#store.openKey() === row.key &&

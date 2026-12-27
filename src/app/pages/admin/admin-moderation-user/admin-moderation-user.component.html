@@ -2,7 +2,7 @@
     class="tw-flex tw-flex-col tw-gap-4 tw-p-4 md:tw-p-6 lg:tw-p-8 xl:tw-p-16"
 >
     <a
-        class="tw-self-start tw-text-sm app-link"
+        class="app-link tw-self-start tw-text-sm"
         [routerLink]="['/admin/moderation']"
     >
         投稿管理の一覧へ戻る
@@ -17,7 +17,7 @@
         <app-empty-state
             icon="error_outline"
             message="読み込めませんでした"
-            subtitle="通信の状態を確かめて、もう一度お試しください。"
+            subtitle="通信の状態を確認して、もう一度お試しください。"
             actionLabel="再読み込み"
             (actionClick)="reload()"
         ></app-empty-state>
@@ -104,10 +104,10 @@
                                 [disabled]="isLoading()"
                                 (click)="toggleBan()"
                             >
-                                BAN を解く
+                                BAN を解除
                             </button>
                             <span class="tw-text-sm tw-text-muted">
-                                理由は書かなくてもかまいません。元の役割に戻ります。
+                                理由は空欄でも解除できます。解除すると元の役割に戻ります。
                             </span>
                         } @else {
                             <button
@@ -121,7 +121,7 @@
                                 BAN（viewer に格下げ）
                             </button>
                             <span class="tw-text-sm tw-text-muted">
-                                理由を書いて確定します。解くときは元の役割に戻ります。
+                                理由を入力して確定してください。解除すると元の役割に戻ります。
                             </span>
                         }
                     </div>
@@ -155,7 +155,7 @@
                     ></app-skeleton-bar>
                 } @else if (traces().length === 0) {
                     <p class="tw-m-0 tw-text-sm tw-text-muted">
-                        記録はありません。
+                        記録はありません
                     </p>
                 } @else {
                     <div class="tw-overflow-x-auto">

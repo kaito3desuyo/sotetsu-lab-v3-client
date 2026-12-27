@@ -1037,7 +1037,7 @@ export class TrainDiagramComponent {
             if (failure) {
                 console.error(failure.reason);
                 this.#notificationService.open(
-                    'データの取得に失敗しました',
+                    'データを読み込めませんでした',
                     'OK',
                 );
             } else if (this.#store.isLatestFetch(seq)) {

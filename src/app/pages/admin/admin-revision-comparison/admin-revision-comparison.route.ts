@@ -16,7 +16,7 @@ export const ADMIN_REVISION_COMPARISON_ROUTES: Routes = [
         data: {
             title: '前のダイヤとの照合',
             description:
-                '前のダイヤの列車を 1 グループずつ照合して、新しいダイヤに入れます。',
+                '前のダイヤの列車を 1 グループずつ照合して、新しいダイヤへ入力します。',
         },
     },
 ];

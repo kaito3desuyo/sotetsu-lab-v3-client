@@ -70,7 +70,7 @@ export class OperationRealTimeControllerComponent {
             this.#store.setFinalUpdateTime();
         } catch (error) {
             console.error(error);
-            this.#notification.open('データの取得に失敗しました', 'OK');
+            this.#notification.open('データを読み込めませんでした', 'OK');
         } finally {
             this.#store.disableLoading();
         }

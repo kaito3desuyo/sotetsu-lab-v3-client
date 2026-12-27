@@ -123,7 +123,7 @@ describe('DashboardFavoritesComponent', () => {
         fixture.detectChanges();
 
         expect(text()).toContain('10707 編成');
-        expect(text()).toContain('本日 54K');
+        expect(text()).toContain('今日 54K');
         expect(text()).toContain(`${formatJst(now, 'HH:mm')} に目撃`);
         expect(
             el().querySelector(
@@ -157,7 +157,7 @@ describe('DashboardFavoritesComponent', () => {
         fixture.detectChanges();
 
         expect(text()).toContain('運番 16K');
-        expect(text()).toMatch(/本日 11002 編成\s*\?/);
+        expect(text()).toMatch(/今日 11002 編成\s*\?/);
     });
 
     it('割り当てが分からなければ「今日はまだ目撃なし」', async () => {
@@ -165,7 +165,7 @@ describe('DashboardFavoritesComponent', () => {
         store.setFavoriteCrossSections(favorites.items(), {}, {});
         fixture.detectChanges();
 
-        expect(text()).toContain('本日の目撃情報はまだありません');
+        expect(text()).toContain('今日の目撃情報はまだありません');
     });
 
     it('外すボタンでお気に入りから外す', async () => {
@@ -200,7 +200,7 @@ describe('DashboardFavoritesComponent', () => {
         expect(
             el().querySelectorAll('[data-testid="favorite-pending"]').length,
         ).toBe(2);
-        expect(text()).not.toContain('本日の目撃情報はまだありません');
+        expect(text()).not.toContain('今日の目撃情報はまだありません');
     });
 
     it('取得に失敗したあとでも、外すとその場で行が消える', async () => {
@@ -277,13 +277,13 @@ describe('DashboardFavoritesComponent', () => {
         expect(text()).toMatch(/11002 編成\s*\?/);
     });
 
-    it('今日の運用に無い運番は「本日はこの運用はありません」', async () => {
+    it('今日の運用に無い運番は「今日のダイヤにこの運用はありません」', async () => {
         await ready([{ kind: 'operation', number: '99K' }]);
         store.setFavoriteCrossSections(favorites.items(), {}, {});
         fixture.detectChanges();
 
-        expect(text()).toContain('本日はこの運用はありません');
-        expect(text()).not.toContain('本日の目撃情報はまだありません');
+        expect(text()).toContain('今日のダイヤにこの運用はありません');
+        expect(text()).not.toContain('今日の目撃情報はまだありません');
     });
 
     it('今日の目撃はあるが見込みが無ければ、不明と時刻を出す', async () => {
@@ -296,11 +296,11 @@ describe('DashboardFavoritesComponent', () => {
         );
         fixture.detectChanges();
 
-        expect(text()).toContain('本日の運用は不明です');
+        expect(text()).toContain('今日の運用は不明です');
         expect(text()).toContain(`${formatJst(now, 'HH:mm')} に目撃`);
     });
 
-    it('行のリンクの読み上げ名は、編成の行も運番の行も「（推定）」で推定を伝える', async () => {
+    it('行のリンクの読み上げ名は、編成の行も運番の行も「（推測）」で推定を伝える', async () => {
         await ready([
             { kind: 'formation', number: '10707' },
             { kind: 'operation', number: '16K' },
@@ -316,8 +316,8 @@ describe('DashboardFavoritesComponent', () => {
             a.getAttribute('aria-label'),
         );
         expect(labels).toEqual([
-            '10707 編成、本日 運用 54K（推定）',
-            '運番 16K、本日 編成 11002（推定）',
+            '10707 編成、今日 運用 54K（推測）',
+            '運番 16K、今日 編成 11002（推測）',
         ]);
     });
 

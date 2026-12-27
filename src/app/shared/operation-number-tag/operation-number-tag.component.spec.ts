@@ -67,7 +67,7 @@ describe('OperationNumberTagComponent', () => {
             expect(cls).toContain('tw-no-underline');
         });
 
-        it('textStyle bold は太字（本日中に目撃）、underline は下線（前日）', () => {
+        it('textStyle bold は太字（今日中に目撃）、underline は下線（前日）', () => {
             fixture.componentRef.setInput('operationNumber', '1001');
             fixture.componentRef.setInput('link', ['/operation']);
             fixture.componentRef.setInput('textStyle', 'bold');
@@ -218,7 +218,7 @@ describe('OperationNumberTagComponent', () => {
             ]);
             fixture.detectChanges();
 
-            expect(getTagEl()).toHaveAttribute('aria-label', '運用 11（推定）');
+            expect(getTagEl()).toHaveAttribute('aria-label', '運用 11（推測）');
         });
 
         it('リンクでない span には aria-label を付けない', () => {

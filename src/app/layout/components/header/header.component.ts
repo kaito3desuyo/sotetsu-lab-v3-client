@@ -132,7 +132,7 @@ export class HeaderComponent {
         if (result.isFailure()) {
             console.error('Logout failed:', result.error.body);
 
-            this.#snackBar.open('ログアウトに失敗しました', '閉じる', {
+            this.#snackBar.open('ログアウトできませんでした', '閉じる', {
                 duration: 3000,
             });
 

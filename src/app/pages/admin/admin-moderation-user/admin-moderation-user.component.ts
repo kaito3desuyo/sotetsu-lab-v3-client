@@ -174,7 +174,7 @@ export class AdminModerationUserComponent {
         }
         void this.#run(
             this.#service.fetchNextSightings(userId),
-            '目撃の一覧を取得できませんでした',
+            '目撃の一覧を読み込めませんでした',
             userId,
         );
     }
@@ -267,19 +267,19 @@ export class AdminModerationUserComponent {
                       title: 'BAN する',
                       lines: [
                           `${summary.username} を BAN します。`,
-                          '役割は viewer に下がり、投稿できなくなります。解くときは元の役割に戻ります。',
+                          '役割は viewer に下がり、投稿できなくなります。解除すると元の役割に戻ります。',
                       ],
                       reasonRequired: true,
                       confirmLabel: 'BAN する',
                   }
                 : {
-                      title: 'BAN を解く',
+                      title: 'BAN を解除',
                       lines: [
-                          `${summary.username} の BAN を解きます。`,
+                          `${summary.username} の BAN を解除します。`,
                           '元の役割に戻ります。',
                       ],
                       reasonRequired: false,
-                      confirmLabel: '解く',
+                      confirmLabel: '解除する',
                   },
         );
         if (!confirmed || this.#store.userId() !== summary.userId) {
@@ -300,7 +300,7 @@ export class AdminModerationUserComponent {
             );
             if (this.#store.userId() === summary.userId) {
                 this.#notification.open(
-                    banning ? 'BAN しました' : 'BAN を解きました',
+                    banning ? 'BAN しました' : 'BAN を解除しました',
                     'OK',
                 );
             }
@@ -311,7 +311,7 @@ export class AdminModerationUserComponent {
                         error,
                         banning
                             ? 'BAN できませんでした'
-                            : 'BAN を解けませんでした',
+                            : 'BAN を解除できませんでした',
                     ),
                     'OK',
                 );
@@ -356,7 +356,7 @@ export class AdminModerationUserComponent {
                 if (!this.#store.hasFetched()) {
                     this.#store.setFirstFetchFailed(true);
                 }
-                this.#notification.open('投稿者を取得できませんでした', 'OK');
+                this.#notification.open('投稿者を読み込めませんでした', 'OK');
             }
         } finally {
             this.#store.disableLoading();
@@ -375,7 +375,7 @@ export class AdminModerationUserComponent {
             await userLoaded;
             if (this.#store.userId() === userId && !this.#store.notFound()) {
                 this.#store.setTracesFailed(true);
-                this.#notification.open('手がかりを取得できませんでした', 'OK');
+                this.#notification.open('手がかりを読み込めませんでした', 'OK');
             }
         }
     }

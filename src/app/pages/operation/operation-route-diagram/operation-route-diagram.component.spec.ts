@@ -386,7 +386,7 @@ describe('OperationRouteDiagramComponent の帯の操作', () => {
         TestBed.tick();
         expect(component.operationOptions()).toEqual([]);
         expect(notification.open).toHaveBeenCalledWith(
-            '運用の一覧を取得できませんでした',
+            '運用の一覧を読み込めませんでした',
             'OK',
         );
     });

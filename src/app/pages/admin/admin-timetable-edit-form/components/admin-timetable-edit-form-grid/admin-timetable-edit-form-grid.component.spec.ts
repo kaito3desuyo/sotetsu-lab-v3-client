@@ -292,7 +292,9 @@ describe('AdminTimetableEditFormGridComponent', () => {
         expect(component.messages()).toEqual([
             '3040: 大和の着（12:10）が海老名（12:15）より早くなっています',
         ]);
-        expect(input('3040 大和 着').parentElement).toHaveClass('tw-bg-danger-wash');
+        expect(input('3040 大和 着').parentElement).toHaveClass(
+            'tw-bg-danger-wash',
+        );
         expect(tripsForm.invalid).toBe(true);
     });
 
@@ -619,14 +621,14 @@ describe('AdminTimetableEditFormGridComponent', () => {
             ]);
         });
 
-        it('「ほかの臨時ダイヤも出す（N）」を押すと全部出し、ボタンは消える', async () => {
+        it('「ほかの臨時ダイヤも表示（N）」を押すと全部出し、ボタンは消える', async () => {
             setup([makeTrip('3030', NORMAL)]);
             const button = (): HTMLButtonElement | undefined =>
                 Array.from(
                     fixture.nativeElement.querySelectorAll('button'),
                 ).find((b) =>
                     (b as HTMLElement).textContent!.includes(
-                        'ほかの臨時ダイヤも出す',
+                        'ほかの臨時ダイヤも表示',
                     ),
                 ) as HTMLButtonElement | undefined;
 
@@ -650,7 +652,7 @@ describe('AdminTimetableEditFormGridComponent', () => {
 
             expect(groupLabels(overlay)).toContain('過去の臨時の日');
             expect(fixture.nativeElement).not.toHaveTextContent(
-                'ほかの臨時ダイヤも出す',
+                'ほかの臨時ダイヤも表示',
             );
         });
 

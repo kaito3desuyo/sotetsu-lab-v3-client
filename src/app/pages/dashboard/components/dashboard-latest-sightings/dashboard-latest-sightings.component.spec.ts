@@ -49,7 +49,7 @@ describe('DashboardLatestSightingsComponent', () => {
 
         // 3 行 × 3 ブロック
         expect(skeletonCount()).toBe(9);
-        expect(text()).not.toContain('本日の目撃情報はまだありません');
+        expect(text()).not.toContain('今日の目撃情報はまだありません');
 
         store.disableLoading();
     });
@@ -107,6 +107,6 @@ describe('DashboardLatestSightingsComponent', () => {
         fixture.detectChanges();
 
         expect(skeletonCount()).toBe(0);
-        expect(text()).toContain('本日の目撃情報はまだありません');
+        expect(text()).toContain('今日の目撃情報はまだありません');
     });
 });

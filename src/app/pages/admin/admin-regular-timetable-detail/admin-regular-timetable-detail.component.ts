@@ -106,7 +106,10 @@ export class AdminRegularTimetableDetailComponent {
             )
             .subscribe((result) => {
                 if (result === 'failed') {
-                    this.#notification.open('データの取得に失敗しました', 'OK');
+                    this.#notification.open(
+                        'データを読み込めませんでした',
+                        'OK',
+                    );
                 }
             });
     }
@@ -114,7 +117,7 @@ export class AdminRegularTimetableDetailComponent {
     protected reload(): void {
         this.#service.fetch(this.#calendarId).subscribe((result) => {
             if (result === 'failed') {
-                this.#notification.open('データの取得に失敗しました', 'OK');
+                this.#notification.open('データを読み込めませんでした', 'OK');
             }
         });
     }

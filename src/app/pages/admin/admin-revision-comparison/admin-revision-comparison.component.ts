@@ -104,8 +104,8 @@ type ComparisonViewItem =
           toggleLabel: string;
       };
 
-const CONFLICT_TEXT = 'ほかの人が入力しました';
-const STALE_TEXT = '一覧の更新に失敗しました。再読み込みしてください';
+const CONFLICT_TEXT = 'ほかの利用者が入力しました';
+const STALE_TEXT = '一覧を更新できませんでした。再読み込みしてください';
 
 type WriteKind = 'copy' | 'dismiss' | 'restore';
 
@@ -414,7 +414,10 @@ export class AdminRevisionComparisonComponent {
                 if (result === 'failed') {
                     this.loaded.set(false);
                     this.loadError.set(true);
-                    this.#notification.open('データの取得に失敗しました', 'OK');
+                    this.#notification.open(
+                        'データを読み込めませんでした',
+                        'OK',
+                    );
                     return;
                 }
                 this.loaded.set(true);

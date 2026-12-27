@@ -106,7 +106,7 @@ describe('LoginComponent', () => {
 
         expect(router.navigateByUrl).not.toHaveBeenCalled();
         expect(snackBar.open).toHaveBeenCalledWith(
-            'ログインに失敗しました',
+            'ログインできませんでした',
             '閉じる',
             { duration: 3000 },
         );

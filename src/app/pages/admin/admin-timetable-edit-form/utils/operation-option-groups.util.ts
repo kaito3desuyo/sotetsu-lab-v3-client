@@ -14,7 +14,7 @@ export interface OperationOptionGroup {
 
 /**
  * 見出しを既定で出すか。定期は常に出す。臨時は、運転日が今日以後に残っているか、
- * その列車にすでに運番を付けているときだけ出す（残りは「ほかの臨時ダイヤも出す」で出す）
+ * その列車にすでに運番を付けているときだけ出す（残りは「ほかの臨時ダイヤも表示」で出す）
  */
 export function isGroupShownByDefault(
     group: OperationOptionGroup,

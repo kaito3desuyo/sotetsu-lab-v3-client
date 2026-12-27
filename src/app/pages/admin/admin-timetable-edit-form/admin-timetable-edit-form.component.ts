@@ -275,7 +275,7 @@ export class AdminTimetableEditFormComponent {
                 width: '480px',
                 data: {
                     title,
-                    html: '<p>入力中の内容は下書きに残ります。ただし、切り替えた先で入力すると消えます。</p>',
+                    html: '<p>入力中の内容は下書きに残りますが、切り替えた先で入力すると消えます。</p>',
                     cancelButtonText: 'キャンセル',
                     goButtonText: '切り替える',
                 },

@@ -317,7 +317,7 @@ export class TrainLocationComponent {
     /** 時刻指定モードでは時刻変更を促す補足文を出す（現在時刻モードでは省略）。 */
     readonly emptyStateSubtitle = computed(() =>
         this.mode() === 'specified'
-            ? '時刻を変更してお試しください。'
+            ? '時刻を変更して、もう一度お試しください。'
             : undefined,
     );
 
@@ -845,7 +845,10 @@ export class TrainLocationComponent {
             void this.#store.saveOfflineSnapshot('sightings', conditions);
         } catch (error) {
             console.error(error);
-            this.#notificationService.open('データの取得に失敗しました', 'OK');
+            this.#notificationService.open(
+                'データを読み込めませんでした',
+                'OK',
+            );
         } finally {
             this.#store.disableLoading();
         }

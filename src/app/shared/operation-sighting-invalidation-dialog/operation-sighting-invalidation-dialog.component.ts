@@ -59,14 +59,14 @@ export class OperationSightingInvalidationDialogComponent {
         if (result.isFailure()) {
             console.error('Invalidate failed:', result.error.body);
 
-            this.#snackBar.open('無効化に失敗しました', '閉じる', {
+            this.#snackBar.open('無効にできませんでした', '閉じる', {
                 duration: 3000,
             });
 
             return;
         }
 
-        this.#snackBar.open('無効化が完了しました', '閉じる', {
+        this.#snackBar.open('無効にしました', '閉じる', {
             duration: 3000,
         });
 

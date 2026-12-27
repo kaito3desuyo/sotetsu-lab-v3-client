@@ -235,7 +235,7 @@ describe('AppComponent', () => {
 
             expect(assign).not.toHaveBeenCalled();
             expect(notify).toHaveBeenCalledWith(
-                'ページの読み込みに失敗しました',
+                'ページを読み込めませんでした',
                 'OK',
             );
         });

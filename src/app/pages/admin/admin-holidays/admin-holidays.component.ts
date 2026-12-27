@@ -76,7 +76,7 @@ export class AdminHolidaysComponent {
     protected reload(): void {
         this.#service.fetch().subscribe((result) => {
             if (result === 'failed') {
-                this.#notification.open('データの取得に失敗しました', 'OK');
+                this.#notification.open('データを読み込めませんでした', 'OK');
             }
         });
     }
@@ -86,7 +86,7 @@ export class AdminHolidaysComponent {
         if (this.isLoading()) return;
         this.#service.fetch(this.#store.year() + diff).subscribe((result) => {
             if (result === 'failed') {
-                this.#notification.open('データの取得に失敗しました', 'OK');
+                this.#notification.open('データを読み込めませんでした', 'OK');
             }
         });
     }
