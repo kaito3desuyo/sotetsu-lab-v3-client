@@ -90,11 +90,11 @@ function keys(rows: RevisionRow[]): string[] {
 describe('REVISION_STATUS_LABELS / DEFAULT_REVISION_FILTER', () => {
     it('ラベルと既定の絞り込み', () => {
         expect(REVISION_STATUS_LABELS).toEqual({
-            remaining: '残り',
-            partial: '一部',
+            remaining: '未入力',
+            partial: '一部未入力',
             same: '入力済み（違いなし）',
             changed: '入力済み（違いあり）',
-            dismissed: '対象外',
+            dismissed: '入力しない',
             added: '新しい列車',
         });
         expect(DEFAULT_REVISION_FILTER).toEqual({

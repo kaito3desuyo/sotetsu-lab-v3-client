@@ -276,7 +276,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         router.navigate.mockResolvedValue(true);
     });
 
-    /** 6002・6004 の 2 本がある「残り」の行 */
+    /** 6002・6004 の 2 本がある「未入力」の行 */
     function remainingRow(): {
         row: RevisionRow;
         detail: RevisionDetail;
@@ -290,8 +290,8 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         };
     }
 
-    describe('残り', () => {
-        it('「同じ」「直して入力」「対象外にする」を出し、「列車を追加」「残りに戻す」は出さない', () => {
+    describe('未入力', () => {
+        it('「この時刻のまま入力」「直して入力」「入力しない」を出し、「列車を追加」「未入力に戻す」は出さない', () => {
             const { row, detail } = remainingRow();
             const el = setup({ row, detail });
 
@@ -300,9 +300,9 @@ describe('AdminRevisionComparisonDetailComponent', () => {
                 'comparison-copy',
                 'comparison-dismiss',
             ]);
-            expect(text(one(el, 'comparison-same'))).toBe('同じ');
+            expect(text(one(el, 'comparison-same'))).toBe('この時刻のまま入力');
             expect(text(one(el, 'comparison-copy'))).toBe('直して入力');
-            expect(text(one(el, 'comparison-dismiss'))).toBe('対象外にする');
+            expect(text(one(el, 'comparison-dismiss'))).toBe('入力しない');
         });
 
         it('列車ごとに、全駅（通過・時刻なしの駅も）を前のデータのとおり出す', () => {
@@ -319,6 +319,15 @@ describe('AdminRevisionComparisonDetailComponent', () => {
                 '二俣川 通過',
                 '横浜 着 06:39',
             ]);
+        });
+
+        it('注意とボタンは、長い時刻をスクロールしなくても見えるよう、画面の下端に貼り付ける', () => {
+            const { row, detail } = remainingRow();
+            const el = setup({ row, detail });
+
+            const bar = one(el, 'comparison-actions');
+            expect(bar).toHaveClass('tw-sticky', 'tw-bottom-0');
+            expect(bar).toContainElement(one(el, 'comparison-same'));
         });
 
         it('列車ごとに、番号・運用の欄・時刻の順に並べ、ボタンは全列車のあとに 1 組だけ置く', () => {
@@ -348,7 +357,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             expect(all(el, 'comparison-same')).toHaveLength(1);
         });
 
-        it('「同じ」だけが主ボタンで、「対象外にする」は主ボタンに見えない', () => {
+        it('「この時刻のまま入力」だけが主ボタンで、「入力しない」は主ボタンに見えない', () => {
             const { row, detail } = remainingRow();
             const el = setup({ row, detail });
 
@@ -572,14 +581,14 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             expect(one(el, 'comparison-same')).toBeEnabled();
         });
 
-        it('当てはまる列車が無い「残り」の行には出さない', () => {
+        it('当てはまる列車が無い「未入力」の行には出さない', () => {
             const { row, detail } = remainingRow();
             const el = setup({ row, detail });
 
             expect(cautions(el)).toEqual([]);
         });
 
-        it('入力済みの列車がある「一部」の行には、直通が分かれることを出す', () => {
+        it('入力済みの列車がある「一部未入力」の行には、直通が分かれることを出す', () => {
             const entered = summary('7001', 'gP');
             const open = summary('7003', 'gP');
             const g = group('gP', 'partial', [
@@ -598,11 +607,11 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             });
 
             expect(cautions(el)).toEqual([
-                '入力済みの列車とは別のグループになります。直通でつながる列車は、入力したあとに「列車」のページでグループに追加してください。',
+                '入力済みの列車とは別のグループになります。直通なら、入力したあとに「列車」のページでグループに追加してください。',
             ]);
         });
 
-        it('「一部」でも、ほかが対象外だけなら、直通の注意は出さない', () => {
+        it('「一部未入力」でも、ほかが対象外だけなら、直通の注意は出さない', () => {
             const dismissed = summary('7001', 'gP');
             const open = summary('7003', 'gP');
             const g = group('gP', 'partial', [
@@ -621,7 +630,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         });
     });
 
-    describe('一部', () => {
+    describe('一部未入力', () => {
         function partial(): { row: RevisionRow; detail: RevisionDetail } {
             const entered = summary('7001', 'gP');
             const open = summary('7003', 'gP');
@@ -644,7 +653,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             };
         }
 
-        it('残りの列車だけ時刻と運用の欄を出し、ボタンは「同じ」「列車を追加」「対象外にする」「残りに戻す」', () => {
+        it('残りの列車だけ時刻と運用の欄を出し、ボタンは「この時刻のまま入力」「列車を追加」「入力しない」「未入力に戻す」', () => {
             const { row, detail } = partial();
             const el = setup({ row, detail });
 
@@ -655,7 +664,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
                 'comparison-restore',
             ]);
             expect(text(one(el, 'comparison-add'))).toBe('列車を追加');
-            expect(text(one(el, 'comparison-restore'))).toBe('残りに戻す');
+            expect(text(one(el, 'comparison-restore'))).toBe('未入力に戻す');
             const withTimes = all(el, 'comparison-train').filter((t) =>
                 t.querySelector('[data-testid="comparison-time"]'),
             );
@@ -664,14 +673,14 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             expect(all(el, 'comparison-operation')).toHaveLength(1);
         });
 
-        it('入力済みの列車は状態の 1 行と編集へのリンク、対象外の列車は「対象外」の 1 行', () => {
+        it('入力済みの列車は状態の 1 行と編集へのリンク、対象外の列車は「入力しない」の 1 行', () => {
             const { row, detail } = partial();
             const el = setup({ row, detail });
 
             const lines = all(el, 'comparison-train-line');
             expect(lines.map(words)).toEqual([
                 expect.stringMatching(/^7001 .*入力済み（違いなし） 編集$/),
-                expect.stringMatching(/^7005 .*対象外$/),
+                expect.stringMatching(/^7005 .*入力しない$/),
             ]);
             expect(
                 lines[0].querySelector('[data-testid="comparison-edit"]'),
@@ -681,7 +690,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             ).toBeNull();
         });
 
-        it('対象外の列車が無ければ「残りに戻す」は出さない', () => {
+        it('対象外の列車が無ければ「未入力に戻す」は出さない', () => {
             const entered = summary('7001', 'gP');
             const open = summary('7003', 'gP');
             const g = group('gP', 'partial', [
@@ -1123,8 +1132,8 @@ describe('AdminRevisionComparisonDetailComponent', () => {
         });
     });
 
-    describe('対象外', () => {
-        it('全駅の時刻と「残りに戻す」を出し、「同じ」は出さない', () => {
+    describe('入力しない', () => {
+        it('全駅の時刻と「未入力に戻す」を出し、「この時刻のまま入力」は出さない', () => {
             const a = summary('9001', 'gD');
             const g = group('gD', 'dismissed', [
                 pair(a, null, { dismissed: true }),
@@ -1363,7 +1372,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
     });
 
     describe('ボタン', () => {
-        it('「対象外にする」で dismiss が流れる', () => {
+        it('「入力しない」で dismiss が流れる', () => {
             const { row, detail } = remainingRow();
             const el = setup({ row, detail });
             const dismiss = jest.fn();
@@ -1374,7 +1383,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             expect(dismiss).toHaveBeenCalledTimes(1);
         });
 
-        it('「残りに戻す」で restore が流れる', () => {
+        it('「未入力に戻す」で restore が流れる', () => {
             const a = summary('9001', 'gD');
             const g = group('gD', 'dismissed', [
                 pair(a, null, { dismissed: true }),
@@ -1433,7 +1442,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             expect(one(el, 'comparison-copy')).toBeDisabled();
         });
 
-        it('「同じ」に確認の窓は出さない', () => {
+        it('「この時刻のまま入力」に確認の窓は出さない', () => {
             const { row, detail } = remainingRow();
             const el = setup({ row, detail });
 

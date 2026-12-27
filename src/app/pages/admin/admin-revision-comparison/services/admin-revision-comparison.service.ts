@@ -367,7 +367,7 @@ export class AdminRevisionComparisonService {
         }
         if (kind === 'restore') {
             if (!row.group.trips.some((pair) => pair.dismissed)) {
-                return new Error('対象外の列車がありません');
+                return new Error('「入力しない」にした列車がありません');
             }
         } else if (unresolvedTrips(row.group).length === 0) {
             return new Error('未入力の列車がありません');
@@ -533,7 +533,7 @@ export class AdminRevisionComparisonService {
     }
 
     /**
-     * 書いた行の次の「残り」を、応答の直後に開く（取り直しを待たない）。無ければ書いた行を閉じる。
+     * 書いた行の次の「未入力」を、応答の直後に開く（取り直しを待たない）。無ければ書いた行を閉じる。
      * 書いている間にほかの行を開いていたら、その行のままにする
      */
     #openNext(

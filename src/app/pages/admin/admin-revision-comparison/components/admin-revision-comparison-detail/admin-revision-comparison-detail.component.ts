@@ -208,7 +208,7 @@ function bySequence(times: TimeDetailsDto[]): TimeDetailsDto[] {
 }
 
 /**
- * 行を開いたときの中身。時刻の確認と、「同じ」などの操作を置く。
+ * 行を開いたときの中身。時刻の確認と、「この時刻のまま入力」などの操作を置く。
  * 前のグループと相手のグループは全体で届くので、列車は必ず tripId で選ぶ
  */
 @Component({
@@ -319,7 +319,7 @@ export class AdminRevisionComparisonDetailComponent {
             const previous = tripsById.get(pair.previous.tripId);
             const isUnresolved = pair.current === null && !pair.dismissed;
             const isEntered = pair.current !== null;
-            // 時刻を出すのは、人が確かめる列車（残り・入力済みの行・対象外の行の対象外）
+            // 時刻を出すのは、人が確かめる列車（未入力・入力済みの行・「入力しない」の行の列車）
             const showTimes =
                 isUnresolved ||
                 (isEntered && entered) ||
@@ -427,7 +427,7 @@ export class AdminRevisionComparisonDetailComponent {
             row.group.trips.some((pair) => pair.current !== null)
         ) {
             cautions.push(
-                '入力済みの列車とは別のグループになります。直通でつながる列車は、入力したあとに「列車」のページでグループに追加してください。',
+                '入力済みの列車とは別のグループになります。直通なら、入力したあとに「列車」のページでグループに追加してください。',
             );
         }
         return cautions;
