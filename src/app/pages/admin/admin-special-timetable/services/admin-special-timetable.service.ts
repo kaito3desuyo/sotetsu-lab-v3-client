@@ -86,7 +86,7 @@ export class AdminSpecialTimetableService {
                 catchError((error: unknown) => {
                     console.error(error);
                     this.#notification.open(
-                        '一覧の更新に失敗しました。再読み込みしてください',
+                        '一覧を更新できませんでした。再読み込みしてください',
                         'OK',
                     );
                     return of(undefined);

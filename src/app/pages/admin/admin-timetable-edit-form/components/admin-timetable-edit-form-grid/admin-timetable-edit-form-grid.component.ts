@@ -108,7 +108,7 @@ export class AdminTimetableEditFormGridComponent {
      */
     readonly operationPanelWidth = 'min(24rem, calc(100vw - 72px))';
 
-    /** 「ほかの臨時ダイヤも出す」を押したか */
+    /** 「ほかの臨時ダイヤも表示」を押したか */
     readonly showsAllGroups = signal(false);
 
     readonly addTrip = output<void>();

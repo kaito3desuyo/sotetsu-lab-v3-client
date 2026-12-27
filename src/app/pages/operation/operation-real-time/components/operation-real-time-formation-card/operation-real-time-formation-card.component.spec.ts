@@ -88,7 +88,7 @@ describe('OperationRealTimeFormationCardComponent', () => {
         expect(link?.classList).toContain('app-hit-area');
     });
 
-    it('運用番号は共通のチップで出し、本日中の目撃なら太字・「?」なし・今日の運用別時刻表へのリンク', () => {
+    it('運用番号は共通のチップで出し、今日中の目撃なら太字・「?」なし・今日の運用別時刻表へのリンク', () => {
         fixture.componentRef.setInput('timeCrossSection', {
             latestSighting: {
                 operationSightingId: 's-1',

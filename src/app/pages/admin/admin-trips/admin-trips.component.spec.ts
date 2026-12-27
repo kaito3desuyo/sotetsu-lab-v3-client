@@ -416,7 +416,7 @@ describe('AdminTripsComponent', () => {
         fixture.detectChanges();
         expect(rows(el)).toHaveLength(2);
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
     });
@@ -451,7 +451,7 @@ describe('AdminTripsComponent', () => {
             true,
         );
         expect(el.querySelector('app-empty-state')).toHaveTextContent(
-            '取得に失敗',
+            '読み込めませんでした',
         );
         const add = el.querySelector(
             '[data-testid="trips-add"]',
@@ -718,10 +718,10 @@ describe('AdminTripsComponent', () => {
         it('取得に失敗したら、取得の失敗として扱う', async () => {
             const el = await setup(both, [], true);
             expect(notification.open).toHaveBeenCalledWith(
-                'データの取得に失敗しました',
+                'データを読み込めませんでした',
                 'OK',
             );
-            expect(el).toHaveTextContent('データの取得に失敗しました');
+            expect(el).toHaveTextContent('データを読み込めませんでした');
         });
     });
 
@@ -1030,7 +1030,7 @@ describe('AdminTripsComponent', () => {
                 width: '480px',
                 data: {
                     title: '列車を削除する',
-                    html: '<p>B2216K列車を削除しますか？この操作は元に戻すことができません。</p>',
+                    html: '<p>B2216K列車を削除しますか？この操作は元に戻せません。</p>',
                     cancelButtonText: 'キャンセル',
                     goButtonText: '削除する',
                     goButtonColor: 'warn',

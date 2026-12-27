@@ -11,7 +11,7 @@ const percent = (part: number, whole: number): string =>
     `${(part / whole) * 100}%`;
 
 const inferredLabel = (days: number): string | null =>
-    days > 0 ? `（うち推定 ${days}日）` : null;
+    days > 0 ? `（うち推測 ${days}日）` : null;
 
 /**
  * 月の目撃から、運用群・運番ごとに充当された日数を並べるカード。

@@ -73,13 +73,13 @@ export class DashboardFavoritesComponent {
     protected absenceText(row: FavoriteRow): string {
         switch (row.absence) {
             case 'not-running':
-                return '本日はこの運用はありません';
+                return '今日のダイヤにこの運用はありません';
             case 'unknown':
                 return row.kind === 'formation'
-                    ? '本日の運用は不明です'
-                    : '本日の編成は不明です';
+                    ? '今日の運用は不明です'
+                    : '今日の編成は不明です';
             default:
-                return '本日の目撃情報はまだありません';
+                return '今日の目撃情報はまだありません';
         }
     }
 
@@ -87,12 +87,12 @@ export class DashboardFavoritesComponent {
     protected accessibleName(row: FavoriteRow): string {
         const parts = [this.name(row)];
         if (row.pending) {
-            if (!this.failed()) parts.push('本日の充当状況を取得しています');
+            if (!this.failed()) parts.push('今日の充当状況を読み込んでいます');
         } else if (row.counterpart === null) {
             parts.push(this.absenceText(row));
         } else {
             parts.push(
-                `本日 ${toAccessibleNumber(
+                `今日 ${toAccessibleNumber(
                     row.kind === 'formation' ? '運用' : '編成',
                     row.counterpart,
                     row.inferred,

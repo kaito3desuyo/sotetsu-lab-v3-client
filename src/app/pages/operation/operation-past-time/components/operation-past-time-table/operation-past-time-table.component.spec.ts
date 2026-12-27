@@ -205,7 +205,7 @@ describe('OperationPastTimeTableComponent', () => {
         jest.useRealTimers();
     });
 
-    it('onDefaultSearch: 4 時前は前日を「本日」として数える（運行日）', () => {
+    it('onDefaultSearch: 4 時前は前日を「今日」として数える（運行日）', () => {
         jest.useFakeTimers().setSystemTime(
             new Date('2026-09-24T00:37:00+09:00'),
         );
@@ -411,7 +411,7 @@ describe('OperationPastTimeTableComponent', () => {
         );
         expect(tag.nativeElement).toHaveAttribute(
             'title',
-            '11Kの目撃から同日引き継ぎで推定した運用',
+            '11Kの目撃から同日引き継ぎで推測した運用',
         );
     });
 
@@ -596,7 +596,7 @@ describe('OperationPastTimeTableComponent', () => {
                 expect(navigate).not.toHaveBeenCalled();
             });
 
-            it('取得に失敗したら「投稿者を取得できませんでした」と通知する', () => {
+            it('取得に失敗したら「投稿者を読み込めませんでした」と通知する', () => {
                 setRole('editor');
                 setupCell();
                 findAuthor.mockReturnValue(throwError(() => new Error('boom')));
@@ -607,7 +607,7 @@ describe('OperationPastTimeTableComponent', () => {
                 authorMenu(0)?.onClick();
 
                 expect(notify).toHaveBeenCalledWith(
-                    '投稿者を取得できませんでした',
+                    '投稿者を読み込めませんでした',
                     'OK',
                 );
                 expect(navigate).not.toHaveBeenCalled();

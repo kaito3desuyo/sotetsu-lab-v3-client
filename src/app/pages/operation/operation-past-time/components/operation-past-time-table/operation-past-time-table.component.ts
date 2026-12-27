@@ -196,7 +196,7 @@ export class OperationPastTimeTableComponent {
                 },
                 error: () =>
                     this.#notificationService.open(
-                        '投稿者を取得できませんでした',
+                        '投稿者を読み込めませんでした',
                         'OK',
                     ),
             });

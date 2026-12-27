@@ -90,9 +90,9 @@ export class AdminTimetableEditFormTripsComponent {
 
     /** 列車個別保存モードの説明の全文（ⓘ のツールチップ。以前の 4 行の説明を削らずに移した） */
     readonly saveTripsIndividuallyHelp =
-        '既定では、複数入力した列車を分割・併合・直通のある列車群として 1 つのグループに割り当てます。' +
-        '途中駅で方向は変わらず、列車番号や種別が変わる場合に使います。' +
-        '分割・併合・直通のない列車を複数同時に保存する（グループを作らず、列車ごとに 1 つのグループを割り当てる）場合は ON にします。';
+        '複数の列車を入力すると、通常は分割・併合・直通でつながる列車として 1 つのグループになります。' +
+        '方向は同じまま、途中駅で列車番号や種別が変わる場合もこちらです。' +
+        'つながりのない列車をまとめて保存する場合は、ON にすると列車ごとに別のグループになります。';
 
     readonly form: IAdminTimetableEditForm = this.#fb.group({
         trips: this.#fb.array<IAdminTimetableEditFormTrip>([]),

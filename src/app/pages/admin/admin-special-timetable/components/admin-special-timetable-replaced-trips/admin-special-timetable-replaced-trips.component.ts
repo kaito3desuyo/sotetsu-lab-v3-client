@@ -160,7 +160,7 @@ export class AdminSpecialTimetableReplacedTripsComponent implements OnInit {
         console.error(error);
         this.loading.set(false);
         this.loadFailed.set(true);
-        this.#notification.open('列車の取得に失敗しました', 'OK');
+        this.#notification.open('列車を読み込めませんでした', 'OK');
     }
 
     #stationName(stationId: string): string {

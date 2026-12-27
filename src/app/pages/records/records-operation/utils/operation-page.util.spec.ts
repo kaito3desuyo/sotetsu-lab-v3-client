@@ -355,7 +355,7 @@ describe('buildSummaryEntries / buildBandSummary', () => {
     });
     it('操作帯の要約は番号が無ければ案内', () => {
         expect(buildBandSummary(null, '2026-12')).toEqual([
-            { text: '運用番号を選んでください' },
+            { text: '運用番号を選択してください' },
         ]);
         expect(buildBandSummary('70', '2026-12')).toEqual([
             { text: '70運' },

@@ -222,7 +222,7 @@ export class OperationRouteDiagramComponent {
                               // 選択肢が空のわけを知らせる（前後の運用への移動も出なくなる）
                               catchError(() => {
                                   this.#notification.open(
-                                      '運用の一覧を取得できませんでした',
+                                      '運用の一覧を読み込めませんでした',
                                       'OK',
                                   );
                                   return of([]);
@@ -408,7 +408,7 @@ export class OperationRouteDiagramComponent {
             if (!this.#store.isLatestCalendarChange(seq)) return;
             // 「その番号が無い」と取り違えないよう、移らずに知らせて選択を戻す
             this.selectedCalendarValue.set(previousValue);
-            this.#notification.open('運用の一覧を取得できませんでした', 'OK');
+            this.#notification.open('運用の一覧を読み込めませんでした', 'OK');
             return;
         }
         if (!this.#store.isLatestCalendarChange(seq)) return;

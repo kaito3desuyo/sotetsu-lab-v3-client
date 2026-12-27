@@ -124,7 +124,10 @@ export class DashboardComponent {
                 // （遅れて届いた成功が戻した中身を上書きしないように）。
                 // 戻せたら戻した旨の知らせが出る。戻せなければ（手元に中身があって戻さなかったときも）失敗を知らせる
                 if (hasFetchedBefore || !(await this.#restoreSnapshot())) {
-                    this.#notification.open('データの取得に失敗しました', 'OK');
+                    this.#notification.open(
+                        'データを読み込めませんでした',
+                        'OK',
+                    );
                 }
                 throw failure.reason;
             }

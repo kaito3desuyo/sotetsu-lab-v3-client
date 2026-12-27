@@ -81,8 +81,8 @@ export class MyPageComponent {
             }
             this.#notification.open(
                 first
-                    ? 'マイページを取得できませんでした'
-                    : '目撃の一覧を取得できませんでした',
+                    ? 'マイページを読み込めませんでした'
+                    : '目撃の一覧を読み込めませんでした',
                 'OK',
             );
         } finally {

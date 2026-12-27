@@ -347,14 +347,14 @@ describe('AdminModerationUserComponent', () => {
         expect(rows[1]).not.toHaveTextContent('共用');
     });
 
-    it('BAN 済みの人には「BAN 中」と出し、ボタンは「BAN を解く」', async () => {
+    it('BAN 済みの人には「BAN 中」と出し、ボタンは「BAN を解除」', async () => {
         await render({
             role: 'manager',
             summary: summary({ banned: true, role: 'viewer' }),
         });
 
         expect(byId('moderation-user-summary')).toHaveTextContent('BAN 中');
-        expect(byId('ban-button')).toHaveTextContent('BAN を解く');
+        expect(byId('ban-button')).toHaveTextContent('BAN を解除');
     });
 
     it('BAN は確認で理由を聞き、返った要約に差し替える', async () => {
@@ -371,7 +371,7 @@ describe('AdminModerationUserComponent', () => {
         expect(data.reasonRequired).toBe(true);
         expect(userApi.ban).toHaveBeenCalledWith(U1, '荒らし');
         expect(byId('moderation-user-summary')).toHaveTextContent('BAN 中');
-        expect(byId('ban-button')).toHaveTextContent('BAN を解く');
+        expect(byId('ban-button')).toHaveTextContent('BAN を解除');
     });
 
     it('確認でやめたら BAN しない', async () => {
@@ -411,7 +411,7 @@ describe('AdminModerationUserComponent', () => {
         expect(userApi.unban).toHaveBeenCalledWith(U1, undefined);
         expect(byId('moderation-user-summary')).not.toHaveTextContent('BAN 中');
         expect(byId('ban-button')).toHaveTextContent('BAN');
-        expect(byId('ban-button')).not.toHaveTextContent('BAN を解く');
+        expect(byId('ban-button')).not.toHaveTextContent('BAN を解除');
     });
 
     it('目撃の表の編成は、目撃の日の編成別時刻表へのリンクになる', async () => {

@@ -70,7 +70,7 @@ describe('RecordsFormationGroupDaysComponent', () => {
         ).toEqual(['7群', '8群']);
         expect(text(rows[0])).toContain('2日');
         expect(text(rows[0])).not.toContain('うち推定');
-        expect(text(rows[1])).toContain('1日（うち推定 1日）');
+        expect(text(rows[1])).toContain('1日（うち推測 1日）');
     });
 
     it('群の下に運番と日数を出し、「不明」の群は運番を出さない', () => {
@@ -97,7 +97,7 @@ describe('RecordsFormationGroupDaysComponent', () => {
             '2026-12-02': [sighting('71')],
         });
         const ops = qa(fixture, '[data-testid="operation-days"]').map(text);
-        expect(ops).toEqual(['71 2日（うち推定 1日）', '72 1日']);
+        expect(ops).toEqual(['71 2日（うち推測 1日）', '72 1日']);
     });
 
     it('横棒の長さは目撃のあった日数に対する割合で、推定の分は別の要素', () => {

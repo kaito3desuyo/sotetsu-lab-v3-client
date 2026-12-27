@@ -90,7 +90,7 @@ describe('OperationRealTimeControllerComponent', () => {
 
         expect(store.isLoading()).toBe(false);
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(component.finalUpdateTime()).toBe(0);

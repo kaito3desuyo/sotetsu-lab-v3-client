@@ -264,7 +264,7 @@ export function buildBandSummary(
     operationNumber: string | null,
     month: string,
 ): ControlBandSummaryPart[] {
-    if (!operationNumber) return [{ text: '運用番号を選んでください' }];
+    if (!operationNumber) return [{ text: '運用番号を選択してください' }];
     const [year, monthNumber] = month.split('-');
     return [
         { text: `${operationNumber}運` },

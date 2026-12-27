@@ -58,11 +58,9 @@ describe('OperationSightingInvalidationDialogComponent', () => {
             operationSightingId: 's-1',
             reason: '誤投稿',
         });
-        expect(snackBarOpen).toHaveBeenCalledWith(
-            '無効化が完了しました',
-            '閉じる',
-            { duration: 3000 },
-        );
+        expect(snackBarOpen).toHaveBeenCalledWith('無効にしました', '閉じる', {
+            duration: 3000,
+        });
         expect(close).toHaveBeenCalledWith(true);
     });
 
@@ -74,7 +72,7 @@ describe('OperationSightingInvalidationDialogComponent', () => {
         await component.onClickSubmit();
 
         expect(snackBarOpen).toHaveBeenCalledWith(
-            '無効化に失敗しました',
+            '無効にできませんでした',
             '閉じる',
             { duration: 3000 },
         );

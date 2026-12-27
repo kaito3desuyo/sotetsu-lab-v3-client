@@ -1525,7 +1525,7 @@ describe('AdminRevisionComparisonDetailComponent', () => {
             await fixture.whenStable();
 
             expect(notification.open).toHaveBeenCalledWith(
-                'ページの遷移に失敗しました',
+                'ページを移動できませんでした',
                 'OK',
             );
         });

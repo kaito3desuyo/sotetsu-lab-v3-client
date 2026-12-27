@@ -327,7 +327,7 @@ describe('AdminTripsGroupDialogComponent', () => {
 
         expect(notification.open).toHaveBeenCalledTimes(1);
         expect(notification.open).toHaveBeenCalledWith(
-            'グループに追加しました。一覧を取得できませんでした',
+            'グループに追加しました。一覧を読み込めませんでした',
             'OK',
         );
         expect(c.options().map((t) => t.tripNumber)).toEqual(['7002']);

@@ -273,11 +273,11 @@ describe('RecordsOperationComponent', () => {
         ['operation_number が無いとき', { month: '2026-12' }],
         ['calendar_id だけ来たとき', { calendar_id: 'c1' }],
     ])(
-        '%s は「運用番号を選んでください」を出し、カレンダーも取得も出さない',
+        '%s は「運用番号を選択してください」を出し、カレンダーも取得も出さない',
         (_, params) => {
             const { fixture, sightingApi, navigate } = setup({ params });
             expect(q(fixture, 'app-empty-state')!).toHaveTextContent(
-                '運用番号を選んでください',
+                '運用番号を選択してください',
             );
             expect(q(fixture, '[data-testid="records-calendar"]')).toBeNull();
             expect(sightingApi.findManyBySpecificPeriod).not.toHaveBeenCalled();
@@ -936,7 +936,7 @@ describe('RecordsOperationComponent', () => {
             params: { ...PARAMS, operation_number: '100' },
         });
         expect(q(fixture, 'app-empty-state')!).toHaveTextContent(
-            '運用番号を選んでください',
+            '運用番号を選択してください',
         );
         expect(
             sightingApi.findOneTimeCrossSectionByOperationNumber,

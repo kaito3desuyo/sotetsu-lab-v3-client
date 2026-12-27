@@ -84,7 +84,7 @@ export class LoginComponent {
         if (result.isFailure()) {
             console.error('Login failed:', result.error.body);
 
-            this.#snackBar.open('ログインに失敗しました', '閉じる', {
+            this.#snackBar.open('ログインできませんでした', '閉じる', {
                 duration: 3000,
             });
 

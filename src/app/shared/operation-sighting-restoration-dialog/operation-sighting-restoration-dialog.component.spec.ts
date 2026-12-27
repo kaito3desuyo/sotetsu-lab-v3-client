@@ -58,11 +58,9 @@ describe('OperationSightingRestorationDialogComponent', () => {
             operationSightingId: 's-1',
             reason: '正しい目撃だった',
         });
-        expect(snackBarOpen).toHaveBeenCalledWith(
-            '復元に成功しました。',
-            '閉じる',
-            { duration: 3000 },
-        );
+        expect(snackBarOpen).toHaveBeenCalledWith('復元しました', '閉じる', {
+            duration: 3000,
+        });
         expect(close).toHaveBeenCalledWith(true);
     });
 
@@ -74,7 +72,7 @@ describe('OperationSightingRestorationDialogComponent', () => {
         await component.onClickSubmit();
 
         expect(snackBarOpen).toHaveBeenCalledWith(
-            '復元に失敗しました。',
+            '復元できませんでした',
             '閉じる',
             { duration: 3000 },
         );

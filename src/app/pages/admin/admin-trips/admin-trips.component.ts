@@ -524,7 +524,10 @@ export class AdminTripsComponent {
                 if (result === 'stale') return;
                 if (result === 'failed') {
                     this.loadError.set(true);
-                    this.#notification.open('データの取得に失敗しました', 'OK');
+                    this.#notification.open(
+                        'データを読み込めませんでした',
+                        'OK',
+                    );
                     return;
                 }
                 this.loaded.set(true);
@@ -551,7 +554,7 @@ export class AdminTripsComponent {
                 // 次の条件の変化と「再読み込み」で取り直せるように、取得済みの印を戻す
                 this.#operationKey = null;
                 this.operationLoadError.set(true);
-                this.#notification.open('運用番号を取得できませんでした', 'OK');
+                this.#notification.open('運用番号を読み込めませんでした', 'OK');
             }
         });
     }
@@ -761,7 +764,7 @@ export class AdminTripsComponent {
                 width: '480px',
                 data: {
                     title: '列車を削除する',
-                    html: `<p>${trip.tripNumber}列車を削除しますか？この操作は元に戻すことができません。</p>`,
+                    html: `<p>${trip.tripNumber}列車を削除しますか？この操作は元に戻せません。</p>`,
                     cancelButtonText: 'キャンセル',
                     goButtonText: '削除する',
                     goButtonColor: 'warn',

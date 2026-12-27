@@ -59,14 +59,14 @@ export class OperationSightingRestorationDialogComponent {
         if (result.isFailure()) {
             console.error('Invalidate failed:', result.error.body);
 
-            this.#snackBar.open('復元に失敗しました。', '閉じる', {
+            this.#snackBar.open('復元できませんでした', '閉じる', {
                 duration: 3000,
             });
 
             return;
         }
 
-        this.#snackBar.open('復元に成功しました。', '閉じる', {
+        this.#snackBar.open('復元しました', '閉じる', {
             duration: 3000,
         });
 

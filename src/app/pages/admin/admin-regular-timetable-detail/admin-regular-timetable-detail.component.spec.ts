@@ -489,7 +489,7 @@ describe('AdminRegularTimetableDetailComponent', () => {
             await flush();
             fixture.detectChanges();
             expect(notification.open).toHaveBeenCalledWith(
-                '一覧の更新に失敗しました。再読み込みしてください',
+                '一覧を更新できませんでした。再読み込みしてください',
                 'OK',
             );
             expect(

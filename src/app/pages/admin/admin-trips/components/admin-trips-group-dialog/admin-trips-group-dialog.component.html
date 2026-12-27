@@ -6,7 +6,7 @@
         <button
             mat-icon-button
             type="button"
-            aria-label="グループの窓を閉じる"
+            aria-label="グループのダイアログを閉じる"
             data-testid="group-close"
             (click)="close()"
             tabindex="-1"
@@ -83,7 +83,7 @@
 
     @if (loadError()) {
         <p class="tw-m-0" data-testid="group-error">
-            グループの列車を取得できませんでした
+            グループの列車を読み込めませんでした
         </p>
     } @else if (!loaded()) {
         <p class="tw-m-0 tw-text-muted">読み込んでいます</p>

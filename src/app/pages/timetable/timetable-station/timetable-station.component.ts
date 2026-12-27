@@ -628,7 +628,7 @@ export class TimetableStationComponent {
             );
             if (!fetched) {
                 this.#notificationService.open(
-                    'データの取得に失敗しました',
+                    'データを読み込めませんでした',
                     'OK',
                 );
             } else if (this.#store.isLatestFetch(seq)) {
@@ -639,7 +639,10 @@ export class TimetableStationComponent {
             }
         } catch (error) {
             console.error(error);
-            this.#notificationService.open('データの取得に失敗しました', 'OK');
+            this.#notificationService.open(
+                'データを読み込めませんでした',
+                'OK',
+            );
         } finally {
             this.#store.disableLoading();
         }
@@ -756,7 +759,7 @@ export class TimetableStationComponent {
                 if (!succeeded) {
                     console.error('timetable navigation did not complete');
                     this.#notificationService.open(
-                        'ページの遷移に失敗しました',
+                        'ページを移動できませんでした',
                         'OK',
                     );
                 }
@@ -764,7 +767,7 @@ export class TimetableStationComponent {
             .catch((error) => {
                 console.error('timetable navigation failed', error);
                 this.#notificationService.open(
-                    'ページの遷移に失敗しました',
+                    'ページを移動できませんでした',
                     'OK',
                 );
             });

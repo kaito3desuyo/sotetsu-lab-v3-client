@@ -31,7 +31,7 @@ describe('notifyNavigationFailure', () => {
         await run(Promise.resolve(false));
 
         expect(notificationService.open).toHaveBeenCalledWith(
-            'ページの遷移に失敗しました',
+            'ページを移動できませんでした',
             'OK',
         );
     });
@@ -40,7 +40,7 @@ describe('notifyNavigationFailure', () => {
         await run(Promise.reject(new Error('boom')));
 
         expect(notificationService.open).toHaveBeenCalledWith(
-            'ページの遷移に失敗しました',
+            'ページを移動できませんでした',
             'OK',
         );
     });

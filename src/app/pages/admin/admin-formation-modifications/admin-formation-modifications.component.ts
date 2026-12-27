@@ -45,7 +45,7 @@ const saveErrorMessage = (error: unknown): string => {
     if (status === 403) {
         return '改造の記録を編集する権限がありません';
     }
-    return '保存できませんでした。通信状態を確認して、再度保存してください';
+    return '保存できませんでした。通信の状態を確認して、もう一度お試しください';
 };
 
 /** 'YYYY-MM-DD' の組を「2002/1/1〜2010/3/31」の形にする。 */
@@ -186,7 +186,7 @@ export class AdminFormationModificationsComponent {
         this.#service.fetchRows(formationNumber).subscribe((result) => {
             if (result === 'stale') return;
             if (result === 'failed') {
-                this.#notification.open('データの取得に失敗しました', 'OK');
+                this.#notification.open('データを読み込めませんでした', 'OK');
                 return;
             }
             this.#store.select(

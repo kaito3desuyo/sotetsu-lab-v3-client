@@ -240,7 +240,7 @@ export class OperationRealTimeComponent {
             // 保存した中身で戻せたら、そのページの知らせが出る。戻せなければ（取れた中身が手元にあって
             // 戻さなかったときも）今の失敗の文言を出す
             if (hasFetchedBefore || !(await this.#restoreSnapshot())) {
-                this.#notification.open('データの取得に失敗しました', 'OK');
+                this.#notification.open('データを読み込めませんでした', 'OK');
             }
         } finally {
             this.#store.disableLoading();
@@ -290,7 +290,10 @@ export class OperationRealTimeComponent {
                     this.#store.setFinalUpdateTime();
                 } catch (error) {
                     console.error(error);
-                    this.#notification.open('データの取得に失敗しました', 'OK');
+                    this.#notification.open(
+                        'データを読み込めませんでした',
+                        'OK',
+                    );
                 } finally {
                     this.#store.disableLoading();
                 }
@@ -314,7 +317,10 @@ export class OperationRealTimeComponent {
                     this.#notification.open('データが更新されました', 'OK');
                 } catch (error) {
                     console.error(error);
-                    this.#notification.open('データの取得に失敗しました', 'OK');
+                    this.#notification.open(
+                        'データを読み込めませんでした',
+                        'OK',
+                    );
                 } finally {
                     this.#store.disableLoading();
                 }
@@ -334,7 +340,10 @@ export class OperationRealTimeComponent {
                     this.#store.setFinalUpdateTime();
                 } catch (error) {
                     console.error(error);
-                    this.#notification.open('データの取得に失敗しました', 'OK');
+                    this.#notification.open(
+                        'データを読み込めませんでした',
+                        'OK',
+                    );
                 } finally {
                     this.#store.disableLoading();
                 }

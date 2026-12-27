@@ -57,12 +57,12 @@ export const OPERATION_MODE_OPTIONS: {
     {
         value: 'replace',
         label: '置き換え',
-        hint: '親の運用を、この臨時の運用に置き換えます。親は 1 つです。',
+        hint: '親のダイヤの運用を、この臨時ダイヤの運用に置き換えます。親のダイヤは 1 つのみ指定できます。',
     },
     {
         value: 'append',
         label: '追加',
-        hint: '親の運用に、この臨時の運用を追加します。',
+        hint: '親のダイヤの運用に、この臨時ダイヤの運用を追加します。',
     },
     { value: 'none', label: '運用なし', hint: '運用を持ちません。' },
 ];

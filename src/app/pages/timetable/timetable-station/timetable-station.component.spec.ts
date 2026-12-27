@@ -1129,7 +1129,7 @@ describe('TimetableStationComponent の投稿後の取り直し', () => {
         TestBed.inject(OperationPostCardService).emitSubmitEvent();
         await flush();
 
-        expect(open).toHaveBeenCalledWith('データの取得に失敗しました', 'OK');
+        expect(open).toHaveBeenCalledWith('データを読み込めませんでした', 'OK');
         expect(TestBed.inject(TimetableStationStore).isLoading()).toBe(false);
         consoleError.mockRestore();
         fixture.destroy();
@@ -1142,7 +1142,7 @@ describe('TimetableStationComponent の投稿後の取り直し', () => {
         TestBed.inject(OperationPostCardService).emitSubmitEvent();
         await flush();
 
-        expect(open).toHaveBeenCalledWith('データの取得に失敗しました', 'OK');
+        expect(open).toHaveBeenCalledWith('データを読み込めませんでした', 'OK');
         fixture.destroy();
     });
 

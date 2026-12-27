@@ -25,7 +25,7 @@
         @case ('noNumber') {
             <app-empty-state
                 icon="train"
-                message="運用番号を選んでください"
+                message="運用番号を選択してください"
                 actionLabel="運用番号を選ぶ"
                 (actionClick)="band().open.set(true)"
             ></app-empty-state>
@@ -55,7 +55,7 @@
                 icon="error_outline"
                 headingLevel="h2"
                 message="読み込めませんでした"
-                subtitle="通信の状態を確かめて、もう一度お試しください。"
+                subtitle="通信の状態を確認して、もう一度お試しください。"
                 actionLabel="再読み込み"
                 (actionClick)="reload()"
             ></app-empty-state>

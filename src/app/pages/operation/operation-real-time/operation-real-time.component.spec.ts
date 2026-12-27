@@ -292,7 +292,7 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
 
         expect(isLoading()).toBe(false);
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(finalUpdateTime()).toBe(0);
@@ -306,7 +306,7 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
 
         expect(isLoading()).toBe(false);
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(notification.open).not.toHaveBeenCalledWith(
@@ -365,7 +365,7 @@ describe('OperationRealTimeComponent の取得の失敗', () => {
 
         expect(isLoading()).toBe(false);
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(finalUpdateTime()).toBe(0);
@@ -779,7 +779,7 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         expect(save).not.toHaveBeenCalled();
         expect(restore).not.toHaveBeenCalled();
         expect(notification.open).not.toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(isLoading()).toBe(false);
@@ -830,7 +830,7 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         expect(store.hasFetchedOperations()).toBe(true);
         expect(store.hasFetchedFormations()).toBe(true);
         expect(notification.open).not.toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(isLoading()).toBe(false);
@@ -925,7 +925,7 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         expect(restore).not.toHaveBeenCalled();
         expect(store.routes()).toBe(freshRoutes);
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(isLoading()).toBe(false);
@@ -938,7 +938,7 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         await create();
 
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(isLoading()).toBe(false);
@@ -951,7 +951,7 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
         await create();
 
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
         expect(isLoading()).toBe(false);
@@ -988,7 +988,7 @@ describe('OperationRealTimeComponent の圏外の保存', () => {
 
         expect(restore).not.toHaveBeenCalled();
         expect(notification.open).toHaveBeenCalledWith(
-            'データの取得に失敗しました',
+            'データを読み込めませんでした',
             'OK',
         );
     });

@@ -5,7 +5,7 @@
         <app-empty-state
             icon="error_outline"
             message="読み込めませんでした"
-            subtitle="通信の状態を確かめて、もう一度お試しください。"
+            subtitle="通信の状態を確認して、もう一度お試しください。"
             actionLabel="再読み込み"
             (actionClick)="reload()"
         ></app-empty-state>
@@ -87,7 +87,7 @@
                 }
                 <p class="tw-m-0 tw-text-sm tw-text-muted">
                     2026/10/24
-                    以降のログイン中の投稿を集計。裏付けありは、同じ日に他の利用者が同じ編成を同じ運用番号で目撃したもの
+                    以降にログインして投稿したものが対象です。「裏付けあり」は、同じ日にほかの利用者も同じ編成を同じ運用番号で目撃した投稿です。
                 </p>
             </section>
         }
@@ -99,7 +99,7 @@
         >
             @if (sightings().length === 0) {
                 <p class="tw-m-0 tw-text-sm">
-                    まだ投稿がありません。
+                    まだ投稿がありません
                     <a
                         class="app-link"
                         [routerLink]="['/operation', 'real-time']"

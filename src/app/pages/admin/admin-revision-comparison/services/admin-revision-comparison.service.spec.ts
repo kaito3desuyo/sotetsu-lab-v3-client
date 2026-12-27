@@ -1687,7 +1687,7 @@ describe('AdminRevisionComparisonService（HttpClient と FetchErrorInterceptor 
         controller
             .expectOne((r) => r.url.endsWith('/gA/copy-to-revision'))
             .flush(
-                { message: 'ほかの人が入力しました', statusCode: 409 },
+                { message: 'ほかの利用者が入力しました', statusCode: 409 },
                 { status: 409, statusText: 'Conflict' },
             );
 
