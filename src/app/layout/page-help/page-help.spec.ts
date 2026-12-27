@@ -27,16 +27,16 @@ describe('toHelpPage（GA に送るパスの型）', () => {
         expect(PAGE_HELP_TABLE['/records/formation']).toBeDefined();
     });
 
-    it('編成の記録の「?」は同じ日の引き継ぎからの推定と説明する', () => {
+    it('編成の記録の「?」は同じ日の引き継ぎからの推測と説明する', () => {
         const text = PAGE_HELP_TABLE['/records/formation'].lines.join('');
-        expect(text).toContain('同じ日の引き継ぎから推定した');
-        expect(text).toContain('目撃のある日のマス');
+        expect(text).toContain('同じ日の引き継ぎからの推測');
+        expect(text).toContain('目撃情報のある日');
     });
 
     it('運用の記録は説明のあるページとして扱う', () => {
         expect(toHelpPage('/records/operation')).toBe('/records/operation');
         const text = PAGE_HELP_TABLE['/records/operation'].lines.join('');
-        expect(text).toContain('同じ日の引き継ぎから推定した');
+        expect(text).toContain('同じ日の引き継ぎからの推測');
         expect(text).toContain('その日のダイヤにこの運用番号が無い日');
     });
 
@@ -63,17 +63,14 @@ describe('toHelpPage（GA に送るパスの型）', () => {
 
     it('列車の入力のヘルプに、帯でダイヤと向きを選ぶことを書く', () => {
         const text = PAGE_HELP_TABLE['/admin/timetable/add'].lines.join('');
-        expect(text).toContain('上部の帯で、ダイヤと上り・下りを指定します');
-        expect(text).toContain('向きはコピー元の列車で決まります');
-        expect(text).toContain('ダイヤと向きは変更できません');
-        expect(text).toContain('確認が表示されます');
-        expect(text).toContain('路線による絞り込み');
+        expect(text).toContain('上部の帯でダイヤと上り・下りを指定');
+        expect(text).toContain('編集ではダイヤも向きも変更できません');
+        expect(text).toContain('向きはコピー元の列車と同じになります');
     });
 
-    it('投稿管理のヘルプに、新しい順と投稿者の選択を書く', () => {
+    it('投稿管理のヘルプに、無効にする操作は投稿者のページで行うと書く', () => {
         const text = PAGE_HELP_TABLE['/admin/moderation'].lines.join('');
-        expect(text).toContain('新しい順');
-        expect(text).toContain('投稿者の名前を選択すると');
+        expect(text).toContain('その投稿者のページを開いてください');
     });
 
     it('定期ダイヤ・祝日は説明のあるページとして扱う', () => {
@@ -86,8 +83,8 @@ describe('toHelpPage（GA に送るパスの型）', () => {
     });
 
     it('祝日のヘルプは「そろえる」が片方だけの日に効き、逆の日は削除してから追加し直すと書く', () => {
-        expect(PAGE_HELP_TABLE['/admin/holidays'].lines[2]).toBe(
-            '片方のダイヤにだけ登録された日は「⋮」の「そろえる」で両方に登録できます。登録が逆の日は、削除してから追加し直します。',
+        expect(PAGE_HELP_TABLE['/admin/holidays'].lines[1]).toBe(
+            '片方のダイヤのみに登録されている日は、「⋮」の「そろえる」で両方に登録できます。登録が逆の日は、削除してから追加し直してください。',
         );
     });
 
@@ -106,9 +103,12 @@ describe('toHelpPage（GA に送るパスの型）', () => {
         );
     });
 
-    it('臨時ダイヤのヘルプに、作成・編集は manager のみと書く', () => {
-        const lines = PAGE_HELP_TABLE['/admin/special-timetable'].lines;
-        expect(lines.some((line) => line.includes('manager'))).toBe(true);
+    it('臨時ダイヤのヘルプに、置き換える列車は編集の権限、作成・編集は manager のみと書く', () => {
+        const text = PAGE_HELP_TABLE['/admin/special-timetable'].lines.join('');
+        expect(text).toContain('置き換える列車の指定には編集の権限が必要です');
+        expect(text).toContain(
+            '作成・編集・削除は、manager 権限を持つ利用者のみ',
+        );
     });
 
     it('どのページにも当たらない URL は 1 つの値にまとめる', () => {
@@ -136,12 +136,6 @@ describe('toHelpPath', () => {
 });
 
 describe('findPageHelp', () => {
-    it('リアルタイム運用情報の説明は 3〜5 行', () => {
-        const lines = findPageHelp('/operation/real-time')?.lines ?? [];
-        expect(lines.length).toBeGreaterThanOrEqual(3);
-        expect(lines.length).toBeLessThanOrEqual(5);
-    });
-
     it('時刻表の追加・編集・コピーは同じ説明を共有する', () => {
         const add = findPageHelp('/admin/timetable/add');
         expect(add).not.toBeNull();
@@ -174,11 +168,11 @@ describe('findPageHelp', () => {
         expect(findPageHelp('/no-such-page')).toBeNull();
     });
 
-    it('表のすべての説明が 3〜5 行', () => {
+    it('どの説明も 1 行以上 5 行以下（行数をそろえるために文を足さない）', () => {
         for (const [path, help] of Object.entries(PAGE_HELP_TABLE)) {
             expect([
                 path,
-                help.lines.length >= 3 && help.lines.length <= 5,
+                help.lines.length >= 1 && help.lines.length <= 5,
             ]).toEqual([path, true]);
         }
     });
