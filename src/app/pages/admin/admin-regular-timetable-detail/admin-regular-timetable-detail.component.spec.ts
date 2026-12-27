@@ -8,6 +8,7 @@ import {
 } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import {
@@ -129,6 +130,21 @@ describe('AdminRegularTimetableDetailComponent', () => {
             'href',
             `/admin/trips;calendar_id=${ID_NEW}`,
         );
+    });
+
+    it('前のダイヤがあれば「前のダイヤとの照合」が照合のページを指す', async () => {
+        const el = await setup(ID_NEW, ROWS);
+        const link = el.querySelector('[data-testid="comparison-link"]');
+        expect(link).toHaveAttribute(
+            'href',
+            `/admin/regular-timetable/${ID_NEW}/comparison`,
+        );
+        expect(link).toHaveTextContent('前のダイヤとの照合');
+    });
+
+    it('前のダイヤが無ければ「前のダイヤとの照合」を出さない', async () => {
+        const el = await setup(ID_OLD, ROWS);
+        expect(el.querySelector('[data-testid="comparison-link"]')).toBeNull();
     });
 
     it('見出しに改正の日とダイヤの名前を出す', async () => {
@@ -275,12 +291,9 @@ describe('AdminRegularTimetableDetailComponent', () => {
             calendarService.addOperations.mockReturnValue(
                 throwError(
                     () =>
-                        new HttpErrorResponse({
-                            status: 422,
-                            error: {
-                                message: '追加できません',
-                                statusCode: 422,
-                            },
+                        new FetchError(422, 'x', {}, null, {
+                            message: '追加できません',
+                            statusCode: 422,
                         }),
                 ),
             );
@@ -333,12 +346,9 @@ describe('AdminRegularTimetableDetailComponent', () => {
             calendarService.putOperations.mockReturnValue(
                 throwError(
                     () =>
-                        new HttpErrorResponse({
-                            status: 422,
-                            error: {
-                                message: '列車のある運用は消せません',
-                                statusCode: 422,
-                            },
+                        new FetchError(422, 'x', {}, null, {
+                            message: '列車のある運用は消せません',
+                            statusCode: 422,
                         }),
                 ),
             );
@@ -416,18 +426,27 @@ describe('AdminRegularTimetableDetailComponent', () => {
 
         it('削除の 409 が続けば送り直しは 1 回までで、API の文を通知する', async () => {
             const el = await setup(ID_NEW, ROWS);
-            calendarService.putOperations.mockReturnValue(
-                throwError(
-                    () =>
-                        new HttpErrorResponse({
-                            status: 409,
-                            error: {
+            // 送り直しの判定（サービス）は HttpErrorResponse を見たままなので、1 回目はそれで流す。
+            // 通知の文を作る adminErrorMessage は FetchError を見るので、2 回目は FetchError で流す
+            calendarService.putOperations
+                .mockReturnValueOnce(
+                    throwError(
+                        () =>
+                            new HttpErrorResponse({
+                                status: 409,
+                                error: { statusCode: 409 },
+                            }),
+                    ),
+                )
+                .mockReturnValue(
+                    throwError(
+                        () =>
+                            new FetchError(409, 'x', {}, null, {
                                 message: '変えられています',
                                 statusCode: 409,
-                            },
-                        }),
-                ),
-            );
+                            }),
+                    ),
+                );
             check(el, 0);
             await flush();
             clickTestId(el, 'operations-remove');

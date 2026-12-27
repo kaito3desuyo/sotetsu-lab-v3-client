@@ -144,7 +144,8 @@ export const ADMIN_TRIPS_HOUR_OPTIONS: readonly number[] = Array.from(
     (_, i) => i + 4,
 );
 
-function hourRangeLabel(from: number | null, to: number | null): string {
+/** 時間帯の表記（「7〜9時台」「7時台以降」「9時台以前」） */
+export function hourRangeLabel(from: number | null, to: number | null): string {
     if (from !== null && to !== null) {
         return from === to ? `${from}時台` : `${from}〜${to}時台`;
     }

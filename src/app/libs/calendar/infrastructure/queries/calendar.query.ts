@@ -408,4 +408,15 @@ export class CalendarQuery {
                 : { operationNumbers },
         );
     }
+
+    /** 前のダイヤの列車に、新しいダイヤで要らない印を付ける・外す。取り消しを DELETE にしないのは、本番の CloudFront が本文付きの DELETE を 403 にするため */
+    updateDismissedTrips(
+        calendarId: string,
+        body: { add: string[]; remove: string[] },
+    ): Observable<void> {
+        return this.#http.patch<void>(
+            `${this.#v3ApiUrl}/${calendarId}/dismissed-trips`,
+            body,
+        );
+    }
 }

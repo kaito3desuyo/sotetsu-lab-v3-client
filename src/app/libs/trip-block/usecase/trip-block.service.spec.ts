@@ -94,3 +94,74 @@ describe('TripBlockService の要約の取得', () => {
         TestBed.resetTestingModule();
     });
 });
+
+describe('TripBlockService の照合の口', () => {
+    const body = {
+        calendarId: 'c1',
+        trips: [{ tripId: 't1', operationId: null }],
+    };
+    const setup = (copy: 'ok' | 'ng') => {
+        const query = {
+            findRevisionComparison: jest.fn(() => of({})),
+            findOneByIdFresh: jest.fn(() => of(null)),
+        };
+        const command = {
+            copyToRevision: jest.fn(() =>
+                copy === 'ok'
+                    ? of(undefined)
+                    : throwError(() => new Error('ng')),
+            ),
+        };
+        const invalidator = { invalidate: jest.fn() };
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TripBlockCommand, useValue: command },
+                { provide: TripBlockQuery, useValue: query },
+                { provide: QueryInvalidator, useValue: invalidator },
+            ],
+        });
+        return {
+            service: TestBed.inject(TripBlockService),
+            query,
+            command,
+            invalidator,
+        };
+    };
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('読む口は query へそのまま渡す', () => {
+        const { service, query } = setup('ok');
+
+        service
+            .findRevisionComparison({ calendarId: 'c1', tripDirection: 0 })
+            .subscribe();
+        service.findOneByIdFresh('b1').subscribe();
+
+        expect(query.findRevisionComparison).toHaveBeenCalledWith({
+            calendarId: 'c1',
+            tripDirection: 0,
+        });
+        expect(query.findOneByIdFresh).toHaveBeenCalledWith('b1');
+    });
+
+    it("copyToRevision が成功したら 'timetable' を 1 回知らせる", () => {
+        const { service, command, invalidator } = setup('ok');
+
+        service.copyToRevision('b1', body).subscribe();
+
+        expect(command.copyToRevision).toHaveBeenCalledWith('b1', body);
+        expect(invalidator.invalidate).toHaveBeenCalledTimes(1);
+        expect(invalidator.invalidate).toHaveBeenCalledWith('timetable');
+    });
+
+    it('copyToRevision が失敗したら知らせない', () => {
+        const { service, invalidator } = setup('ng');
+
+        service
+            .copyToRevision('b1', body)
+            .subscribe({ error: () => undefined });
+
+        expect(invalidator.invalidate).not.toHaveBeenCalled();
+    });
+});

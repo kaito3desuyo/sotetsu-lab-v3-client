@@ -62,6 +62,11 @@ import {
 } from 'src/app/shared/control-band/control-band-summary.util';
 import { adminErrorMessage } from '../utils/admin-error-message.util';
 import {
+    EMPTY_TIME,
+    formatClock,
+    stationNameOf,
+} from '../utils/admin-time-label.util';
+import {
     AdminTripsGroupDialogComponent,
     AdminTripsGroupDialogData,
     AdminTripsGroupDialogResult,
@@ -89,7 +94,6 @@ import {
 
 import { editTripCommands } from 'src/app/shared/trip-edit/trip-edit-commands';
 
-const EMPTY_TIME = '—';
 /** 向きの切り替えの「両方」。URL には trip_direction を書かない（向きが無い URL が「両方」） */
 const DIRECTION_BOTH = 'both';
 /** 列車番号の入力が止まってから URL に反映するまでの待ち（打鍵ごとに画面の取得が走らないように） */
@@ -684,19 +688,17 @@ export class AdminTripsComponent {
         time: string | null,
     ): string {
         if (stationId === null) return EMPTY_TIME;
-        const name = this.#stationNames().get(stationId) ?? EMPTY_TIME;
-        return `${name} ${this.formatTime(time)}`;
+        return `${stationNameOf(this.#stationNames(), stationId)} ${this.formatTime(time)}`;
     }
 
     /** 駅名。駅が無ければ「—」 */
     protected stationName(stationId: string | null): string {
-        if (stationId === null) return EMPTY_TIME;
-        return this.#stationNames().get(stationId) ?? EMPTY_TIME;
+        return stationNameOf(this.#stationNames(), stationId);
     }
 
     /** "HH:mm:ss" の先頭 5 文字。日をまたぐ列車も、全線時刻表と同じくそのまま出す */
     protected formatTime(time: string | null): string {
-        return time === null ? EMPTY_TIME : time.slice(0, 5);
+        return formatClock(time);
     }
 
     /** 停車駅で絞っているときの、その駅の時刻（「二俣川 07:31」） */

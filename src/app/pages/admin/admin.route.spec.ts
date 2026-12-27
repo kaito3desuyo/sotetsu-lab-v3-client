@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { APP_ROUTES } from 'src/app/app.route';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -9,6 +9,7 @@ import { UserService } from 'src/app/libs/user/usecase/user.service';
 import { RECORDS_ROUTES } from 'src/app/pages/records/records.route';
 import { TIMETABLE_ROUTES } from 'src/app/pages/timetable/timetable.route';
 import { ADMIN_ROUTES } from './admin.route';
+import { ADMIN_REVISION_COMPARISON_ROUTES } from './admin-revision-comparison/admin-revision-comparison.route';
 
 @Component({ template: '' })
 class DummyComponent {}
@@ -48,10 +49,22 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
                                 ({ loadChildren, ...child }) =>
                                     child.redirectTo
                                         ? child
-                                        : {
-                                              ...child,
-                                              component: DummyComponent,
-                                          },
+                                        : child.path?.endsWith('/comparison')
+                                          ? {
+                                                // 本物と同じく、パスなしの子の中でパラメータを読む
+                                                ...child,
+                                                children: [
+                                                    {
+                                                        path: '',
+                                                        component:
+                                                            DummyComponent,
+                                                    },
+                                                ],
+                                            }
+                                          : {
+                                                ...child,
+                                                component: DummyComponent,
+                                            },
                             ),
                         })),
                     },
@@ -195,6 +208,104 @@ describe('ADMIN_ROUTES と古い /moderation・/timetable の転送', () => {
 
         expect(router.url).toBe(url);
         expect(notificationOpen).not.toHaveBeenCalled();
+    });
+
+    describe('前のダイヤとの照合', () => {
+        const calendarId = '11111111-1111-4111-8111-111111111111';
+
+        /** 開いたページまでの経路を、外側から順に並べる */
+        function matchedRoutes(): ActivatedRouteSnapshot[] {
+            const routes: ActivatedRouteSnapshot[] = [];
+            let snapshot: ActivatedRouteSnapshot | null =
+                router.routerState.snapshot.root;
+            while (snapshot) {
+                routes.push(snapshot);
+                snapshot = snapshot.firstChild;
+            }
+            return routes;
+        }
+
+        function matchedPaths(): (string | undefined)[] {
+            return matchedRoutes().map((r) => r.routeConfig?.path);
+        }
+
+        it('editor は /admin/regular-timetable/<uuid>/comparison を開け、詳細のページには取られない', async () => {
+            setup('editor');
+            const url = `/admin/regular-timetable/${calendarId}/comparison`;
+
+            await router.navigateByUrl(url);
+
+            expect(router.url).toBe(url);
+            expect(notificationOpen).not.toHaveBeenCalled();
+            expect(matchedPaths()).toContain(
+                'regular-timetable/:calendarId/comparison',
+            );
+            expect(matchedPaths()).not.toContain(
+                'regular-timetable/:calendarId',
+            );
+        });
+
+        it('trip_direction と calendarId は、パスなしの子から読める', async () => {
+            setup('editor');
+
+            await router.navigateByUrl(
+                `/admin/regular-timetable/${calendarId}/comparison;trip_direction=1`,
+            );
+
+            expect(matchedRoutes().at(-1)?.params).toEqual({
+                calendarId,
+                trip_direction: '1',
+            });
+        });
+
+        it('reporter は /admin/regular-timetable/<uuid>/comparison を開けず、/ に戻って案内を出す', async () => {
+            setup('reporter');
+
+            await router.navigateByUrl(
+                `/admin/regular-timetable/${calendarId}/comparison`,
+            );
+
+            expect(router.url).toBe('/');
+            expect(notificationOpen).toHaveBeenCalledWith(
+                '管理の画面を開く権限がありません',
+                'OK',
+            );
+        });
+
+        it('ゲストは /login へ行く', async () => {
+            setup(null);
+
+            await router.navigateByUrl(
+                `/admin/regular-timetable/${calendarId}/comparison`,
+            );
+
+            expect(decodeURIComponent(router.url)).toBe(
+                `/login?return_to=/admin/regular-timetable/${calendarId}/comparison`,
+            );
+        });
+
+        it('経路表では、詳細のページより前に書いてある', () => {
+            const paths = (ADMIN_ROUTES[0].children ?? []).map((r) => r.path);
+
+            expect(
+                paths.indexOf('regular-timetable/:calendarId/comparison'),
+            ).toBeGreaterThanOrEqual(0);
+            expect(
+                paths.indexOf('regular-timetable/:calendarId/comparison'),
+            ).toBeLessThan(paths.indexOf('regular-timetable/:calendarId'));
+        });
+
+        it('照合のページの経路表を読み込む', async () => {
+            const route = (ADMIN_ROUTES[0].children ?? []).find(
+                (r) => r.path === 'regular-timetable/:calendarId/comparison',
+            );
+
+            const loaded = await (
+                route?.loadChildren as () => Promise<unknown>
+            )();
+
+            expect(loaded).toBe(ADMIN_REVISION_COMPARISON_ROUTES);
+        });
     });
 
     describe('列車の追加', () => {

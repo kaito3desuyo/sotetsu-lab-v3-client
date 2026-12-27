@@ -94,3 +94,27 @@ describe('CalendarService の臨時ダイヤの書き込み', () => {
         expect(invalidate).not.toHaveBeenCalled();
     });
 });
+
+describe('CalendarService.updateDismissedTrips', () => {
+    it('query へ body をそのまま渡し、時刻表系のキャッシュは捨てない', () => {
+        const updateDismissedTrips = jest.fn(() => of(undefined));
+        const invalidate = jest.fn();
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: CalendarQuery,
+                    useValue: { updateDismissedTrips },
+                },
+                { provide: QueryInvalidator, useValue: { invalidate } },
+            ],
+        });
+        const body = { add: ['t1'], remove: ['t2'] };
+
+        TestBed.inject(CalendarService)
+            .updateDismissedTrips('c1', body)
+            .subscribe();
+
+        expect(updateDismissedTrips).toHaveBeenCalledWith('c1', body);
+        expect(invalidate).not.toHaveBeenCalled();
+    });
+});

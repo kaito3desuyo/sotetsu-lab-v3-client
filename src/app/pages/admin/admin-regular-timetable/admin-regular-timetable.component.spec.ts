@@ -4,8 +4,8 @@ import { provideRouter } from '@angular/router';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarListState } from 'src/app/global-states/calendar-list.state';
 import { ConfirmDialogService } from 'src/app/shared/confirm-dialog/services/confirm-dialog.service';
@@ -364,9 +364,8 @@ describe('AdminRegularTimetableComponent', () => {
             calendarService.createRevision.mockReturnValue(
                 throwError(
                     () =>
-                        new HttpErrorResponse({
-                            status: 422,
-                            error: { message: '始まりの日が近すぎます' },
+                        new FetchError(422, 'x', {}, null, {
+                            message: '始まりの日が近すぎます',
                         }),
                 ),
             );

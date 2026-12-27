@@ -532,3 +532,118 @@ describe('TripBlockQuery', () => {
         });
     });
 });
+
+describe('TripBlockQuery の照合と読み直し', () => {
+    const summary = (tripId: string, tripBlockId: string) => ({
+        tripId,
+        tripNumber: '101K',
+        tripBlockId,
+        calendarId: 'c1',
+        tripDirection: 0,
+        tripClassId: 'k1',
+        tripClassName: '各停',
+        tripClassColor: '#0000ff',
+        firstStationId: 's1',
+        firstDays: 1,
+        firstTime: '05:00:00',
+        lastStationId: 's2',
+        lastDays: 1,
+        lastTime: '06:00:00',
+        groupSize: 1,
+        operationIds: [],
+        stationDays: null,
+        stationTime: null,
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('findRevisionComparison は calendarId と tripDirection を付けて GET し、応答をそのまま返す', () => {
+        const { query, controller } = setup();
+        const body = {
+            calendarId: 'c1',
+            previousCalendar: { calendarId: 'c0', startDate: '2025-03-15' },
+            groups: [
+                {
+                    tripBlockId: 'b0',
+                    status: 'changed',
+                    trips: [
+                        {
+                            previous: summary('t0', 'b0'),
+                            current: summary('t1', 'b1'),
+                            isSame: false,
+                            dismissed: false,
+                        },
+                    ],
+                },
+            ],
+            addedTrips: [summary('t2', 'b2')],
+        };
+        let result: unknown;
+
+        query
+            .findRevisionComparison({ calendarId: 'c1', tripDirection: 0 })
+            .subscribe((v) => (result = v));
+        const req = controller.expectOne(
+            (r) =>
+                r.url === `${v3ApiUrl}/revision-comparison` &&
+                r.params.get('calendarId') === 'c1' &&
+                r.params.get('tripDirection') === '0',
+        );
+        req.flush(body);
+
+        expect(req.request.method).toBe('GET');
+        expect(result).toEqual(body);
+        controller.verify();
+    });
+
+    it('findRevisionComparison は 2 回呼べば HTTP も 2 回飛び、キャッシュを使わない', () => {
+        const { query, controller } = setup();
+        const params = { calendarId: 'c1', tripDirection: 0 };
+
+        query.findRevisionComparison(params).subscribe();
+        query.findRevisionComparison(params).subscribe();
+
+        const reqs = controller.match(
+            (r) => r.url === `${v3ApiUrl}/revision-comparison`,
+        );
+        expect(reqs).toHaveLength(2);
+        expect(reqs.map((r) => r.request.cache)).toEqual([
+            'no-store',
+            'no-store',
+        ]);
+        reqs.forEach((r) =>
+            r.flush({
+                calendarId: 'c1',
+                previousCalendar: null,
+                groups: [],
+                addedTrips: [],
+            }),
+        );
+        controller.verify();
+    });
+
+    it("findOneByIdFresh は cache: 'reload' で毎回 GET /trip-blocks/:id を呼ぶ", () => {
+        const { query, controller } = setup();
+
+        query.findOneByIdFresh('b1').subscribe();
+        query.findOneByIdFresh('b1').subscribe();
+
+        const reqs = controller.match(`${v3ApiUrl}/b1`);
+        expect(reqs).toHaveLength(2);
+        expect(reqs.map((r) => r.request.method)).toEqual(['GET', 'GET']);
+        expect(reqs.map((r) => r.request.cache)).toEqual(['reload', 'reload']);
+        reqs.forEach((r) => r.flush({ tripBlockId: 'b1', trips: [] }));
+        controller.verify();
+    });
+
+    it('findOneByIdFresh は本文が null なら null を返す', () => {
+        const { query, controller } = setup();
+        let result: unknown = undefined;
+
+        query.findOneByIdFresh('b1').subscribe((v) => (result = v));
+        controller.expectOne(`${v3ApiUrl}/b1`).flush(null);
+
+        expect(result).toBeNull();
+        controller.verify();
+    });
+});

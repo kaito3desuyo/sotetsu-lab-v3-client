@@ -453,3 +453,24 @@ describe('CalendarQuery', () => {
         });
     });
 });
+
+describe('CalendarQuery.updateDismissedTrips', () => {
+    it('PATCH /calendars/c1/dismissed-trips に body をそのまま送る', () => {
+        TestBed.configureTestingModule({
+            providers: [provideHttpClient(), provideHttpClientTesting()],
+        });
+        const query = TestBed.inject(CalendarQuery);
+        const controller = TestBed.inject(HttpTestingController);
+        const body = { add: ['t1', 't2'], remove: [] };
+
+        query.updateDismissedTrips('c1', body).subscribe();
+        const req = controller.expectOne(
+            environment.apiUrl + '/v3/calendars/c1/dismissed-trips',
+        );
+        req.flush(null, { status: 204, statusText: 'No Content' });
+
+        expect(req.request.method).toBe('PATCH');
+        expect(req.request.body).toEqual(body);
+        controller.verify();
+    });
+});

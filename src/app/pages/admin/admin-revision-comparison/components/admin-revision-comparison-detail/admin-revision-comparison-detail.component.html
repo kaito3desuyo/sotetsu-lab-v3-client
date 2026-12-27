@@ -1,0 +1,374 @@
+<!-- 駅 1 つぶんの着・発と、通過・乗車なしなどの扱い。何も無い駅も「—」で残す -->
+<ng-template #sideTemplate let-side>
+    <span
+        class="tw-flex tw-min-w-0 tw-flex-1 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-2 tw-tabular-nums"
+    >
+        @if (
+            side.arrival === null &&
+            side.departure === null &&
+            side.notes.length === 0
+        ) {
+            <span class="tw-text-muted" role="img" aria-label="時刻なし"
+                >—</span
+            >
+        }
+        @if (side.arrival !== null) {
+            <span>着 {{ side.arrival }}</span>
+        }
+        @if (side.departure !== null) {
+            <span>発 {{ side.departure }}</span>
+        }
+        @for (note of side.notes; track $index) {
+            <span class="tw-text-xs tw-text-muted">{{ note }}</span>
+        }
+    </span>
+</ng-template>
+
+<!-- 前か新の 1 側。駅が無い側は「なし」 -->
+<ng-template #labelledSide let-label="label" let-side="side">
+    <span
+        class="tw-flex tw-min-w-0 tw-flex-row tw-items-baseline tw-gap-x-1"
+        data-testid="comparison-side"
+    >
+        <span class="tw-shrink-0 tw-text-xs tw-text-muted">{{ label }}</span>
+        @if (side !== null) {
+            <ng-container
+                *ngTemplateOutlet="sideTemplate; context: { $implicit: side }"
+            ></ng-container>
+        } @else {
+            <span class="tw-text-muted">なし</span>
+        }
+    </span>
+</ng-template>
+
+<!-- 列車の見出し。番号・種別・状態（あれば）・編集。
+     列車が 1 本の行は、番号と種別を行の側が出しているので、番号は読み上げ用の見出しにして見せない -->
+<ng-template #trainHeader let-train let-single="single">
+    @if (single) {
+        <h3
+            class="tw-sr-only tw-text-base tw-font-bold"
+            data-testid="comparison-train-number"
+        >
+            {{ train.tripNumber }}
+        </h3>
+    }
+    @if (!single || train.statusText !== null || train.edit) {
+        <div
+            class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1"
+        >
+            @if (!single) {
+                <h3
+                    class="tw-m-0 tw-text-base tw-font-bold tw-leading-6"
+                    data-testid="comparison-train-number"
+                >
+                    {{ train.tripNumber }}
+                </h3>
+                <app-trip-class-chip
+                    size="sm"
+                    [label]="train.tripClassName"
+                    [color]="train.tripClassColor"
+                ></app-trip-class-chip>
+            }
+            @if (train.statusText !== null) {
+                <span class="tw-text-sm tw-text-muted">{{
+                    train.statusText
+                }}</span>
+            }
+            @if (train.edit; as commands) {
+                <button
+                    mat-stroked-button
+                    class="app-button app-button-secondary"
+                    type="button"
+                    data-testid="comparison-edit"
+                    [attr.aria-label]="train.tripNumber + ' を編集'"
+                    (click)="onEdit(commands)"
+                >
+                    編集
+                </button>
+            }
+        </div>
+    }
+</ng-template>
+
+<ng-template #failed>
+    <div
+        class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-2"
+        data-testid="comparison-detail-failed"
+    >
+        <p class="tw-m-0 tw-text-sm">時刻を取得できませんでした。</p>
+        <button
+            mat-stroked-button
+            class="app-button app-button-secondary"
+            type="button"
+            data-testid="comparison-reload"
+            (click)="reload.emit()"
+        >
+            再読み込み
+        </button>
+    </div>
+</ng-template>
+
+@if (detailError()) {
+    <ng-container *ngTemplateOutlet="failed"></ng-container>
+} @else if (view(); as v) {
+    @if (v.incomplete) {
+        <ng-container *ngTemplateOutlet="failed"></ng-container>
+    } @else {
+        <div class="tw-flex tw-flex-col tw-gap-4 tw-pb-2 tw-pt-2">
+            @for (train of v.trains; track train.tripId) {
+                @if (train.lineOnly) {
+                    <div data-testid="comparison-train-line">
+                        <ng-container
+                            *ngTemplateOutlet="
+                                trainHeader;
+                                context: {
+                                    $implicit: train,
+                                    single: v.trains.length === 1,
+                                }
+                            "
+                        ></ng-container>
+                    </div>
+                } @else {
+                    <section
+                        class="tw-flex tw-min-w-0 tw-flex-col tw-gap-2"
+                        data-testid="comparison-train"
+                        [attr.data-trip-id]="train.tripId"
+                    >
+                        <ng-container
+                            *ngTemplateOutlet="
+                                trainHeader;
+                                context: {
+                                    $implicit: train,
+                                    single: v.trains.length === 1,
+                                }
+                            "
+                        ></ng-container>
+
+                        @if (train.unresolved) {
+                            <!-- 運用は空で始める。前の番号は見せるだけで、欄には入れない -->
+                            <div
+                                class="tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-1"
+                            >
+                                <mat-form-field
+                                    class="tw-w-40 tw-max-w-full"
+                                    subscriptSizing="dynamic"
+                                >
+                                    <mat-label>運用番号</mat-label>
+                                    <mat-select
+                                        data-testid="comparison-operation"
+                                        [aria-label]="
+                                            train.tripNumber + ' の運用番号'
+                                        "
+                                        [attr.data-trip-id]="train.tripId"
+                                        [value]="choice(train.tripId)"
+                                        (valueChange)="
+                                            choose(train.tripId, $event)
+                                        "
+                                    >
+                                        <mat-option [value]="null"
+                                            >指定なし</mat-option
+                                        >
+                                        @for (
+                                            operation of operations();
+                                            track operation.operationId
+                                        ) {
+                                            <mat-option
+                                                [value]="operation.operationId"
+                                                >{{
+                                                    operation.operationNumber
+                                                }}</mat-option
+                                            >
+                                        }
+                                    </mat-select>
+                                </mat-form-field>
+                                @if (train.previousOperation !== null) {
+                                    <span
+                                        class="tw-text-sm tw-text-muted"
+                                        data-testid="comparison-previous-operation"
+                                        >前のダイヤでは
+                                        {{ train.previousOperation }}</span
+                                    >
+                                }
+                            </div>
+                        }
+
+                        @if (train.attributeDiffs.length > 0) {
+                            <p
+                                class="tw-m-0 tw-text-sm tw-font-bold tw-text-accent-deep"
+                                data-testid="comparison-attribute-diffs"
+                            >
+                                時刻のほかの違い：{{
+                                    train.attributeDiffs.join('・')
+                                }}
+                            </p>
+                        }
+
+                        <!-- 駅名と時刻の組は、狭い幅で折り返す -->
+                        @if (train.compareLines; as lines) {
+                            <ol
+                                class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-1 tw-p-0"
+                            >
+                                @for (line of lines; track $index) {
+                                    <!-- 狭い幅は、1 行目に駅と印、2 行目に前と新（同じ幅の 2 列）。
+                                         広い幅は、駅・前・新・印の固定の列で、行ごとに揃える -->
+                                    <li
+                                        class="tw-m-0 tw-grid tw-min-w-0 tw-grid-cols-2 tw-items-baseline tw-gap-x-3 tw-gap-y-0 tw-border-0 tw-border-l-2 tw-border-solid tw-pl-2 tw-text-sm tw-leading-6 md:tw-grid-cols-[7rem_12rem_12rem_14rem]"
+                                        [class]="
+                                            line.differs
+                                                ? 'tw-border-accent-deep'
+                                                : 'tw-border-rule'
+                                        "
+                                        data-testid="comparison-time"
+                                    >
+                                        <div
+                                            class="tw-col-span-2 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-3 md:tw-contents"
+                                        >
+                                            <span
+                                                class="md:tw-col-start-1 md:tw-row-start-1"
+                                                >{{ line.stationName }}</span
+                                            >
+                                            @if (line.differs) {
+                                                <!-- 何が違うかを名前で言う（色だけにしない） -->
+                                                <span
+                                                    class="tw-w-fit tw-whitespace-nowrap tw-rounded-chip tw-border tw-border-solid tw-border-accent-deep tw-px-2 tw-text-xs tw-font-bold tw-text-accent-deep md:tw-col-start-4 md:tw-row-start-1"
+                                                    data-testid="comparison-differs"
+                                                    >違い：{{
+                                                        line.names.join('・')
+                                                    }}</span
+                                                >
+                                            }
+                                        </div>
+                                        <div
+                                            class="tw-min-w-0 md:tw-col-start-2 md:tw-row-start-1"
+                                        >
+                                            <ng-container
+                                                *ngTemplateOutlet="
+                                                    labelledSide;
+                                                    context: {
+                                                        label: '前',
+                                                        side: line.previous,
+                                                    }
+                                                "
+                                            ></ng-container>
+                                        </div>
+                                        <div
+                                            class="tw-min-w-0 md:tw-col-start-3 md:tw-row-start-1"
+                                        >
+                                            <ng-container
+                                                *ngTemplateOutlet="
+                                                    labelledSide;
+                                                    context: {
+                                                        label: '新',
+                                                        side: line.current,
+                                                    }
+                                                "
+                                            ></ng-container>
+                                        </div>
+                                    </li>
+                                }
+                            </ol>
+                        } @else if (train.singleLines; as lines) {
+                            <ol
+                                class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-1 tw-p-0"
+                            >
+                                @for (line of lines; track $index) {
+                                    <li
+                                        class="tw-m-0 tw-flex tw-min-w-0 tw-flex-row tw-flex-wrap tw-items-baseline tw-gap-x-3 tw-gap-y-0 tw-text-sm tw-leading-6"
+                                        data-testid="comparison-time"
+                                    >
+                                        <span class="tw-min-w-[4.5rem]">{{
+                                            line.stationName
+                                        }}</span>
+                                        <ng-container
+                                            *ngTemplateOutlet="
+                                                sideTemplate;
+                                                context: {
+                                                    $implicit: line.side,
+                                                }
+                                            "
+                                        ></ng-container>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                    </section>
+                }
+            }
+
+            @if (actions(); as a) {
+                <!-- ボタンはグループにつき 1 組。最後に置く -->
+                <div
+                    class="tw-flex tw-flex-row tw-flex-wrap tw-items-center tw-gap-2"
+                >
+                    @if (a.same) {
+                        <button
+                            mat-flat-button
+                            class="app-button app-button-primary"
+                            type="button"
+                            data-testid="comparison-same"
+                            [disabled]="disabled()"
+                            (click)="onSame()"
+                        >
+                            同じ
+                        </button>
+                    }
+                    @if (a.copy) {
+                        <button
+                            mat-stroked-button
+                            class="app-button app-button-secondary"
+                            type="button"
+                            data-testid="comparison-copy"
+                            [disabled]="disabled()"
+                            (click)="fixAndEnter.emit()"
+                        >
+                            直して入力
+                        </button>
+                    }
+                    @if (a.add) {
+                        <button
+                            mat-stroked-button
+                            class="app-button app-button-secondary"
+                            type="button"
+                            data-testid="comparison-add"
+                            [disabled]="disabled()"
+                            (click)="addTrip.emit()"
+                        >
+                            列車を追加
+                        </button>
+                    }
+                    @if (a.dismiss) {
+                        <button
+                            mat-stroked-button
+                            class="app-button app-button-secondary"
+                            type="button"
+                            data-testid="comparison-dismiss"
+                            [disabled]="disabled()"
+                            (click)="dismiss.emit()"
+                        >
+                            対象外にする
+                        </button>
+                    }
+                    @if (a.restore) {
+                        <button
+                            mat-stroked-button
+                            class="app-button app-button-secondary"
+                            type="button"
+                            data-testid="comparison-restore"
+                            [disabled]="disabled()"
+                            (click)="restore.emit()"
+                        >
+                            残りに戻す
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+} @else {
+    <p
+        class="tw-m-0 tw-py-2 tw-text-sm tw-text-muted"
+        data-testid="comparison-detail-loading"
+    >
+        時刻を取得しています。
+    </p>
+}

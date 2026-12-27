@@ -97,6 +97,15 @@ describe('toHelpPage（GA に送るパスの型）', () => {
         );
     });
 
+    it('照合のページは id を送らずに /admin/regular-timetable/:calendarId/comparison に丸める', () => {
+        expect(toHelpPage('/admin/regular-timetable/abc-123/comparison')).toBe(
+            '/admin/regular-timetable/:calendarId/comparison',
+        );
+        expect(toHelpPage('/admin/regular-timetable/abc-123')).toBe(
+            '/admin/regular-timetable/:calendarId',
+        );
+    });
+
     it('臨時ダイヤのヘルプに、作成・編集は manager のみと書く', () => {
         const lines = PAGE_HELP_TABLE['/admin/special-timetable'].lines;
         expect(lines.some((line) => line.includes('manager'))).toBe(true);
@@ -146,6 +155,17 @@ describe('findPageHelp', () => {
 
     it('運用のページは id に関わらず説明がある', () => {
         expect(findPageHelp('/admin/regular-timetable/abc')).not.toBeNull();
+    });
+
+    it('照合のページには、運用のページと違う説明がある', () => {
+        const comparison = findPageHelp(
+            '/admin/regular-timetable/abc/comparison',
+        );
+        expect(comparison).not.toBeNull();
+        expect(comparison).not.toEqual(
+            findPageHelp('/admin/regular-timetable/abc'),
+        );
+        expect(comparison?.lines.join('')).toContain('前のダイヤ');
     });
 
     it('表に無いページは null', () => {

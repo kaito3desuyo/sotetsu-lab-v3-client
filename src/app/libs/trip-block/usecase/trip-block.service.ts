@@ -13,6 +13,10 @@ import {
     TripBlockDetailsDto,
     TripBlockWithTripsDto,
 } from './dtos/trip-block-details.dto';
+import {
+    CopyToRevisionDto,
+    RevisionComparisonDto,
+} from './dtos/revision-comparison.dto';
 import { TripSummaryDto } from './dtos/trip-summary.dto';
 
 @Injectable({ providedIn: 'root' })
@@ -62,6 +66,19 @@ export class TripBlockService {
         forceReload?: boolean;
     }): Observable<TripBlockWithTripsDto | null> {
         return this.#tripBlockQuery.findOneById(params);
+    }
+
+    findOneByIdFresh(
+        tripBlockId: string,
+    ): Observable<TripBlockWithTripsDto | null> {
+        return this.#tripBlockQuery.findOneByIdFresh(tripBlockId);
+    }
+
+    findRevisionComparison(params: {
+        calendarId: string;
+        tripDirection: number;
+    }): Observable<RevisionComparisonDto> {
+        return this.#tripBlockQuery.findRevisionComparison(params);
     }
 
     findTripSummaries(params: {
@@ -116,6 +133,15 @@ export class TripBlockService {
     ): Observable<TripBlockDetailsDto | null> {
         return this.#tripBlockCommand
             .deleteTripFromTripBlock(tripBlockId, body)
+            .pipe(tap(() => this.#queryInvalidator.invalidate('timetable')));
+    }
+
+    copyToRevision(
+        tripBlockId: string,
+        body: CopyToRevisionDto,
+    ): Observable<void> {
+        return this.#tripBlockCommand
+            .copyToRevision(tripBlockId, body)
             .pipe(tap(() => this.#queryInvalidator.invalidate('timetable')));
     }
 }
