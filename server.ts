@@ -10,6 +10,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import zlib from 'node:zlib';
 import { CACHE_CONTROL } from './src/app/core/ssr/cache-control';
+import { shortenIfRecentlyWritten } from './src/app/core/ssr/recent-write';
+import { environment } from './src/environments/environment';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
@@ -122,6 +124,10 @@ app.use((req, res, next) => {
                 ) {
                     response.headers.set('Cache-Control', CACHE_CONTROL.short);
                 }
+                await shortenIfRecentlyWritten(response.headers, {
+                    apiUrl: environment.apiUrl,
+                    fetch,
+                });
                 await writeResponseToNodeResponse(response, res);
             } catch (error) {
                 next(error);
