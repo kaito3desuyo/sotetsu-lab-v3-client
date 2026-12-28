@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -331,7 +331,7 @@ describe('AdminFormationModificationsComponent', () => {
     ])('保存が %s なら文言を分けて通知し、変更は残す', (status, message) => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         const { fixture, open, store } = setup({
-            replace: () => throwError(() => new HttpErrorResponse({ status })),
+            replace: () => throwError(() => new FetchError(status, 'x')),
         });
 
         deleteFirst(fixture);

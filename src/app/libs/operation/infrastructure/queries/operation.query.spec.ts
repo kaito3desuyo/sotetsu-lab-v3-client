@@ -1,9 +1,16 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import {
+    HTTP_INTERCEPTORS,
+    provideHttpClient,
+    withInterceptorsFromDi,
+    withXhr,
+} from '@angular/common/http';
 import {
     HttpTestingController,
     provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { FetchError } from 'src/app/core/classes/custom-error';
+import { FetchErrorInterceptor } from 'src/app/core/interceptors/fetch-error.interceptor';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
 import { environment } from 'src/environments/environment';
 import { OperationQuery } from './operation.query';
@@ -14,8 +21,14 @@ describe('OperationQuery', () => {
     const setup = () => {
         TestBed.configureTestingModule({
             providers: [
-                provideHttpClient(withXhr()),
+                provideHttpClient(withXhr(), withInterceptorsFromDi()),
                 provideHttpClientTesting(),
+                // app.config.ts と同じく、失敗を FetchError に直して流す
+                {
+                    provide: HTTP_INTERCEPTORS,
+                    useClass: FetchErrorInterceptor,
+                    multi: true,
+                },
             ],
         });
         return {
@@ -384,7 +397,7 @@ describe('OperationQuery', () => {
     it('運用の行路: date が無い 422 と、date を付けても 422 以外の失敗は、そのままエラーにする', () => {
         const { query, controller } = setup();
         const errors: number[] = [];
-        const record = (e: { status: number }) => errors.push(e.status);
+        const record = (e: FetchError) => errors.push(e.statusCode);
 
         query
             .findOneWithTrips({ operationId: 'op-a', asSpecial: 'sp-1' })

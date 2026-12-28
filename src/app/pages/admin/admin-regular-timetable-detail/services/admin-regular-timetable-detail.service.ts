@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { defer, forkJoin, Observable, of, throwError } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { OperationDetailsDto } from 'src/app/libs/operation/usecase/dtos/operation-details.dto';
@@ -122,7 +122,7 @@ export class AdminRegularTimetableDetailService {
             calendarId,
             once().pipe(
                 catchError((error: unknown) =>
-                    error instanceof HttpErrorResponse && error.status === 409
+                    error instanceof FetchError && error.statusCode === 409
                         ? once()
                         : throwError(() => error),
                 ),

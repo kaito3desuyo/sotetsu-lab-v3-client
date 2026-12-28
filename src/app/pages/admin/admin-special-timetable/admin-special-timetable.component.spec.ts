@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -629,7 +628,7 @@ describe('AdminSpecialTimetableComponent', () => {
 
         it('読み直しに失敗したら PUT せず、ダイアログに失敗を出して閉じない', async () => {
             calendarDateService.findAllByCalendarId.mockReturnValue(
-                throwError(() => new HttpErrorResponse({ status: 500 })),
+                throwError(() => new FetchError(500, 'x')),
             );
             const form = await openEdit();
             form.addDates(['2027-03-25']);

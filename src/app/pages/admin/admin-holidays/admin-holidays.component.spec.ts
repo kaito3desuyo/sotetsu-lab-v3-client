@@ -1,7 +1,7 @@
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
@@ -144,7 +144,7 @@ describe('AdminHolidaysComponent', () => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         const el = await setup([holiday('2026-01-01', '元日')]);
         calendarService.findHolidays.mockReturnValue(
-            throwError(() => new HttpErrorResponse({ status: 500 })),
+            throwError(() => new FetchError(500, 'x')),
         );
 
         (

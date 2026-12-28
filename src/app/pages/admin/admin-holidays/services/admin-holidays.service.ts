@@ -1,5 +1,4 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, forkJoin, from, of, throwError } from 'rxjs';
 import {
     catchError,
@@ -10,6 +9,7 @@ import {
     tap,
     toArray,
 } from 'rxjs/operators';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { CalendarService } from 'src/app/libs/calendar/usecase/calendar.service';
 import { CalendarDateDetailsDto } from 'src/app/libs/calendar/usecase/dtos/calendar-date-details.dto';
@@ -259,7 +259,7 @@ export class AdminHolidaysService {
                 );
         return once().pipe(
             catchError((error: unknown) =>
-                error instanceof HttpErrorResponse && error.status === 409
+                error instanceof FetchError && error.statusCode === 409
                     ? once()
                     : throwError(() => error),
             ),

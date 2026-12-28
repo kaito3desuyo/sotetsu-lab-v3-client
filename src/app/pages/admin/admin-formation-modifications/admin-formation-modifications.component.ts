@@ -1,5 +1,5 @@
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { isPlatformServer } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -38,7 +38,7 @@ import { EditRow, selectPeriodRow } from './utils/modification-edit.util';
 type FormState = { mode: 'add' } | { mode: 'edit'; key: string } | null;
 
 const saveErrorMessage = (error: unknown): string => {
-    const status = error instanceof HttpErrorResponse ? error.status : null;
+    const status = error instanceof FetchError ? error.statusCode : null;
     if (status === 422) {
         return '入力内容に誤りがあります。日付と種類を確認してください';
     }
