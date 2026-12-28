@@ -1,7 +1,6 @@
 import {
     HttpClient,
     HttpContext,
-    HttpErrorResponse,
     HttpParams,
     HttpResponse,
 } from '@angular/common/http';
@@ -10,6 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isUndefined, omitBy } from 'es-toolkit';
 import { Observable, of, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { QueryCache } from 'src/app/core/query-cache/query-cache';
 import { requireBody } from 'src/app/core/utils/require-body';
 import { QueryInvalidator } from 'src/app/core/query-cache/query-invalidator';
@@ -369,9 +369,9 @@ export class OperationQuery {
                         .pipe(
                             catchError((error: unknown) =>
                                 date !== undefined &&
-                                error instanceof HttpErrorResponse &&
-                                error.status === 422 &&
-                                isOperationNotOnDate(error.error)
+                                error instanceof FetchError &&
+                                error.statusCode === 422 &&
+                                isOperationNotOnDate(error.body)
                                     ? of(
                                           new HttpResponse<OperationTripsModel>(
                                               {

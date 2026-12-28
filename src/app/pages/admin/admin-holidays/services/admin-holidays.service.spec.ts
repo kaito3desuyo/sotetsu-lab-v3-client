@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { FetchError } from 'src/app/core/classes/custom-error';
 import { TestBed } from '@angular/core/testing';
 import { lastValueFrom, of, throwError } from 'rxjs';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
@@ -159,7 +159,7 @@ describe('AdminHolidaysService', () => {
                     row('2026-12-31', '大晦日'),
                     row('2027-01-02', '別の人が足した'),
                 ];
-                return throwError(() => new HttpErrorResponse({ status: 409 }));
+                return throwError(() => new FetchError(409, 'x'));
             }
             return of(undefined);
         });
@@ -183,7 +183,7 @@ describe('AdminHolidaysService', () => {
 
     it('409 が続けば、送り直しは 1 回でやめて失敗で返す', async () => {
         calendarService.putDates.mockReturnValue(
-            throwError(() => new HttpErrorResponse({ status: 409 })),
+            throwError(() => new FetchError(409, 'x')),
         );
 
         const result = await lastValueFrom(service.addHolidays(twoBatchPlan()));
@@ -193,7 +193,7 @@ describe('AdminHolidaysService', () => {
     });
 
     it('途中で失敗したら止め、partial で返し、一覧を読み直す', async () => {
-        const error = new HttpErrorResponse({ status: 422 });
+        const error = new FetchError(422, 'x');
         calendarService.putDates.mockImplementation((id: string) =>
             id === 'W1' ? throwError(() => error) : of(undefined),
         );

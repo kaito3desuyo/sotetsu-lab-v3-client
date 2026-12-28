@@ -6,7 +6,6 @@ import {
     convertToParamMap,
     provideRouter,
 } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { FetchError } from 'src/app/core/classes/custom-error';
 import { NotificationService } from 'src/app/core/services/notification.service';
@@ -391,16 +390,7 @@ describe('AdminRegularTimetableDetailComponent', () => {
             const el = await setup(ID_NEW, ROWS, ['01K', '02K', '91K']);
             calendarService.putOperations
                 .mockReturnValueOnce(
-                    throwError(
-                        () =>
-                            new HttpErrorResponse({
-                                status: 409,
-                                error: {
-                                    message: '変えられています',
-                                    statusCode: 409,
-                                },
-                            }),
-                    ),
+                    throwError(() => new FetchError(409, '変えられています')),
                 )
                 .mockReturnValueOnce(of(undefined));
             operationService.findManyByCalendarIdFresh
@@ -426,27 +416,15 @@ describe('AdminRegularTimetableDetailComponent', () => {
 
         it('削除の 409 が続けば送り直しは 1 回までで、API の文を通知する', async () => {
             const el = await setup(ID_NEW, ROWS);
-            // 送り直しの判定（サービス）は HttpErrorResponse を見たままなので、1 回目はそれで流す。
-            // 通知の文を作る adminErrorMessage は FetchError を見るので、2 回目は FetchError で流す
-            calendarService.putOperations
-                .mockReturnValueOnce(
-                    throwError(
-                        () =>
-                            new HttpErrorResponse({
-                                status: 409,
-                                error: { statusCode: 409 },
-                            }),
-                    ),
-                )
-                .mockReturnValue(
-                    throwError(
-                        () =>
-                            new FetchError(409, 'x', {}, null, {
-                                message: '変えられています',
-                                statusCode: 409,
-                            }),
-                    ),
-                );
+            calendarService.putOperations.mockReturnValue(
+                throwError(
+                    () =>
+                        new FetchError(409, 'x', {}, null, {
+                            message: '変えられています',
+                            statusCode: 409,
+                        }),
+                ),
+            );
             check(el, 0);
             await flush();
             clickTestId(el, 'operations-remove');
@@ -462,7 +440,7 @@ describe('AdminRegularTimetableDetailComponent', () => {
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
             const el = await setup(ID_NEW, ROWS);
             operationService.findManyByCalendarIdFresh.mockReturnValue(
-                throwError(() => new HttpErrorResponse({ status: 500 })),
+                throwError(() => new FetchError(500, 'x')),
             );
             check(el, 0);
             await flush();
@@ -482,7 +460,7 @@ describe('AdminRegularTimetableDetailComponent', () => {
             check(el, 0);
             await flush();
             operationService.findManyByCalendarId.mockReturnValue(
-                throwError(() => new HttpErrorResponse({ status: 500 })),
+                throwError(() => new FetchError(500, 'x')),
             );
             await openAndType(el, '91K');
             clickTestId(fixtureEl(), 'operations-add-submit');
@@ -530,7 +508,7 @@ describe('AdminRegularTimetableDetailComponent', () => {
                 el.querySelectorAll('[data-testid="operation-cell"]').length,
             ).toBe(1);
             calendarService.findManyRegular.mockReturnValue(
-                throwError(() => new HttpErrorResponse({ status: 500 })),
+                throwError(() => new FetchError(500, 'x')),
             );
             params.next(convertToParamMap({ calendarId: ID_OLD }));
             await fixture.whenStable();
