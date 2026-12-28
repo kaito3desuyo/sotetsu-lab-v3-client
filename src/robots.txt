@@ -12,4 +12,8 @@ Allow: /*
 User-agent: Twitterbot
 Disallow:
 Allow: /*
+# Exa は番号×日付の URL を回り続け、開くたびにゲストのトークンを作って上限に当たる（2026-12-28）
+User-agent: ExaSearchBot
+Disallow: /timetable/
+Disallow: /records/
 Sitemap: https://v3.sotetsu-lab.com/sitemap.xml
