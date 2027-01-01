@@ -20,12 +20,24 @@
             #formationAuto="matAutocomplete"
             (optionSelected)="formationNumberSubmit.emit($event.option.value)"
         >
-            @for (group of groups(); track group.label) {
-                <mat-optgroup [label]="group.label">
-                    @for (number of group.formationNumbers; track number) {
-                        <mat-option [value]="number">{{ number }}</mat-option>
-                    }
-                </mat-optgroup>
+            @for (section of sections(); track section.label) {
+                <div
+                    aria-hidden="true"
+                    data-testid="formation-section"
+                    class="tw-px-4 tw-py-2 tw-text-sm tw-font-bold tw-text-muted"
+                >
+                    {{ section.label }}
+                </div>
+                @for (group of section.groups; track group.label) {
+                    <mat-optgroup [label]="group.label">
+                        <span class="tw-sr-only">（{{ section.label }}）</span>
+                        @for (number of group.formationNumbers; track number) {
+                            <mat-option [value]="number">{{
+                                number
+                            }}</mat-option>
+                        }
+                    </mat-optgroup>
+                }
             }
         </mat-autocomplete>
     </mat-form-field>

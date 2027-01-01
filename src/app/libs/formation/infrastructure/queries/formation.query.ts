@@ -10,7 +10,10 @@ import { toFieldsParams } from 'src/app/core/utils/to-fields-params';
 import { environment } from 'src/environments/environment';
 import { FormationDetailsDto } from '../../usecase/dtos/formation-details.dto';
 import { ReplaceModificationRecordDto } from '../../usecase/dtos/replace-modification-record.dto';
-import { TODAYS_FORMATION_FIELDS } from '../../usecase/formation-fields';
+import {
+    FORMATION_OPTION_FIELDS,
+    TODAYS_FORMATION_FIELDS,
+} from '../../usecase/formation-fields';
 import { FormationDtoBuilder } from '../builders/formation.dto.builder';
 import { FormationModel } from '../models/formation.model';
 
@@ -30,6 +33,33 @@ export class FormationQuery {
                 takeUntilDestroyed(),
             )
             .subscribe(() => this.#cache.clear(['findManyByFormationNumber']));
+    }
+
+    /** 全期間の編成の行（引退した編成も含む）。編成番号の候補に使う項目だけを取る */
+    findMany(
+        params: { forceReload?: boolean } = {},
+    ): Observable<FormationDetailsDto[]> {
+        return this.#cache
+            .get({
+                name: 'findMany',
+                params: {},
+                fetch: () =>
+                    this.#http.get<FormationModel[]>(this.#v3ApiUrl, {
+                        params: new HttpParams({
+                            fromObject: {
+                                include: '',
+                                ...toFieldsParams(FORMATION_OPTION_FIELDS),
+                            },
+                        }),
+                        observe: 'response',
+                    }),
+                forceReload: params.forceReload,
+            })
+            .pipe(
+                map((res) =>
+                    FormationDtoBuilder.buildFromModels(requireBody(res)),
+                ),
+            );
     }
 
     // 号車・車両は使わないので結合しない。時刻印も読まない（API の include・fields）。

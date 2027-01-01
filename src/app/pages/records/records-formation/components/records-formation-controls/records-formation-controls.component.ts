@@ -40,6 +40,8 @@ export class RecordsFormationControlsComponent {
     readonly formationNumber = input<string | null>(null);
     /** 候補にする編成（会社の順・番号順に並べたもの） */
     readonly formations = input<readonly FormationDetailsDto[]>([]);
+    /** 引退した編成の候補（同じ並び） */
+    readonly retiredFormations = input<readonly FormationDetailsDto[]>([]);
     readonly agencies = input<readonly AgencyDetailsDto[]>([]);
     /** 'YYYY-MM' */
     readonly month = input<string | null>(null);
@@ -51,8 +53,21 @@ export class RecordsFormationControlsComponent {
 
     /** 編成番号の欄に打った文字。欄に入るたびに空に戻し、全部の候補を出す */
     protected readonly query = signal('');
-    protected readonly groups = computed(() =>
-        groupFormationOptions(this.formations(), this.agencies(), this.query()),
+    /** 現役と引退に分けた候補。候補の無い側は出さない */
+    protected readonly sections = computed(() =>
+        [
+            { label: '現役', formations: this.formations() },
+            { label: '引退', formations: this.retiredFormations() },
+        ]
+            .map(({ label, formations }) => ({
+                label,
+                groups: groupFormationOptions(
+                    formations,
+                    this.agencies(),
+                    this.query(),
+                ),
+            }))
+            .filter(({ groups }) => groups.length > 0),
     );
     protected readonly monthLabel = computed(() => {
         const [year, month] = (this.month() ?? '').split('-');

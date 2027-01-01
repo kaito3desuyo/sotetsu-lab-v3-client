@@ -27,6 +27,30 @@ describe('FormationQuery', () => {
 
     afterEach(() => TestBed.resetTestingModule());
 
+    describe('findMany', () => {
+        it('空の include と、編成番号の候補に使う項目だけの fields[formation] を送る', () => {
+            const { query, controller } = setup();
+
+            query.findMany().subscribe();
+            const req = controller.expectOne((r) => r.url === url);
+
+            expect(req.request.params.get('include')).toBe('');
+            expect(req.request.params.get('fields[formation]')).toBe(
+                'agencyId,vehicleType,formationNumber,endDate',
+            );
+            req.flush([]);
+        });
+
+        it('1 回だけ取り、あとは使い回す', () => {
+            const { query, controller } = setup();
+
+            query.findMany().subscribe();
+            controller.expectOne((r) => r.url === url).flush([]);
+            query.findMany().subscribe();
+            controller.verify();
+        });
+    });
+
     describe('findManyBySpecificDate', () => {
         it('結合は空の include と、使う項目だけの fields[formation] を送る', () => {
             const { query, controller } = setup();

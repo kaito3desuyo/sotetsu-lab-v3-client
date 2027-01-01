@@ -15,13 +15,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
+import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysFormationListState } from 'src/app/global-states/todays-formation-list.state';
 import { NotificationService } from 'src/app/core/services/notification.service';
 import { notifyNavigationFailure } from 'src/app/core/utils/notify-navigation-failure';
 import { railwayDateKey } from 'src/app/core/utils/railway-day';
+import { agenciesInThroughServiceOrder } from 'src/app/shared/agencies-in-through-service-order.util';
 import { ControlBandComponent } from 'src/app/shared/control-band/control-band.component';
 import { EmptyStateComponent } from 'src/app/shared/empty-state/empty-state.component';
 import { SkeletonBarComponent } from 'src/app/shared/skeleton/skeleton-bar.component';
+import { sortFormations } from 'src/app/shared/sort-formations.util';
 import { RecordsFormationInfoComponent } from './components/records-formation-info/records-formation-info.component';
 import { RecordsFormationCalendarComponent } from './components/records-formation-calendar/records-formation-calendar.component';
 import { RecordsFormationGroupDaysComponent } from './components/records-formation-group-days/records-formation-group-days.component';
@@ -33,6 +36,7 @@ import {
     buildFormationPeriods,
     collectVehicleModifications,
 } from './utils/formation-periods.util';
+import { retiredFormations } from './utils/retired-formations.util';
 import {
     monthPeriod,
     parseMonthParam,
@@ -69,6 +73,7 @@ export class RecordsFormationComponent {
     readonly #service = inject(RecordsFormationService);
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
     readonly #formations = inject(TodaysFormationListState);
+    readonly #routeStations = inject(RouteStationListState);
     /** 要約と編成の期間を取った編成。月を替えても取り直さない */
     #summaryRequestedFor: string | null = null;
 
@@ -76,6 +81,16 @@ export class RecordsFormationComponent {
     /** 編成番号の欄の候補（今日の編成。会社の順・番号順） */
     protected readonly formationOptions =
         this.#formations.todaysFormationsSorted;
+    /** 引退した編成の候補（会社の順・番号順） */
+    protected readonly retiredOptions = computed(() =>
+        sortFormations(
+            retiredFormations(this.#store.allFormations(), this.today()),
+            agenciesInThroughServiceOrder(
+                this.agencies(),
+                this.#routeStations.routeStations(),
+            ),
+        ),
+    );
 
     /** 現在時刻。ブラウザだけ 60 秒ごとに進める（サーバーは固定） */
     protected readonly now = signal(new Date());
@@ -230,6 +245,10 @@ export class RecordsFormationComponent {
             });
 
         if (this.#isServer) return;
+        this.#service
+            .fetchAllFormations()
+            .pipe(takeUntilDestroyed(this.#destroyRef))
+            .subscribe();
         const timer = setInterval(() => this.now.set(new Date()), 60_000);
         this.#destroyRef.onDestroy(() => clearInterval(timer));
     }
