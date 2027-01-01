@@ -207,6 +207,81 @@ describe('RecordsFormationComponent', () => {
             expect(retired(fixture)).toEqual(['5051', '8701']);
         });
 
+        describe('選んだときに開く月', () => {
+            const allFormations = [
+                {
+                    formationId: 'a',
+                    formationNumber: '8701',
+                    agencyId: 's',
+                    endDate: '2021-10-31',
+                },
+            ];
+            const submit = (
+                options: Partial<Parameters<typeof setup>[0]>,
+                value = '8701',
+            ) => {
+                const result = setup({
+                    params: { formation_number: '10701', month: '2026-11' },
+                    allFormations,
+                    ...options,
+                });
+                result.fixture.debugElement
+                    .query(By.directive(RecordsFormationControlsComponent))
+                    .componentInstance.formationNumberSubmit.emit(value);
+                return result;
+            };
+            const expectMonth = (
+                navigate: jest.SpyInstance,
+                month: string,
+                formationNumber = '8701',
+            ) =>
+                expect(navigate.mock.calls).toEqual([
+                    [
+                        [
+                            'records',
+                            'formation',
+                            { formation_number: formationNumber, month },
+                        ],
+                    ],
+                ]);
+            // 日本時間 2021/10/01 03:30。鉄道日では 9 月 30 日
+            const summary$ = of({
+                latestSighting: sighting('x', '2021-09-30T18:30:00Z', '71'),
+                expectedSighting: null,
+            });
+
+            it('引退した編成は、最後に目撃された月（鉄道日）を開く', () => {
+                expectMonth(submit({ summary$ }).navigate, '2021-09');
+            });
+
+            it('見ている月が最後の目撃より前なら、月を変えない', () => {
+                const { navigate } = submit({
+                    summary$,
+                    params: { formation_number: '10701', month: '2019-03' },
+                });
+                expectMonth(navigate, '2019-03');
+            });
+
+            it('目撃が無い引退した編成は、引退した月を開く', () => {
+                expectMonth(submit({}).navigate, '2021-10');
+            });
+
+            it('最後の目撃を取れなくても、引退した月を開く', () => {
+                jest.spyOn(console, 'error').mockImplementation(
+                    () => undefined,
+                );
+                expectMonth(submit({ summaryFails: true }).navigate, '2021-10');
+            });
+
+            it('現役の編成は月を変えない', () => {
+                expectMonth(
+                    submit({ summary$ }, '10702').navigate,
+                    '2026-11',
+                    '10702',
+                );
+            });
+        });
+
         it('取れなくても、ページは出す', () => {
             jest.spyOn(console, 'error').mockImplementation(() => undefined);
             const { fixture } = setup({ params: {}, allFormationsFails: true });
