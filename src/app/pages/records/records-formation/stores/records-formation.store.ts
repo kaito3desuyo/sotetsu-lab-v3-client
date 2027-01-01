@@ -31,6 +31,8 @@ type StoreProps = {
     formationRows: FormationDetailsDto[];
     /** formationRows がどの編成のために取ったものか。null なら未取得 */
     formationRowsFor: string | null;
+    /** 全期間の編成の行（編成番号の候補に使う。編成によらない） */
+    allFormations: FormationDetailsDto[];
     /** 月の祝日名（日 'YYYY-MM-DD' → 名前） */
     holidays: Record<string, string>;
     /** holidays がどの月のものか */
@@ -49,6 +51,7 @@ const initialState: StoreProps = {
     summaryError: false,
     formationRows: [],
     formationRowsFor: null,
+    allFormations: [],
     holidays: {},
     holidaysMonth: null,
     loadingQueue: [],
@@ -87,6 +90,9 @@ export const RecordsFormationStore = signalStore(
                     formationRows,
                     formationRowsFor: formationNumber,
                 });
+            },
+            setAllFormations(allFormations: FormationDetailsDto[]): void {
+                patchState(store, { allFormations });
             },
             setHolidays(month: string, holidays: Record<string, string>): void {
                 patchState(store, { holidays, holidaysMonth: month });

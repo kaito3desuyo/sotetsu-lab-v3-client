@@ -113,6 +113,17 @@ export class RecordsFormationService {
             );
     }
 
+    /** 全期間の編成を取る（引退した編成を候補に出すため）。取れなければ今の候補のままにする */
+    fetchAllFormations(): Observable<void> {
+        return this.#formationService.findMany().pipe(
+            map((formations) => this.#store.setAllFormations(formations)),
+            catchError((error: unknown) => {
+                console.error(error);
+                return of(undefined);
+            }),
+        );
+    }
+
     /** 月の祝日名を取る。月を替えたら取り直す。取れなければ祝日名なしで出す */
     fetchHolidays(params: {
         month: string;

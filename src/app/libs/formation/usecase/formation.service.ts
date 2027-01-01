@@ -11,6 +11,12 @@ export class FormationService {
     readonly #formationQuery = inject(FormationQuery);
     readonly #queryInvalidator = inject(QueryInvalidator);
 
+    findMany(
+        params: { forceReload?: boolean } = {},
+    ): Observable<FormationDetailsDto[]> {
+        return this.#formationQuery.findMany(params);
+    }
+
     findManyBySpecificDate(params: {
         date: string;
         forceReload?: boolean;

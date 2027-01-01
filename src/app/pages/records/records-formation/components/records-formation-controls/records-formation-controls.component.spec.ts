@@ -54,4 +54,66 @@ describe('RecordsFormationControlsComponent', () => {
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
         expect(emitted).toEqual(['10701']);
     });
+
+    describe('編成番号の候補', () => {
+        const agencies = [{ agencyId: 's', agencyName: '相鉄' }];
+        const formation = (formationNumber: string, vehicleType: string) => ({
+            formationId: formationNumber,
+            formationNumber,
+            agencyId: 's',
+            vehicleType,
+        });
+        const inputs = {
+            agencies,
+            formations: [formation('8708', '8000')],
+            retiredFormations: [
+                formation('7707', '7000'),
+                formation('8701', '8000'),
+            ],
+        };
+        const open = (
+            fixture: ReturnType<typeof create>,
+            query = '',
+        ): string[] => {
+            const input = button(fixture, 'formation-number-input');
+            input.dispatchEvent(new Event('focusin'));
+            input.value = query;
+            input.dispatchEvent(new Event('input'));
+            fixture.detectChanges();
+            return Array.from(
+                document.querySelectorAll(
+                    '[data-testid="formation-section"], .mat-mdc-optgroup-label, mat-option',
+                ),
+            ).map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim());
+        };
+
+        it('現役と引退の見出しに分け、現役を先に出す', () => {
+            expect(open(create(inputs))).toEqual([
+                '現役',
+                '相鉄 8000 （現役）',
+                '8708',
+                '引退',
+                '相鉄 7000 （引退）',
+                '7707',
+                '相鉄 8000 （引退）',
+                '8701',
+            ]);
+        });
+
+        it('打って絞ったとき、候補の無い側の見出しは出さない', () => {
+            expect(open(create(inputs), '77')).toEqual([
+                '引退',
+                '相鉄 7000 （引退）',
+                '7707',
+            ]);
+        });
+
+        it('引退した編成を取れなければ、現役だけを出す', () => {
+            expect(open(create({ ...inputs, retiredFormations: [] }))).toEqual([
+                '現役',
+                '相鉄 8000 （現役）',
+                '8708',
+            ]);
+        });
+    });
 });

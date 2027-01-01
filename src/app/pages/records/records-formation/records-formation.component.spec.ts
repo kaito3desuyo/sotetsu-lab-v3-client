@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import {
@@ -20,6 +21,7 @@ import { TodaysFormationListState } from 'src/app/global-states/todays-formation
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
+import { RecordsFormationControlsComponent } from './components/records-formation-controls/records-formation-controls.component';
 import { RecordsFormationComponent } from './records-formation.component';
 import { RecordsFormationService } from './services/records-formation.service';
 import { RecordsFormationStore } from './stores/records-formation.store';
@@ -78,6 +80,9 @@ function setup(options: {
     summaryFails?: boolean;
     formationRows?: unknown[];
     formationFails?: boolean;
+    /** 全期間の編成（編成番号の候補） */
+    allFormations?: unknown[];
+    allFormationsFails?: boolean;
     calendarDates?: unknown[];
     /** 要約の取得を止めておくとき */
     summary$?: Observable<unknown>;
@@ -102,6 +107,11 @@ function setup(options: {
         ),
     };
     const formationApi = {
+        findMany: jest.fn(() =>
+            options.allFormationsFails
+                ? throwError(() => new Error('all failed'))
+                : of(options.allFormations ?? []),
+        ),
         findManyByFormationNumber: jest.fn(
             () =>
                 options.formation$ ??
@@ -163,6 +173,53 @@ const q = (f: ComponentFixture<unknown>, selector: string) =>
     el(f).querySelector<HTMLElement>(selector);
 
 describe('RecordsFormationComponent', () => {
+    describe('引退した編成の候補', () => {
+        const retired = (f: ComponentFixture<unknown>): string[] =>
+            f.debugElement
+                .query(By.directive(RecordsFormationControlsComponent))
+                .componentInstance.retiredFormations()
+                .map((v: { formationNumber: string }) => v.formationNumber);
+
+        it('全期間の編成から、引退したものだけを番号順に渡す', () => {
+            const { fixture, formationApi } = setup({
+                params: {},
+                allFormations: [
+                    {
+                        formationId: 'b',
+                        formationNumber: '8701',
+                        agencyId: 's',
+                        endDate: '2021-09-15',
+                    },
+                    {
+                        formationId: 'a',
+                        formationNumber: '5051',
+                        agencyId: 's',
+                        endDate: '2005-01-23',
+                    },
+                    {
+                        formationId: 'f1',
+                        formationNumber: '10701',
+                        agencyId: 's',
+                    },
+                ],
+            });
+            expect(formationApi.findMany).toHaveBeenCalledTimes(1);
+            expect(retired(fixture)).toEqual(['5051', '8701']);
+        });
+
+        it('取れなくても、ページは出す', () => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const { fixture } = setup({ params: {}, allFormationsFails: true });
+            expect(retired(fixture)).toEqual([]);
+            expect(el(fixture)).toHaveTextContent('編成番号を入力してください');
+        });
+
+        it('サーバーでは取らない', () => {
+            const { formationApi } = setup({ params: {}, server: true });
+            expect(formationApi.findMany).not.toHaveBeenCalled();
+        });
+    });
+
     afterEach(() => jest.useRealTimers());
 
     it('month が無ければ今の月を取る', () => {
