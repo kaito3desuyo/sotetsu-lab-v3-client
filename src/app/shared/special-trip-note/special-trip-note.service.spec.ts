@@ -65,7 +65,17 @@ describe('SpecialTripNoteService', () => {
         };
     };
 
-    afterEach(() => TestBed.resetTestingModule());
+    // 日付の文字は今年なら年を省くので、今日を 2026 年に固定する
+    beforeEach(() =>
+        jest.useFakeTimers({
+            now: new Date('2026-03-01T03:00:00Z'),
+            advanceTimers: true,
+        }),
+    );
+    afterEach(() => {
+        jest.useRealTimers();
+        TestBed.resetTestingModule();
+    });
 
     it('開いた定期を親にした臨時を取り、定期の運行日（calendar_dates）で平日だけにして続きを見る', async () => {
         const { service, findManySpecial, dates } = setup(() =>
