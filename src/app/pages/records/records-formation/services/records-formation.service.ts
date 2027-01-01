@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError, finalize, map } from 'rxjs/operators';
+import { toRailwayDateKey } from 'src/app/core/utils/railway-day';
 import { CalendarDateService } from 'src/app/libs/calendar/usecase/calendar-date.service';
 import { FormationService } from 'src/app/libs/formation/usecase/formation.service';
 import { OperationSightingService } from 'src/app/libs/operation-sighting/usecase/operation-sighting.service';
@@ -76,6 +77,22 @@ export class RecordsFormationService {
                     if (isCurrent())
                         this.#store.setSummaryError(formationNumber);
                     return of(undefined);
+                }),
+            );
+    }
+
+    /** 最後に目撃された月 'YYYY-MM'（鉄道日）。目撃が無いときと取れないときは null */
+    findLastSightedMonth(formationNumber: string): Observable<string | null> {
+        return this.#operationSightingService
+            .findOneTimeCrossSectionByFormationNumber({ formationNumber })
+            .pipe(
+                map((summary) => {
+                    const time = summary?.latestSighting?.sightingTime;
+                    return time ? toRailwayDateKey(time).slice(0, 7) : null;
+                }),
+                catchError((error: unknown) => {
+                    console.error(error);
+                    return of(null);
                 }),
             );
     }

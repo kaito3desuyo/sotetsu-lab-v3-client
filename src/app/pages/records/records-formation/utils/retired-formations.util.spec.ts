@@ -30,6 +30,14 @@ describe('retiredFormations', () => {
         expect(result.map((f) => f.formationNumber)).toEqual(['7712', '8701']);
     });
 
+    it('組み換えで分かれた行は、並びによらず最後に終わった行を返す', () => {
+        const [formation] = retiredFormations(
+            [row('7712', '2019-05-12'), row('7712', '2007-11-21')],
+            today,
+        );
+        expect(formation.endDate).toBe('2019-05-12');
+    });
+
     it('前の期間が終わっていても、今も続く期間があれば引退にしない', () => {
         expect(
             retiredFormations(

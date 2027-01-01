@@ -14,6 +14,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Observable, Subject, of } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import { AgencyListState } from 'src/app/global-states/agency-list.state';
 import { RouteStationListState } from 'src/app/global-states/route-station-list.state';
 import { TodaysFormationListState } from 'src/app/global-states/todays-formation-list.state';
@@ -74,6 +76,8 @@ export class RecordsFormationComponent {
     readonly #isServer = isPlatformServer(inject(PLATFORM_ID));
     readonly #formations = inject(TodaysFormationListState);
     readonly #routeStations = inject(RouteStationListState);
+    /** 編成番号の欄で選ばれた編成。続けて選んだら、前の編成の月の取得は捨てる */
+    readonly #submittedNumber$ = new Subject<string>();
     /** 要約と編成の期間を取った編成。月を替えても取り直さない */
     #summaryRequestedFor: string | null = null;
 
@@ -244,6 +248,19 @@ export class RecordsFormationComponent {
                 this.#fetch(formationNumber, month, false);
             });
 
+        this.#submittedNumber$
+            .pipe(
+                switchMap((formationNumber) =>
+                    this.#monthFor(formationNumber).pipe(
+                        map((month) => ({ formationNumber, month })),
+                    ),
+                ),
+                takeUntilDestroyed(this.#destroyRef),
+            )
+            .subscribe(({ formationNumber, month }) =>
+                this.#navigate(formationNumber, month),
+            );
+
         if (this.#isServer) return;
         this.#service
             .fetchAllFormations()
@@ -300,7 +317,25 @@ export class RecordsFormationComponent {
         if (!formationNumber || formationNumber === this.formationNumber()) {
             return;
         }
-        this.#navigate(formationNumber, this.month());
+        this.#submittedNumber$.next(formationNumber);
+    }
+
+    /**
+     * 選んだ編成を開く月。引退した編成は、見ている月が最後の目撃より後なら最後に目撃された月
+     * （目撃が無ければ引退した月）にする。今の月のままだと、目撃の無い暦が開くため。
+     */
+    #monthFor(formationNumber: string): Observable<string> {
+        const retired = this.retiredOptions().find(
+            (formation) => formation.formationNumber === formationNumber,
+        );
+        if (!retired) return of(this.month());
+        return this.#service.findLastSightedMonth(formationNumber).pipe(
+            map((sighted) => {
+                const last = sighted ?? retired.endDate?.slice(0, 7);
+                const month = this.month();
+                return last && last < month ? last : month;
+            }),
+        );
     }
 
     protected onShift(delta: -1 | 1): void {
